@@ -1,0 +1,84 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace PatrickGamedev.Core.Tests
+{
+    public class SpatialHash2DTests
+    {
+        [Test]
+        public void Query_RandomPoints_MatchesBruteForceWithoutDuplicates()
+        {
+            var random = new SeededRandom(7);
+            var hash = new SpatialHash2D(2f, 6, 16);
+            var points = new List<Vector2>();
+            for (var i = 0; i < 600; i++)
+            {
+                var point = new Vector2(random.Range(-40f, 40f), random.Range(-40f, 40f));
+                points.Add(point);
+                hash.Insert(point);
+            }
+            var results = new int[600];
+            for (var probe = 0; probe < 50; probe++)
+            {
+                var center = new Vector2(random.Range(-40f, 40f), random.Range(-40f, 40f));
+                var radius = random.Range(0.5f, 9f);
+                var found = hash.Query(center, radius, results);
+                var expected = 0;
+                for (var i = 0; i < points.Count; i++)
+                {
+                    if ((points[i] - center).sqrMagnitude <= radius * radius)
+                    {
+                        expected++;
+                    }
+                }
+                Assert.AreEqual(expected, found, "query count at probe " + probe);
+                var seen = new HashSet<int>();
+                for (var i = 0; i < found; i++)
+                {
+                    Assert.IsTrue(seen.Add(results[i]), "duplicate index " + results[i]);
+                }
+            }
+        }
+
+        [Test]
+        public void Nearest_RandomPoints_MatchesBruteForce()
+        {
+            var random = new SeededRandom(11);
+            var hash = new SpatialHash2D(3f);
+            var points = new List<Vector2>();
+            for (var i = 0; i < 300; i++)
+            {
+                var point = new Vector2(random.Range(-30f, 30f), random.Range(-30f, 30f));
+                points.Add(point);
+                hash.Insert(point);
+            }
+            for (var probe = 0; probe < 40; probe++)
+            {
+                var center = new Vector2(random.Range(-30f, 30f), random.Range(-30f, 30f));
+                var best = -1;
+                var bestSqr = 8f * 8f;
+                for (var i = 0; i < points.Count; i++)
+                {
+                    var sqr = (points[i] - center).sqrMagnitude;
+                    if (sqr < bestSqr)
+                    {
+                        bestSqr = sqr;
+                        best = i;
+                    }
+                }
+                Assert.AreEqual(best, hash.Nearest(center, 8f), "nearest at probe " + probe);
+            }
+        }
+
+        [Test]
+        public void Clear_AfterInserts_FindsNothing()
+        {
+            var hash = new SpatialHash2D(1f);
+            hash.Insert(Vector2.zero);
+            hash.Clear();
+            Assert.AreEqual(0, hash.Count);
+            Assert.AreEqual(-1, hash.Nearest(Vector2.zero, 5f));
+        }
+    }
+}

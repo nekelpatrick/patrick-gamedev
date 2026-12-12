@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace PatrickGamedev.Core.Editor
+{
+    public static class BuildTools
+    {
+        public static void BuildWindows()
+        {
+            var args = Environment.GetCommandLineArgs();
+            var output = ArgValue(args, "-buildOutput");
+            if (string.IsNullOrEmpty(output))
+            {
+                output = Path.Combine(Directory.GetCurrentDirectory(), "Builds");
+            }
+            var productName = ArgValue(args, "-productName");
+            if (!string.IsNullOrEmpty(productName))
+            {
+                PlayerSettings.productName = productName;
+            }
+            var scenes = EnabledScenes();
+            if (scenes.Length == 0)
+            {
+                Debug.LogError("BuildTools: no enabled scenes in Build Settings.");
+                EditorApplication.Exit(2);
+                return;
+            }
+            var folder = Path.Combine(output, "Windows");
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = Path.Combine(folder, PlayerSettings.productName + ".exe"),
+                target = BuildTarget.StandaloneWindows64,
+                targetGroup = BuildTargetGroup.Standalone,
+                options = HasFlag(args, "-developmentBuild") ? BuildOptions.Development : BuildOptions.None
+            };
+            var report = BuildPipeline.BuildPlayer(options);
+            var summary = report.summary;
+            Debug.Log($"BuildTools: {summary.result}, {summary.totalErrors} errors, {summary.totalWarnings} warnings, {summary.totalSize / 1048576UL} MB in {summary.totalTime}");
+            if (summary.result != BuildResult.Succeeded)
+            {
+                EditorApplication.Exit(1);
+                return;
+            }
+            var info = $"product: {PlayerSettings.productName}\nversion: {PlayerSettings.bundleVersion}\nunity: {Application.unityVersion}\nbuilt: {DateTime.Now:yyyy-MM-dd HH:mm}\n";
+            File.WriteAllText(Path.Combine(folder, "build-info.txt"), info);
+        }
+
+        private static string[] EnabledScenes()
+        {
+            var scenes = new List<string>();
+            foreach (var scene in EditorBuildSettings.scenes)
+            {
+                if (scene.enabled)
+                {
+                    scenes.Add(scene.path);
+                }
+            }
+            return scenes.ToArray();
+        }
+
+        private static string ArgValue(string[] args, string name)
+        {
+            for (var i = 0; i < args.Length - 1; i++)
+            {
+                if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return args[i + 1].Trim('"');
+                }
+            }
+            return null;
+        }
+
+        private static bool HasFlag(string[] args, string name)
+        {
+            foreach (var arg in args)
+            {
+                if (string.Equals(arg, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+}

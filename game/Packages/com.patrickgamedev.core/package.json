@@ -1,0 +1,8 @@
+{
+  "name": "com.patrickgamedev.core",
+  "version": "0.1.0",
+  "displayName": "Patrick Gamedev Core",
+  "description": "Reusable runtime pieces for any game in this workspace: time control with hitstop, trauma camera shake, a 2D spatial hash, seeded random, a phase clock and a run log for playtest telemetry. Editor side: headless Windows builds.",
+  "unity": "6000.0",
+  "dependencies": {}
+}
