@@ -21,14 +21,19 @@ def share(path, lo, hi, min_s=0.12, min_v=0.15):
     return float(m.mean() * 100.0)
 
 
-def fix(path, dest, lo, hi, to):
+def fix(path, dest, lo, hi, to, pale_lo, pale_hi):
     h, s, v = hsv(path)
-    up = np.clip((h - (lo - 20.0)) / 25.0, 0.0, 1.0)
-    down = np.clip(((hi + 23.0) - h) / 18.0, 0.0, 1.0)
-    w = np.minimum(up, down) * np.clip((s - 0.04) / 0.08, 0.0, 1.0)
-    target = to + 360.0 if to < lo else to
-    nh = np.mod(h * (1.0 - w) + target * w, 360.0)
-    ns = s * (1.0 - 0.5 * w)
+    a, b = min(lo, pale_lo), max(hi, pale_hi)
+    up = np.clip((h - (a - 20.0)) / 20.0, 0.0, 1.0)
+    down = np.clip(((b + 20.0) - h) / 20.0, 0.0, 1.0)
+    w = np.minimum(up, down)
+    warm = to + 360.0 if to < a else to
+    target = np.where(h >= (a + b) / 2.0, warm, a - 30.0)
+    strong = np.clip((s - 0.18) / 0.12, 0.0, 1.0)
+    nh = np.mod(h + (target - h) * w * strong, 360.0)
+    grey = w * (1.0 - strong)
+    ns = s * (1.0 - grey) + 0.02 * grey
+    ns = ns * (1.0 - 0.3 * w * strong)
     out = np.stack([nh * 255.0 / 360.0, ns * 255.0, v * 255.0], axis=-1)
     Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "HSV").convert("RGB").save(dest, quality=88)
 
@@ -44,7 +49,7 @@ def files(args):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Fail images whose share of a banned hue range (default purple, 250 to 335 degrees) passes --max percent, or whose share of pale tints of it (--pale-hue, saturation over 4 percent, value over 30 percent, as in a lilac sky) passes --pale-max percent. --fix writes recolored copies toward --to degrees into a new folder and never overwrites. Exit 0 when all pass, 1 when one fails. Needs Pillow and numpy.")
+    ap = argparse.ArgumentParser(description="Fail images whose share of a banned hue range (default purple, 250 to 335 degrees) passes --max percent, or whose share of pale tints of it (--pale-hue, saturation over 4 percent, value over 30 percent, as in a lilac sky) passes --pale-max percent. --fix writes corrected copies into a new folder and never overwrites: saturated hues on the warm side of the band turn toward --to degrees, those on the cool side turn blue, and pale tints go grey. Exit 0 when all pass, 1 when one fails. Needs Pillow and numpy.")
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--hue", nargs=2, type=float, default=[250.0, 335.0])
     ap.add_argument("--max", type=float, default=0.5)
@@ -64,8 +69,9 @@ def main():
         if bad and a.fix:
             os.makedirs(a.fix, exist_ok=True)
             dest = os.path.join(a.fix, os.path.basename(f))
-            fix(f, dest, lo, hi, a.to)
-            print("      fixed copy %6.2f%%  %s" % (share(dest, lo, hi), dest))
+            fix(f, dest, lo, hi, a.to, a.pale_hue[0], a.pale_hue[1])
+            fixed_pale = share(dest, a.pale_hue[0], a.pale_hue[1], 0.04, 0.30)
+            print("      fixed copy %6.2f%% pale %5.2f%%  %s" % (share(dest, lo, hi), fixed_pale, dest))
     return 1 if failed else 0
 
 
