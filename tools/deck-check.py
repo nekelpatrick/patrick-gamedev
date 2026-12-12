@@ -78,7 +78,7 @@ def sheets(out, ids):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Render every slide of docs/deck in headless Edge, flag text outside the safe area and write contact sheets. Exit 0 when no slide overflows, 1 when one does, 2 when Edge is missing. Needs Pillow and Microsoft Edge; asset paths come from <deck>/assets.json.")
+    ap = argparse.ArgumentParser(description="Render every slide of docs/deck in headless Edge, flag text outside the safe area and write contact sheets. Exit 0 when no slide overflows, 1 when one does, 2 when Edge is missing, 3 when a slide uses an image that assets.json does not map to a file in the repo. Needs Pillow and Microsoft Edge; asset paths come from <deck>/assets.json.")
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--deck", default=os.path.join(ROOT, "docs", "deck"))
     ap.add_argument("--out", default=os.path.join(ROOT, "Artifacts", "deck"))
@@ -95,6 +95,19 @@ def main():
     assets = json.load(open(ap_path, encoding="utf-8")) if os.path.exists(ap_path) else {}
     os.makedirs(a.out, exist_ok=True)
     ids = [s for s in deck["order"] if not a.ids or s in a.ids]
+    missing = []
+    for sid in ids:
+        text = open(os.path.join(a.deck, "slides", sid + ".html"), encoding="utf-8").read()
+        for blob in sorted(set(re.findall(r"/_blob/[0-9a-f]{32}", text))):
+            local = assets.get(blob)
+            if not local:
+                missing.append(sid + "  " + blob + "  has no entry in assets.json")
+            elif not os.path.exists(os.path.join(ROOT, local)):
+                missing.append(sid + "  " + blob + "  " + local + " is not in the repo")
+            elif local.replace("\\", "/").startswith("Artifacts/"):
+                missing.append(sid + "  " + blob + "  " + local + " sits in the ignored Artifacts folder")
+    for line in missing:
+        print("MISSING  " + line)
     script = MEASURE % (a.safe, H, W)
     common = [exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--allow-file-access-from-files",
               "--user-data-dir=" + os.path.join(a.out, "edge-profile"), "--virtual-time-budget=6000"]
@@ -118,6 +131,9 @@ def main():
         for s in sheets(a.out, ids):
             print("sheet " + s)
     print("%d of %d slides outside the safe area" % (bad, len(ids)))
+    if missing:
+        print("%d images without a file in the repo" % len(missing))
+        return 3
     return 1 if bad else 0
 
 
