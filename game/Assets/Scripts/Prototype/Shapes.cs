@@ -10,6 +10,9 @@ namespace Prototype
         private const int FrameWidth = 5;
         private const byte FrameShade = 150;
         private const float RingHole = 0.8f;
+        private const int SlashSize = 128;
+        private const float SlashHalfAngle = 65f;
+        private const float SlashHole = 0.55f;
 
         private static Sprite _square;
         private static Sprite _framedSquare;
@@ -17,6 +20,7 @@ namespace Prototype
         private static Sprite _ring;
         private static Sprite _arrow;
         private static Sprite _embers;
+        private static Sprite _slash;
         private static Material _spriteMaterial;
 
         public static Sprite Square
@@ -91,6 +95,18 @@ namespace Prototype
             }
         }
 
+        public static Sprite Slash
+        {
+            get
+            {
+                if (_slash == null)
+                {
+                    _slash = BuildSlash(SlashSize);
+                }
+                return _slash;
+            }
+        }
+
         public static Material SpriteMaterial
         {
             get
@@ -155,6 +171,42 @@ namespace Prototype
                     var inRow = y == eyeRow || y == eyeRow + 1;
                     var inColumn = x == left || x == left + 1 || x == right || x == right + 1;
                     pixels[y * size + x] = inRow && inColumn ? eye : body;
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        }
+
+        private static Sprite BuildSlash(int size)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.filterMode = FilterMode.Bilinear;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            var pixels = new Color32[size * size];
+            var center = (size - 1) * 0.5f;
+            var radius = size * 0.5f;
+            var cosHalf = Mathf.Cos(SlashHalfAngle * Mathf.Deg2Rad);
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    var dx = x - center;
+                    var dy = y - center;
+                    var distance = Mathf.Sqrt(dx * dx + dy * dy);
+                    var reach = distance / radius;
+                    var alpha = 0f;
+                    if (distance > 0f && reach >= SlashHole && reach <= 1f)
+                    {
+                        var cos = dx / distance;
+                        if (cos >= cosHalf)
+                        {
+                            var across = (reach - SlashHole) / (1f - SlashHole);
+                            var edge = Mathf.Clamp01((cos - cosHalf) / (1f - cosHalf) * 3f);
+                            alpha = across * edge;
+                        }
+                    }
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
                 }
             }
             texture.SetPixels32(pixels);

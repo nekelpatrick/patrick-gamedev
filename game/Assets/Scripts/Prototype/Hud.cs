@@ -14,6 +14,10 @@ namespace Prototype
         private const float CardHeight = 270f;
         private const float CardGap = 24f;
         private const float CardEdge = 3f;
+        private const float ComboWidth = 220f;
+        private const float ComboTop = 96f;
+        private const float ComboHeight = 64f;
+        private const int ComboCache = 256;
 
         private GUIStyle _line;
         private GUIStyle _center;
@@ -24,6 +28,9 @@ namespace Prototype
         private GUIStyle _cardTitle;
         private GUIStyle _cardText;
         private GUIStyle _cardKey;
+        private GUIStyle _combo;
+        private GUIStyle _comboLabel;
+        private readonly string[] _comboTexts = new string[ComboCache];
 
         public void EnsureStyles()
         {
@@ -45,6 +52,10 @@ namespace Prototype
             _cardTitle.normal.textColor = Theme.BigNumberColor;
             _cardText = new GUIStyle(_line) { fontSize = 17, alignment = TextAnchor.UpperCenter, wordWrap = true };
             _cardKey = new GUIStyle(_hint) { fontSize = 15 };
+            _combo = new GUIStyle(_line) { fontSize = 56, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
+            _combo.normal.textColor = Theme.BigNumberColor;
+            _comboLabel = new GUIStyle(_line) { fontSize = 18, alignment = TextAnchor.UpperRight };
+            _comboLabel.normal.textColor = Theme.CardKeyColor;
         }
 
         public void DrawNumbers(FloatingNumbers numbers, Camera camera)
@@ -126,6 +137,32 @@ namespace Prototype
             }
             GUI.Label(new Rect(0f, top + CardHeight + 20f, Screen.width, LineHeight), Theme.CardsHint, _hint);
             return clicked;
+        }
+
+        public void DrawCombo(int count, float windowLeft)
+        {
+            var left = Screen.width - ComboWidth - 32f;
+            var previous = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, 0.4f + 0.6f * Mathf.Clamp01(windowLeft));
+            GUI.Label(new Rect(left, ComboTop, ComboWidth, ComboHeight), ComboText(count), _combo);
+            GUI.Label(new Rect(left, ComboTop + ComboHeight - 4f, ComboWidth, LineHeight), Theme.ComboLabel, _comboLabel);
+            GUI.color = previous;
+            var bar = ComboWidth * 0.6f;
+            Fill(new Rect(left + ComboWidth - bar, ComboTop + ComboHeight + 24f, bar, 4f), Theme.XpBackColor);
+            Fill(new Rect(left + ComboWidth - bar * Mathf.Clamp01(windowLeft), ComboTop + ComboHeight + 24f, bar * Mathf.Clamp01(windowLeft), 4f), Theme.XpFillColor);
+        }
+
+        private string ComboText(int count)
+        {
+            if (count < 0 || count >= _comboTexts.Length)
+            {
+                return count.ToString();
+            }
+            if (_comboTexts[count] == null)
+            {
+                _comboTexts[count] = count.ToString();
+            }
+            return _comboTexts[count];
         }
 
         private static void Fill(Rect rect, Color color)

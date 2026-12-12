@@ -270,7 +270,17 @@ namespace Prototype
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
         {
+            if (CommandLine.Has("-night"))
+            {
+                NightController.Begin();
+                return;
+            }
             new GameObject("Game").AddComponent<GameController>();
+        }
+
+        public void GoToNight()
+        {
+            NightController.Begin(gameObject, _world != null ? _world.gameObject : null);
         }
 
         private void Awake()
@@ -728,8 +738,18 @@ namespace Prototype
             {
                 AdvanceHour();
             }
+            if (keyboard != null && keyboard.f5Key.wasPressedThisFrame)
+            {
+                GoToNight();
+                return;
+            }
             if (_gameOver || _dayOver)
             {
+                if (_dayOver && !_gameOver && NightPressed(keyboard, gamepad))
+                {
+                    GoToNight();
+                    return;
+                }
                 if (RestartPressed(keyboard, gamepad))
                 {
                     _menuFrame = Time.frameCount;
@@ -1699,6 +1719,11 @@ namespace Prototype
         private void MoveCardFocus(int step)
         {
             _cardFocus = Mathf.Clamp(_cardFocus + step, 0, CardCount - 1);
+        }
+
+        private static bool NightPressed(Keyboard keyboard, Gamepad gamepad)
+        {
+            return (keyboard != null && keyboard.nKey.wasPressedThisFrame) || (gamepad != null && gamepad.buttonNorth.wasPressedThisFrame);
         }
 
         private static bool RestartPressed(Keyboard keyboard, Gamepad gamepad)

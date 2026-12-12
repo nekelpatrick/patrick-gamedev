@@ -25,7 +25,7 @@ namespace Prototype
         public const string ArmyLightName = "Luz do exército";
         public const string LanternName = "Lanterna";
         public const string HudFormat = "Vida {0}/{1:0}    Nível {2}    XP {3}/{4}    Abatidos {5}    {6} {7}:{8:00}    Carroccio {9}/{10:0}";
-        public const string Controls = "WASD, setas ou analógico andam. Espaço ou A lança o fogo grego. Passe perto das faíscas para recolhê-las. Fique junto da Atalaia para reacendê-la. F3 desempenho, F4 avança a hora.";
+        public const string Controls = "WASD, setas ou analógico andam. Espaço ou A lança o fogo grego. Passe perto das faíscas para recolhê-las. Fique junto da Atalaia para reacendê-la. F3 desempenho, F4 avança a hora, F5 pula para a noite.";
         public const string StatsFormat = "Desempenho: {0:0} fps, {1:0.0} ms por quadro, {2} enferrujados em campo";
         public const string CorruptedGround = "Chão enferrujado. Quem cai aqui se levanta contra a ordem.";
         public const string ObjectiveFormat = "Reacenda a Atalaia. Feche as bocas. Guarde o Carroccio. Antes das Vésperas.    {0}    Bocas abertas {1}, por vir {2}";
@@ -39,12 +39,20 @@ namespace Prototype
         public const string RegionClean = "A ferrugem se desfaz. A região está limpa.";
         public const string LevelUpFormat = "Nível {0}. Quem entra na ordem?";
         public const string CardsHint = "1, 2, 3 ou clique. Setas ou direcional escolhem, Enter ou A confirmam.";
-        public const string WonFormat = "A região está limpa.\n{0} enferrujados abatidos, {1} bocas fechadas.\n{2} homens perdidos, {3} trazidos de volta.\n{4} mortos no campo, {5} na luz.\nOs do campo se levantam nas Matinas se ninguém os levar à luz.\n\nR ou Start para recomeçar.";
-        public const string LostFormat = "Vésperas. A ferrugem fica com a região.\n{0} enferrujados abatidos, {1} bocas fechadas.\n{2} homens perdidos, {3} trazidos de volta.\n{4} mortos no campo, {5} na luz.\nOs do campo se levantam nas Matinas se ninguém os levar à luz.\n\nR ou Start para recomeçar.";
+        public const string WonFormat = "A região está limpa.\n{0} enferrujados abatidos, {1} bocas fechadas.\n{2} homens perdidos, {3} trazidos de volta.\n{4} mortos no campo, {5} na luz.\nOs do campo se levantam nas Matinas se ninguém os levar à luz.\n\nN ou Y para as Completas. R ou Start para recomeçar.";
+        public const string LostFormat = "Vésperas. A ferrugem fica com a região.\n{0} enferrujados abatidos, {1} bocas fechadas.\n{2} homens perdidos, {3} trazidos de volta.\n{4} mortos no campo, {5} na luz.\nOs do campo se levantam nas Matinas se ninguém os levar à luz.\n\nN ou Y para as Completas. R ou Start para recomeçar.";
         public const string CarroccioFellFormat = "O Carroccio tombou {0}. O sino ficou na lama.\n{1} enferrujados abatidos, {2} bocas fechadas.\n\nR ou Start para recomeçar.";
         public const string CommanderFell = "O comendador caiu. Os homens o levam ao Carroccio.";
         public const string CommanderUp = "O comendador se levanta, ferido.";
         public const string CommanderDownFormat = "O comendador se levanta em {0}";
+        public const string WolfName = "Lobo";
+        public const string NightBanner = "Completas. Ninguém vê o comendador sair.";
+        public const string NightControls = "WASD, setas ou analógico andam. J, clique ou X golpeiam, e o terceiro golpe atordoa. Espaço, K ou A investem. F4 avança às Matinas.";
+        public const string NightHudFormat = "Vida {0}/{1:0}    Investidas {2}/{3}    Matinas em {4}:{5:00}    Abatidos {6}";
+        public const string BestChainFormat = "Maior corrente {0}";
+        public const string ComboLabel = "golpes";
+        public const string MatinasFormat = "Matinas. O lobo volta antes do sino.\n{0} enferrujados abatidos.\nMaior corrente: {1} golpes.\nDano sofrido: {2}.\n\nR ou Start para um novo dia.";
+        public const string WolfFellFormat = "O lobo caiu antes das Matinas. O comendador acorda na lama, longe do acampamento.\n{0} enferrujados abatidos.\nMaior corrente: {1} golpes.\nDano sofrido: {2}.\n\nR ou Start para um novo dia.";
         private const string CardBodyFormat = "{0}\n\nVida {1:0.#}\n{2} {3:0.#} por segundo\n{4} {5:0.#}\n\nNa ordem: {6}";
 
         public static readonly string[] HourNames = { "Laudes", "Prima", "Terça", "Sexta", "Noa", "Vésperas" };
@@ -102,6 +110,17 @@ namespace Prototype
         public static readonly Color XpFillColor = new Color(1f, 0.78f, 0.3f);
         public static readonly Color HealthBackColor = new Color(0.1f, 0.04f, 0.03f, 0.85f);
         public static readonly Color HealthFillColor = new Color(0.78f, 0.16f, 0.1f);
+        public static readonly Color NightGroundColor = new Color(0.05f, 0.05f, 0.045f);
+        public static readonly Color NightDecorColor = new Color(0.09f, 0.09f, 0.08f);
+        public static readonly Color WolfColor = new Color(0.22f, 0.2f, 0.19f);
+        public static readonly Color WolfRimColor = new Color(0.55f, 0.5f, 0.45f);
+        public static readonly Color WolfMuzzleColor = new Color(0.86f, 0.81f, 0.7f);
+        public static readonly Color ShadowColor = new Color(0f, 0f, 0f, 0.4f);
+        public static readonly Color SlashColor = new Color(1f, 0.92f, 0.7f, 0.85f);
+        public static readonly Color FinisherColor = new Color(1f, 0.78f, 0.32f, 0.95f);
+        public static readonly Color StaggerColor = new Color(0.55f, 0.53f, 0.5f);
+        public static readonly Color WindupColor = new Color(1f, 0.72f, 0.3f);
+        public static readonly Color CampLightColor = new Color(1f, 0.86f, 0.5f, 0.08f);
 
         private static readonly NumberFormatInfo Decimals = new NumberFormatInfo { NumberDecimalSeparator = "," };
 

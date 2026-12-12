@@ -1,0 +1,653 @@
+using System.Collections.Generic;
+using PatrickGamedev.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Prototype
+{
+    [DefaultExecutionOrder(-100)]
+    public class NightController : MonoBehaviour
+    {
+        public const string ObjectName = "Night";
+        private const string DayObjectName = "Game";
+        private const string DayWorldName = "World";
+        private const string WorldName = "NightWorld";
+        private const int EnemyCapacity = 64;
+        private const int NumberCapacity = 48;
+        private const int SfxVoices = 12;
+        private const float CameraSize = 6.5f;
+        private const float HudRefreshSeconds = 0.1f;
+        private const float BannerSeconds = 3f;
+        private const float SeparationSpacing = 0.85f;
+        private const float WolfSpacing = 1f;
+        private const float SeparationPush = 5f;
+        private const float WolfScale = 1.25f;
+        private const float EnemyScale = 0.8f;
+        private const float MouthScale = 1.1f;
+        private const float SlashSeconds = 0.1f;
+        private const float AutopilotReach = 1.2f;
+        private const float AutopilotDashRange = 5f;
+        private const int DecorCount = 70;
+        private const float DecorRadius = 32f;
+        private const int OpeningPerMouth = 2;
+        private static readonly Vector2 CampPosition = new Vector2(0f, -15f);
+        private static readonly float[] BellRatios = { 0.5f, 1f, 2f, 2.4f, 3f, 4f };
+        private static readonly float[] BellGains = { 0.45f, 1f, 0.7f, 0.5f, 0.35f, 0.25f };
+
+        [Header("Wolf")]
+        [SerializeField] private float _wolfSpeed = 7f;
+        [SerializeField] private float _wolfMaxHealth = 60f;
+        [SerializeField] private float[] _chainDamage = { 5f, 5f, 9f };
+        [SerializeField] private float _blowSeconds = 0.25f;
+        [SerializeField] private float _blowLandsAt = 0.07f;
+        [SerializeField] private float _blowReach = 1.5f;
+        [SerializeField] private float _blowArcDegrees = 130f;
+        [SerializeField] private float _hitstunSeconds = 0.3f;
+        [SerializeField] private float _staggerSeconds = 0.7f;
+        [SerializeField] private float _blowPush = 2.5f;
+        [SerializeField] private float _finisherPush = 9f;
+        [SerializeField] private float _blowHitstop = 0.04f;
+        [SerializeField] private float _finisherHitstop = 0.07f;
+        [SerializeField] private float _dashDistance = 3f;
+        [SerializeField] private float _dashSeconds = 0.15f;
+        [SerializeField] private int _dashCharges = 2;
+        [SerializeField] private float _dashRefillSeconds = 1.2f;
+        [SerializeField] private float _comboWindow = 1.2f;
+
+        [Header("Horde")]
+        [SerializeField] private float _enemyHealth = 14f;
+        [SerializeField] private float _enemySpeed = 2.6f;
+        [SerializeField] private float _enemyStrikeRange = 1.1f;
+        [SerializeField] private float _enemyStrikeReach = 1.35f;
+        [SerializeField] private float _enemyWindupSeconds = 0.45f;
+        [SerializeField] private float _enemyStrikeCooldown = 0.9f;
+        [SerializeField] private float _enemyDamage = 6f;
+        [SerializeField] private int _maxAlive = 24;
+        [SerializeField] private float _spitIntervalStart = 2.4f;
+        [SerializeField] private float _spitIntervalMin = 0.9f;
+        [SerializeField] private Vector2[] _mouths = { new Vector2(9f, 6f), new Vector2(-10f, -3f) };
+
+        [Header("Night")]
+        [SerializeField] private float _nightSeconds = 240f;
+        [SerializeField] private bool _autopilot;
+
+        private readonly List<NightEnemy> _enemies = new List<NightEnemy>(EnemyCapacity);
+        private readonly Stack<NightEnemy> _pool = new Stack<NightEnemy>(EnemyCapacity);
+        private readonly Vector2[] _positions = new Vector2[EnemyCapacity];
+        private readonly TraumaShake _shake = new TraumaShake(7f);
+        private readonly PitchLadder _hitLadder = new PitchLadder(0.6f, 12);
+        private readonly Hud _hud = new Hud();
+        private readonly string[] _hudText = new string[2];
+        private FloatingNumbers _numbers;
+        private ComboCounter _combo;
+        private Camera _camera;
+        private Transform _world;
+        private Wolf _wolf;
+        private SpriteRenderer _slash;
+        private SfxPlayer _sfx;
+        private AudioClip _hitClip;
+        private AudioClip _finisherClip;
+        private AudioClip _swingClip;
+        private AudioClip _dashClip;
+        private AudioClip _hurtClip;
+        private AudioClip _killClip;
+        private AudioClip _bellClip;
+        private Vector3 _cameraFollow;
+        private string _banner;
+        private string _endText;
+        private float _bannerTimer;
+        private float _slashTimer;
+        private float _hudRefreshAt;
+        private float _clock;
+        private float _spitTimer;
+        private float _damageTaken;
+        private int _kills;
+        private bool _spitting = true;
+        private bool _over;
+
+        public Wolf Wolf => _wolf;
+        public bool IsOver => _over;
+        public bool Autopilot => _autopilot;
+        public int Kills => _kills;
+        public int EnemyCount => _enemies.Count;
+        public int BestChain => _combo.Best;
+        public int ComboCount => _combo.Count(Time.time);
+        public float DamageTaken => _damageTaken;
+        public string EndText => _endText;
+        public float WolfSpeed => _wolfSpeed;
+        public float BlowSeconds => _blowSeconds;
+        public float BlowLandsAt => _blowLandsAt;
+        public int ChainLength => _chainDamage.Length;
+        public float DashDistance => _dashDistance;
+        public float DashSeconds => _dashSeconds;
+        public float DashRefillSeconds => _dashRefillSeconds;
+        public float EnemySpeed => _enemySpeed;
+        public float EnemyStrikeRange => _enemyStrikeRange;
+        public float EnemyStrikeReach => _enemyStrikeReach;
+        public float EnemyWindupSeconds => _enemyWindupSeconds;
+        public float EnemyStrikeCooldown => _enemyStrikeCooldown;
+        public float EnemyDamage => _enemyDamage;
+
+        public static NightController Begin()
+        {
+            Retire(GameObject.Find(ObjectName));
+            return Begin(GameObject.Find(DayObjectName), GameObject.Find(DayWorldName));
+        }
+
+        public static NightController Begin(GameObject day, GameObject dayWorld)
+        {
+            Retire(day);
+            Retire(dayWorld);
+            return new GameObject(ObjectName).AddComponent<NightController>();
+        }
+
+        public static void ReturnToDay()
+        {
+            Retire(GameObject.Find(ObjectName));
+            if (GameObject.Find(DayObjectName) == null)
+            {
+                new GameObject(DayObjectName).AddComponent<GameController>();
+            }
+        }
+
+        private static void Retire(GameObject found)
+        {
+            if (found == null)
+            {
+                return;
+            }
+            found.SetActive(false);
+            Destroy(found);
+        }
+
+        private void BackToDay()
+        {
+            Retire(gameObject);
+            new GameObject(DayObjectName).AddComponent<GameController>();
+        }
+
+        private void Awake()
+        {
+            useGUILayout = false;
+            _autopilot = _autopilot || CommandLine.Has("-autopilot");
+            TimeControl.Ensure();
+            _numbers = new FloatingNumbers(NumberCapacity);
+            _combo = new ComboCounter(_comboWindow);
+            _maxAlive = Mathf.Clamp(_maxAlive, 1, EnemyCapacity);
+            BuildSounds();
+            BuildNight();
+        }
+
+        private void OnDestroy()
+        {
+            TimeControl.Arbiter.SetPaused(this, false);
+        }
+
+        public NightEnemy SpawnEnemyAt(Vector2 position, float health)
+        {
+            if (_enemies.Count >= EnemyCapacity)
+            {
+                return null;
+            }
+            var enemy = _pool.Count > 0 ? _pool.Pop() : CreateEnemy();
+            enemy.Spawn(position, health);
+            _enemies.Add(enemy);
+            return enemy;
+        }
+
+        public void SetSpitting(bool spitting)
+        {
+            _spitting = spitting;
+        }
+
+        public void ClearHorde()
+        {
+            for (var i = _enemies.Count - 1; i >= 0; i--)
+            {
+                _enemies[i].gameObject.SetActive(false);
+                _pool.Push(_enemies[i]);
+            }
+            _enemies.Clear();
+        }
+
+        public void AdvanceToMatinas()
+        {
+            _clock = _nightSeconds;
+            EndNight(false);
+        }
+
+        public NightEnemy NearestEnemy(Vector2 position, float radius)
+        {
+            NightEnemy best = null;
+            var bestSqr = radius * radius;
+            for (var i = 0; i < _enemies.Count; i++)
+            {
+                var enemy = _enemies[i];
+                if (enemy.IsDead)
+                {
+                    continue;
+                }
+                var sqr = (enemy.Position - position).sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    best = enemy;
+                    bestSqr = sqr;
+                }
+            }
+            return best;
+        }
+
+        public void ResolveBlow(int chain, Vector2 origin, Vector2 facing)
+        {
+            var finisher = chain >= ChainLength - 1;
+            var damage = _chainDamage[Mathf.Clamp(chain, 0, _chainDamage.Length - 1)];
+            var cosHalf = Mathf.Cos(_blowArcDegrees * 0.5f * Mathf.Deg2Rad);
+            var reachSqr = _blowReach * _blowReach;
+            var push = finisher ? _finisherPush : _blowPush;
+            var stun = finisher ? _staggerSeconds : _hitstunSeconds;
+            var now = Time.time;
+            var hits = 0;
+            for (var i = 0; i < _enemies.Count; i++)
+            {
+                var enemy = _enemies[i];
+                if (enemy.IsDead)
+                {
+                    continue;
+                }
+                var offset = enemy.Position - origin;
+                var sqr = offset.sqrMagnitude;
+                if (sqr > reachSqr)
+                {
+                    continue;
+                }
+                var distance = Mathf.Sqrt(sqr);
+                var away = distance > 0.0001f ? offset / distance : facing;
+                if (distance > 0.3f && Vector2.Dot(away, facing) < cosHalf)
+                {
+                    continue;
+                }
+                enemy.TakeBlow(damage, away * push, stun, finisher);
+                _numbers.Add(enemy.Position, damage);
+                _combo.Hit(now);
+                hits++;
+            }
+            ShowSlash(origin, facing, finisher);
+            if (hits == 0)
+            {
+                _sfx.Play(_swingClip, 0.45f, 1f + chain * 0.08f);
+                return;
+            }
+            TimeControl.Hitstop(finisher ? _finisherHitstop : _blowHitstop);
+            var pitch = _hitLadder.Next(Time.unscaledTime);
+            _sfx.Play(finisher ? _finisherClip : _hitClip, 0.8f, pitch);
+            if (finisher)
+            {
+                _shake.Add(0.3f);
+            }
+        }
+
+        public void OnEnemyStrike()
+        {
+            _wolf.TakeHit(_enemyDamage);
+        }
+
+        public void OnEnemyKilled()
+        {
+            _kills++;
+            _sfx.Play(_killClip, 0.6f, Random.Range(0.9f, 1.1f));
+        }
+
+        public void OnWolfHit(float damage)
+        {
+            _damageTaken += damage;
+            _shake.Add(0.35f);
+            TimeControl.Hitstop(0.05f);
+            _sfx.Play(_hurtClip, 0.8f);
+            if (_wolf.IsDead)
+            {
+                EndNight(true);
+            }
+        }
+
+        public void OnWolfDashed()
+        {
+            _sfx.Play(_dashClip, 0.5f);
+        }
+
+        public Vector2 AutopilotMove()
+        {
+            Vector2 position = _wolf.transform.position;
+            var target = NearestEnemy(position, DecorRadius);
+            if (target == null)
+            {
+                var home = _mouths.Length > 0 ? _mouths[0] - position : Vector2.zero;
+                return home.sqrMagnitude > 4f ? home.normalized : Vector2.zero;
+            }
+            var toTarget = target.Position - position;
+            var distance = toTarget.magnitude;
+            if (distance <= AutopilotReach)
+            {
+                _wolf.Attack();
+                return Vector2.zero;
+            }
+            if (distance > AutopilotDashRange && _wolf.DashCharges > 1)
+            {
+                _wolf.Dash(toTarget);
+            }
+            return toTarget / distance;
+        }
+
+        private void Update()
+        {
+            var keyboard = Keyboard.current;
+            var gamepad = Gamepad.current;
+            if (_over)
+            {
+                if ((keyboard != null && keyboard.rKey.wasPressedThisFrame) || (gamepad != null && gamepad.startButton.wasPressedThisFrame))
+                {
+                    BackToDay();
+                }
+                return;
+            }
+            if (keyboard != null && keyboard.f4Key.wasPressedThisFrame)
+            {
+                AdvanceToMatinas();
+                return;
+            }
+            var deltaTime = Time.deltaTime;
+            _clock += deltaTime;
+            if (_clock >= _nightSeconds)
+            {
+                EndNight(false);
+                return;
+            }
+            StepEnemies(deltaTime, _wolf.transform.position);
+            _numbers.Step(deltaTime);
+            Spit(deltaTime);
+            Sweep();
+        }
+
+        private void LateUpdate()
+        {
+            var unscaled = Time.unscaledDeltaTime;
+            var target = _wolf.transform.position;
+            target.z = -10f;
+            _cameraFollow = Vector3.Lerp(_cameraFollow, target, 1f - Mathf.Exp(-10f * unscaled));
+            _shake.Tick(unscaled);
+            var now = Time.unscaledTime;
+            _camera.transform.SetPositionAndRotation(_cameraFollow + (Vector3)_shake.Offset(now), Quaternion.Euler(0f, 0f, _shake.Angle(now)));
+            if (_slashTimer > 0f)
+            {
+                _slashTimer -= unscaled;
+                _slash.enabled = _slashTimer > 0f;
+            }
+            if (_bannerTimer > 0f)
+            {
+                _bannerTimer -= unscaled;
+            }
+            RefreshHud();
+        }
+
+        private void OnGUI()
+        {
+            _hud.EnsureStyles();
+            _hud.DrawNumbers(_numbers, _camera);
+            if (!_over)
+            {
+                _hud.DrawHealthBar(_camera, _wolf.transform.position, _wolf.Health / _wolf.MaxHealth);
+                var count = _combo.Count(Time.time);
+                if (count >= 2)
+                {
+                    _hud.DrawCombo(count, _combo.WindowLeft(Time.time));
+                }
+            }
+            _hud.DrawLines(_hudText);
+            _hud.DrawFooter(Theme.NightControls);
+            if (_bannerTimer > 0f && !_over)
+            {
+                _hud.DrawBanner(_banner, Mathf.Clamp01(_bannerTimer));
+            }
+            if (_over && _endText != null)
+            {
+                _hud.DrawEnd(_endText);
+            }
+        }
+
+        private void RefreshHud()
+        {
+            var now = Time.unscaledTime;
+            if (now < _hudRefreshAt)
+            {
+                return;
+            }
+            _hudRefreshAt = now + HudRefreshSeconds;
+            var left = Mathf.Max(0, Mathf.CeilToInt(_nightSeconds - _clock));
+            _hudText[0] = string.Format(Theme.NightHudFormat, Mathf.Max(0, Mathf.CeilToInt(_wolf.Health)), _wolf.MaxHealth, _wolf.DashCharges, _wolf.MaxDashCharges, left / 60, left % 60, _kills);
+            _hudText[1] = string.Format(Theme.BestChainFormat, _combo.Best);
+        }
+
+        private void StepEnemies(float deltaTime, Vector2 wolf)
+        {
+            var count = _enemies.Count;
+            for (var i = 0; i < count; i++)
+            {
+                _positions[i] = _enemies[i].Position;
+            }
+            var spacingSqr = SeparationSpacing * SeparationSpacing;
+            for (var i = 0; i < count; i++)
+            {
+                var enemy = _enemies[i];
+                if (enemy.IsDead)
+                {
+                    continue;
+                }
+                var self = _positions[i];
+                var push = Vector2.zero;
+                for (var j = 0; j < count; j++)
+                {
+                    if (j == i)
+                    {
+                        continue;
+                    }
+                    var away = self - _positions[j];
+                    var sqr = away.sqrMagnitude;
+                    if (sqr < spacingSqr && sqr > 0.0001f)
+                    {
+                        var distance = Mathf.Sqrt(sqr);
+                        push += away / distance * (SeparationSpacing - distance);
+                    }
+                }
+                var fromWolf = self - wolf;
+                var wolfSqr = fromWolf.sqrMagnitude;
+                if (wolfSqr < WolfSpacing * WolfSpacing && wolfSqr > 0.0001f)
+                {
+                    var distance = Mathf.Sqrt(wolfSqr);
+                    push += fromWolf / distance * ((WolfSpacing - distance) * 2f);
+                }
+                enemy.Step(deltaTime, wolf, push * SeparationPush);
+            }
+        }
+
+        private void Spit(float deltaTime)
+        {
+            _spitTimer -= deltaTime;
+            if (_spitTimer > 0f)
+            {
+                return;
+            }
+            _spitTimer = Mathf.Lerp(_spitIntervalStart, _spitIntervalMin, Mathf.Clamp01(_clock / _nightSeconds));
+            if (!_spitting)
+            {
+                return;
+            }
+            for (var i = 0; i < _mouths.Length && _enemies.Count < _maxAlive; i++)
+            {
+                SpawnEnemyAt(_mouths[i] + Random.insideUnitCircle * 0.8f, _enemyHealth);
+            }
+        }
+
+        private void Sweep()
+        {
+            for (var i = _enemies.Count - 1; i >= 0; i--)
+            {
+                var enemy = _enemies[i];
+                if (!enemy.IsDead)
+                {
+                    continue;
+                }
+                enemy.gameObject.SetActive(false);
+                _enemies.RemoveAt(i);
+                _pool.Push(enemy);
+            }
+        }
+
+        private void EndNight(bool fell)
+        {
+            if (_over)
+            {
+                return;
+            }
+            _over = true;
+            var damage = Mathf.RoundToInt(_damageTaken);
+            _endText = string.Format(fell ? Theme.WolfFellFormat : Theme.MatinasFormat, _kills, _combo.Best, damage);
+            _sfx.Play(_bellClip, 0.9f, fell ? 0.7f : 0.8f);
+            _hudRefreshAt = 0f;
+            TimeControl.Arbiter.SetPaused(this, true);
+        }
+
+        private void ShowSlash(Vector2 origin, Vector2 facing, bool finisher)
+        {
+            var size = _blowReach * 2f * (finisher ? 1.15f : 1f);
+            _slash.transform.SetPositionAndRotation(origin, Quaternion.Euler(0f, 0f, Mathf.Atan2(facing.y, facing.x) * Mathf.Rad2Deg));
+            _slash.transform.localScale = new Vector3(size, size, 1f);
+            _slash.color = finisher ? Theme.FinisherColor : Theme.SlashColor;
+            _slash.enabled = true;
+            _slashTimer = SlashSeconds;
+        }
+
+        private void ShowBanner(string text)
+        {
+            _banner = text;
+            _bannerTimer = BannerSeconds;
+        }
+
+        private void BuildNight()
+        {
+            EnsureCamera();
+            _world = new GameObject(WorldName).transform;
+            _world.SetParent(transform, false);
+            ScatterDecor();
+            BuildCamp();
+            for (var i = 0; i < _mouths.Length; i++)
+            {
+                var mouth = CreateSprite(_world, Theme.NodeName, Shapes.Square, Theme.NodeColor, 2);
+                mouth.transform.SetPositionAndRotation(_mouths[i], Quaternion.Euler(0f, 0f, 45f));
+                mouth.transform.localScale = new Vector3(MouthScale, MouthScale, 1f);
+                for (var j = 0; j < OpeningPerMouth; j++)
+                {
+                    SpawnEnemyAt(_mouths[i] + Random.insideUnitCircle * 1.5f, _enemyHealth);
+                }
+            }
+            _slash = CreateSprite(_world, "Slash", Shapes.Slash, Theme.SlashColor, 13);
+            _slash.enabled = false;
+            var wolfRoot = new GameObject(Theme.WolfName);
+            wolfRoot.transform.SetParent(_world, false);
+            wolfRoot.transform.localScale = new Vector3(WolfScale, WolfScale, 1f);
+            var shadow = CreateSprite(wolfRoot.transform, "Shadow", Shapes.Circle, Theme.ShadowColor, 9);
+            shadow.transform.localPosition = new Vector3(0f, -0.42f, 0f);
+            shadow.transform.localScale = new Vector3(1f, 0.4f, 1f);
+            var rim = CreateSprite(wolfRoot.transform, "Rim", Shapes.Circle, Theme.WolfRimColor, 10);
+            rim.transform.localScale = new Vector3(1.12f, 1.12f, 1f);
+            var body = CreateSprite(wolfRoot.transform, "Body", Shapes.Circle, Theme.WolfColor, 11);
+            var muzzle = CreateSprite(wolfRoot.transform, "Muzzle", Shapes.Arrow, Theme.WolfMuzzleColor, 12);
+            muzzle.transform.localScale = new Vector3(0.45f, 0.45f, 1f);
+            _wolf = wolfRoot.AddComponent<Wolf>();
+            _wolf.Init(this, body, muzzle.transform, _wolfMaxHealth, _dashCharges, _dashRefillSeconds);
+            _cameraFollow = new Vector3(0f, 0f, -10f);
+            _spitTimer = _spitIntervalStart;
+            ShowBanner(Theme.NightBanner);
+        }
+
+        private void BuildCamp()
+        {
+            var light = CreateSprite(_world, Theme.ArmyLightName, Shapes.Circle, Theme.CampLightColor, -5);
+            light.transform.position = CampPosition;
+            light.transform.localScale = new Vector3(9f, 9f, 1f);
+            var cart = CreateSprite(_world, Theme.CarroccioName, Shapes.Square, Theme.CarroccioColor, 3);
+            cart.transform.position = CampPosition;
+            cart.transform.localScale = new Vector3(1.3f, 1.3f, 1f);
+            var lamp = CreateSprite(_world, Theme.LanternName, Shapes.Circle, Theme.LanternColor, 4);
+            lamp.transform.position = CampPosition + new Vector2(0.55f, 0.55f);
+            lamp.transform.localScale = new Vector3(0.35f, 0.35f, 1f);
+        }
+
+        private void ScatterDecor()
+        {
+            for (var i = 0; i < DecorCount; i++)
+            {
+                var stone = CreateSprite(_world, "Stone", Shapes.Circle, Theme.NightDecorColor, -8);
+                stone.transform.position = Random.insideUnitCircle * DecorRadius;
+                var size = Random.Range(0.3f, 1.4f);
+                stone.transform.localScale = new Vector3(size, size * 0.7f, 1f);
+            }
+        }
+
+        private NightEnemy CreateEnemy()
+        {
+            var root = new GameObject(Theme.EnemyName);
+            root.transform.SetParent(_world, false);
+            root.transform.localScale = new Vector3(EnemyScale, EnemyScale, 1f);
+            var shadow = CreateSprite(root.transform, "Shadow", Shapes.Circle, Theme.ShadowColor, 4);
+            shadow.transform.localPosition = new Vector3(0f, -0.42f, 0f);
+            shadow.transform.localScale = new Vector3(1f, 0.4f, 1f);
+            var body = CreateSprite(root.transform, "Body", Shapes.Circle, Theme.EnemyColor, 5);
+            var enemy = root.AddComponent<NightEnemy>();
+            enemy.Build(this, body);
+            return enemy;
+        }
+
+        private void EnsureCamera()
+        {
+            _camera = Camera.main;
+            if (_camera == null)
+            {
+                var cameraObject = new GameObject("Main Camera");
+                cameraObject.tag = "MainCamera";
+                _camera = cameraObject.AddComponent<Camera>();
+            }
+            _camera.orthographic = true;
+            _camera.orthographicSize = CameraSize;
+            _camera.clearFlags = CameraClearFlags.SolidColor;
+            _camera.backgroundColor = Theme.NightGroundColor;
+            if (_camera.GetComponent<AudioListener>() == null)
+            {
+                _camera.gameObject.AddComponent<AudioListener>();
+            }
+        }
+
+        private void BuildSounds()
+        {
+            _sfx = SfxPlayer.Create(transform, SfxVoices);
+            _sfx.Volume = 0.55f;
+            _hitClip = SfxSynth.ToClip("Bite", SfxSynth.Mix(SfxSynth.Noise(0.07f, 45f, 0.5f, 13), 0.6f, SfxSynth.Tone(200f, 90f, 0.07f, 40f), 0.4f));
+            _finisherClip = SfxSynth.ToClip("Maul", SfxSynth.Mix(SfxSynth.Noise(0.13f, 24f, 0.62f, 17), 0.5f, SfxSynth.Tone(150f, 55f, 0.14f, 20f), 0.5f));
+            _swingClip = SfxSynth.ToClip("Swing", SfxSynth.Noise(0.09f, 30f, 0.9f, 19));
+            _dashClip = SfxSynth.ToClip("Lunge", SfxSynth.Noise(0.16f, 16f, 0.93f, 29));
+            _hurtClip = SfxSynth.ToClip("Hurt", SfxSynth.Mix(SfxSynth.Tone(260f, 120f, 0.15f, 16f), 0.6f, SfxSynth.Noise(0.15f, 18f, 0.6f, 53), 0.4f));
+            _killClip = SfxSynth.ToClip("Fall", SfxSynth.Mix(SfxSynth.Tone(110f, 48f, 0.22f, 12f), 0.7f, SfxSynth.Noise(0.22f, 14f, 0.8f, 61), 0.3f));
+            _bellClip = SfxSynth.ToClip("Bell", SfxSynth.Partials(196f, BellRatios, BellGains, 3f, 0.9f));
+        }
+
+        private static SpriteRenderer CreateSprite(Transform parent, string spriteName, Sprite sprite, Color color, int order)
+        {
+            var child = new GameObject(spriteName);
+            child.transform.SetParent(parent, false);
+            var spriteRenderer = child.AddComponent<SpriteRenderer>();
+            spriteRenderer.sprite = sprite;
+            spriteRenderer.sharedMaterial = Shapes.SpriteMaterial;
+            spriteRenderer.color = color;
+            spriteRenderer.sortingOrder = order;
+            return spriteRenderer;
+        }
+    }
+}
