@@ -42,6 +42,16 @@ namespace PatrickGamedev.Core
             return 1f - Math.Min(1f, Math.Max(0f, (_nextChargeAt - now) / _refillSeconds));
         }
 
+        public float SecondsToNext(float now)
+        {
+            Refill(now);
+            if (_charges >= _maxCharges)
+            {
+                return 0f;
+            }
+            return Math.Max(0f, _nextChargeAt - now);
+        }
+
         public bool TryUse(float now)
         {
             Refill(now);

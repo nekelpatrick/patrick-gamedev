@@ -28,6 +28,8 @@ namespace Prototype
         private const float AutopilotReach = 1.2f;
         private const float AutopilotDashRange = 5f;
         private const float AutopilotLaunchEvery = 2.5f;
+        private const int AutopilotHowlCrowd = 2;
+        private const float HowlRingSeconds = 0.3f;
         private const float BlowInnerRadius = 0.3f;
         private const int DecorCount = 70;
         private const float DecorRadius = 32f;
@@ -65,6 +67,11 @@ namespace Prototype
         [SerializeField] private int _maxJuggleHits = 9;
         [SerializeField] private float _airPushScale = 0.25f;
         [SerializeField] private float _landingStunSeconds = 0.25f;
+        [SerializeField] private float _howlRadius = 4f;
+        [SerializeField] private float _howlAirSeconds = 1f;
+        [SerializeField] private float _howlRefillSeconds = 20f;
+        [SerializeField] private float _howlSeconds = 0.4f;
+        [SerializeField] private float _howlLandsAt = 0.1f;
 
         [Header("Horde")]
         [SerializeField] private float _enemyHealth = 14f;
@@ -96,19 +103,24 @@ namespace Prototype
         private Transform _world;
         private Wolf _wolf;
         private SpriteRenderer _slash;
+        private SpriteRenderer _howlRing;
         private SfxPlayer _sfx;
+        private RunLog _events;
+        private string _eventsPath;
         private static AudioClip _hitClip;
         private static AudioClip _finisherClip;
         private static AudioClip _swingClip;
         private static AudioClip _dashClip;
         private static AudioClip _hurtClip;
         private static AudioClip _killClip;
+        private static AudioClip _howlClip;
         private static AudioClip _bellClip;
         private Vector3 _cameraFollow;
         private string _banner;
         private string _endText;
         private float _bannerTimer;
         private float _slashTimer;
+        private float _howlRingTimer;
         private float _hudRefreshAt;
         private float _clock;
         private float _spitTimer;
@@ -150,6 +162,12 @@ namespace Prototype
         public float AirPushScale => _airPushScale;
         public float LandingStunSeconds => _landingStunSeconds;
         public int LastAirHits => _lastAirHits;
+        public float HowlRadius => _howlRadius;
+        public float HowlAirSeconds => _howlAirSeconds;
+        public float HowlRefillSeconds => _howlRefillSeconds;
+        public float HowlSeconds => _howlSeconds;
+        public float HowlLandsAt => _howlLandsAt;
+        public float HowlLift => LaunchGravity * _howlAirSeconds * 0.5f;
 
         public static NightController Begin()
         {
@@ -194,6 +212,12 @@ namespace Prototype
             useGUILayout = false;
             _autopilot = _autopilot || CommandLine.Has("-autopilot");
             TimeControl.Ensure();
+            _eventsPath = CommandLine.Value("-events");
+            if (!string.IsNullOrEmpty(_eventsPath))
+            {
+                _events = new RunLog();
+                _events.Begin("night");
+            }
             _numbers = new FloatingNumbers(NumberCapacity);
             _combo = new ComboCounter(_comboWindow);
             _maxAlive = Mathf.Clamp(_maxAlive, 1, EnemyCapacity);
@@ -204,6 +228,19 @@ namespace Prototype
         private void OnDestroy()
         {
             TimeControl.Arbiter.SetPaused(this, false);
+            if (_events != null)
+            {
+                _events.AppendTo(_eventsPath);
+                _events = null;
+            }
+        }
+
+        private void Mark(string eventName, float value = 0f)
+        {
+            if (_events != null)
+            {
+                _events.Mark(eventName, Time.unscaledTime, value);
+            }
         }
 
         public NightEnemy SpawnEnemyAt(Vector2 position, float health)
@@ -342,6 +379,54 @@ namespace Prototype
             _shake.Add(0.2f);
         }
 
+        public int ResolveHowl(Vector2 origin)
+        {
+            _lastAirHits = 0;
+            var radiusSqr = _howlRadius * _howlRadius;
+            var now = Time.time;
+            var lift = HowlLift;
+            var lifted = 0;
+            for (var i = 0; i < _enemies.Count; i++)
+            {
+                var enemy = _enemies[i];
+                if (enemy.IsDead || (enemy.Position - origin).sqrMagnitude > radiusSqr)
+                {
+                    continue;
+                }
+                enemy.Launch(0f, lift);
+                _combo.Hit(now);
+                lifted++;
+            }
+            ShowHowl(origin);
+            Mark("howl", lifted);
+            _shake.Add(lifted > 0 ? 0.45f : 0.2f);
+            if (lifted > 0)
+            {
+                TimeControl.Hitstop(_finisherHitstop);
+            }
+            return lifted;
+        }
+
+        public int CountEnemiesWithin(Vector2 position, float radius)
+        {
+            var radiusSqr = radius * radius;
+            var count = 0;
+            for (var i = 0; i < _enemies.Count; i++)
+            {
+                var enemy = _enemies[i];
+                if (!enemy.IsDead && (enemy.Position - position).sqrMagnitude <= radiusSqr)
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        public void OnWolfHowled()
+        {
+            _sfx.Play(_howlClip, 0.85f);
+        }
+
         private float JuggleMultiplier(NightEnemy enemy)
         {
             return enemy.IsAirborne ? 1f + _juggleStep * Mathf.Min(enemy.AirHits + 1, _maxJuggleHits) : 1f;
@@ -355,12 +440,14 @@ namespace Prototype
         public void OnEnemyKilled()
         {
             _kills++;
+            Mark("kill");
             _sfx.Play(_killClip, 0.6f, Random.Range(0.9f, 1.1f));
         }
 
         public void OnWolfHit(float damage)
         {
             _damageTaken += damage;
+            Mark("wolf_hit", damage);
             _shake.Add(0.35f);
             TimeControl.Hitstop(0.05f);
             _sfx.Play(_hurtClip, 0.8f);
@@ -378,6 +465,11 @@ namespace Prototype
         public Vector2 AutopilotMove()
         {
             Vector2 position = _wolf.transform.position;
+            if (_wolf.HowlCharges > 0 && CountEnemiesWithin(position, _howlRadius) >= AutopilotHowlCrowd)
+            {
+                _wolf.Howl();
+                return Vector2.zero;
+            }
             var target = NearestEnemy(position, DecorRadius);
             if (target == null)
             {
@@ -450,6 +542,11 @@ namespace Prototype
                 _slashTimer -= unscaled;
                 _slash.enabled = _slashTimer > 0f;
             }
+            if (_howlRingTimer > 0f)
+            {
+                _howlRingTimer -= unscaled;
+                DrawHowlRing();
+            }
             if (_bannerTimer > 0f)
             {
                 _bannerTimer -= unscaled;
@@ -492,7 +589,8 @@ namespace Prototype
             _hudRefreshAt = now + HudRefreshSeconds;
             var left = Mathf.Max(0, Mathf.CeilToInt(_nightSeconds - _clock));
             _hudText[0] = string.Format(Theme.NightHudFormat, Mathf.Max(0, Mathf.CeilToInt(_wolf.Health)), _wolf.MaxHealth, _wolf.DashCharges, _wolf.MaxDashCharges, left / 60, left % 60, _kills);
-            _hudText[1] = string.Format(Theme.BestChainFormat, _combo.Best);
+            var howlLeft = Mathf.CeilToInt(_wolf.HowlSecondsLeft);
+            _hudText[1] = howlLeft > 0 ? string.Format(Theme.ChainHowlWaitFormat, _combo.Best, howlLeft) : string.Format(Theme.ChainHowlReadyFormat, _combo.Best);
         }
 
         private void StepEnemies(float deltaTime, Vector2 wolf)
@@ -577,6 +675,7 @@ namespace Prototype
                 return;
             }
             _over = true;
+            Mark(fell ? "wolf_fell" : "matinas", _kills);
             var damage = Mathf.RoundToInt(_damageTaken);
             _endText = string.Format(fell ? Theme.WolfFellFormat : Theme.MatinasFormat, _kills, _combo.Best, damage);
             _sfx.Play(_bellClip, 0.9f, fell ? 0.7f : 0.8f);
@@ -592,6 +691,24 @@ namespace Prototype
             _slash.color = finisher ? Theme.FinisherColor : Theme.SlashColor;
             _slash.enabled = true;
             _slashTimer = SlashSeconds;
+        }
+
+        private void ShowHowl(Vector2 origin)
+        {
+            _howlRing.transform.position = origin;
+            _howlRingTimer = HowlRingSeconds;
+            DrawHowlRing();
+        }
+
+        private void DrawHowlRing()
+        {
+            var t = 1f - Mathf.Clamp01(_howlRingTimer / HowlRingSeconds);
+            var size = _howlRadius * 2f * (0.3f + 0.7f * (1f - (1f - t) * (1f - t)));
+            _howlRing.transform.localScale = new Vector3(size, size, 1f);
+            var color = Theme.HowlColor;
+            color.a *= 1f - t * t;
+            _howlRing.color = color;
+            _howlRing.enabled = _howlRingTimer > 0f;
         }
 
         private void ShowBanner(string text)
@@ -619,6 +736,8 @@ namespace Prototype
             }
             _slash = CreateSprite(_world, "Slash", Shapes.Slash, Theme.SlashColor, 13);
             _slash.enabled = false;
+            _howlRing = CreateSprite(_world, "Howl", Shapes.Ring, Theme.HowlColor, 12);
+            _howlRing.enabled = false;
             var wolfRoot = new GameObject(Theme.WolfName);
             wolfRoot.transform.SetParent(_world, false);
             wolfRoot.transform.localScale = new Vector3(WolfScale, WolfScale, 1f);
@@ -631,7 +750,7 @@ namespace Prototype
             var muzzle = CreateSprite(wolfRoot.transform, "Muzzle", Shapes.Arrow, Theme.WolfMuzzleColor, 12);
             muzzle.transform.localScale = new Vector3(0.45f, 0.45f, 1f);
             _wolf = wolfRoot.AddComponent<Wolf>();
-            _wolf.Init(this, body, muzzle.transform, _wolfMaxHealth, _dashCharges, _dashRefillSeconds);
+            _wolf.Init(this, body, muzzle.transform, _wolfMaxHealth, _dashCharges, _dashRefillSeconds, _howlRefillSeconds);
             _cameraFollow = new Vector3(0f, 0f, -10f);
             _spitTimer = _spitIntervalStart;
             ShowBanner(Theme.NightBanner);
@@ -708,6 +827,8 @@ namespace Prototype
             _dashClip = SfxSynth.ToClip("Lunge", SfxSynth.Noise(0.16f, 16f, 0.93f, 29));
             _hurtClip = SfxSynth.ToClip("Hurt", SfxSynth.Mix(SfxSynth.Tone(260f, 120f, 0.15f, 16f), 0.6f, SfxSynth.Noise(0.15f, 18f, 0.6f, 53), 0.4f));
             _killClip = SfxSynth.ToClip("Fall", SfxSynth.Mix(SfxSynth.Tone(110f, 48f, 0.22f, 12f), 0.7f, SfxSynth.Noise(0.22f, 14f, 0.8f, 61), 0.3f));
+            var howl = SfxSynth.Mix(SfxSynth.Tone(330f, 470f, 1.2f, 1.4f), 0.65f, SfxSynth.Tone(165f, 235f, 1.2f, 1.4f), 0.35f);
+            _howlClip = SfxSynth.ToClip("Howl", SfxSynth.Normalize(SfxSynth.Mix(howl, 1f, SfxSynth.Noise(1.2f, 3f, 0.97f, 71), 0.12f), 0.9f));
             _bellClip = SfxSynth.ToClip("Bell", SfxSynth.Partials(196f, BellRatios, BellGains, 3f, 0.9f));
         }
 

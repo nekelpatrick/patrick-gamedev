@@ -49,6 +49,27 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void SecondsToNext_FullOrRefilling_CountsDownToTheNextCharge()
+        {
+            var meter = new ChargeMeter(1, 20f);
+            Assert.AreEqual(0f, meter.SecondsToNext(0f));
+            meter.TryUse(5f);
+            Assert.AreEqual(20f, meter.SecondsToNext(5f), 0.0001f);
+            Assert.AreEqual(12.5f, meter.SecondsToNext(12.5f), 0.0001f);
+            Assert.AreEqual(0f, meter.SecondsToNext(25f));
+        }
+
+        [Test]
+        public void SecondsToNext_TwoChargesSpent_CountsOnlyTheNextOne()
+        {
+            var meter = new ChargeMeter(2, 1f);
+            meter.TryUse(0f);
+            meter.TryUse(0f);
+            Assert.AreEqual(1f, meter.SecondsToNext(0f), 0.0001f);
+            Assert.AreEqual(0.5f, meter.SecondsToNext(1.5f), 0.0001f);
+        }
+
+        [Test]
         public void Reset_AfterSpending_RestoresEveryCharge()
         {
             var meter = new ChargeMeter(3, 5f);

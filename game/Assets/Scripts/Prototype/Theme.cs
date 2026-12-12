@@ -47,9 +47,10 @@ namespace Prototype
         public const string CommanderDownFormat = "O comendador se levanta em {0}";
         public const string WolfName = "Lobo";
         public const string NightBanner = "Completas. Ninguém vê o comendador sair.";
-        public const string NightControls = "WASD, setas ou analógico andam. J, clique ou X golpeiam, e o terceiro golpe atordoa. L, botão direito ou Y lançam ao ar. Espaço, K ou A investem. F4 avança às Matinas.";
+        public const string NightControls = "WASD ou analógico andam. J, clique ou X golpeiam, e o terceiro golpe atordoa. L, botão direito ou Y lançam ao ar. U, botão do meio ou B uivam. Espaço, K ou A investem. F4 avança às Matinas.";
         public const string NightHudFormat = "Vida {0}/{1:0}    Investidas {2}/{3}    Matinas em {4}:{5:00}    Abatidos {6}";
-        public const string BestChainFormat = "Maior corrente {0}";
+        public const string ChainHowlReadyFormat = "Maior corrente {0}    Uivo pronto";
+        public const string ChainHowlWaitFormat = "Maior corrente {0}    Uivo em {1} s";
         public const string ComboLabel = "golpes";
         public const string AirHitsFormat = "{0} no ar";
         public const string MatinasFormat = "Matinas. O lobo volta antes do sino.\n{0} enferrujados abatidos.\nMaior corrente: {1} golpes.\nDano sofrido: {2}.\n\nR ou Start para um novo dia.";
@@ -121,6 +122,7 @@ namespace Prototype
         public static readonly Color FinisherColor = new Color(1f, 0.78f, 0.32f, 0.95f);
         public static readonly Color StaggerColor = new Color(0.55f, 0.53f, 0.5f);
         public static readonly Color WindupColor = new Color(1f, 0.72f, 0.3f);
+        public static readonly Color HowlColor = new Color(0.86f, 0.81f, 0.7f, 0.75f);
         public static readonly Color CampLightColor = new Color(1f, 0.86f, 0.5f, 0.08f);
 
         private static readonly NumberFormatInfo Decimals = new NumberFormatInfo { NumberDecimalSeparator = "," };
