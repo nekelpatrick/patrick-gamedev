@@ -4,6 +4,13 @@ Notable changes to `com.patrickgamedev.core`, newest first, in the
 [Keep a Changelog](https://keepachangelog.com/) format. Version numbers are the `version` field of
 `package.json`.
 
+## [Unreleased]
+
+### Added
+
+- Audio: `BatchSilence`, which zeroes `AudioListener.volume` in a batch-mode editor so test and
+  setup runs make no sound. Players keep their audio.
+
 ## [0.2.0]
 
 ### Added

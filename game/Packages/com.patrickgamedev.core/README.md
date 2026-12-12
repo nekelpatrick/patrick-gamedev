@@ -78,6 +78,7 @@ folders below are not namespaces.
 | `MusicPlayer` | A looping music bed with fades, and a stinger that ducks the bed for the stinger's length. | `Create`, `PlayBed`, `PlayStinger`, `FadeBed` |
 | `SampleRecorder` | A fixed buffer of interleaved samples that `AudioCaptureTap` fills from `OnAudioFilterRead`; it stops when full and encodes to WAV. | `Start()`, `Write(data, channels)`, `ToWav(sampleRate)` |
 | `WavWriter` | Encodes float samples as 16-bit PCM WAV and writes the file through a temporary `.part` file. | `Encode16`, `Write` |
+| `BatchSilence` | Sets `AudioListener.volume` to 0 whenever the editor runs in batch mode, on editor load and again on entering Play mode, so test and setup runs make no sound. Players keep their audio. | `Apply(silent)` |
 
 Sound made in code, with the pitch climbing on chained pickups:
 
