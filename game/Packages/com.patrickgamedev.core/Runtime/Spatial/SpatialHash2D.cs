@@ -113,6 +113,12 @@ namespace PatrickGamedev.Core
 
         public int Nearest(Vector2 center, float maxRadius)
         {
+            var all = default(AcceptAll);
+            return Nearest(center, maxRadius, ref all);
+        }
+
+        public int Nearest<TFilter>(Vector2 center, float maxRadius, ref TFilter filter) where TFilter : struct, ISpatialFilter
+        {
             var best = Empty;
             var bestSqr = maxRadius * maxRadius;
             var min = CellOf(new Vector2(center.x - maxRadius, center.y - maxRadius));
@@ -128,7 +134,7 @@ namespace PatrickGamedev.Core
                             continue;
                         }
                         var sqr = (_positions[i] - center).sqrMagnitude;
-                        if (sqr >= bestSqr)
+                        if (sqr >= bestSqr || !filter.Accept(i, _positions[i]))
                         {
                             continue;
                         }
@@ -157,6 +163,14 @@ namespace PatrickGamedev.Core
             Array.Resize(ref _positions, size);
             Array.Resize(ref _cells, size);
             Array.Resize(ref _disabled, size);
+        }
+
+        private readonly struct AcceptAll : ISpatialFilter
+        {
+            public bool Accept(int index, Vector2 position)
+            {
+                return true;
+            }
         }
     }
 }

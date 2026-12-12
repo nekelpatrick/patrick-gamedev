@@ -4,6 +4,7 @@ namespace Prototype
     {
         Melee,
         Ranged,
-        Aura
+        Aura,
+        Lantern
     }
 }

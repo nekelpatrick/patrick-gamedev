@@ -49,6 +49,8 @@ namespace Prototype
         private const int EruptAttempts = 6;
         private const int MouthMarkerCount = 8;
         private const int CardCount = 3;
+        private const int KindCount = 4;
+        private const float LampScale = 0.38f;
         private const float CardInputDelay = 0.4f;
         private const float AutopilotPickSeconds = 1.2f;
         private const float CommanderOutlineScale = 1.24f;
@@ -61,6 +63,7 @@ namespace Prototype
         private const int CarroccioOrder = 9;
         private static readonly Vector2 CarroccioStart = new Vector2(0f, -2.5f);
         private static readonly Vector2 CarryOffset = new Vector2(0f, -1.3f);
+        private static readonly Vector3 LampOffset = new Vector3(0.42f, 0.42f, 0f);
         private static readonly float[] BellRatios = { 0.5f, 1f, 2f, 2.4f, 3f, 4f };
         private static readonly float[] BellGains = { 0.45f, 1f, 0.7f, 0.5f, 0.35f, 0.25f };
 
@@ -72,6 +75,8 @@ namespace Prototype
         [SerializeField] private float _reviveGrace = 2f;
         [SerializeField] private float _carroccioMaxHealth = 120f;
         [SerializeField] private float _carroccioKeep = 2.5f;
+        [SerializeField] private float _lightBase = 4f;
+        [SerializeField] private float _lightPerLantern = 0.6f;
         [SerializeField] private float _smiteDamage = 3f;
         [SerializeField] private float _smiteRange = 1.6f;
         [SerializeField] private float _smiteCooldown = 0.5f;
@@ -134,7 +139,7 @@ namespace Prototype
         private readonly Stack<Enemy> _enemyPool = new Stack<Enemy>(1024);
         private readonly List<CorruptionNode> _nodes = new List<CorruptionNode>(16);
         private readonly List<Recruit> _recruits = new List<Recruit>(64);
-        private readonly int[] _armyCounts = new int[3];
+        private readonly int[] _armyCounts = new int[KindCount];
         private readonly SpatialHash2D _hash = new SpatialHash2D(1f, 12, 4096);
         private readonly int[] _neighbors = new int[64];
         private readonly int[] _queryBuffer = new int[1024];
@@ -146,6 +151,7 @@ namespace Prototype
         private readonly SpriteRenderer[] _mouthMarkers = new SpriteRenderer[MouthMarkerCount];
         private readonly string[] _cardTitles = new string[CardCount];
         private readonly string[] _cardBodies = new string[CardCount];
+        private readonly RecruitKind[] _cardKinds = new RecruitKind[CardCount];
         private readonly Hud _hud = new Hud();
         private readonly Stack<Bolt> _boltPool = new Stack<Bolt>(64);
         private readonly List<Enemy> _takenEnemies = new List<Enemy>(32);
@@ -163,6 +169,10 @@ namespace Prototype
         private Atalaia _atalaia;
         private SpriteRenderer _marker;
         private SpriteRenderer _cartMarker;
+        private SpriteRenderer _armyLight;
+        private Sprite _emberSprite;
+        private LightFilter _light;
+        private float _armyLightRadius;
         private SpriteRenderer _wave;
         private AudioClip _bellClip;
         private AudioClip _pealClip;
@@ -228,6 +238,7 @@ namespace Prototype
 
         public Leader Leader => _leader;
         public Carroccio Carroccio => _carroccio;
+        public float ArmyLightRadius => _armyLightRadius;
         public bool CommanderDown => _commanderDown;
         public bool GameOver => _gameOver;
         public bool IsPaused => _pendingLevelUps > 0 || _gameOver || _dayOver;
@@ -308,9 +319,23 @@ namespace Prototype
 
         public Hostile FindNearestHostile(Vector2 position, float maxRange)
         {
+            return NearestWithNodes(position, maxRange, _hash.Nearest(position, maxRange), false);
+        }
+
+        public Hostile FindNearestLitHostile(Vector2 position, float maxRange)
+        {
+            return NearestWithNodes(position, maxRange, _hash.Nearest(position, maxRange, ref _light), true);
+        }
+
+        public bool IsLit(Vector2 position)
+        {
+            return _light.Contains(position, 0f);
+        }
+
+        private Hostile NearestWithNodes(Vector2 position, float maxRange, int index, bool litOnly)
+        {
             Hostile best = null;
             var bestSqr = maxRange * maxRange;
-            var index = _hash.Nearest(position, maxRange);
             if (index >= 0 && index < _enemies.Count)
             {
                 best = _enemies[index];
@@ -319,7 +344,7 @@ namespace Prototype
             for (var i = 0; i < _nodes.Count; i++)
             {
                 var node = _nodes[i];
-                if (node.IsDead)
+                if (node.IsDead || (litOnly && !_light.Contains(node.Position, node.Radius)))
                 {
                     continue;
                 }
@@ -334,7 +359,7 @@ namespace Prototype
             return best;
         }
 
-        public int DamageHostilesInRadius(Vector2 position, float radius, float damage)
+        public int DamageHostilesInRadius(Vector2 position, float radius, float damage, bool includeTaken = true)
         {
             var hits = 0;
             var found = _hash.Query(position, radius, _queryBuffer);
@@ -363,6 +388,10 @@ namespace Prototype
                 }
                 node.TakeDamage(damage);
                 hits++;
+            }
+            if (!includeTaken)
+            {
+                return hits;
             }
             var radiusSqr = radius * radius;
             for (var i = 0; i < _takenEnemies.Count; i++)
@@ -557,7 +586,7 @@ namespace Prototype
                 return;
             }
             var position = node.Position + RandomDirection() * (_nodeMaxRadius * Random.Range(1.3f, 1.7f));
-            if (InsideLight(position, _nodeMaxRadius * 0.5f))
+            if (InsideAtalaiaLight(position, _nodeMaxRadius * 0.5f))
             {
                 return;
             }
@@ -627,6 +656,10 @@ namespace Prototype
         public void OnRecruitKilled(Recruit recruit)
         {
             _armyCounts[(int)recruit.Kind]--;
+            if (recruit.Kind == RecruitKind.Lantern)
+            {
+                UpdateArmyLight();
+            }
             _fallen++;
             PlayToll();
             Vector2 position = recruit.transform.position;
@@ -786,7 +819,7 @@ namespace Prototype
             var hour = Mathf.Min(_hour, Vesperas);
             var left = Mathf.CeilToInt(_day.RemainingInPhase);
             _hudText[0] = string.Format(Theme.HudFormat, Mathf.Max(0, Mathf.CeilToInt(_leader.Health)), _leaderMaxHealth, _level, _xp, _xpToNext, _kills, Theme.HourNames[hour], left / 60, left % 60, Mathf.Max(0, Mathf.CeilToInt(_carroccio.Health)), _carroccio.MaxHealth);
-            _hudText[1] = $"{Theme.ArmyLabel}: {Theme.RecruitName(RecruitKind.Melee)} {_armyCounts[0]}   {Theme.RecruitName(RecruitKind.Ranged)} {_armyCounts[1]}   {Theme.RecruitName(RecruitKind.Aura)} {_armyCounts[2]}    {Theme.EnemiesLabel} {_enemies.Count}    {Theme.NodesLabel} {_nodes.Count} ({Theme.NodesClosedLabel} {_purged})";
+            _hudText[1] = $"{Theme.ArmyLabel}: {Theme.RecruitName(RecruitKind.Melee)} {_armyCounts[0]}   {Theme.RecruitName(RecruitKind.Ranged)} {_armyCounts[1]}   {Theme.RecruitName(RecruitKind.Aura)} {_armyCounts[2]}   {Theme.RecruitName(RecruitKind.Lantern)} {_armyCounts[3]}    {Theme.EnemiesLabel} {_enemies.Count}    {Theme.NodesLabel} {_nodes.Count} ({Theme.NodesClosedLabel} {_purged})";
             _hudText[2] = _gameOver || _dayOver ? null : _commanderDown ? string.Format(Theme.CommanderDownFormat, Mathf.CeilToInt(_downTimer)) : PowerText();
             _hudText[3] = _hordeSize > 0 ? null : string.Format(Theme.ObjectiveFormat, AtalaiaText(), OpenMouths(), Mathf.Max(0, _regionMouths - _mouthsSpawned));
             _hudText[4] = _showStats || _hordeSize > 0 ? string.Format(Theme.StatsFormat, 1f / Mathf.Max(0.0001f, _smoothedDelta), _smoothedDelta * 1000f, _enemies.Count) : null;
@@ -924,6 +957,7 @@ namespace Prototype
             _pickupLadder.Reset();
             _numbers.Clear();
             _cameraFollow = new Vector3(0f, 0f, -10f);
+            _emberSprite = Shapes.Embers;
             ScatterDecor();
             _burst = CreateSprite(_world, "Burst", Shapes.Circle, Theme.BurstColor, 8);
             _burst.enabled = false;
@@ -947,12 +981,15 @@ namespace Prototype
             _carroccio.Init(this, _carroccioMaxHealth);
             _carroccioPosition = CarroccioStart;
             DressCarroccio(_carroccio.transform);
+            _armyLight = CreateSprite(_carroccio.transform, Theme.ArmyLightName, Shapes.Circle, Theme.ArmyLightColor, -5);
+            UpdateArmyLight();
             SpawnRecruit(RecruitKind.Melee, Vector2.zero);
             SpawnRecruit(RecruitKind.Ranged, Vector2.zero);
             SpawnRecruit(RecruitKind.Aura, Vector2.zero);
+            SpawnRecruit(RecruitKind.Lantern, Vector2.zero);
             for (var i = 0; i < _armySize; i++)
             {
-                SpawnRecruit((RecruitKind)(i % 3), Random.insideUnitCircle * 4f);
+                SpawnRecruit((RecruitKind)(i % KindCount), Random.insideUnitCircle * 4f);
             }
         }
 
@@ -982,6 +1019,7 @@ namespace Prototype
         {
             _leaderPosition = _leader.transform.position;
             _carroccioPosition = _carroccio.transform.position;
+            _light.Set(_carroccioPosition, _carroccio.IsDead ? 0f : _armyLightRadius, _atalaia.Position, _atalaia.IsLit ? _atalaia.CleanRadius : 0f);
             _cachedRecruits = _recruits.Count;
             for (var i = 0; i < _cachedRecruits; i++)
             {
@@ -1014,6 +1052,7 @@ namespace Prototype
                     continue;
                 }
                 var position = enemy.Position;
+                enemy.SetLit(_light.Contains(position, 0f), _emberSprite);
                 var correction = Steering2D.Separation(_hash, i, position, enemy.Spacing * _spacingScale, _neighbors);
                 enemy.Step(deltaTime, ChaseTarget(position), correction, IsCorrupted(position));
             }
@@ -1211,7 +1250,7 @@ namespace Prototype
             return open;
         }
 
-        private bool InsideLight(Vector2 position, float margin)
+        private bool InsideAtalaiaLight(Vector2 position, float margin)
         {
             if (_atalaia == null || !_atalaia.IsLit)
             {
@@ -1242,7 +1281,7 @@ namespace Prototype
                 {
                     _healTimer = AtalaiaHealInterval;
                     HealAlliesInRadius(_atalaia.Position, _atalaia.CleanRadius, _atalaiaHeal);
-                    if (InsideLight(_carroccioPosition, 0f))
+                    if (InsideAtalaiaLight(_carroccioPosition, 0f))
                     {
                         _carroccio.Mend(_atalaiaHeal);
                     }
@@ -1534,7 +1573,7 @@ namespace Prototype
             var count = 0;
             for (var i = 0; i < _bodies.Count; i++)
             {
-                if (InsideLight(_bodies[i], 0f) == inLight)
+                if (InsideAtalaiaLight(_bodies[i], 0f) == inLight)
                 {
                     count++;
                 }
@@ -1673,11 +1712,19 @@ namespace Prototype
             _cardFocus = 1;
             _cardHover = -1;
             _cardHeader = string.Format(Theme.LevelUpFormat, _level);
-            for (var i = 0; i < CardCount; i++)
+            var skip = Random.Range(0, KindCount);
+            var card = 0;
+            for (var i = 0; i < KindCount && card < CardCount; i++)
             {
+                if (i == skip)
+                {
+                    continue;
+                }
                 var kind = (RecruitKind)i;
-                _cardTitles[i] = Theme.RecruitName(kind);
-                _cardBodies[i] = Theme.CardBody(kind, _armyCounts[i]);
+                _cardKinds[card] = kind;
+                _cardTitles[card] = Theme.RecruitName(kind);
+                _cardBodies[card] = Theme.CardBody(kind, _armyCounts[i]);
+                card++;
             }
         }
 
@@ -1712,7 +1759,7 @@ namespace Prototype
 
         public void ChooseCard(int index)
         {
-            ChooseRecruit((RecruitKind)Mathf.Clamp(index, 0, CardCount - 1));
+            ChooseRecruit(_cardKinds[Mathf.Clamp(index, 0, CardCount - 1)]);
         }
 
         private void EruptNode()
@@ -1728,7 +1775,7 @@ namespace Prototype
                 var position = attempt < EruptAttempts / 2
                     ? center + RandomDirection() * Random.Range(8f, 11f)
                     : _atalaia.Position + RandomDirection() * Random.Range(outerRing, outerRing + 5f);
-                if (InsideLight(position, _nodeMaxRadius * 0.5f))
+                if (InsideAtalaiaLight(position, _nodeMaxRadius * 0.5f))
                 {
                     continue;
                 }
@@ -1774,6 +1821,7 @@ namespace Prototype
             {
                 enemy.Spawn(this, position, color, EnemyScale, health, _enemySpeed, _enemyContactDamage, takenKind);
             }
+            enemy.SetLit(_light.Contains(position, 0f), _emberSprite);
             _enemies.Add(enemy);
             return enemy;
         }
@@ -1788,6 +1836,14 @@ namespace Prototype
                 System.Array.Resize(ref _recruitPositions, _recruitPositions.Length * 2);
             }
             _armyCounts[(int)kind]++;
+            if (kind == RecruitKind.Lantern)
+            {
+                var lamp = CreateSprite(recruit.transform, Theme.LanternName, Shapes.Circle, Theme.LanternColor, 6);
+                lamp.transform.localPosition = LampOffset;
+                lamp.transform.localScale = new Vector3(LampScale, LampScale, 1f);
+                UpdateArmyLight();
+                return recruit;
+            }
             if (kind != RecruitKind.Aura)
             {
                 return recruit;
@@ -1796,6 +1852,17 @@ namespace Prototype
             var diameter = recruit.Range * 2f / RecruitScale;
             aura.transform.localScale = new Vector3(diameter, diameter, 1f);
             return recruit;
+        }
+
+        private void UpdateArmyLight()
+        {
+            _armyLightRadius = _lightBase + _lightPerLantern * _armyCounts[(int)RecruitKind.Lantern];
+            if (_armyLight == null)
+            {
+                return;
+            }
+            var diameter = _armyLightRadius * 2f / CarroccioScale;
+            _armyLight.transform.localScale = new Vector3(diameter, diameter, 1f);
         }
 
         private void ScatterDecor()

@@ -18,6 +18,7 @@ namespace Prototype
         private float _damage;
         private float _range;
         private float _cooldown;
+        private float _area;
         private float _attackTimer;
         private float _hitReadyAt;
 
@@ -47,6 +48,7 @@ namespace Prototype
             _damage = stats.Damage;
             _range = stats.Range;
             _cooldown = stats.Cooldown;
+            _area = stats.Area;
             _health = _maxHealth;
             _hitReadyAt = 0f;
         }
@@ -89,7 +91,7 @@ namespace Prototype
             Vector2 leaderPosition = leader.transform.position;
             Vector2 position = transform.position;
             var destination = leaderPosition + SlotOffset(_slot);
-            if (_kind == RecruitKind.Melee)
+            if (_kind == RecruitKind.Melee || _kind == RecruitKind.Lantern)
             {
                 var target = _game.FindNearestHostile(position, AggroRange);
                 if (target != null)
@@ -117,7 +119,7 @@ namespace Prototype
             {
                 return _game.HealAlliesInRadius(position, _range, _damage) > 0;
             }
-            var target = _game.FindNearestHostile(position, _range);
+            var target = _kind == RecruitKind.Ranged ? _game.FindNearestLitHostile(position, _range) : _game.FindNearestHostile(position, _range);
             if (target == null)
             {
                 return false;
@@ -125,6 +127,10 @@ namespace Prototype
             if (_kind == RecruitKind.Ranged)
             {
                 _game.FireBolt(position, target, _damage);
+            }
+            else if (_kind == RecruitKind.Lantern)
+            {
+                _game.DamageHostilesInRadius(target.transform.position, _area, _damage, false);
             }
             else
             {

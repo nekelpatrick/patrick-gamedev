@@ -16,6 +16,7 @@ namespace Prototype
         private const float RefuseFlashSeconds = 0.25f;
 
         private SpriteRenderer _renderer;
+        private Sprite _litSprite;
         private Color _color;
         private Vector2 _position;
         private Vector2 _knock;
@@ -31,6 +32,7 @@ namespace Prototype
         private float _refuseTimer;
         private int _takenKind = -1;
         private bool _verdictDue;
+        private bool _ember;
 
         public Vector2 Position => _position;
         public Vector2 Target => _lastTarget;
@@ -40,6 +42,7 @@ namespace Prototype
         public RecruitKind TakenKind => (RecruitKind)Mathf.Max(0, _takenKind);
         public bool VerdictDue => _verdictDue;
         public bool CanStartDelivery => IsTaken && !IsDead && _hold <= 0f && !_verdictDue && _refuseTimer <= 0f;
+        private Color RestColor => _ember ? Color.white : _color;
 
         private void Awake()
         {
@@ -59,6 +62,11 @@ namespace Prototype
             _knock = Vector2.zero;
             transform.position = position;
             transform.localScale = new Vector3(scale, scale, 1f);
+            if (_ember)
+            {
+                _ember = false;
+                _renderer.sprite = _litSprite;
+            }
             _color = color;
             _renderer.color = color;
             _flash = 0f;
@@ -88,6 +96,29 @@ namespace Prototype
             _refuseTimer = seconds;
             _flash = RefuseFlashSeconds;
             _renderer.color = Theme.HurtColor;
+        }
+
+        public void SetLit(bool lit, Sprite emberSprite)
+        {
+            var ember = !lit && !IsTaken;
+            if (ember == _ember)
+            {
+                return;
+            }
+            _ember = ember;
+            if (ember)
+            {
+                _litSprite = _renderer.sprite;
+                _renderer.sprite = emberSprite;
+            }
+            else
+            {
+                _renderer.sprite = _litSprite;
+            }
+            if (_flash <= 0f)
+            {
+                _renderer.color = RestColor;
+            }
         }
 
         public void Step(float deltaTime, Vector2 target, Vector2 correction, bool corrupted)
@@ -121,7 +152,7 @@ namespace Prototype
                 _flash -= deltaTime;
                 if (_flash <= 0f)
                 {
-                    _renderer.color = _color;
+                    _renderer.color = RestColor;
                 }
             }
             _hitTimer -= deltaTime;
@@ -155,7 +186,7 @@ namespace Prototype
         protected override void OnDamaged(float amount)
         {
             _flash = FlashSeconds;
-            _renderer.color = Color.white;
+            _renderer.color = _ember ? Theme.HurtColor : Color.white;
             var away = _position - _lastTarget;
             var distance = away.magnitude;
             if (distance > 0.0001f)

@@ -23,7 +23,7 @@ namespace Prototype.Tests
             yield return FreshRun();
             var game = _game;
             var recruits = GameObject.Find("World").GetComponentsInChildren<Recruit>();
-            Assert.AreEqual(3, recruits.Length, "starting army size");
+            Assert.AreEqual(4, recruits.Length, "starting army size");
 
             var enemiesBefore = CountInWorld<Enemy>();
             Assert.IsFalse(game.IsCorrupted(recruits[0].transform.position), "the start area is clean");
@@ -37,7 +37,7 @@ namespace Prototype.Tests
             Assert.AreEqual(enemiesBefore + 1, CountInWorld<Enemy>(), "a recruit that dies on corrupted ground turns");
             Assert.AreEqual(1, game.TakenCount, "the turned recruit is counted as taken");
             yield return null;
-            Assert.AreEqual(1, CountInWorld<Recruit>(), "both fallen recruits left the army");
+            Assert.AreEqual(2, CountInWorld<Recruit>(), "both fallen recruits left the army");
 
             TimeControl.Arbiter.BaseScale = 8f;
             var deadline = Time.realtimeSinceStartup + 60f;
@@ -373,6 +373,108 @@ namespace Prototype.Tests
             }
             Assert.AreEqual(2, collected, "the sparks did not reach the commander inside the magnet");
             Object.Destroy(root);
+        }
+
+        [UnityTest]
+        public IEnumerator Paladino_FallsFromTheArmy_ShrinksTheLightAroundTheCarroccio()
+        {
+            yield return FreshRun();
+            var game = _game;
+            Assert.AreEqual(4.6f, game.ArmyLightRadius, 0.001f, "one Paladino at the start lights 4.6 units");
+            Vector2 cart = game.Carroccio.transform.position;
+            var edge = cart + Vector2.left * 4.3f;
+            Assert.IsTrue(game.IsLit(edge), "the light did not reach 4.3 units from the cart");
+            foreach (var recruit in GameObject.Find("World").GetComponentsInChildren<Recruit>())
+            {
+                if (recruit.Kind == RecruitKind.Lantern)
+                {
+                    recruit.TakeDamage(999f);
+                }
+            }
+            yield return null;
+            Assert.AreEqual(4f, game.ArmyLightRadius, 0.001f, "the light did not shrink when the Paladino fell");
+            Assert.IsFalse(game.IsLit(edge), "the light still reached 4.3 units without a Paladino");
+        }
+
+        [UnityTest]
+        public IEnumerator Besteiro_TargetsBeyondTheLight_WaitUntilTheLightReachesThem()
+        {
+            yield return FreshRun();
+            var game = _game;
+            Vector2 cart = game.Carroccio.transform.position;
+            var dark = cart + Vector2.left * (game.ArmyLightRadius + 5f);
+            var mouth = game.SpawnNode(dark, null);
+            game.EmitFromNode(mouth);
+            yield return null;
+            Assert.IsTrue(game.FindNearestHostile(dark, 0.5f) != null, "the mouth beyond the light is no target at all");
+            Assert.IsTrue(game.FindNearestLitHostile(dark, 0.5f) == null, "a crossbow can aim at a mouth beyond the light");
+            var enemy = NearestEnemy(dark);
+            Assert.GreaterOrEqual(enemy.HashIndex, 0, "the Enferrujado beyond the light is not in the hash");
+            Assert.IsTrue(game.FindNearestLitHostile(enemy.Position, 0.5f) == null, "a crossbow can aim at an Enferrujado beyond the light");
+            game.Leader.transform.position = dark + Vector2.right * 2.5f;
+            game.Carroccio.transform.position = dark + Vector2.right * 1.5f;
+            yield return null;
+            Assert.AreSame(mouth, game.FindNearestLitHostile(dark, 0.5f), "the mouth stayed out of reach with the Carroccio beside it");
+        }
+
+        [UnityTest]
+        public IEnumerator Horde_BeyondTheLight_ShowsOnlyEmbers()
+        {
+            yield return FreshRun();
+            var game = _game;
+            TimeControl.Arbiter.BaseScale = 4f;
+            var deadline = Time.realtimeSinceStartup + 20f;
+            var seen = 0;
+            while (seen == 0 && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+                Pump();
+                Vector2 cart = game.Carroccio.transform.position;
+                var reach = game.ArmyLightRadius + 1f;
+                foreach (var enemy in GameObject.Find("World").GetComponentsInChildren<Enemy>())
+                {
+                    if (enemy.IsDead || enemy.IsTaken || (enemy.Position - cart).sqrMagnitude < reach * reach)
+                    {
+                        continue;
+                    }
+                    Assert.AreSame(Shapes.Embers, enemy.GetComponent<SpriteRenderer>().sprite, "an enemy beyond the light shows its body");
+                    seen++;
+                }
+            }
+            Assert.Greater(seen, 0, "no enemy came within 20 seconds");
+        }
+
+        [UnityTest]
+        public IEnumerator Ember_LitThenPooled_ShowsItsBodyInsideTheLight()
+        {
+            yield return FreshRun();
+            var game = _game;
+            Vector2 cart = game.Carroccio.transform.position;
+            var home = game.Leader.transform.position;
+            var dark = cart + Vector2.left * (game.ArmyLightRadius + 5f);
+            game.EmitFromNode(game.SpawnNode(dark, null));
+            yield return null;
+            var enemy = NearestEnemy(dark);
+            var body = enemy.GetComponent<SpriteRenderer>();
+            Assert.AreSame(Shapes.Embers, body.sprite, "an Enferrujado beyond the light shows its body");
+            game.Leader.transform.position = enemy.Position + Vector2.right * 2.5f;
+            game.Carroccio.transform.position = enemy.Position + Vector2.right * 1.5f;
+            yield return null;
+            Assert.AreNotSame(Shapes.Embers, body.sprite, "an Enferrujado stayed an ember inside the light");
+            game.Leader.transform.position = home;
+            game.Carroccio.transform.position = cart;
+            yield return null;
+            Assert.AreSame(Shapes.Embers, body.sprite, "an Enferrujado kept its body after the light left");
+            enemy.TakeDamage(1e6f);
+            yield return null;
+            Assert.IsFalse(enemy.gameObject.activeSelf, "the dead Enferrujado was not pooled");
+            var mouth = game.SpawnNode(cart + Vector2.left * 1.5f, null);
+            for (var i = 0; i < 16 && !enemy.gameObject.activeSelf; i++)
+            {
+                game.EmitFromNode(mouth);
+            }
+            Assert.IsTrue(enemy.gameObject.activeSelf, "the pooled Enferrujado never came back out of a mouth");
+            Assert.AreNotSame(Shapes.Embers, body.sprite, "a pooled ember came back dark inside the light");
         }
 
         private IEnumerator LightAtalaia()

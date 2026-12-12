@@ -5,6 +5,7 @@ namespace Prototype
     public static class Shapes
     {
         private const int Size = 64;
+        private const int EmberSize = 16;
         private const int RingSize = 256;
         private const int FrameWidth = 5;
         private const byte FrameShade = 150;
@@ -15,6 +16,7 @@ namespace Prototype
         private static Sprite _circle;
         private static Sprite _ring;
         private static Sprite _arrow;
+        private static Sprite _embers;
         private static Material _spriteMaterial;
 
         public static Sprite Square
@@ -77,6 +79,18 @@ namespace Prototype
             }
         }
 
+        public static Sprite Embers
+        {
+            get
+            {
+                if (_embers == null)
+                {
+                    _embers = BuildEmbers(EmberSize);
+                }
+                return _embers;
+            }
+        }
+
         public static Material SpriteMaterial
         {
             get
@@ -116,6 +130,31 @@ namespace Prototype
                     var inside = !round || (distanceSqr <= radiusSqr && distanceSqr >= holeSqr);
                     var edge = framed && (x < FrameWidth || y < FrameWidth || x >= size - FrameWidth || y >= size - FrameWidth);
                     pixels[y * size + x] = !inside ? clear : edge ? frame : white;
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        }
+
+        private static Sprite BuildEmbers(int size)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.filterMode = FilterMode.Point;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            var pixels = new Color32[size * size];
+            Color32 body = Theme.EmberBodyColor;
+            Color32 eye = Theme.EmberEyeColor;
+            var eyeRow = size * 5 / 8;
+            var left = size / 4;
+            var right = size - size / 4 - 2;
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    var inRow = y == eyeRow || y == eyeRow + 1;
+                    var inColumn = x == left || x == left + 1 || x == right || x == right + 1;
+                    pixels[y * size + x] = inRow && inColumn ? eye : body;
                 }
             }
             texture.SetPixels32(pixels);

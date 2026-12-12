@@ -106,5 +106,27 @@ namespace PatrickGamedev.Core.Tests
             Assert.IsFalse(hash.IsDisabled(index));
             Assert.AreEqual(index, hash.Nearest(Vector2.zero, 1f));
         }
+
+        [Test]
+        public void NearestFiltered_FilterRejectsTheClosest_ReturnsTheNearestAccepted()
+        {
+            var hash = new SpatialHash2D(1f);
+            hash.Insert(new Vector2(0.3f, 0f));
+            var above = hash.Insert(new Vector2(0f, 1.2f));
+            hash.Insert(new Vector2(0f, 2.5f));
+            var filter = new AcceptAbove(1f);
+            Assert.AreEqual(above, hash.Nearest(Vector2.zero, 3f, ref filter));
+        }
+
+        [Test]
+        public void NearestFiltered_FilterRejectsEveryPointOrThePointIsDisabled_ReturnsMinusOne()
+        {
+            var hash = new SpatialHash2D(1f);
+            hash.Insert(new Vector2(0.3f, 0f));
+            var high = hash.Insert(new Vector2(0f, 2f));
+            hash.Disable(high);
+            var filter = new AcceptAbove(1f);
+            Assert.AreEqual(-1, hash.Nearest(Vector2.zero, 3f, ref filter));
+        }
     }
 }

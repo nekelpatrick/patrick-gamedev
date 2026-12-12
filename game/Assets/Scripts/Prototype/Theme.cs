@@ -22,6 +22,8 @@ namespace Prototype
         public const string MouthMarkerName = "Rumo da boca";
         public const string CarroccioMarkerName = "Rumo do Carroccio";
         public const string BodyName = "Corpo";
+        public const string ArmyLightName = "Luz do exército";
+        public const string LanternName = "Lanterna";
         public const string HudFormat = "Vida {0}/{1:0}    Nível {2}    XP {3}/{4}    Abatidos {5}    {6} {7}:{8:00}    Carroccio {9}/{10:0}";
         public const string Controls = "WASD, setas ou analógico andam. Espaço ou A lança o fogo grego. Passe perto das faíscas para recolhê-las. Fique junto da Atalaia para reacendê-la. F3 desempenho, F4 avança a hora.";
         public const string StatsFormat = "Desempenho: {0:0} fps, {1:0.0} ms por quadro, {2} enferrujados em campo";
@@ -85,6 +87,10 @@ namespace Prototype
         public static readonly Color FlameLitColor = new Color(1f, 0.78f, 0.32f);
         public static readonly Color RangeColor = new Color(1f, 0.9f, 0.6f, 0.18f);
         public static readonly Color LightColor = new Color(1f, 0.86f, 0.5f, 0.09f);
+        public static readonly Color ArmyLightColor = new Color(1f, 0.86f, 0.5f, 0.06f);
+        public static readonly Color LanternColor = new Color(1f, 0.85f, 0.45f);
+        public static readonly Color EmberBodyColor = new Color(0.09f, 0.07f, 0.06f);
+        public static readonly Color EmberEyeColor = new Color(1f, 0.5f, 0.16f);
         public static readonly Color GrassColor = new Color(0.1f, 0.15f, 0.08f);
         public static readonly Color MarkerColor = new Color(1f, 0.86f, 0.45f, 0.9f);
         public static readonly Color DimColor = new Color(0f, 0f, 0f, 0.55f);
@@ -107,6 +113,8 @@ namespace Prototype
                     return "Templário";
                 case RecruitKind.Ranged:
                     return "Besteiro";
+                case RecruitKind.Lantern:
+                    return "Paladino";
                 default:
                     return "Capelão";
             }
@@ -119,7 +127,9 @@ namespace Prototype
                 case RecruitKind.Melee:
                     return "corpo a corpo";
                 case RecruitKind.Ranged:
-                    return "besta, à distância";
+                    return "besta, só no que a luz alcança";
+                case RecruitKind.Lantern:
+                    return "maça, golpe em área; a lanterna alarga a luz";
                 default:
                     return "cuida dos feridos ao redor";
             }
@@ -129,7 +139,8 @@ namespace Prototype
         {
             var stats = RecruitStats.For(kind);
             var heals = kind == RecruitKind.Aura;
-            return string.Format(Decimals, CardBodyFormat, RecruitRole(kind), stats.MaxHealth, heals ? "Cura" : "Dano", stats.PerSecond, heals ? "Raio" : "Alcance", stats.Range, inOrder);
+            var area = kind == RecruitKind.Lantern;
+            return string.Format(Decimals, CardBodyFormat, RecruitRole(kind), stats.MaxHealth, heals ? "Cura" : "Dano", stats.PerSecond, heals ? "Raio" : area ? "Área" : "Alcance", area ? stats.Area : stats.Range, inOrder);
         }
 
         public static Color RecruitColor(RecruitKind kind)
@@ -140,6 +151,8 @@ namespace Prototype
                     return new Color(0.88f, 0.88f, 0.9f);
                 case RecruitKind.Ranged:
                     return new Color(0.52f, 0.6f, 0.7f);
+                case RecruitKind.Lantern:
+                    return new Color(0.42f, 0.43f, 0.47f);
                 default:
                     return new Color(0.9f, 0.74f, 0.32f);
             }
