@@ -13,6 +13,46 @@ param(
     [switch]$Sound
 )
 
+function ConvertTo-ArgText([string]$Value) {
+    if ($Value.Length -gt 0 -and $Value -notmatch '[\s"]') { return $Value }
+    $text = New-Object System.Text.StringBuilder
+    [void]$text.Append('"')
+    $slashes = 0
+    foreach ($ch in $Value.ToCharArray()) {
+        if ($ch -eq [char]'\') {
+            $slashes++
+            continue
+        }
+        if ($ch -eq [char]'"') {
+            [void]$text.Append('\' * ($slashes * 2 + 1))
+            [void]$text.Append('"')
+            $slashes = 0
+            continue
+        }
+        if ($slashes -gt 0) {
+            [void]$text.Append('\' * $slashes)
+            $slashes = 0
+        }
+        [void]$text.Append($ch)
+    }
+    [void]$text.Append('\' * ($slashes * 2))
+    [void]$text.Append('"')
+    return $text.ToString()
+}
+
+function Get-PngSize([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        $head = New-Object byte[] 24
+        if ($stream.Read($head, 0, 24) -lt 24) { return 'unreadable' }
+        $w = ([int]$head[16] -shl 24) -bor ([int]$head[17] -shl 16) -bor ([int]$head[18] -shl 8) -bor [int]$head[19]
+        $h = ([int]$head[20] -shl 24) -bor ([int]$head[21] -shl 16) -bor ([int]$head[22] -shl 8) -bor [int]$head[23]
+        return ('{0}x{1}' -f $w, $h)
+    } finally {
+        $stream.Dispose()
+    }
+}
+
 $repo = Split-Path -Parent $PSScriptRoot
 if (-not $Exe) { $Exe = Join-Path $repo 'Artifacts\builds\Windows\game.exe' }
 if (-not (Test-Path -LiteralPath $Exe)) {
@@ -20,18 +60,19 @@ if (-not (Test-Path -LiteralPath $Exe)) {
     exit 2
 }
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
-if (-not $Out) { $Out = Join-Path $repo ("Artifacts\runs\" + $Label) }
+if (-not $Out) { $Out = Join-Path $repo ('Artifacts\runs\' + $Label) }
+$Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $perf = Join-Path $Out 'perf.jsonl'
 $log = Join-Path $Out 'player.log'
-if (Test-Path -LiteralPath $perf) { Remove-Item -LiteralPath $perf }
+Get-ChildItem -LiteralPath $Out -File | Where-Object { $_.Name -eq 'perf.jsonl' -or $_.Name -eq 'player.log' -or $_.Name -like 'shot-*.png' } | Remove-Item -Force
 
 $helper = @'
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace PlayBuild
+namespace PlayRunner
 {
     [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
     public class MMDeviceEnumeratorClass
@@ -43,7 +84,7 @@ namespace PlayBuild
     {
         [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
         [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint);
-        [PreserveSig] int GetDevice(IntPtr id, out IMMDevice device);
+        [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
         [PreserveSig] int RegisterEndpointNotificationCallback(IntPtr client);
         [PreserveSig] int UnregisterEndpointNotificationCallback(IntPtr client);
     }
@@ -51,8 +92,8 @@ namespace PlayBuild
     [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     public interface IMMDeviceCollection
     {
-        [PreserveSig] int GetCount(out int count);
-        [PreserveSig] int Item(int index, out IMMDevice device);
+        [PreserveSig] int GetCount(out uint count);
+        [PreserveSig] int Item(uint index, out IMMDevice device);
     }
 
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -80,7 +121,21 @@ namespace PlayBuild
     public interface IAudioSessionEnumerator
     {
         [PreserveSig] int GetCount(out int count);
-        [PreserveSig] int GetSession(int index, out IAudioSessionControl2 session);
+        [PreserveSig] int GetSession(int index, out IAudioSessionControl session);
+    }
+
+    [ComImport, Guid("F4B1A599-7266-4319-A8CA-E70ACB11E8CD"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioSessionControl
+    {
+        [PreserveSig] int GetState(out int state);
+        [PreserveSig] int GetDisplayName(out IntPtr name);
+        [PreserveSig] int SetDisplayName(IntPtr name, IntPtr context);
+        [PreserveSig] int GetIconPath(out IntPtr path);
+        [PreserveSig] int SetIconPath(IntPtr path, IntPtr context);
+        [PreserveSig] int GetGroupingParam(out Guid grouping);
+        [PreserveSig] int SetGroupingParam(IntPtr grouping, IntPtr context);
+        [PreserveSig] int RegisterAudioSessionNotification(IntPtr client);
+        [PreserveSig] int UnregisterAudioSessionNotification(IntPtr client);
     }
 
     [ComImport, Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -97,7 +152,7 @@ namespace PlayBuild
         [PreserveSig] int UnregisterAudioSessionNotification(IntPtr client);
         [PreserveSig] int GetSessionIdentifier(out IntPtr id);
         [PreserveSig] int GetSessionInstanceIdentifier(out IntPtr id);
-        [PreserveSig] int GetProcessId(out int pid);
+        [PreserveSig] int GetProcessId(out uint pid);
         [PreserveSig] int IsSystemSoundsSession();
         [PreserveSig] int SetDuckingPreference(int optOut);
     }
@@ -113,73 +168,124 @@ namespace PlayBuild
 
     public static class Quiet
     {
-        public static int MuteProcess(int pid)
+        public static int MuteProcess(uint pid, out int found, out int alreadyMuted)
         {
+            found = 0;
+            alreadyMuted = 0;
             int muted = 0;
-            if (pid <= 0)
+            if (pid == 0)
             {
                 return 0;
             }
-            IMMDeviceEnumerator enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumeratorClass());
-            IMMDeviceCollection devices;
-            if (enumerator.EnumAudioEndpoints(0, 1, out devices) != 0 || devices == null)
+            IMMDeviceEnumerator enumerator = null;
+            IMMDeviceCollection devices = null;
+            try
             {
-                return 0;
+                enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumeratorClass());
+                if (enumerator.EnumAudioEndpoints(0, 1, out devices) < 0 || devices == null)
+                {
+                    return 0;
+                }
+                uint count;
+                if (devices.GetCount(out count) < 0)
+                {
+                    return 0;
+                }
+                Guid managerId = typeof(IAudioSessionManager2).GUID;
+                for (uint d = 0; d < count; d++)
+                {
+                    IMMDevice device = null;
+                    object instance = null;
+                    IAudioSessionEnumerator sessions = null;
+                    try
+                    {
+                        if (devices.Item(d, out device) < 0 || device == null)
+                        {
+                            continue;
+                        }
+                        if (device.Activate(ref managerId, 23, IntPtr.Zero, out instance) < 0 || instance == null)
+                        {
+                            continue;
+                        }
+                        IAudioSessionManager2 manager = (IAudioSessionManager2)instance;
+                        if (manager.GetSessionEnumerator(out sessions) < 0 || sessions == null)
+                        {
+                            continue;
+                        }
+                        int sessionCount;
+                        if (sessions.GetCount(out sessionCount) < 0)
+                        {
+                            continue;
+                        }
+                        for (int i = 0; i < sessionCount; i++)
+                        {
+                            IAudioSessionControl control = null;
+                            try
+                            {
+                                if (sessions.GetSession(i, out control) < 0 || control == null)
+                                {
+                                    continue;
+                                }
+                                IAudioSessionControl2 control2 = control as IAudioSessionControl2;
+                                uint owner;
+                                if (control2 == null || control2.GetProcessId(out owner) < 0 || owner != pid)
+                                {
+                                    continue;
+                                }
+                                ISimpleAudioVolume volume = control as ISimpleAudioVolume;
+                                if (volume == null)
+                                {
+                                    continue;
+                                }
+                                found++;
+                                int before;
+                                if (volume.GetMute(out before) >= 0 && before != 0)
+                                {
+                                    alreadyMuted++;
+                                }
+                                else
+                                {
+                                    Guid context = Guid.Empty;
+                                    volume.SetMute(1, ref context);
+                                }
+                                int after;
+                                if (volume.GetMute(out after) >= 0 && after != 0)
+                                {
+                                    muted++;
+                                }
+                            }
+                            finally
+                            {
+                                Release(control);
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        Release(sessions);
+                        Release(instance);
+                        Release(device);
+                    }
+                }
             }
-            int count;
-            devices.GetCount(out count);
-            Guid managerId = typeof(IAudioSessionManager2).GUID;
-            for (int d = 0; d < count; d++)
+            finally
             {
-                IMMDevice device;
-                if (devices.Item(d, out device) != 0 || device == null)
-                {
-                    continue;
-                }
-                object instance;
-                if (device.Activate(ref managerId, 23, IntPtr.Zero, out instance) != 0 || instance == null)
-                {
-                    continue;
-                }
-                IAudioSessionManager2 manager = (IAudioSessionManager2)instance;
-                IAudioSessionEnumerator sessions;
-                if (manager.GetSessionEnumerator(out sessions) != 0 || sessions == null)
-                {
-                    continue;
-                }
-                int sessionCount;
-                sessions.GetCount(out sessionCount);
-                for (int i = 0; i < sessionCount; i++)
-                {
-                    IAudioSessionControl2 control;
-                    if (sessions.GetSession(i, out control) != 0 || control == null)
-                    {
-                        continue;
-                    }
-                    int owner;
-                    if (control.GetProcessId(out owner) != 0 || owner != pid)
-                    {
-                        continue;
-                    }
-                    ISimpleAudioVolume volume = control as ISimpleAudioVolume;
-                    if (volume == null)
-                    {
-                        continue;
-                    }
-                    Guid context = Guid.Empty;
-                    volume.SetMute(1, ref context);
-                    int state;
-                    if (volume.GetMute(out state) == 0 && state != 0)
-                    {
-                        muted++;
-                    }
-                }
+                Release(devices);
+                Release(enumerator);
             }
             return muted;
         }
+
+        private static void Release(object item)
+        {
+            if (item != null && Marshal.IsComObject(item))
+            {
+                Marshal.ReleaseComObject(item);
+            }
+        }
     }
 
-    public static class Hidden
+    public sealed class Player : IDisposable
     {
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         private struct StartupInfo
@@ -213,6 +319,51 @@ namespace PlayBuild
             public int dwThreadId;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct BasicLimit
+        {
+            public long PerProcessUserTimeLimit;
+            public long PerJobUserTimeLimit;
+            public uint LimitFlags;
+            public UIntPtr MinimumWorkingSetSize;
+            public UIntPtr MaximumWorkingSetSize;
+            public uint ActiveProcessLimit;
+            public UIntPtr Affinity;
+            public uint PriorityClass;
+            public uint SchedulingClass;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct IoCounters
+        {
+            public ulong ReadOperationCount;
+            public ulong WriteOperationCount;
+            public ulong OtherOperationCount;
+            public ulong ReadTransferCount;
+            public ulong WriteTransferCount;
+            public ulong OtherTransferCount;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ExtendedLimit
+        {
+            public BasicLimit Basic;
+            public IoCounters Io;
+            public UIntPtr ProcessMemoryLimit;
+            public UIntPtr JobMemoryLimit;
+            public UIntPtr PeakProcessMemoryUsed;
+            public UIntPtr PeakJobMemoryUsed;
+        }
+
+        private const int CreateSuspended = 0x4;
+        private const uint KillOnJobClose = 0x2000;
+        private const uint DieOnUnhandledException = 0x400;
+        private const int ExtendedLimitInformation = 9;
+        private const int UiRestrictions = 4;
+        private const uint UiLimitDesktop = 0x40;
+        private const uint QuietErrorMode = 0x0001 | 0x0002 | 0x8000;
+        private const int DesktopAccess = 0x10000000;
+
         [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         private static extern IntPtr CreateDesktop(string name, IntPtr device, IntPtr mode, int flags, int access, IntPtr attributes);
 
@@ -222,118 +373,247 @@ namespace PlayBuild
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         private static extern bool CreateProcess(string application, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes, bool inheritHandles, int flags, IntPtr environment, string directory, ref StartupInfo startup, out ProcessInformation info);
 
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern IntPtr CreateJobObject(IntPtr attributes, string name);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetInformationJobObject(IntPtr job, int infoClass, ref ExtendedLimit info, int length);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetInformationJobObject(IntPtr job, int infoClass, ref uint info, int length);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool TerminateJobObject(IntPtr job, uint exitCode);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool TerminateProcess(IntPtr process, uint exitCode);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern uint ResumeThread(IntPtr thread);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetExitCodeProcess(IntPtr process, out uint exitCode);
+
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool CloseHandle(IntPtr handle);
 
-        public static IntPtr OpenDesktop(string name)
-        {
-            return CreateDesktop(name, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero);
-        }
+        [DllImport("kernel32.dll")]
+        private static extern uint SetErrorMode(uint mode);
 
-        public static bool Close(IntPtr desktop)
-        {
-            return CloseDesktop(desktop);
-        }
+        private IntPtr _desktop;
+        private IntPtr _job;
+        private IntPtr _process;
 
-        public static int Start(string exe, string arguments, string desktop, string directory)
+        public int ProcessId { get; private set; }
+        public bool InJob { get; private set; }
+        public string Error { get; private set; }
+
+        public bool Start(string exe, string commandLine, string desktopName, string directory)
         {
+            if (!string.IsNullOrEmpty(desktopName))
+            {
+                _desktop = CreateDesktop(desktopName, IntPtr.Zero, IntPtr.Zero, 0, DesktopAccess, IntPtr.Zero);
+                if (_desktop == IntPtr.Zero)
+                {
+                    Error = "Could not create the hidden desktop, Win32 error " + Marshal.GetLastWin32Error() + ", so the player was not started";
+                    return false;
+                }
+            }
+            _job = CreateJobObject(IntPtr.Zero, null);
+            if (_job != IntPtr.Zero)
+            {
+                ExtendedLimit limit = new ExtendedLimit();
+                limit.Basic.LimitFlags = KillOnJobClose | DieOnUnhandledException;
+                SetInformationJobObject(_job, ExtendedLimitInformation, ref limit, Marshal.SizeOf(typeof(ExtendedLimit)));
+                uint ui = UiLimitDesktop;
+                SetInformationJobObject(_job, UiRestrictions, ref ui, 4);
+            }
             StartupInfo startup = new StartupInfo();
             startup.cb = Marshal.SizeOf(typeof(StartupInfo));
-            if (!string.IsNullOrEmpty(desktop))
+            if (!string.IsNullOrEmpty(desktopName))
             {
-                startup.lpDesktop = "WinSta0\\" + desktop;
+                startup.lpDesktop = "WinSta0\\" + desktopName;
             }
-            StringBuilder line = new StringBuilder("\"" + exe + "\" " + arguments);
+            StringBuilder line = new StringBuilder(commandLine);
             ProcessInformation info;
-            if (!CreateProcess(null, line, IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, directory, ref startup, out info))
+            uint previous = SetErrorMode(QuietErrorMode);
+            SetErrorMode(previous | QuietErrorMode);
+            bool created = CreateProcess(exe, line, IntPtr.Zero, IntPtr.Zero, false, CreateSuspended, IntPtr.Zero, directory, ref startup, out info);
+            int createError = Marshal.GetLastWin32Error();
+            SetErrorMode(previous);
+            if (!created)
             {
-                return -Marshal.GetLastWin32Error();
+                Error = "The player did not start, Win32 error " + createError;
+                return false;
             }
+            _process = info.hProcess;
+            ProcessId = info.dwProcessId;
+            InJob = _job != IntPtr.Zero && AssignProcessToJobObject(_job, info.hProcess);
+            ResumeThread(info.hThread);
             CloseHandle(info.hThread);
-            CloseHandle(info.hProcess);
-            return info.dwProcessId;
+            return true;
+        }
+
+        public bool WaitExit(int milliseconds)
+        {
+            return WaitForSingleObject(_process, (uint)milliseconds) == 0;
+        }
+
+        public void Kill()
+        {
+            if (InJob)
+            {
+                TerminateJobObject(_job, 1);
+            }
+            else
+            {
+                TerminateProcess(_process, 1);
+            }
+            WaitForSingleObject(_process, 10000);
+        }
+
+        public long ExitCode()
+        {
+            uint code;
+            if (_process != IntPtr.Zero && GetExitCodeProcess(_process, out code))
+            {
+                return code;
+            }
+            return -1;
+        }
+
+        public void Dispose()
+        {
+            if (_job != IntPtr.Zero)
+            {
+                CloseHandle(_job);
+                _job = IntPtr.Zero;
+            }
+            if (_process != IntPtr.Zero)
+            {
+                CloseHandle(_process);
+                _process = IntPtr.Zero;
+            }
+            if (_desktop != IntPtr.Zero)
+            {
+                CloseDesktop(_desktop);
+                _desktop = IntPtr.Zero;
+            }
         }
     }
 }
 '@
-if (-not ('PlayBuild.Hidden' -as [type])) { Add-Type -TypeDefinition $helper -Language CSharp }
+if (-not ('PlayRunner.Player' -as [type])) { Add-Type -TypeDefinition $helper -Language CSharp }
 
 $inv = [Globalization.CultureInfo]::InvariantCulture
-$delay = ($Warmup + 1).ToString($inv)
-$interval = ([Math]::Max(1, ($Seconds - 2) / [Math]::Max(1, $Shots))).ToString($inv)
-$argList = @(
-    '-screen-width', $Width, '-screen-height', $Height, '-screen-fullscreen', '0',
-    '-logFile', "`"$log`"",
-    '-perf', "`"$perf`"", '-perfLabel', $Label, '-perfWarmup', $Warmup.ToString($inv), '-perfSeconds', $Seconds.ToString($inv), '-perfQuit'
-)
+$argList = New-Object System.Collections.Generic.List[string]
+$argList.AddRange([string[]]@(
+    '-screen-width', "$Width", '-screen-height', "$Height", '-screen-fullscreen', '0',
+    '-logFile', $log,
+    '-perf', $perf, '-perfLabel', $Label, '-perfWarmup', $Warmup.ToString($inv), '-perfSeconds', $Seconds.ToString($inv), '-perfQuit'
+))
 if ($Shots -gt 0) {
-    $argList += @('-autoshot', "`"$Out`"", '-autoshotDelay', $delay, '-autoshotInterval', $interval, '-autoshotCount', $Shots, '-autoshotKeep')
+    $interval = [Math]::Max(0.5, ($Seconds - 2) / $Shots)
+    $argList.AddRange([string[]]@(
+        '-autoshot', $Out, '-autoshotDelay', ($Warmup + 1).ToString($inv), '-autoshotInterval', $interval.ToString($inv),
+        '-autoshotCount', "$Shots", '-autoshotKeep'
+    ))
 }
-$argList += @($GameArgs -split '\s+' | Where-Object { $_ })
-$commandArgs = ($argList | ForEach-Object { "$_" }) -join ' '
+foreach ($m in [regex]::Matches($GameArgs, '"([^"]*)"|(\S+)')) {
+    if ($m.Groups[1].Success) { $argList.Add($m.Groups[1].Value) } else { $argList.Add($m.Groups[2].Value) }
+}
+$commandLine = ((@($Exe) + $argList.ToArray()) | ForEach-Object { ConvertTo-ArgText $_ }) -join ' '
 
 $desktopName = ''
-$desktop = [IntPtr]::Zero
-if (-not $Visible) {
-    $desktopName = 'pgd-play-' + $PID
-    $desktop = [PlayBuild.Hidden]::OpenDesktop($desktopName)
-    if ($desktop -eq [IntPtr]::Zero) {
-        Write-Output 'Could not create the hidden desktop, so the player was not started.'
+if (-not $Visible) { $desktopName = 'pgd-play-' + [guid]::NewGuid().ToString('N') }
+$player = New-Object PlayRunner.Player
+$timedOut = $false
+$muted = 0
+$firstSight = ''
+$exitCode = -1
+try {
+    if (-not $player.Start($Exe, $commandLine, $desktopName, (Split-Path -Parent $Exe))) {
+        Write-Output ($player.Error + '.')
         exit 5
     }
-}
-
-$procId = [PlayBuild.Hidden]::Start($Exe, $commandArgs, $desktopName, (Split-Path -Parent $Exe))
-if ($procId -le 0) {
-    if ($desktop -ne [IntPtr]::Zero) { [PlayBuild.Hidden]::Close($desktop) | Out-Null }
-    Write-Output ("The player did not start, Win32 error " + (-$procId) + ".")
-    exit 5
-}
-
-$clock = [Diagnostics.Stopwatch]::StartNew()
-$muted = 0
-$nextMute = 0
-$timedOut = $false
-while ($true) {
-    $running = Get-Process -Id $procId -ErrorAction SilentlyContinue
-    if (-not $running) { break }
-    if (-not $Sound) {
-        $now = $clock.ElapsedMilliseconds
-        if ($now -ge $nextMute) {
-            $count = [PlayBuild.Quiet]::MuteProcess($procId)
-            if ($count -gt $muted) { $muted = $count }
-            if ($muted -gt 0) { $nextMute = $now + 250 } else { $nextMute = $now + 10 }
+    if (-not $player.InJob) {
+        Write-Output 'Warning: the player is outside a job object, so an interrupted run can leave it running.'
+    }
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $nextMute = 0
+    $waitMs = 5
+    while (-not $player.WaitExit($waitMs)) {
+        if (-not $Sound) {
+            $now = $clock.ElapsedMilliseconds
+            if ($now -ge $nextMute) {
+                $found = 0
+                $already = 0
+                $count = [PlayRunner.Quiet]::MuteProcess([uint32]$player.ProcessId, [ref]$found, [ref]$already)
+                if ($found -gt 0 -and -not $firstSight) {
+                    if ($already -gt 0) { $firstSight = 'Windows had it muted already' } else { $firstSight = 'muted by this script' }
+                }
+                if ($count -gt $muted) { $muted = $count }
+                if ($muted -gt 0) {
+                    $nextMute = $now + 250
+                    $waitMs = 10
+                }
+            }
+        }
+        if ($clock.Elapsed.TotalSeconds -gt $TimeoutSeconds) {
+            $player.Kill()
+            $timedOut = $true
+            break
         }
     }
-    if ($clock.Elapsed.TotalSeconds -gt $TimeoutSeconds) {
-        Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
-        $timedOut = $true
-        break
-    }
-    Start-Sleep -Milliseconds 10
+    $exitCode = $player.ExitCode()
+} finally {
+    $player.Dispose()
 }
-if ($desktop -ne [IntPtr]::Zero) { [PlayBuild.Hidden]::Close($desktop) | Out-Null }
 
 $mode = 'hidden desktop'
 if ($Visible) { $mode = 'on screen' }
-$audio = 'muted audio sessions: ' + $muted
-if ($Sound) { $audio = 'sound on' }
-Write-Output ("Player ran on a " + $mode + ", " + $audio + ".")
-if ($timedOut) {
-    Write-Output "Timed out after $TimeoutSeconds s; the player was stopped."
-    exit 3
+$audio = 'sound on'
+if (-not $Sound) {
+    $audio = 'muted audio sessions: ' + $muted
+    if ($firstSight) { $audio += ' (' + $firstSight + ')' }
+}
+Write-Output ('Player ran on a ' + $mode + ', ' + $audio + ', exit code ' + $exitCode + '.')
+Write-Output "Run folder: $Out"
+if ($timedOut) { Write-Output "Timed out after $TimeoutSeconds s; the player was stopped." }
+
+$graphics = @(Select-String -LiteralPath $log -Pattern 'Version:\s+(Direct3D|Vulkan|OpenGL)' -ErrorAction SilentlyContinue)
+if ($graphics.Count -gt 0) { Write-Output ('Graphics: ' + $graphics[0].Line.Trim()) }
+
+$hasPerf = Test-Path -LiteralPath $perf
+if ($hasPerf) { Get-Content -LiteralPath $perf } else { Write-Output 'No perf.jsonl was written.' }
+
+$errors = @(Select-String -LiteralPath $log -Pattern 'Exception|error CS|NullReference|Debug:LogError|Assertion failed|Crash!!!' -ErrorAction SilentlyContinue | Where-Object { $_.Line -notmatch '(?i)token|bearer|authorization' })
+Write-Output ('Player log errors: ' + $errors.Count)
+$errors | Select-Object -First 5 | ForEach-Object { $_.Line }
+
+$shotsOk = $true
+if ($Shots -gt 0) {
+    $shotFiles = @(Get-ChildItem -LiteralPath $Out -Filter 'shot-*.png' -File | Sort-Object Name)
+    foreach ($s in $shotFiles) {
+        $size = 'empty'
+        if ($s.Length -gt 0) { $size = Get-PngSize $s.FullName } else { $shotsOk = $false }
+        Write-Output ('{0}  {1}' -f $s.FullName, $size)
+        if ($size -ne 'empty' -and $size -ne ('{0}x{1}' -f $Width, $Height)) {
+            Write-Output ('Warning: {0} is {1}, not the requested {2}x{3}.' -f $s.Name, $size, $Width, $Height)
+        }
+    }
+    Write-Output ('Screenshots: {0} of {1}' -f $shotFiles.Count, $Shots)
+    if ($shotFiles.Count -ne $Shots) { $shotsOk = $false }
 }
 
-Write-Output "Run folder: $Out"
-if (Test-Path -LiteralPath $perf) {
-    Get-Content -LiteralPath $perf
-} else {
-    Write-Output 'No perf.jsonl was written.'
-    exit 4
-}
-$errors = @(Select-String -LiteralPath $log -Pattern 'Exception|error CS|NullReference' -ErrorAction SilentlyContinue)
-Write-Output ("Player log errors: " + $errors.Count)
-$errors | Select-Object -First 5 | ForEach-Object { $_.Line }
-Get-ChildItem -LiteralPath $Out -Filter 'shot-*.png' | ForEach-Object { $_.FullName }
+if ($timedOut) { exit 3 }
+if (-not $hasPerf) { exit 4 }
 if ($errors.Count -gt 0) { exit 1 }
+if (-not $shotsOk) { exit 6 }
 exit 0
