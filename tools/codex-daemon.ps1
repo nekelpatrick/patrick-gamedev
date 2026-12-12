@@ -1,6 +1,8 @@
 param(
     [int]$IntervalSeconds = 30,
     [int]$TimeoutMinutes = 40,
+    [int]$MaxBackoffMinutes = 15,
+    [int]$MaxTries = 3,
     [switch]$Once,
     [switch]$NoRotation,
     [string]$Root = ''
@@ -10,13 +12,16 @@ $ErrorActionPreference = 'Continue'
 if ($Root -eq '') {
     $Root = Split-Path -Parent $PSScriptRoot
 }
+$Root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Root).TrimEnd('\')
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [Console]::OutputEncoding = $utf8
 $base = Join-Path $Root 'Artifacts\codex'
 $queue = Join-Path $base 'queue'
+$failedDir = Join-Path $queue 'failed'
 $answers = Join-Path $base 'answers'
 $work = Join-Path $base 'work'
-foreach ($dir in @($base, $queue, $answers, $work)) {
+$inflight = Join-Path $work 'inflight'
+foreach ($dir in @($base, $queue, $failedDir, $answers, $work, $inflight)) {
     if (-not (Test-Path -LiteralPath $dir)) {
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
     }
@@ -25,9 +30,11 @@ $logFile = Join-Path $base 'daemon.log'
 $lockFile = Join-Path $base 'daemon.lock'
 $stopFile = Join-Path $base 'stop'
 $lastCommitFile = Join-Path $base 'last-commit.txt'
+$commitTriesFile = Join-Path $base 'commit-tries.txt'
 $rotationFile = Join-Path $PSScriptRoot 'codex-rotation.txt'
 $rotationIndexFile = Join-Path $base 'rotation-index.txt'
 $ask = Join-Path $PSScriptRoot 'codex-ask.ps1'
+$script:GitExit = 0
 
 function Write-DaemonLog([string]$Text) {
     $line = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + '  ' + $Text
@@ -42,8 +49,53 @@ function Read-TextFile([string]$Path) {
     return ([System.IO.File]::ReadAllText($Path, $utf8)).Trim()
 }
 
+function Write-TextFile([string]$Path, [string]$Text) {
+    $temp = $Path + '.tmp'
+    [System.IO.File]::WriteAllText($temp, $Text, $utf8)
+    if (Test-Path -LiteralPath $Path) {
+        [System.IO.File]::Replace($temp, $Path, [NullString]::Value)
+    }
+    else {
+        [System.IO.File]::Move($temp, $Path)
+    }
+}
+
 function Get-Stamp {
     return (Get-Date).ToString('yyyyMMdd-HHmmss')
+}
+
+function Test-StopFile {
+    if (Test-Path -LiteralPath $stopFile) {
+        Remove-Item -LiteralPath $stopFile -Force
+        Write-DaemonLog 'stop file found'
+        return $true
+    }
+    return $false
+}
+
+function Wait-Quietly([int]$Seconds) {
+    $until = (Get-Date).AddSeconds($Seconds)
+    while ((Get-Date) -lt $until) {
+        if (Test-StopFile) {
+            return $false
+        }
+        Start-Sleep -Seconds 5
+    }
+    return $true
+}
+
+function Invoke-Git([string[]]$GitArgs) {
+    $output = & git -C $Root @GitArgs 2>$null | Out-String
+    $script:GitExit = $LASTEXITCODE
+    return $output
+}
+
+function Test-Commit([string]$Sha) {
+    if ($Sha -notmatch '^[0-9a-f]{7,40}$') {
+        return $false
+    }
+    $null = Invoke-Git @('cat-file', '-e', ($Sha + '^{commit}'))
+    return ($script:GitExit -eq 0)
 }
 
 function Invoke-CodexJob([string]$Name, [string]$PromptText, [string[]]$Images) {
@@ -58,7 +110,13 @@ function Invoke-CodexJob([string]$Name, [string]$PromptText, [string[]]$Images) 
     }
     Write-DaemonLog ('start ' + $Name)
     $started = Get-Date
-    $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $argLine -WindowStyle Hidden -PassThru
+    try {
+        $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $argLine -WindowStyle Hidden -PassThru -ErrorAction Stop
+    }
+    catch {
+        Write-DaemonLog ('failed ' + $Name + ', could not start: ' + $_.Exception.Message)
+        return $false
+    }
     $null = $proc.Handle
     $finished = $proc.WaitForExit($TimeoutMinutes * 60000)
     $seconds = [int]((Get-Date) - $started).TotalSeconds
@@ -75,34 +133,83 @@ function Invoke-CodexJob([string]$Name, [string]$PromptText, [string[]]$Images) 
     return $false
 }
 
+function Move-QueueItem([string]$Stem, [string]$From, [string]$To) {
+    foreach ($ext in @('.md', '.images')) {
+        $source = Join-Path $From ($Stem + $ext)
+        if (Test-Path -LiteralPath $source) {
+            Move-Item -LiteralPath $source -Destination (Join-Path $To ($Stem + $ext)) -Force
+        }
+    }
+}
+
+function Restore-Inflight {
+    $left = @(Get-ChildItem -LiteralPath $inflight -Filter '*.md' -File -ErrorAction SilentlyContinue)
+    foreach ($item in $left) {
+        $stem = [System.IO.Path]::GetFileNameWithoutExtension($item.Name)
+        Move-QueueItem $stem $inflight $queue
+        Write-DaemonLog ('back in the queue after a stop: ' + $item.Name)
+    }
+}
+
 function Invoke-QueuedJob {
     $next = Get-ChildItem -LiteralPath $queue -Filter '*.md' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -First 1
     if (-not $next) {
-        return $false
+        return 'idle'
     }
     $stem = [System.IO.Path]::GetFileNameWithoutExtension($next.Name)
-    $text = [System.IO.File]::ReadAllText($next.FullName, $utf8)
-    $images = @()
-    $sidecar = Join-Path $queue ($stem + '.images')
-    if (Test-Path -LiteralPath $sidecar) {
-        $images = @(Get-Content -LiteralPath $sidecar -Encoding UTF8 | Where-Object { $_.Trim() -ne '' })
-        Remove-Item -LiteralPath $sidecar -Force
+    try {
+        Move-QueueItem $stem $queue $inflight
     }
-    Remove-Item -LiteralPath $next.FullName -Force
-    Invoke-CodexJob ('queue-' + $stem) $text $images | Out-Null
-    return $true
+    catch {
+        Write-DaemonLog ('cannot take ' + $next.Name + ': ' + $_.Exception.Message)
+        return 'failed'
+    }
+    $held = Join-Path $inflight ($stem + '.md')
+    $text = [System.IO.File]::ReadAllText($held, $utf8)
+    $images = @()
+    $heldImages = Join-Path $inflight ($stem + '.images')
+    if (Test-Path -LiteralPath $heldImages) {
+        $images = @(Get-Content -LiteralPath $heldImages -Encoding UTF8 | Where-Object { $_.Trim() -ne '' })
+    }
+    $triesFile = Join-Path $inflight ($stem + '.tries')
+    if (Invoke-CodexJob ('queue-' + $stem) $text $images) {
+        Remove-Item -LiteralPath $held, $heldImages, $triesFile -Force -ErrorAction SilentlyContinue
+        return 'ok'
+    }
+    $tries = 1
+    $saved = Read-TextFile $triesFile
+    if ($saved -match '^\d+$') {
+        $tries = [int]$saved + 1
+    }
+    if ($tries -ge $MaxTries) {
+        Move-QueueItem $stem $inflight $failedDir
+        Remove-Item -LiteralPath $triesFile -Force -ErrorAction SilentlyContinue
+        Write-DaemonLog ('gave up on ' + $next.Name + ' after ' + $tries + ' tries, moved to queue\failed')
+    }
+    else {
+        Write-TextFile $triesFile ([string]$tries)
+        Move-QueueItem $stem $inflight $queue
+        Write-DaemonLog ($next.Name + ' back in the queue, try ' + $tries + ' of ' + $MaxTries + ' failed')
+    }
+    return 'failed'
 }
 
 function New-CommitPrompt([string]$From, [string]$To) {
     if ($From -ne '') {
-        $log = (& git -C $Root log --format='%h %s' ($From + '..' + $To) | Out-String)
-        $stat = (& git -C $Root diff --stat $From $To | Out-String)
-        $diff = (& git -C $Root diff $From $To | Out-String)
+        $log = Invoke-Git @('log', '--format=%h %s', ($From + '..' + $To))
+        if ($script:GitExit -ne 0) { return $null }
+        $stat = Invoke-Git @('diff', '--stat', $From, $To)
+        if ($script:GitExit -ne 0) { return $null }
+        $diff = Invoke-Git @('diff', $From, $To)
+        if ($script:GitExit -ne 0) { return $null }
     }
     else {
-        $log = (& git -C $Root log -1 --format='%h %s' $To | Out-String)
-        $stat = (& git -C $Root show --stat --format=%n $To | Out-String)
-        $diff = (& git -C $Root show --format=%n $To | Out-String)
+        $log = Invoke-Git @('log', '-1', '--format=%h %s', $To)
+        if ($script:GitExit -ne 0) { return $null }
+        $stat = Invoke-Git @('show', '--stat', '--format=%n', $To)
+        if ($script:GitExit -ne 0) { return $null }
+        $diff = Invoke-Git @('show', '--format=%n', $To)
+        if ($script:GitExit -ne 0) { return $null }
     }
     if ($diff.Length -gt 90000) {
         $diff = $diff.Substring(0, 90000) + "`n[diff cut at 90000 characters; read the files for the rest]`n"
@@ -115,33 +222,68 @@ function New-CommitPrompt([string]$From, [string]$To) {
 }
 
 function Invoke-CommitReview {
-    $head = (& git -C $Root rev-parse HEAD | Out-String).Trim()
-    if ($head -eq '') {
-        return $false
+    $headOut = Invoke-Git @('rev-parse', 'HEAD')
+    if ($script:GitExit -ne 0) {
+        Write-DaemonLog ('git rev-parse HEAD failed, exit ' + $script:GitExit)
+        return 'failed'
     }
+    $head = $headOut.Trim()
     $last = Read-TextFile $lastCommitFile
     if ($head -eq $last) {
-        return $false
+        return 'idle'
     }
-    [System.IO.File]::WriteAllText($lastCommitFile, $head, $utf8)
-    Invoke-CodexJob ('commit-' + $head.Substring(0, 7)) (New-CommitPrompt $last $head) @() | Out-Null
-    return $true
+    $from = ''
+    if ($last -ne '' -and (Test-Commit $last)) {
+        $null = Invoke-Git @('merge-base', '--is-ancestor', $last, $head)
+        if ($script:GitExit -eq 0) {
+            $from = $last
+        }
+        else {
+            Write-DaemonLog ('checkpoint ' + $last.Substring(0, 7) + ' is not behind HEAD, reviewing HEAD alone')
+        }
+    }
+    elseif ($last -ne '') {
+        Write-DaemonLog 'checkpoint is not a commit in this repo, reviewing HEAD alone'
+    }
+    $prompt = New-CommitPrompt $from $head
+    if ($null -eq $prompt) {
+        Write-DaemonLog ('git failed while building the review of ' + $head.Substring(0, 7) + ', exit ' + $script:GitExit)
+        return 'failed'
+    }
+    if (Invoke-CodexJob ('commit-' + $head.Substring(0, 7)) $prompt @()) {
+        Write-TextFile $lastCommitFile $head
+        Remove-Item -LiteralPath $commitTriesFile -Force -ErrorAction SilentlyContinue
+        return 'ok'
+    }
+    $tries = 1
+    $saved = Read-TextFile $commitTriesFile
+    if ($saved -match '^([0-9a-f]{40})\|(\d+)$' -and $Matches[1] -eq $head) {
+        $tries = [int]$Matches[2] + 1
+    }
+    if ($tries -ge $MaxTries) {
+        Write-TextFile $lastCommitFile $head
+        Remove-Item -LiteralPath $commitTriesFile -Force -ErrorAction SilentlyContinue
+        Write-DaemonLog ('gave up on the review of ' + $head.Substring(0, 7) + ' after ' + $tries + ' tries')
+    }
+    else {
+        Write-TextFile $commitTriesFile ($head + '|' + $tries)
+    }
+    return 'failed'
 }
 
 function Invoke-RotationReview {
     if ($NoRotation -or -not (Test-Path -LiteralPath $rotationFile)) {
-        return $false
+        return 'idle'
     }
     $lines = @(Get-Content -LiteralPath $rotationFile -Encoding UTF8 | Where-Object { $_.Contains('|') })
     if ($lines.Count -eq 0) {
-        return $false
+        return 'idle'
     }
     $index = 0
     $saved = Read-TextFile $rotationIndexFile
     if ($saved -match '^\d+$') {
         $index = [int]$saved % $lines.Count
     }
-    [System.IO.File]::WriteAllText($rotationIndexFile, [string](($index + 1) % $lines.Count), $utf8)
     $parts = $lines[$index].Split('|', 2)
     $target = $parts[0].Trim()
     $lens = $parts[1].Trim()
@@ -153,44 +295,80 @@ function Invoke-RotationReview {
     if ($earlier.Count -gt 0) {
         $text += "Skip anything these earlier answers already reported: " + ($earlier -join ', ') + ".`n"
     }
-    Invoke-CodexJob ('rotation-' + $slug + '-' + (Get-Stamp)) $text @() | Out-Null
-    return $true
+    $ok = Invoke-CodexJob ('rotation-' + $slug + '-' + (Get-Stamp)) $text @()
+    Write-TextFile $rotationIndexFile ([string](($index + 1) % $lines.Count))
+    if ($ok) {
+        return 'ok'
+    }
+    return 'failed'
 }
 
-$existing = Read-TextFile $lockFile
-if ($existing -match '^\d+$') {
-    $other = Get-Process -Id ([int]$existing) -ErrorAction SilentlyContinue
-    if ($other -and $other.ProcessName -match 'powershell|pwsh') {
-        Write-Host ('codex-daemon: already running as pid ' + $existing)
-        exit 3
-    }
-}
-[System.IO.File]::WriteAllText($lockFile, [string]$PID, $utf8)
-Write-DaemonLog ('codex-daemon up, pid ' + $PID)
+$sha = New-Object System.Security.Cryptography.SHA1Managed
+$key = [BitConverter]::ToString($sha.ComputeHash($utf8.GetBytes($Root.ToLowerInvariant()))).Replace('-', '').Substring(0, 16)
+$mutex = New-Object System.Threading.Mutex($false, ('Global\codex-daemon-' + $key))
+$owned = $false
 try {
+    $owned = $mutex.WaitOne(0)
+}
+catch [System.Threading.AbandonedMutexException] {
+    $owned = $true
+}
+if (-not $owned) {
+    Write-Host 'codex-daemon: another copy is already running for this repo'
+    exit 3
+}
+Write-TextFile $lockFile ([string]$PID)
+Write-DaemonLog ('codex-daemon up, pid ' + $PID)
+$exitCode = 0
+$failures = 0
+try {
+    Restore-Inflight
     while ($true) {
-        if (Test-Path -LiteralPath $stopFile) {
-            Remove-Item -LiteralPath $stopFile -Force
-            Write-DaemonLog 'stop file found'
+        if (Test-StopFile) {
             break
         }
-        $ran = Invoke-QueuedJob
-        if (-not $ran) {
-            $ran = Invoke-CommitReview
+        try {
+            $result = Invoke-QueuedJob
+            if ($result -eq 'idle') {
+                $result = Invoke-CommitReview
+            }
+            if ($result -eq 'idle') {
+                $result = Invoke-RotationReview
+            }
         }
-        if (-not $ran) {
-            $ran = Invoke-RotationReview
+        catch {
+            Write-DaemonLog ('error: ' + $_.Exception.Message)
+            $result = 'failed'
         }
         if ($Once) {
+            if ($result -eq 'failed') {
+                $exitCode = 1
+            }
             break
         }
-        if (-not $ran) {
-            Start-Sleep -Seconds $IntervalSeconds
+        if ($result -eq 'failed') {
+            $failures++
+            $wait = [int][Math]::Min($IntervalSeconds * [Math]::Pow(2, $failures), $MaxBackoffMinutes * 60)
+            Write-DaemonLog ('waiting ' + $wait + ' s after ' + $failures + ' failed jobs in a row')
+            if (-not (Wait-Quietly $wait)) {
+                break
+            }
+            continue
+        }
+        $failures = 0
+        if ($result -eq 'idle') {
+            if (-not (Wait-Quietly $IntervalSeconds)) {
+                break
+            }
         }
     }
 }
 finally {
-    Remove-Item -LiteralPath $lockFile -Force -ErrorAction SilentlyContinue
+    if ((Read-TextFile $lockFile) -eq [string]$PID) {
+        Remove-Item -LiteralPath $lockFile -Force -ErrorAction SilentlyContinue
+    }
+    $mutex.ReleaseMutex()
+    $mutex.Dispose()
     Write-DaemonLog 'codex-daemon down'
 }
-exit 0
+exit $exitCode
