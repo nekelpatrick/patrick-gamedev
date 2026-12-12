@@ -36,7 +36,17 @@ namespace Prototype
         private GUIStyle _comboShadow;
         private GUIStyle _comboAir;
         private readonly string[] _airTexts = new string[AirCache];
+        private readonly Color _accent;
         private static readonly string[] ComboTexts = new string[ComboCache];
+
+        public Hud() : this(Theme.BigNumberColor)
+        {
+        }
+
+        public Hud(Color accent)
+        {
+            _accent = accent;
+        }
 
         public void EnsureStyles()
         {
@@ -51,21 +61,21 @@ namespace Prototype
             _hint.normal.textColor = Theme.CardKeyColor;
             _number = new GUIStyle(_line) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _bigNumber = new GUIStyle(_number) { fontSize = 24 };
-            _bigNumber.normal.textColor = Theme.BigNumberColor;
+            _bigNumber.normal.textColor = _accent;
             _banner = new GUIStyle(_line) { fontSize = 26, alignment = TextAnchor.UpperCenter };
-            _banner.normal.textColor = Theme.BigNumberColor;
+            _banner.normal.textColor = _accent;
             _cardTitle = new GUIStyle(_line) { fontSize = 26, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperCenter };
-            _cardTitle.normal.textColor = Theme.BigNumberColor;
+            _cardTitle.normal.textColor = _accent;
             _cardText = new GUIStyle(_line) { fontSize = 17, alignment = TextAnchor.UpperCenter, wordWrap = true };
             _cardKey = new GUIStyle(_hint) { fontSize = 15 };
             _combo = new GUIStyle(_line) { fontSize = 56, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
-            _combo.normal.textColor = Theme.BigNumberColor;
+            _combo.normal.textColor = _accent;
             _comboLabel = new GUIStyle(_line) { fontSize = 18, alignment = TextAnchor.UpperRight };
             _comboLabel.normal.textColor = Theme.CardKeyColor;
             _comboShadow = new GUIStyle(_combo);
             _comboShadow.normal.textColor = new Color(0f, 0f, 0f, 0.85f);
             _comboAir = new GUIStyle(_comboLabel) { fontStyle = FontStyle.Bold };
-            _comboAir.normal.textColor = Theme.BigNumberColor;
+            _comboAir.normal.textColor = _accent;
         }
 
         public void DrawNumbers(FloatingNumbers numbers, Camera camera)
@@ -165,7 +175,7 @@ namespace Prototype
             GUI.color = previous;
             var bar = ComboWidth * 0.6f;
             Fill(new Rect(left + ComboWidth - bar, ComboTop + ComboHeight + 24f, bar, 4f), Theme.XpBackColor);
-            Fill(new Rect(left + ComboWidth - bar * Mathf.Clamp01(windowLeft), ComboTop + ComboHeight + 24f, bar * Mathf.Clamp01(windowLeft), 4f), Theme.XpFillColor);
+            Fill(new Rect(left + ComboWidth - bar * Mathf.Clamp01(windowLeft), ComboTop + ComboHeight + 24f, bar * Mathf.Clamp01(windowLeft), 4f), _accent);
         }
 
         private string AirText(int hits)

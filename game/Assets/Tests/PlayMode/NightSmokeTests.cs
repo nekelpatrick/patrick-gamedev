@@ -213,7 +213,7 @@ namespace Prototype.Tests
             _night.AdvanceToMatinas();
             yield return null;
             Assert.IsTrue(_night.IsOver, "the night did not end at Matinas");
-            Assert.AreEqual(string.Format(Theme.MatinasFormat, 1, _night.BestChain, Mathf.RoundToInt(_night.DamageTaken)), _night.EndText);
+            Assert.AreEqual(string.Format(Theme.MatinasFormat, Theme.RisenLine(0), _night.BestChain, Mathf.RoundToInt(_night.DamageTaken)), _night.EndText);
             Assert.IsTrue(TimeControl.Arbiter.IsPaused, "the night kept running after Matinas");
         }
 
@@ -226,7 +226,7 @@ namespace Prototype.Tests
             yield return null;
             Assert.IsTrue(wolf.IsDead, "the wolf survived a blow larger than its health");
             Assert.IsTrue(_night.IsOver, "the night went on with the wolf down");
-            Assert.AreEqual(string.Format(Theme.WolfFellFormat, 0, 0, Mathf.RoundToInt(blow)), _night.EndText);
+            Assert.AreEqual(string.Format(Theme.WolfFellFormat, Theme.RisenLine(0), 0, Mathf.RoundToInt(blow)), _night.EndText);
         }
 
         [UnityTest]

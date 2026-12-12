@@ -6,9 +6,14 @@ namespace Prototype
     {
         private const float FlashSeconds = 0.08f;
         private const float KnockDamping = 9f;
+        private const float TellRimSeconds = 0.06f;
+        private const float TellPopScale = 1.25f;
+        private const float TellHoldScale = 1.1f;
+        private const float TellSettleSeconds = 0.12f;
 
         private NightController _night;
         private SpriteRenderer _body;
+        private SpriteRenderer _rim;
         private Transform _bodyTransform;
         private float _health;
         private float _windup;
@@ -30,12 +35,17 @@ namespace Prototype
         public bool IsAirborne => _height > 0f || _lift > 0f;
         public float Height => _height;
         public int AirHits => _airHits;
+        public bool TellShown => _rim != null && _rim.enabled;
+        public float BodyScale => _bodyTransform.localScale.x;
+        public Color BodyColor => _body.color;
 
-        public void Build(NightController night, SpriteRenderer body)
+        public void Build(NightController night, SpriteRenderer body, SpriteRenderer rim)
         {
             _night = night;
             _body = body;
             _bodyTransform = body.transform;
+            _rim = rim;
+            _rim.enabled = false;
         }
 
         public void Spawn(Vector2 position, float health)
@@ -53,6 +63,7 @@ namespace Prototype
             _airHits = 0;
             _body.color = Theme.EnemyColor;
             _bodyTransform.localPosition = Vector3.zero;
+            EndTell();
             gameObject.SetActive(true);
         }
 
@@ -64,6 +75,7 @@ namespace Prototype
             }
             _health -= damage;
             _windup = 0f;
+            EndTell();
             if (IsAirborne)
             {
                 _airHits++;
@@ -138,6 +150,7 @@ namespace Prototype
                 _windup -= deltaTime;
                 if (_windup <= 0f)
                 {
+                    EndTell();
                     _cooldown = _night.EnemyStrikeCooldown;
                     if (distance <= _night.EnemyStrikeReach)
                     {
@@ -148,6 +161,7 @@ namespace Prototype
             else if (distance <= _night.EnemyStrikeRange && _cooldown <= 0f)
             {
                 _windup = _night.EnemyWindupSeconds;
+                _night.OnEnemyWindup();
             }
             else if (distance > _night.EnemyStrikeRange * 0.8f)
             {
@@ -174,6 +188,10 @@ namespace Prototype
 
         private void Recolor(float deltaTime)
         {
+            if (_windup > 0f)
+            {
+                DrawTell();
+            }
             if (_flash > 0f)
             {
                 _flash -= deltaTime;
@@ -187,9 +205,23 @@ namespace Prototype
                 _body.color = Theme.StaggerColor;
                 return;
             }
-            _body.color = _windup > 0f
-                ? Color.Lerp(Theme.EnemyColor, Theme.WindupColor, 1f - _windup / _night.EnemyWindupSeconds)
-                : Theme.EnemyColor;
+            _body.color = _windup > 0f ? Theme.EmberEyeColor : Theme.EnemyColor;
+        }
+
+        private void DrawTell()
+        {
+            var elapsed = _night.EnemyWindupSeconds - _windup;
+            _rim.enabled = elapsed < TellRimSeconds;
+            var scale = elapsed < TellRimSeconds
+                ? TellPopScale
+                : Mathf.Lerp(TellPopScale, TellHoldScale, (elapsed - TellRimSeconds) / TellSettleSeconds);
+            _bodyTransform.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        private void EndTell()
+        {
+            _rim.enabled = false;
+            _bodyTransform.localScale = Vector3.one;
         }
     }
 }

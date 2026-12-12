@@ -34,6 +34,9 @@ namespace Prototype
         private const int DecorCount = 70;
         private const float DecorRadius = 32f;
         private const int OpeningPerMouth = 2;
+        private const float MarkerMargin = 0.9f;
+        private const float MarkerScale = 0.6f;
+        private const float RaspGap = 0.06f;
         private static readonly Vector2 CampPosition = new Vector2(0f, -15f);
         private static readonly float[] BellRatios = { 0.5f, 1f, 2f, 2.4f, 3f, 4f };
         private static readonly float[] BellGains = { 0.45f, 1f, 0.7f, 0.5f, 0.35f, 0.25f };
@@ -95,7 +98,7 @@ namespace Prototype
         private readonly Vector2[] _positions = new Vector2[EnemyCapacity];
         private readonly TraumaShake _shake = new TraumaShake(7f);
         private readonly PitchLadder _hitLadder = new PitchLadder(0.6f, 12);
-        private readonly Hud _hud = new Hud();
+        private readonly Hud _hud = new Hud(Theme.BoneColor);
         private readonly string[] _hudText = new string[2];
         private FloatingNumbers _numbers;
         private ComboCounter _combo;
@@ -104,6 +107,7 @@ namespace Prototype
         private Wolf _wolf;
         private SpriteRenderer _slash;
         private SpriteRenderer _howlRing;
+        private SpriteRenderer _campMarker;
         private SfxPlayer _sfx;
         private RunLog _events;
         private string _eventsPath;
@@ -114,6 +118,7 @@ namespace Prototype
         private static AudioClip _hurtClip;
         private static AudioClip _killClip;
         private static AudioClip _howlClip;
+        private static AudioClip _raspClip;
         private static AudioClip _bellClip;
         private Vector3 _cameraFollow;
         private string _banner;
@@ -128,6 +133,8 @@ namespace Prototype
         private int _kills;
         private int _lastAirHits;
         private float _autoLaunchAt;
+        private float _lastRaspAt = float.NegativeInfinity;
+        private int _fieldDead;
         private bool _spitting = true;
         private bool _over;
 
@@ -140,6 +147,9 @@ namespace Prototype
         public int ComboCount => _combo.Count(Time.time);
         public float DamageTaken => _damageTaken;
         public string EndText => _endText;
+        public int FieldDead => _fieldDead;
+        public bool CampMarkerShown => _campMarker != null && _campMarker.enabled;
+        public Vector2 CampLight => CampPosition;
         public float WolfSpeed => _wolfSpeed;
         public float BlowSeconds => _blowSeconds;
         public float BlowLandsAt => _blowLandsAt;
@@ -171,15 +181,22 @@ namespace Prototype
 
         public static NightController Begin()
         {
-            Retire(GameObject.Find(ObjectName));
-            return Begin(GameObject.Find(DayObjectName), GameObject.Find(DayWorldName));
+            return Begin(0);
         }
 
-        public static NightController Begin(GameObject day, GameObject dayWorld)
+        public static NightController Begin(int fieldDead)
+        {
+            Retire(GameObject.Find(ObjectName));
+            return Begin(GameObject.Find(DayObjectName), GameObject.Find(DayWorldName), fieldDead);
+        }
+
+        public static NightController Begin(GameObject day, GameObject dayWorld, int fieldDead)
         {
             Retire(day);
             Retire(dayWorld);
-            return new GameObject(ObjectName).AddComponent<NightController>();
+            var night = new GameObject(ObjectName).AddComponent<NightController>();
+            night._fieldDead = Mathf.Max(0, fieldDead);
+            return night;
         }
 
         public static void ReturnToDay()
@@ -462,6 +479,17 @@ namespace Prototype
             _sfx.Play(_dashClip, 0.5f);
         }
 
+        public void OnEnemyWindup()
+        {
+            var now = Time.time;
+            if (now - _lastRaspAt < RaspGap)
+            {
+                return;
+            }
+            _lastRaspAt = now;
+            _sfx.Play(_raspClip, 0.3f, Random.Range(0.9f, 1.1f));
+        }
+
         public Vector2 AutopilotMove()
         {
             Vector2 position = _wolf.transform.position;
@@ -537,6 +565,7 @@ namespace Prototype
             _shake.Tick(unscaled);
             var now = Time.unscaledTime;
             _camera.transform.SetPositionAndRotation(_cameraFollow + (Vector3)_shake.Offset(now), Quaternion.Euler(0f, 0f, _shake.Angle(now)));
+            PlaceCampMarker();
             if (_slashTimer > 0f)
             {
                 _slashTimer -= unscaled;
@@ -676,8 +705,10 @@ namespace Prototype
             }
             _over = true;
             Mark(fell ? "wolf_fell" : "matinas", _kills);
+            Mark("risen", _fieldDead);
             var damage = Mathf.RoundToInt(_damageTaken);
-            _endText = string.Format(fell ? Theme.WolfFellFormat : Theme.MatinasFormat, _kills, _combo.Best, damage);
+            _endText = string.Format(fell ? Theme.WolfFellFormat : Theme.MatinasFormat, Theme.RisenLine(_fieldDead), _combo.Best, damage);
+            _campMarker.enabled = false;
             _sfx.Play(_bellClip, 0.9f, fell ? 0.7f : 0.8f);
             _hudRefreshAt = 0f;
             TimeControl.Arbiter.SetPaused(this, true);
@@ -717,6 +748,17 @@ namespace Prototype
             _bannerTimer = BannerSeconds;
         }
 
+        private void PlaceCampMarker()
+        {
+            var halfExtents = new Vector2(_camera.orthographicSize * _camera.aspect - MarkerMargin, _camera.orthographicSize - MarkerMargin);
+            var pinned = ScreenEdge.TryPin(_cameraFollow, halfExtents, CampPosition, out var position, out var degrees);
+            _campMarker.enabled = pinned && !_over;
+            if (_campMarker.enabled)
+            {
+                _campMarker.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, 0f, degrees));
+            }
+        }
+
         private void BuildNight()
         {
             EnsureCamera();
@@ -726,7 +768,7 @@ namespace Prototype
             BuildCamp();
             for (var i = 0; i < _mouths.Length; i++)
             {
-                var mouth = CreateSprite(_world, Theme.NodeName, Shapes.Square, Theme.NodeColor, 2);
+                var mouth = CreateSprite(_world, Theme.NodeName, Shapes.Square, Theme.NodeDimColor, 2);
                 mouth.transform.SetPositionAndRotation(_mouths[i], Quaternion.Euler(0f, 0f, 45f));
                 mouth.transform.localScale = new Vector3(MouthScale, MouthScale, 1f);
                 for (var j = 0; j < OpeningPerMouth; j++)
@@ -738,6 +780,9 @@ namespace Prototype
             _slash.enabled = false;
             _howlRing = CreateSprite(_world, "Howl", Shapes.Ring, Theme.HowlColor, 12);
             _howlRing.enabled = false;
+            _campMarker = CreateSprite(_world, Theme.CampMarkerName, Shapes.Arrow, Theme.MarkerColor, 20);
+            _campMarker.transform.localScale = new Vector3(MarkerScale, MarkerScale, 1f);
+            _campMarker.enabled = false;
             var wolfRoot = new GameObject(Theme.WolfName);
             wolfRoot.transform.SetParent(_world, false);
             wolfRoot.transform.localScale = new Vector3(WolfScale, WolfScale, 1f);
@@ -785,12 +830,14 @@ namespace Prototype
             var root = new GameObject(Theme.EnemyName);
             root.transform.SetParent(_world, false);
             root.transform.localScale = new Vector3(EnemyScale, EnemyScale, 1f);
-            var shadow = CreateSprite(root.transform, "Shadow", Shapes.Circle, Theme.ShadowColor, 4);
+            var shadow = CreateSprite(root.transform, "Shadow", Shapes.Circle, Theme.ShadowColor, 3);
             shadow.transform.localPosition = new Vector3(0f, -0.42f, 0f);
             shadow.transform.localScale = new Vector3(1f, 0.4f, 1f);
             var body = CreateSprite(root.transform, "Body", Shapes.Circle, Theme.EnemyColor, 5);
+            var rim = CreateSprite(body.transform, "Rim", Shapes.Circle, Color.white, 4);
+            rim.transform.localScale = new Vector3(1.22f, 1.22f, 1f);
             var enemy = root.AddComponent<NightEnemy>();
-            enemy.Build(this, body);
+            enemy.Build(this, body, rim);
             return enemy;
         }
 
@@ -829,6 +876,7 @@ namespace Prototype
             _killClip = SfxSynth.ToClip("Fall", SfxSynth.Mix(SfxSynth.Tone(110f, 48f, 0.22f, 12f), 0.7f, SfxSynth.Noise(0.22f, 14f, 0.8f, 61), 0.3f));
             var howl = SfxSynth.Mix(SfxSynth.Tone(330f, 470f, 1.2f, 1.4f), 0.65f, SfxSynth.Tone(165f, 235f, 1.2f, 1.4f), 0.35f);
             _howlClip = SfxSynth.ToClip("Howl", SfxSynth.Normalize(SfxSynth.Mix(howl, 1f, SfxSynth.Noise(1.2f, 3f, 0.97f, 71), 0.12f), 0.9f));
+            _raspClip = SfxSynth.ToClip("Rasp", SfxSynth.Mix(SfxSynth.Noise(0.11f, 24f, 0.2f, 89), 0.7f, SfxSynth.Tone(540f, 330f, 0.11f, 22f), 0.3f));
             _bellClip = SfxSynth.ToClip("Bell", SfxSynth.Partials(196f, BellRatios, BellGains, 3f, 0.9f));
         }
 

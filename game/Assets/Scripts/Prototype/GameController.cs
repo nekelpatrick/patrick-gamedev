@@ -280,7 +280,7 @@ namespace Prototype
 
         public void GoToNight()
         {
-            NightController.Begin(gameObject, _world != null ? _world.gameObject : null);
+            NightController.Begin(gameObject, _world != null ? _world.gameObject : null, FieldBodies);
         }
 
         private void Awake()
@@ -1523,16 +1523,14 @@ namespace Prototype
 
         private bool PlaceMarker(SpriteRenderer marker, Vector2 target, bool show, Color color)
         {
-            var halfHeight = _camera.orthographicSize - MarkerMargin;
-            var halfWidth = _camera.orthographicSize * _camera.aspect - MarkerMargin;
-            var delta = target - (Vector2)_cameraFollow;
-            marker.enabled = show && (Mathf.Abs(delta.x) > halfWidth || Mathf.Abs(delta.y) > halfHeight);
+            var halfExtents = new Vector2(_camera.orthographicSize * _camera.aspect - MarkerMargin, _camera.orthographicSize - MarkerMargin);
+            var pinned = ScreenEdge.TryPin(_cameraFollow, halfExtents, target, out var position, out var degrees);
+            marker.enabled = show && pinned;
             if (!marker.enabled)
             {
                 return false;
             }
-            var scale = Mathf.Min(halfWidth / Mathf.Max(0.001f, Mathf.Abs(delta.x)), halfHeight / Mathf.Max(0.001f, Mathf.Abs(delta.y)));
-            marker.transform.SetPositionAndRotation((Vector2)_cameraFollow + delta * scale, Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg));
+            marker.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, 0f, degrees));
             marker.color = color;
             return true;
         }
