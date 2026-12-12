@@ -1,0 +1,163 @@
+using System;
+using System.Collections;
+using System.IO;
+using UnityEngine;
+
+namespace PatrickGamedev.Core
+{
+    public sealed class AudioCapture : MonoBehaviour
+    {
+        public const float DefaultSeconds = 90f;
+        public const float MaxSeconds = 600f;
+        private const float ListenerPollSeconds = 0.25f;
+
+        private SampleRecorder _recorder;
+        private AudioListener _listener;
+        private AudioCaptureTap _tap;
+        private string _path;
+        private float _seconds;
+        private int _sampleRate;
+        private bool _saved;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Boot()
+        {
+            var path = CommandLine.Value("-autoaudio");
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+            var host = new GameObject(nameof(AudioCapture));
+            DontDestroyOnLoad(host);
+            host.AddComponent<AudioCapture>().Initialize(path, CommandLine.Float("-autoaudioSeconds", DefaultSeconds));
+        }
+
+        public static int SpeakerChannels(AudioSpeakerMode mode)
+        {
+            switch (mode)
+            {
+                case AudioSpeakerMode.Mono:
+                    return 1;
+                case AudioSpeakerMode.Quad:
+                    return 4;
+                case AudioSpeakerMode.Surround:
+                    return 5;
+                case AudioSpeakerMode.Mode5point1:
+                    return 6;
+                case AudioSpeakerMode.Mode7point1:
+                    return 8;
+                default:
+                    return 2;
+            }
+        }
+
+        public static int Capacity(float seconds, int sampleRate, int channels)
+        {
+            var frames = Math.Ceiling(ClampSeconds(seconds) * (double)Math.Max(1, sampleRate));
+            return (int)Math.Min(frames * Math.Max(1, channels), WavWriter.MaxSamples);
+        }
+
+        private static float ClampSeconds(float seconds)
+        {
+            if (float.IsNaN(seconds))
+            {
+                return DefaultSeconds;
+            }
+            return Math.Max(1f, Math.Min(MaxSeconds, seconds));
+        }
+
+        private static AudioListener FindListener()
+        {
+            var listeners = FindObjectsByType<AudioListener>();
+            for (var i = 0; i < listeners.Length; i++)
+            {
+                if (listeners[i].isActiveAndEnabled)
+                {
+                    return listeners[i];
+                }
+            }
+            return null;
+        }
+
+        private void Initialize(string path, float seconds)
+        {
+            _path = path;
+            _seconds = ClampSeconds(seconds);
+            _sampleRate = AudioSettings.outputSampleRate;
+            var channels = SpeakerChannels(AudioSettings.speakerMode);
+            _recorder = new SampleRecorder(Capacity(_seconds, _sampleRate, channels), channels);
+            _recorder.Start();
+        }
+
+        private IEnumerator Start()
+        {
+            var poll = new WaitForSecondsRealtime(ListenerPollSeconds);
+            while (!Attach())
+            {
+                yield return poll;
+            }
+            var started = Time.realtimeSinceStartup;
+            while (_recorder.Recording && Time.realtimeSinceStartup - started < _seconds)
+            {
+                yield return poll;
+                Attach();
+            }
+            Save();
+        }
+
+        private void OnApplicationQuit()
+        {
+            Save();
+        }
+
+        private bool Attach()
+        {
+            if (_tap != null && _listener != null && _listener.isActiveAndEnabled)
+            {
+                return true;
+            }
+            var next = FindListener();
+            if (next == null)
+            {
+                return false;
+            }
+            Detach();
+            _listener = next;
+            _tap = next.gameObject.AddComponent<AudioCaptureTap>();
+            _tap.Recorder = _recorder;
+            return true;
+        }
+
+        private void Detach()
+        {
+            if (_tap != null)
+            {
+                _tap.Recorder = null;
+                Destroy(_tap);
+            }
+            _tap = null;
+            _listener = null;
+        }
+
+        private void Save()
+        {
+            if (_saved || _recorder == null)
+            {
+                return;
+            }
+            _recorder.Stop();
+            Detach();
+            try
+            {
+                WavWriter.Write(_path, _recorder.ToWav(_sampleRate));
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
+            {
+                Debug.LogError($"AudioCapture: could not write {_path}: {e.Message}");
+                return;
+            }
+            _saved = true;
+            Debug.Log($"AudioCapture: {_recorder.Seconds(_sampleRate):0.0} s, {_recorder.Channels} channels at {_sampleRate} Hz to {_path}, {_recorder.DroppedChunks} chunks dropped");
+        }
+    }
+}

@@ -1,8 +1,13 @@
 {
   "name": "com.patrickgamedev.core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Patrick Gamedev Core",
-  "description": "Reusable runtime pieces for any game in this workspace: time control with hitstop, trauma camera shake, a 2D spatial hash, seeded random, a phase clock and a run log for playtest telemetry. Editor side: headless Windows builds.",
+  "description": "Reusable code for any game in this workspace, in eleven runtime modules: Audio (code-made sound effects and DSP, a pitch ladder, a pooled player, a voice allocator with a limit per sound, stereo pan and gain from a screen position, a music player with ducking, a sample recorder and a WAV writer), Combat (input-buffered attack chains, charge meter, combo counter), Debug (command-line flags, auto screenshots, camera captures to PNG, audio capture, frame probe), Feel (critically damped spring, trauma shake), Fx (particle builder and gradients), Procedural (mesh builder), Random (seeded random, lattice noise), Spatial (2D spatial hash, arc tests, circle obstacles with avoidance and push-out, screen-edge pins, steering with weighted separation, arrival, turning and bounds), Telemetry (run log, frame time stats, section timer), Text (cached number strings) and Time (time control with hitstop, time scale arbiter, a slow-motion stack with ramp-out, cooldowns per key, phase clock). Editor side: headless Windows builds and Setup, idempotent helpers that write assets, materials and serialized fields and log each change.",
   "unity": "6000.0",
-  "dependencies": {}
+  "dependencies": {
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.modules.imageconversion": "1.0.0",
+    "com.unity.modules.particlesystem": "1.0.0",
+    "com.unity.modules.screencapture": "1.0.0"
+  }
 }

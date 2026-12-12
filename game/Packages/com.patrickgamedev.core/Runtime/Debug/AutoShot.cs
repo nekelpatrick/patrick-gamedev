@@ -31,18 +31,23 @@ namespace PatrickGamedev.Core
             shot._keep = CommandLine.Has("-autoshotKeep");
         }
 
+        public static float ShotTime(float delay, float interval, int index)
+        {
+            return delay + interval * index;
+        }
+
         private IEnumerator Start()
         {
             Directory.CreateDirectory(_folder);
-            yield return new WaitForSecondsRealtime(_delay);
             for (var i = 0; i < _count; i++)
             {
+                var at = ShotTime(_delay, _interval, i);
+                while (Time.unscaledTime < at)
+                {
+                    yield return null;
+                }
                 yield return new WaitForEndOfFrame();
                 ScreenCapture.CaptureScreenshot(Path.Combine(_folder, $"shot-{i:00}.png"));
-                if (i < _count - 1)
-                {
-                    yield return new WaitForSecondsRealtime(_interval);
-                }
             }
             if (_keep)
             {
