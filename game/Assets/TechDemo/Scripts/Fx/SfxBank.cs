@@ -1,52 +1,163 @@
 using System;
+using System.Threading;
 using PatrickGamedev.Core;
 using UnityEngine;
+using static TechDemo.SfxDsp;
 
 namespace TechDemo
 {
     internal sealed class SfxBank
     {
-        private const int KindCount = (int)SfxKind.Hurt + 1;
+        public const int EventBirdsong = 0;
+        public const int EventCreak = 1;
+        public const int EventChain = 2;
+        public const int EventGroan = 3;
+        public const int EventThump = 4;
+
+        private const int KindCount = (int)SfxKind.Birds + 1;
+        private const int GloomLoop = 0;
+        private const int MouthLoop = 1;
+        private const int FireLoopIndex = 2;
+        private const int WindLoopIndex = 3;
+        private const int GrassLoop = 4;
+        private const int DroneLoopIndex = 5;
+        private const int LoopCount = 6;
+        private const int EventCount = 5;
+        private static readonly int[] EventVariants = { 6, 3, 2, 2, 1 };
+        private static readonly string[] LoopNames = { "Ambience_Gloom", "Ambience_Mouth", "Ambience_Fire", "Ambience_Wind", "Ambience_Grass", "Ambience_Drone" };
+        private static readonly string[] EventNames = { "Ambience_Birdsong", "Ambience_Creak", "Ambience_Chain", "Ambience_Groan", "Ambience_Thump" };
         private static readonly float[] BellRatios = { 0.5f, 1f, 1.19f, 1.5f, 2f, 2.5f, 3f, 4.2f };
         private static readonly float[] BellGains = { 0.55f, 1f, 0.65f, 0.3f, 0.75f, 0.22f, 0.28f, 0.15f };
-        private static readonly float[] PlateRatios = { 1f, 2.76f, 5.4f, 8.93f, 13.34f };
-        private static readonly float[] PlateGains = { 1f, 0.75f, 0.5f, 0.32f, 0.18f };
         private static readonly float[] RiseNotes = { 392f, 523.25f, 784f };
 
-        private readonly AudioClip[][] _clips = new AudioClip[KindCount][];
+        private readonly int[] _kindStart = new int[KindCount];
+        private readonly int[] _kindCount = new int[KindCount];
+        private readonly int[] _eventStart = new int[EventCount];
+        private readonly int _loopStart;
+        private readonly int _total;
+        private readonly int[] _jobGroup;
+        private readonly int[] _jobVariant;
+        private readonly string[] _jobNames;
+        private readonly float[][] _jobSamples;
+        private readonly AudioClip[] _jobClips;
+        private int _synthesized;
+        private int _created;
 
         public SfxBank()
         {
+            var total = 0;
             for (var k = 0; k < KindCount; k++)
             {
-                var kind = (SfxKind)k;
-                var variants = VariantCount(kind);
-                var set = new AudioClip[variants];
-                for (var v = 0; v < variants; v++)
+                _kindStart[k] = total;
+                _kindCount[k] = VariantCount((SfxKind)k);
+                total += _kindCount[k];
+            }
+
+            _loopStart = total;
+            total += LoopCount;
+            for (var e = 0; e < EventCount; e++)
+            {
+                _eventStart[e] = total;
+                total += EventVariants[e];
+            }
+
+            _total = total;
+            _jobGroup = new int[total];
+            _jobVariant = new int[total];
+            _jobNames = new string[total];
+            _jobSamples = new float[total][];
+            _jobClips = new AudioClip[total];
+            for (var k = 0; k < KindCount; k++)
+            {
+                for (var v = 0; v < _kindCount[k]; v++)
                 {
-                    try
-                    {
-                        set[v] = Clip(kind + "_" + v, Synth(kind, v));
-                    }
-                    catch (Exception exception)
+                    Job(_kindStart[k] + v, k, v, "Sfx_" + ((SfxKind)k).ToString() + "_" + v);
+                }
+            }
+
+            for (var l = 0; l < LoopCount; l++)
+            {
+                Job(_loopStart + l, KindCount + l, 0, LoopNames[l]);
+            }
+
+            for (var e = 0; e < EventCount; e++)
+            {
+                for (var v = 0; v < EventVariants[e]; v++)
+                {
+                    Job(_eventStart[e] + v, KindCount + LoopCount + e, v, EventNames[e] + "_" + v);
+                }
+            }
+        }
+
+        public bool Ready => _created >= _total;
+
+        public bool Pending => _created < Volatile.Read(ref _synthesized);
+
+        public AudioClip Wind => _jobClips[_loopStart + WindLoopIndex];
+
+        public AudioClip Fire => _jobClips[_loopStart + FireLoopIndex];
+
+        public AudioClip Drone => _jobClips[_loopStart + DroneLoopIndex];
+
+        public AudioClip Gloom => _jobClips[_loopStart + GloomLoop];
+
+        public AudioClip Grass => _jobClips[_loopStart + GrassLoop];
+
+        public AudioClip Mouth => _jobClips[_loopStart + MouthLoop];
+
+        public void Synthesize()
+        {
+            Synthesize(CancellationToken.None);
+        }
+
+        public void Synthesize(CancellationToken token)
+        {
+            for (var j = 0; j < _total; j++)
+            {
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                try
+                {
+                    _jobSamples[j] = Synth(_jobGroup[j], _jobVariant[j]);
+                }
+                catch (Exception exception)
+                {
+                    if (!token.IsCancellationRequested)
                     {
                         Debug.LogException(exception);
                     }
                 }
 
-                _clips[k] = set;
+                Volatile.Write(ref _synthesized, j + 1);
             }
-
-            Wind = Safe("Ambience_Wind", WindLoop);
-            Fire = Safe("Ambience_Fire", FireLoop);
-            Drone = Safe("Ambience_Drone", DroneLoop);
         }
 
-        public AudioClip Wind { get; }
+        public bool BuildNext(float budgetMilliseconds)
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            var budget = (long)(Mathf.Max(0.5f, budgetMilliseconds) * 0.001f * System.Diagnostics.Stopwatch.Frequency);
+            var available = Volatile.Read(ref _synthesized);
+            while (_created < available)
+            {
+                var samples = _jobSamples[_created];
+                if (samples != null && samples.Length > 0)
+                {
+                    _jobClips[_created] = SfxSynth.ToClip(_jobNames[_created], samples, SfxDsp.Rate);
+                }
 
-        public AudioClip Fire { get; }
+                _jobSamples[_created] = null;
+                _created++;
+                if (System.Diagnostics.Stopwatch.GetTimestamp() - start > budget)
+                {
+                    break;
+                }
+            }
 
-        public AudioClip Drone { get; }
+            return _created >= _total;
+        }
 
         public AudioClip Pick(SfxKind kind, SeededRandom random)
         {
@@ -56,61 +167,60 @@ namespace TechDemo
                 return null;
             }
 
-            var set = _clips[index];
-            if (set == null || set.Length == 0)
+            return PickRange(_kindStart[index], _kindCount[index], random);
+        }
+
+        public AudioClip PickEvent(int set, SeededRandom random)
+        {
+            if (set < 0 || set >= EventCount)
             {
                 return null;
             }
 
-            var clip = set[random.Range(0, set.Length)];
-            return clip != null ? clip : set[0];
+            return PickRange(_eventStart[set], EventVariants[set], random);
         }
 
         public void Release()
         {
-            for (var k = 0; k < _clips.Length; k++)
+            for (var j = 0; j < _jobClips.Length; j++)
             {
-                var set = _clips[k];
-                if (set == null)
+                if (_jobClips[j] != null)
                 {
-                    continue;
+                    UnityEngine.Object.Destroy(_jobClips[j]);
+                    _jobClips[j] = null;
                 }
-
-                for (var v = 0; v < set.Length; v++)
-                {
-                    Destroy(set[v]);
-                }
-            }
-
-            Destroy(Wind);
-            Destroy(Fire);
-            Destroy(Drone);
-        }
-
-        private static void Destroy(AudioClip clip)
-        {
-            if (clip != null)
-            {
-                UnityEngine.Object.Destroy(clip);
             }
         }
 
-        private static AudioClip Safe(string name, Func<float[]> synth)
+        private AudioClip PickRange(int start, int count, SeededRandom random)
         {
-            try
+            if (count <= 0 || start + count > _created)
             {
-                return Clip(name, synth());
-            }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
                 return null;
             }
+
+            var pick = _jobClips[start + random.Range(0, count)];
+            if (pick != null)
+            {
+                return pick;
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                if (_jobClips[start + i] != null)
+                {
+                    return _jobClips[start + i];
+                }
+            }
+
+            return null;
         }
 
-        private static AudioClip Clip(string name, float[] samples)
+        private void Job(int index, int group, int variant, string name)
         {
-            return SfxSynth.ToClip(name, samples, SfxDsp.Rate);
+            _jobGroup[index] = group;
+            _jobVariant[index] = variant;
+            _jobNames[index] = name;
         }
 
         private static int VariantCount(SfxKind kind)
@@ -131,13 +241,57 @@ namespace TechDemo
                 case SfxKind.Break:
                 case SfxKind.Slag:
                 case SfxKind.Hurt:
+                case SfxKind.Crumble:
+                case SfxKind.Rise:
                     return 2;
                 default:
                     return 1;
             }
         }
 
-        private static float[] Synth(SfxKind kind, int v)
+        private static float[] Synth(int group, int v)
+        {
+            if (group < KindCount)
+            {
+                return SynthKind((SfxKind)group, v);
+            }
+
+            group -= KindCount;
+            if (group < LoopCount)
+            {
+                switch (group)
+                {
+                    case GloomLoop:
+                        return SfxAmbience.Gloom();
+                    case MouthLoop:
+                        return SfxAmbience.Mouth();
+                    case FireLoopIndex:
+                        return FireLoop();
+                    case WindLoopIndex:
+                        return WindLoop();
+                    case GrassLoop:
+                        return SfxAmbience.Grass();
+                    default:
+                        return DroneLoop();
+                }
+            }
+
+            switch (group - LoopCount)
+            {
+                case EventBirdsong:
+                    return SfxAmbience.Birdsong(v);
+                case EventCreak:
+                    return SfxAmbience.Creak(v);
+                case EventChain:
+                    return SfxAmbience.Chain(v);
+                case EventGroan:
+                    return SfxAmbience.FarGroan(v);
+                default:
+                    return SfxAmbience.Thump();
+            }
+        }
+
+        private static float[] SynthKind(SfxKind kind, int v)
         {
             switch (kind)
             {
@@ -175,41 +329,15 @@ namespace TechDemo
                     return Slag(v);
                 case SfxKind.Hurt:
                     return Hurt(v);
+                case SfxKind.Crumble:
+                    return SfxAmbience.Crumble(v);
+                case SfxKind.Rise:
+                    return SfxAmbience.Rise(v);
+                case SfxKind.Birds:
+                    return SfxAmbience.BirdBurst();
                 default:
                     return SfxDsp.Silence(0.05f);
             }
-        }
-
-        private static float[] Tone(float startHz, float endHz, float seconds, float decay)
-        {
-            return SfxSynth.Tone(startHz, endHz, seconds, decay, SfxDsp.Rate);
-        }
-
-        private static float[] Noise(float seconds, float decay, float smoothing, int seed)
-        {
-            return SfxSynth.Noise(seconds, decay, smoothing, seed, SfxDsp.Rate);
-        }
-
-        private static float[] Plate(float hz, float seconds, float decay)
-        {
-            return SfxSynth.Partials(hz, PlateRatios, PlateGains, seconds, decay, SfxDsp.Rate);
-        }
-
-        private static float[] Grit(float seconds, int grains, float minSeconds, float maxSeconds, int seed)
-        {
-            var grit = SfxDsp.Silence(seconds);
-            SfxDsp.Crackle(grit, grains, 1f, minSeconds, maxSeconds, seed, false);
-            return grit;
-        }
-
-        private static float[] Finish(float[] samples, float drive, float peak)
-        {
-            if (drive > 0f)
-            {
-                SfxDsp.Saturate(samples, drive);
-            }
-
-            return SfxSynth.Normalize(samples, peak);
         }
 
         private static float[] Swing(int v)
@@ -265,7 +393,7 @@ namespace TechDemo
             SfxDsp.Shape(crumble, 0.004f, 7f);
             SfxDsp.Add(s, crumble, 0f, 1f);
             SfxDsp.Add(s, Tone(110f, 45f, 0.25f, 12f), 0f, 0.6f);
-            SfxDsp.Add(s, Plate(1250f + 160f * v, 0.2f, 14f), 0.01f, 0.22f);
+            SfxDsp.Add(s, Plate(1100f + 50f * v, 0.2f, 14f), 0.01f, 0.22f);
             return Finish(s, 1.4f, 0.9f);
         }
 
@@ -287,7 +415,7 @@ namespace TechDemo
             SfxDsp.LowPass(scuff, 1400f);
             SfxDsp.Add(s, scuff, 0f, 0.8f);
             SfxDsp.Add(s, Tone(95f + 8f * v, 60f, 0.07f, 40f), 0f, 0.6f);
-            SfxDsp.Add(s, Plate(1800f + 150f * v, 0.06f, 50f), 0.01f, 0.08f);
+            SfxDsp.Add(s, Plate(1050f + 40f * v, 0.06f, 50f), 0.01f, 0.08f);
             return Finish(s, 0f, 0.85f);
         }
 

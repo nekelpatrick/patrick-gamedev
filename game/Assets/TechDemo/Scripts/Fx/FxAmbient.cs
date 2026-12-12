@@ -1,118 +1,213 @@
+using PatrickGamedev.Core;
 using UnityEngine;
 
 namespace TechDemo
 {
     internal sealed class FxAmbient
     {
-        private const float DayMotes = 16f;
-        private const float NightMotes = 7f;
-        private const float DayAsh = 9f;
-        private const float NightAsh = 6f;
-        private const float DayFireflies = 0.5f;
-        private const float NightFireflies = 2.4f;
-        private const float DayFog = 0.9f;
-        private const float NightFog = 1.3f;
-        private const float DayFogAlpha = 0.12f;
-        private const float NightFogAlpha = 0.2f;
+        private const int AshKind = 0;
+        private const int CinderKind = 1;
+        private const int MoteKind = 2;
+        private const int SeedKind = 3;
+        private const int FireflyKind = 4;
+        private const int MistKind = 5;
+        private const int KindCount = 6;
+        private const float HalfWidth = 20f;
+        private const float Behind = 12f;
+        private const float Ahead = 24f;
+        private const float ValleyHalf = 36f;
+        private const float AshRate = 30f;
+        private const float CinderRate = 1f;
+        private const float SporeShare = 0.42f;
+        private const float MoteRate = 18f;
+        private const float SeedRate = 5f;
+        private const float FireflyRate = 2.6f;
+        private const float MistRate = 0.9f;
+        private const float NightMoteShare = 0.4f;
+        private const float NightAshDim = 0.45f;
+        private const float DayMistAlpha = 0.09f;
+        private const float NightMistAlpha = 0.16f;
+        private const int MaxPerFrame = 6;
+        private const int BufferSize = 420;
 
-        private readonly Transform _root;
-        private readonly ParticleSystem _motes;
-        private readonly ParticleSystem _ash;
-        private readonly ParticleSystem _fireflies;
-        private readonly ParticleSystem _fog;
-        private float _applied = -1f;
+        private static readonly float[] Rates = { AshRate, CinderRate, MoteRate, SeedRate, FireflyRate, MistRate };
+        private static readonly float[] Lives = { 13f, 4.5f, 8f, 9f, 7.5f, 19f };
 
-        public FxAmbient(Transform parent, FxMaterials materials)
+        private readonly ParticleSystem[] _systems = new ParticleSystem[KindCount];
+        private readonly float[] _budgets = new float[KindCount];
+        private readonly SeededRandom _random;
+
+        public FxAmbient(Transform parent, FxMaterials materials, SeededRandom random, FxMurk murk)
         {
-            _root = FxParticles.Root(parent, "Ambient");
+            _random = random;
+            var root = FxParticles.Root(parent, "Ambient");
 
-            _motes = FxParticles.Layer(_root, "Dust Motes", materials.Get(FxMaterialKind.Additive, 2.2f), 400, 5f);
-            FxParticles.Loop(_motes, DayMotes);
-            Prewarm(_motes, 10f);
-            FxParticles.Start(_motes, 6f, 10f, 0.02f, 0.15f, 0.03f, 0.07f);
-            FxParticles.Box(_motes, new Vector3(38f, 5f, 28f), new Vector3(0f, 2.6f, 2f));
-            FxParticles.Noise(_motes, 0.25f, 0.35f);
-            FxParticles.Velocity(_motes, new Vector3(0.05f, -0.02f, -0.03f), new Vector3(0.2f, 0.04f, 0.03f), 0f, 0f);
-            FxParticles.Colors(_motes, FxParticles.Fade(Color.white, 0.2f, 0.75f));
-            FxParticles.Sort(_motes, 60f);
+            var ash = FxParticles.Layer(root, "Ash", materials.Get(FxMaterialKind.Flake), BufferSize, 5f);
+            FxParticles.Loop(ash, 0f);
+            FxParticles.Noise(ash, 0.35f, 0.5f);
+            FxParticles.Spin(ash, 1.5f);
+            FxParticles.Colors(ash, FxParticles.Fade(Color.white, 0.1f, 0.8f));
+            FxParticles.Sort(ash, 50f);
+            _systems[AshKind] = ash;
 
-            _ash = FxParticles.Layer(_root, "Ash", materials.Get(FxMaterialKind.Flake), 300, 5f);
-            FxParticles.Loop(_ash, DayAsh);
-            Prewarm(_ash, 12f);
-            FxParticles.Start(_ash, 9f, 13f, 0f, 0.05f, 0.035f, 0.08f);
-            FxParticles.Tint(_ash, FxPalette.AshDark, FxPalette.Ash);
-            FxParticles.Box(_ash, new Vector3(38f, 3f, 28f), new Vector3(0f, 7f, 2f));
-            FxParticles.Velocity(_ash, new Vector3(0.1f, -0.6f, -0.05f), new Vector3(0.3f, -0.35f, 0.05f), 0f, 0f);
-            FxParticles.Noise(_ash, 0.35f, 0.5f);
-            FxParticles.Spin(_ash, 1.5f);
-            FxParticles.Colors(_ash, FxParticles.Fade(Color.white, 0.1f, 0.8f));
-            FxParticles.Sort(_ash, 50f);
+            var cinders = FxParticles.Layer(root, "Cinders", materials.Get(FxMaterialKind.Ember, 1.8f), 60, 5f);
+            FxParticles.Loop(cinders, 0f);
+            FxParticles.Noise(cinders, 0.5f, 0.8f);
+            FxParticles.Colors(cinders, FxParticles.Cool(Color.white, FxPalette.Ember, FxPalette.EmberDeep, 0.5f));
+            FxParticles.Sort(cinders, 40f);
+            _systems[CinderKind] = cinders;
 
-            _fireflies = FxParticles.Layer(_root, "Fireflies", materials.Get(FxMaterialKind.Ember, 5f), 40, 5f);
-            FxParticles.Loop(_fireflies, DayFireflies);
-            Prewarm(_fireflies, 8f);
-            FxParticles.Start(_fireflies, 6f, 9f, 0.05f, 0.2f, 0.05f, 0.09f);
-            FxParticles.Box(_fireflies, new Vector3(30f, 1.6f, 22f), new Vector3(0f, 1.1f, 2f));
-            FxParticles.Noise(_fireflies, 0.7f, 0.45f);
-            FxParticles.Colors(_fireflies, FxParticles.Blink(FxPalette.Firefly));
-            FxParticles.Sort(_fireflies, 40f);
+            var motes = FxParticles.Layer(root, "Dust Motes", materials.Get(FxMaterialKind.Additive, 2.2f), 260, 5f);
+            FxParticles.Loop(motes, 0f);
+            FxParticles.Noise(motes, 0.25f, 0.35f);
+            FxParticles.Colors(motes, FxParticles.Fade(Color.white, 0.2f, 0.75f));
+            FxParticles.Sort(motes, 60f);
+            _systems[MoteKind] = motes;
 
-            _fog = FxParticles.Layer(_root, "Fog Wisps", materials.Get(FxMaterialKind.Smoke), 48, 5f);
-            FxParticles.Loop(_fog, DayFog);
-            Prewarm(_fog, 22f);
-            FxParticles.Start(_fog, 16f, 22f, 0f, 0f, 6f, 10f);
-            FxParticles.Box(_fog, new Vector3(44f, 0.8f, 32f), new Vector3(0f, 0.7f, 2f));
-            FxParticles.Velocity(_fog, new Vector3(0.35f, 0f, -0.1f), new Vector3(0.7f, 0f, 0.1f), 0f, 0f);
-            FxParticles.Spin(_fog, 0.05f);
-            FxParticles.Flat(_fog);
-            FxParticles.Colors(_fog, FxParticles.Fade(Color.white, 0.25f, 0.7f));
-            FxParticles.Sort(_fog, 200f);
+            var seeds = FxParticles.Layer(root, "Seeds", materials.Get(FxMaterialKind.Additive, 1.4f), 90, 5f);
+            FxParticles.Loop(seeds, 0f);
+            FxParticles.Noise(seeds, 0.45f, 0.3f);
+            FxParticles.Spin(seeds, 0.6f);
+            FxParticles.Colors(seeds, FxParticles.Fade(Color.white, 0.15f, 0.8f));
+            FxParticles.Sort(seeds, 55f);
+            _systems[SeedKind] = seeds;
 
-            Apply(0f);
-            _root.gameObject.SetActive(true);
-            _motes.Play(false);
-            _ash.Play(false);
-            _fireflies.Play(false);
-            _fog.Play(false);
+            var fireflies = FxParticles.Layer(root, "Fireflies", materials.Get(FxMaterialKind.Ember, 5f), 40, 5f);
+            FxParticles.Loop(fireflies, 0f);
+            FxParticles.Noise(fireflies, 0.7f, 0.45f);
+            FxParticles.Colors(fireflies, FxParticles.Blink(FxPalette.Firefly));
+            FxParticles.Sort(fireflies, 40f);
+            _systems[FireflyKind] = fireflies;
+
+            var mist = FxParticles.Layer(root, "Mist", materials.Get(FxMaterialKind.Smoke), 48, 5f);
+            FxParticles.Loop(mist, 0f);
+            FxParticles.Spin(mist, 0.05f);
+            FxParticles.Flat(mist);
+            FxParticles.Colors(mist, FxParticles.Fade(Color.white, 0.25f, 0.7f));
+            FxParticles.Sort(mist, 200f);
+            _systems[MistKind] = mist;
+
+            root.gameObject.SetActive(true);
+            for (var k = 0; k < KindCount; k++)
+            {
+                _systems[k].Play(false);
+            }
+
+            Prime(WorldLayout.PlayerSpawn, murk);
         }
 
-        public void Tick(Vector3 focus, float night)
+        public void Tick(Vector3 focus, float night, float deltaTime, FxMurk murk)
         {
-            _root.position = new Vector3(focus.x, 0f, focus.z);
-            if (Mathf.Abs(night - _applied) > 0.01f)
+            for (var k = 0; k < KindCount; k++)
             {
-                Apply(night);
+                var rate = Rates[k];
+                if (k == MoteKind)
+                {
+                    rate *= Mathf.Lerp(1f, NightMoteShare, night);
+                }
+
+                _budgets[k] += rate * deltaTime;
+                var emitted = 0;
+                while (_budgets[k] >= 1f && emitted < MaxPerFrame)
+                {
+                    _budgets[k] -= 1f;
+                    emitted++;
+                    Spawn(k, focus, night, murk);
+                }
+
+                if (_budgets[k] > MaxPerFrame)
+                {
+                    _budgets[k] = 0f;
+                }
             }
         }
 
-        private void Apply(float night)
+        private void Prime(Vector3 focus, FxMurk murk)
         {
-            _applied = night;
-            SetRate(_motes, Mathf.Lerp(DayMotes, NightMotes, night));
-            SetRate(_ash, Mathf.Lerp(DayAsh, NightAsh, night));
-            SetRate(_fireflies, Mathf.Lerp(DayFireflies, NightFireflies, night));
-            SetRate(_fog, Mathf.Lerp(DayFog, NightFog, night));
-            SetColor(_motes, Color.Lerp(FxPalette.MoteDay, FxPalette.MoteNight, night));
-            SetColor(_fog, FxPalette.Alpha(Color.Lerp(FxPalette.FogDay, FxPalette.FogNight, night), Mathf.Lerp(DayFogAlpha, NightFogAlpha, night)));
+            var buffer = new ParticleSystem.Particle[BufferSize];
+            for (var k = 0; k < KindCount; k++)
+            {
+                var count = Mathf.RoundToInt(Rates[k] * Lives[k]);
+                for (var i = 0; i < count; i++)
+                {
+                    Spawn(k, focus, 0f, murk);
+                }
+
+                FxParticles.Age(_systems[k], buffer, 0.1f, 1f, _random);
+            }
         }
 
-        private static void Prewarm(ParticleSystem system, float duration)
+        private void Spawn(int kind, Vector3 focus, float night, FxMurk murk)
         {
-            var main = system.main;
-            main.duration = duration;
-            main.prewarm = true;
-        }
+            var x = Mathf.Clamp(focus.x + _random.Range(-HalfWidth, HalfWidth), -ValleyHalf, ValleyHalf);
+            var z = focus.z + _random.Range(-Behind, Ahead);
+            var taken = murk != null ? murk.AmountAt(z) : 1f;
+            var roll = _random.Value();
+            var system = _systems[kind];
+            switch (kind)
+            {
+                case AshKind:
+                    if (roll < taken)
+                    {
+                        var dim = Mathf.Lerp(1f, NightAshDim, night);
+                        if (_random.Value() < SporeShare)
+                        {
+                            var spore = FxParticles.Rgba(new Color(FxPalette.Spore.r * dim, FxPalette.Spore.g * dim, FxPalette.Spore.b * dim), 0.85f);
+                            var drift = new Vector3(_random.Range(-0.12f, 0.2f), _random.Range(-0.1f, 0.12f), _random.Range(-0.08f, 0.08f));
+                            FxParticles.Emit(system, new Vector3(x, _random.Range(0.3f, 3.4f), z), drift, _random.Range(0.025f, 0.05f), _random.Range(9f, 13f), spore);
+                            return;
+                        }
 
-        private static void SetRate(ParticleSystem system, float rate)
-        {
-            var emission = system.emission;
-            emission.rateOverTimeMultiplier = rate;
-        }
+                        var shade = Color.Lerp(FxPalette.AshFallDark, FxPalette.AshFall, _random.Value());
+                        var color = FxParticles.Rgba(new Color(shade.r * dim, shade.g * dim, shade.b * dim), 0.9f);
+                        var velocity = new Vector3(_random.Range(0.1f, 0.35f), _random.Range(-0.5f, -0.28f), _random.Range(-0.05f, 0.05f));
+                        FxParticles.Emit(system, new Vector3(x, _random.Range(4f, 9f), z), velocity, _random.Range(0.035f, 0.085f), _random.Range(11f, 15f), color);
+                    }
 
-        private static void SetColor(ParticleSystem system, Color color)
-        {
-            var main = system.main;
-            main.startColor = color;
+                    return;
+                case CinderKind:
+                    if (roll < taken)
+                    {
+                        var velocity = new Vector3(_random.Range(0.05f, 0.3f), _random.Range(0.25f, 0.7f), _random.Range(-0.1f, 0.1f));
+                        FxParticles.Emit(system, new Vector3(x, _random.Range(0.15f, 1.2f), z), velocity, _random.Range(0.03f, 0.055f), _random.Range(3f, 6f), FxParticles.Rgba(FxPalette.Cinder, 1f));
+                    }
+
+                    return;
+                case MoteKind:
+                    if (roll < 1f - taken)
+                    {
+                        var velocity = new Vector3(_random.Range(0.05f, 0.2f), _random.Range(-0.02f, 0.04f), _random.Range(-0.03f, 0.03f));
+                        var color = FxParticles.Rgba(Color.Lerp(FxPalette.MoteDay, FxPalette.MoteNight, night), 1f);
+                        FxParticles.Emit(system, new Vector3(x, _random.Range(0.4f, 5f), z), velocity, _random.Range(0.03f, 0.07f), _random.Range(6f, 10f), color);
+                    }
+
+                    return;
+                case SeedKind:
+                    if (roll < (1f - taken) * (1f - night))
+                    {
+                        var velocity = new Vector3(_random.Range(0.15f, 0.45f), _random.Range(-0.05f, 0.12f), _random.Range(-0.08f, 0.08f));
+                        FxParticles.Emit(system, new Vector3(x, _random.Range(0.6f, 4f), z), velocity, _random.Range(0.05f, 0.1f), _random.Range(7f, 11f), FxParticles.Rgba(FxPalette.Seed, 1f));
+                    }
+
+                    return;
+                case FireflyKind:
+                    if (roll < (1f - taken) * night)
+                    {
+                        var velocity = new Vector3(_random.Range(-0.1f, 0.1f), _random.Range(-0.05f, 0.08f), _random.Range(-0.1f, 0.1f));
+                        FxParticles.Emit(system, new Vector3(x, _random.Range(0.3f, 1.8f), z), velocity, _random.Range(0.05f, 0.09f), _random.Range(6f, 9f), FxParticles.Rgba(FxPalette.Firefly, 1f));
+                    }
+
+                    return;
+                default:
+                    if (roll < 1f - taken)
+                    {
+                        var velocity = new Vector3(_random.Range(0.35f, 0.7f), 0f, _random.Range(-0.1f, 0.1f));
+                        var color = FxParticles.Rgba(Color.Lerp(FxPalette.MistDay, FxPalette.MistNight, night), Mathf.Lerp(DayMistAlpha, NightMistAlpha, night));
+                        FxParticles.Emit(system, new Vector3(x, _random.Range(0.6f, 0.9f), z), velocity, _random.Range(6f, 10f), _random.Range(16f, 22f), color);
+                    }
+
+                    return;
+            }
         }
     }
 }

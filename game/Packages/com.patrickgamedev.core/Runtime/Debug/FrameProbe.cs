@@ -1,5 +1,10 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using UnityEngine;
+using UnityEngine.LowLevel;
+using UnityEngine.PlayerLoop;
+using UnityEngine.Rendering;
 
 namespace PatrickGamedev.Core
 {
@@ -8,7 +13,18 @@ namespace PatrickGamedev.Core
         private const int MaxHitches = 24;
         private const float PacedShare = 0.9f;
 
+        private static long _loopStart;
+        private static long _lateEnd;
+        private static long _renderBegin;
+        private static long _renderTicks;
+        private static float _lastLogic = -1f;
+        private static float _lastRender;
+        private static bool _hooked;
+
         private readonly FrameTimeStats _stats = new FrameTimeStats(1 << 16);
+        private readonly FrameTimeStats _cpuStats = new FrameTimeStats(1 << 16);
+        private readonly FrameTimeStats _logicStats = new FrameTimeStats(1 << 16);
+        private readonly FrameTimeStats _renderStats = new FrameTimeStats(1 << 16);
         private readonly float[] _hitchTimes = new float[MaxHitches];
         private readonly float[] _hitchMs = new float[MaxHitches];
         private readonly bool[] _hitchGc = new bool[MaxHitches];
@@ -45,6 +61,90 @@ namespace PatrickGamedev.Core
             probe._end = probe._start + CommandLine.Float("-perfSeconds", 20f);
             probe._hitchBudgetMs = CommandLine.Float("-perfHitchMs", 16.7f);
             probe._quit = CommandLine.Has("-perfQuit");
+            Hook();
+        }
+
+        public static float Span(long from, long to, long frequency)
+        {
+            if (frequency <= 0 || to <= from)
+            {
+                return 0f;
+            }
+            return (float)((double)(to - from) / frequency);
+        }
+
+        private static void Hook()
+        {
+            if (_hooked)
+            {
+                return;
+            }
+            _hooked = true;
+            var loop = PlayerLoop.GetCurrentPlayerLoop();
+            var systems = loop.subSystemList;
+            for (var i = 0; i < systems.Length; i++)
+            {
+                if (systems[i].type == typeof(Initialization))
+                {
+                    systems[i] = Insert(systems[i], MarkStart, true);
+                }
+                else if (systems[i].type == typeof(PreLateUpdate))
+                {
+                    systems[i] = Insert(systems[i], MarkLateEnd, false);
+                }
+            }
+            loop.subSystemList = systems;
+            PlayerLoop.SetPlayerLoop(loop);
+            RenderPipelineManager.beginContextRendering += BeginRender;
+            RenderPipelineManager.endContextRendering += EndRender;
+        }
+
+        private static PlayerLoopSystem Insert(PlayerLoopSystem parent, PlayerLoopSystem.UpdateFunction function, bool first)
+        {
+            var children = parent.subSystemList ?? new PlayerLoopSystem[0];
+            var list = new List<PlayerLoopSystem>(children);
+            var probe = new PlayerLoopSystem { type = typeof(FrameProbe), updateDelegate = function };
+            if (first)
+            {
+                list.Insert(0, probe);
+            }
+            else
+            {
+                list.Add(probe);
+            }
+            parent.subSystemList = list.ToArray();
+            return parent;
+        }
+
+        private static void MarkStart()
+        {
+            var now = Stopwatch.GetTimestamp();
+            if (_loopStart > 0 && _lateEnd > _loopStart)
+            {
+                _lastLogic = Span(_loopStart, _lateEnd, Stopwatch.Frequency);
+                _lastRender = Span(0, _renderTicks, Stopwatch.Frequency);
+            }
+            _renderTicks = 0;
+            _loopStart = now;
+        }
+
+        private static void MarkLateEnd()
+        {
+            _lateEnd = Stopwatch.GetTimestamp();
+        }
+
+        private static void BeginRender(ScriptableRenderContext context, List<Camera> cameras)
+        {
+            _renderBegin = Stopwatch.GetTimestamp();
+        }
+
+        private static void EndRender(ScriptableRenderContext context, List<Camera> cameras)
+        {
+            if (_renderBegin > 0)
+            {
+                _renderTicks += Stopwatch.GetTimestamp() - _renderBegin;
+                _renderBegin = 0;
+            }
         }
 
         private void Update()
@@ -66,6 +166,12 @@ namespace PatrickGamedev.Core
             _gcLastFrame = gcThisFrame;
             var frameMs = Time.unscaledDeltaTime * 1000f;
             _stats.Add(Time.unscaledDeltaTime);
+            if (_lastLogic >= 0f)
+            {
+                _logicStats.Add(_lastLogic);
+                _renderStats.Add(_lastRender);
+                _cpuStats.Add(_lastLogic + _lastRender);
+            }
             if (frameMs > _hitchBudgetMs)
             {
                 _overBudget++;
@@ -100,7 +206,7 @@ namespace PatrickGamedev.Core
                 return;
             }
             _written = true;
-            var log = new RunLog(12 + MaxHitches);
+            var log = new RunLog(20 + MaxHitches);
             log.Begin(_label);
             var now = Time.unscaledTime;
             log.Mark("frames", now, _stats.Total);
@@ -115,6 +221,11 @@ namespace PatrickGamedev.Core
             log.Mark("refresh_hz", now, (float)refreshHz);
             log.Mark("vsync_held", now, QualitySettings.vSyncCount > 0 && PacedToRefresh(averageMs, refreshHz) ? 1f : 0f);
             log.Mark("gc_collections", now, _gcAtStart < 0 ? 0 : _gcLast - _gcAtStart);
+            log.Mark("cpu_avg_ms", now, _cpuStats.TotalAverageMs());
+            log.Mark("cpu_p99_ms", now, _cpuStats.PercentileMs(99f));
+            log.Mark("cpu_max_ms", now, _cpuStats.TotalMaxMs());
+            log.Mark("logic_avg_ms", now, _logicStats.TotalAverageMs());
+            log.Mark("render_avg_ms", now, _renderStats.TotalAverageMs());
             for (var i = 0; i < _hitches; i++)
             {
                 log.Mark(_hitchGc[i] ? "hitch_gc_ms" : "hitch_ms", _hitchTimes[i], _hitchMs[i]);

@@ -240,27 +240,27 @@ namespace TechDemo
         public static FxPool LevelUp(Transform parent, FxMaterials m, SeededRandom random)
         {
             var root = FxParticles.Root(parent, "LevelUp");
-            var rise = FxParticles.Layer(root, "Rise", m.Get(FxMaterialKind.Ember, 6f), 96, 1f);
-            FxParticles.Rate(rise, 45f, 1f);
-            FxParticles.Start(rise, 0.9f, 1.6f, 3f, 6f, 0.04f, 0.08f);
-            FxParticles.Tint(rise, FxPalette.GoldPale, FxPalette.Gold);
-            FxParticles.ConeUp(rise, 4f, 0.9f, 0.1f);
+            var rise = FxParticles.Layer(root, "Rise", m.Get(FxMaterialKind.Ember, 4f), 96, 0.8f);
+            FxParticles.Rate(rise, 38f, 0.8f);
+            FxParticles.Start(rise, 0.8f, 1.3f, 2.2f, 4.2f, 0.035f, 0.07f);
+            FxParticles.Tint(rise, FxPalette.Gold, FxPalette.Slag);
+            FxParticles.ConeUp(rise, 4f, 0.8f, 0.1f);
             FxParticles.Noise(rise, 0.3f, 1f);
-            FxParticles.Colors(rise, FxParticles.Cool(Color.white, FxPalette.Gold, FxPalette.Ember, 0.6f));
+            FxParticles.Colors(rise, FxParticles.Cool(Color.white, FxPalette.Gold, FxPalette.Ember, 0.55f));
             FxParticles.Sort(rise, -20f);
 
-            var ring = FxParticles.Layer(root, "Ring", m.Get(FxMaterialKind.Ring, 4f), 4, 0.8f);
-            FxParticles.Start(ring, 0.55f, 0.55f, 0f, 0f, 5f, 5f);
-            FxParticles.Tint(ring, FxPalette.Gold, FxPalette.GoldPale);
+            var ring = FxParticles.Layer(root, "Ring", m.Get(FxMaterialKind.Ring, 1.6f), 4, 0.8f);
+            FxParticles.Start(ring, 0.5f, 0.5f, 0f, 0f, 4.2f, 4.2f);
+            FxParticles.Tint(ring, FxPalette.Gold, FxPalette.Slag);
             FxParticles.Sphere(ring, 0.0001f, Vector3.zero);
             FxParticles.Flat(ring);
             FxParticles.Grow(ring, 0.12f, 1f);
-            FxParticles.Colors(ring, FxParticles.Fade(Color.white, 0f, 0.4f));
+            FxParticles.Colors(ring, FxParticles.Fade(Color.white, 0f, 0.35f));
             FxParticles.Sort(ring, 10f);
 
-            var core = FxParticles.Layer(root, "Core", m.Get(FxMaterialKind.Additive, 2f), 4, 0.5f);
-            FxParticles.Start(core, 0.25f, 0.3f, 0f, 0f, 2.1f, 2.5f);
-            FxParticles.Tint(core, FxPalette.GoldPale, FxPalette.Gold);
+            var core = FxParticles.Layer(root, "Core", m.Get(FxMaterialKind.Additive, 1.1f), 4, 0.5f);
+            FxParticles.Start(core, 0.2f, 0.25f, 0f, 0f, 1.5f, 1.8f);
+            FxParticles.Tint(core, FxPalette.Gold, FxPalette.Slag);
             FxParticles.Sphere(core, 0.01f, new Vector3(0f, 1.2f, 0f));
             FxParticles.Grow(core, 1f, 0.4f);
             FxParticles.Colors(core, FxParticles.Fade(Color.white, 0f, 0.25f));
@@ -271,19 +271,19 @@ namespace TechDemo
         {
             var root = FxParticles.Root(parent, "CleanseRing");
             var size = CleanseRadius * 2f / RingPeak;
-            var ring = FxParticles.Layer(root, "Ring", m.Get(FxMaterialKind.Ring, 2.4f), 4, 1f);
+            var ring = FxParticles.Layer(root, "Ring", m.Get(FxMaterialKind.Ring, 1.1f), 4, 1f);
             FxParticles.Start(ring, CleanseLife, CleanseLife, 0f, 0f, size, size);
-            FxParticles.Tint(ring, FxPalette.Gold, FxPalette.GoldPale);
+            FxParticles.Tint(ring, FxPalette.Gold, FxPalette.Slag);
             FxParticles.Sphere(ring, 0.0001f, Vector3.zero);
             FxParticles.Flat(ring);
             FxParticles.Grow(ring, CleanseCurve(), 1f);
-            FxParticles.Colors(ring, FxParticles.Cool(Color.white, FxPalette.Gold, FxPalette.Ember, 0.55f));
+            FxParticles.Colors(ring, FxParticles.Cool(Color.white, FxPalette.Gold, FxPalette.Ember, 0.45f));
             FxParticles.Sort(ring, 10f);
 
             var speed = (CleanseRadius - CleanseStart) * CleanseDrag;
-            var fire = FxParticles.Layer(root, "Fire", m.Get(FxMaterialKind.Fire, 1.7f), 128, 1f);
+            var fire = FxParticles.Layer(root, "Fire", m.Get(FxMaterialKind.Fire, 1.15f), 128, 1f);
             FxParticles.Start(fire, 0.6f, 0.9f, speed * 0.92f, speed * 1.04f, 0.38f, 0.66f);
-            FxParticles.Tint(fire, FxPalette.GoldPale, FxPalette.Gold);
+            FxParticles.Tint(fire, FxPalette.Gold, FxPalette.Slag);
             FxParticles.Ring(fire, CleanseStart, 0f, 0.2f);
             FxParticles.Drag(fire, CleanseDrag);
             FxParticles.Gravity(fire, -0.6f);
@@ -292,16 +292,16 @@ namespace TechDemo
             FxParticles.Colors(fire, FxParticles.Fire(Color.white, FxPalette.Gold, FxPalette.Ember, 0.08f));
             FxParticles.Sort(fire, -10f);
 
-            var embers = FxParticles.Layer(root, "Embers", m.Get(FxMaterialKind.Ember, 6f), 64, 1f);
+            var embers = FxParticles.Layer(root, "Embers", m.Get(FxMaterialKind.Ember, 4f), 64, 1f);
             FxParticles.Start(embers, 1.2f, 2.2f, speed * 0.8f, speed, 0.03f, 0.06f);
-            FxParticles.Tint(embers, FxPalette.GoldPale, FxPalette.Ember);
+            FxParticles.Tint(embers, FxPalette.Gold, FxPalette.Ember);
             FxParticles.Ring(embers, CleanseStart, 0f, 0.3f);
             FxParticles.Drag(embers, CleanseDrag);
             FxParticles.Gravity(embers, -0.5f);
             FxParticles.Noise(embers, 0.6f, 0.8f);
             FxParticles.Colors(embers, FxParticles.Cool(Color.white, FxPalette.Gold, FxPalette.EmberDeep, 0.6f));
             FxParticles.Sort(embers, -20f);
-            return new FxPool(root, new[] { 1, 70, 36 }, new[] { true, true, true }, 3, FxOrient.None, 0f, true, random);
+            return new FxPool(root, new[] { 1, 48, 30 }, new[] { true, true, true }, 3, FxOrient.None, 0f, true, random);
         }
 
         public static FxPool WolfTransform(Transform parent, FxMaterials m, SeededRandom random)
@@ -460,10 +460,10 @@ namespace TechDemo
             FxParticles.Colors(dust, FxParticles.Fade(Color.white, 0.06f, 0.45f));
             FxParticles.Sort(dust, 25f);
 
-            var fire = FxParticles.Layer(root, "Fire", m.Get(FxMaterialKind.Fire, 3f), 128, 2.5f);
-            FxParticles.Rate(fire, 40f, 2.5f);
+            var fire = FxParticles.Layer(root, "Fire", m.Get(FxMaterialKind.Fire, 1.6f), 128, 2.5f);
+            FxParticles.Rate(fire, 36f, 2.5f);
             FxParticles.Start(fire, 0.5f, 0.9f, 1f, 2.2f, 0.5f, 0.9f);
-            FxParticles.Tint(fire, FxPalette.SlagHot, FxPalette.Slag);
+            FxParticles.Tint(fire, FxPalette.Slag, FxPalette.Ember);
             FxParticles.ConeUp(fire, 20f, 2.6f, 0.05f);
             FxParticles.Grow(fire, 1f, 0.3f);
             FxParticles.Spin(fire, 1.5f);
@@ -482,15 +482,49 @@ namespace TechDemo
             FxParticles.Colors(smoke, FxParticles.Fade(Color.white, 0.1f, 0.45f));
             FxParticles.Sort(smoke, 30f);
 
-            var sparks = FxParticles.Layer(root, "Sparks", m.Get(FxMaterialKind.Spark, 6f), 48, 1f);
+            var sparks = FxParticles.Layer(root, "Sparks", m.Get(FxMaterialKind.Spark, 4f), 48, 1f);
             FxParticles.Start(sparks, 0.4f, 0.9f, 4f, 9f, 0.03f, 0.06f);
-            FxParticles.Tint(sparks, FxPalette.SlagHot, FxPalette.Ember);
+            FxParticles.Tint(sparks, FxPalette.Slag, FxPalette.Ember);
             FxParticles.ConeUp(sparks, 40f, 2f, 0.1f);
             FxParticles.Gravity(sparks, 1.4f);
             FxParticles.Stretch(sparks, 0.03f, 1f);
             FxParticles.Colors(sparks, FxParticles.Cool(Color.white, FxPalette.Ember, FxPalette.EmberDeep, 0.5f));
             FxParticles.Sort(sparks, -25f);
             return new FxPool(root, new[] { 56, 24, 0, 0, 30 }, new[] { true, true, true, true, true }, 2, FxOrient.None, 0f, true, random);
+        }
+
+        public static FxPool RiseDust(Transform parent, FxMaterials m, Transform ground, SeededRandom random)
+        {
+            var root = FxParticles.Root(parent, "RiseDust");
+            var puffs = FxParticles.Layer(root, "Puffs", m.Get(FxMaterialKind.Dust), 48, 1.2f);
+            FxParticles.Start(puffs, 0.9f, 1.6f, 0.35f, 1.1f, 0.45f, 0.85f);
+            FxParticles.Tint(puffs, FxPalette.Alpha(FxPalette.GraveDust, 0.6f), FxPalette.Alpha(FxPalette.DustDark, 0.5f));
+            FxParticles.Ring(puffs, 0.6f, 0.7f, 0.06f);
+            FxParticles.Velocity(puffs, new Vector3(0f, 0.05f, 0f), new Vector3(0f, 0.3f, 0f), 0f, 0f);
+            FxParticles.Grow(puffs, 0.5f, 1.5f);
+            FxParticles.Spin(puffs, 0.6f);
+            FxParticles.Drag(puffs, 1.8f);
+            FxParticles.Colors(puffs, FxParticles.Fade(Color.white, 0.12f, 0.4f));
+            FxParticles.Sort(puffs, 20f);
+
+            var flakes = FxParticles.Layer(root, "Flakes", m.Get(FxMaterialKind.Flake), 32, 0.6f);
+            FxParticles.Start(flakes, 0.6f, 1.1f, 1.2f, 2.8f, 0.04f, 0.1f);
+            FxParticles.Tint(flakes, FxPalette.Rust, FxPalette.Soot);
+            FxParticles.ConeUp(flakes, 35f, 0.5f, 0.05f);
+            FxParticles.Gravity(flakes, 1.8f);
+            FxParticles.Spin(flakes, 7f);
+            FxParticles.Collide(flakes, ground, 0.2f, 0.6f, 0f);
+            FxParticles.Colors(flakes, FxParticles.Fade(Color.white, 0f, 0.8f));
+
+            var glints = FxParticles.Layer(root, "Glints", m.Get(FxMaterialKind.Ember, 3.5f), 16, 0.6f);
+            FxParticles.Start(glints, 0.5f, 1f, 0.4f, 1.2f, 0.025f, 0.045f);
+            FxParticles.Tint(glints, FxPalette.Ember, FxPalette.Slag);
+            FxParticles.ConeUp(glints, 30f, 0.5f, 0.1f);
+            FxParticles.Gravity(glints, -0.15f);
+            FxParticles.Noise(glints, 0.4f, 1f);
+            FxParticles.Colors(glints, FxParticles.Cool(Color.white, FxPalette.Ember, FxPalette.EmberDeep, 0.4f));
+            FxParticles.Sort(glints, -20f);
+            return new FxPool(root, new[] { 8, 10, 4 }, new[] { true, true, true }, 10, FxOrient.None, 0f, true, random);
         }
 
         private static AnimationCurve CleanseCurve()

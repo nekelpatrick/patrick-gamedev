@@ -13,6 +13,7 @@ namespace TechDemo.Editor
         private const string FallbackPipelinePath = "Assets/Settings/UniversalRP.asset";
         private const string PostProcessDataPath = "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset";
         private const string AmbientOcclusionName = "ScreenSpaceAmbientOcclusion";
+        private const string CardLayerName = "Cards";
 
         public static List<UniversalRenderPipelineAsset> FindPipelines()
         {
@@ -148,7 +149,44 @@ namespace TechDemo.Editor
             writer.Bool("m_AnyShadowsSupported", true);
             writer.Bool("m_SoftShadowsSupported", true);
             writer.Int("m_SoftShadowQuality", (int)SoftShadowQuality.High);
+            writer.Bool("m_SupportsLightCookies", true);
+            writer.Bool("m_SupportsLightLayers", true);
             writer.Apply();
+        }
+
+        public static void EnsureCardRenderingLayer()
+        {
+            var index = LightingPalette.CardRenderingLayer;
+            var current = RenderingLayerMask.RenderingLayerToName(index);
+            if (current == CardLayerName)
+            {
+                RenderSetupLog.Info("rendering layer " + index + " is " + CardLayerName);
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(current))
+            {
+                RenderSetupLog.Warn("rendering layer " + index + " is " + current + ", expected " + CardLayerName + "; left unchanged, the card fill light reaches those renderers");
+                return;
+            }
+
+            if (RenderingLayerMask.GetRenderingLayerCount() <= index)
+            {
+                UnityEditor.Rendering.RenderPipelineEditorUtility.TryAddRenderingLayerName(CardLayerName);
+            }
+            else
+            {
+                UnityEditor.Rendering.RenderPipelineEditorUtility.TrySetRenderingLayerName(index, CardLayerName);
+            }
+
+            if (RenderingLayerMask.RenderingLayerToName(index) == CardLayerName)
+            {
+                RenderSetupLog.Change("rendering layer " + index + " named " + CardLayerName);
+            }
+            else
+            {
+                RenderSetupLog.Warn("could not name rendering layer " + index + " " + CardLayerName + "; the card fill light stays off");
+            }
         }
 
         private static void AddPipeline(List<UniversalRenderPipelineAsset> found, RenderPipelineAsset candidate, string source)

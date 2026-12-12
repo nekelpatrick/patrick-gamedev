@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Text;
 using PatrickGamedev.Core;
 using UnityEditor;
 using UnityEditor.Rendering;
@@ -27,13 +28,19 @@ namespace TechDemo.Editor
         private const string TexturesFolder = "Assets/TechDemo/Resources/TechDemo/Textures";
         private const string GroundFolder = "Assets/TechDemo/Resources/TechDemo/Ground";
         private const string LitShaderName = "Universal Render Pipeline/Lit";
+        private const string PreviewFolderName = "taken-ground-preview";
         private const string Tag = "RustGroundAssets: ";
         private const float BladeCutoff = 0.45f;
         private const int BladeWidth = 512;
         private const int BladeHeight = 256;
         private const int TuftSize = 256;
+        private const int GridResolution = 256;
+        private const int CookieResolution = 256;
+        private const float CookieMargin = 18f;
         private const float TickSeconds = 1f / 12f;
         private const float FrameSeconds = 1f / 60f;
+        private const float PulseCrest = 1.76f;
+
 
         private static readonly string[] ForwardFull =
         {
@@ -54,9 +61,9 @@ namespace TechDemo.Editor
 
         private static readonly string[][] OtherSets =
         {
-            new[] { "_MAIN_LIGHT_SHADOWS", "_ADDITIONAL_LIGHTS_VERTEX", "FOG_LINEAR", "EVALUATE_SH_VERTEX" },
-            new[] { "_MAIN_LIGHT_SHADOWS_SCREEN", "_ADDITIONAL_LIGHTS", "_SHADOWS_SOFT", "FOG_EXP", "EVALUATE_SH_MIXED", "INSTANCING_ON", "LOD_FADE_CROSSFADE" },
-            new[] { "_MAIN_LIGHT_SHADOWS_CASCADE", "_CLUSTER_LIGHT_LOOP", "DOTS_INSTANCING_ON", "_SCREEN_SPACE_IRRADIANCE", "USE_LEGACY_LIGHTMAPS", "REFLECTION_PROBE_ROTATION", "_REFLECTION_PROBE_ATLAS" },
+            new[] { "_MAIN_LIGHT_SHADOWS", "_ADDITIONAL_LIGHTS_VERTEX", "FOG_LINEAR", "EVALUATE_SH_VERTEX", "_LIGHT_COOKIES" },
+            new[] { "_MAIN_LIGHT_SHADOWS_SCREEN", "_ADDITIONAL_LIGHTS", "_SHADOWS_SOFT", "FOG_EXP", "EVALUATE_SH_MIXED", "INSTANCING_ON", "LOD_FADE_CROSSFADE", "_LIGHT_COOKIES" },
+            new[] { "_MAIN_LIGHT_SHADOWS_CASCADE", "_CLUSTER_LIGHT_LOOP", "DOTS_INSTANCING_ON", "_SCREEN_SPACE_IRRADIANCE", "USE_LEGACY_LIGHTMAPS", "REFLECTION_PROBE_ROTATION", "_REFLECTION_PROBE_ATLAS", "FOG_LINEAR", "_LIGHT_COOKIES" },
             new[] { "_CASTING_PUNCTUAL_LIGHT_SHADOW", "LOD_FADE_CROSSFADE", "INSTANCING_ON" },
             new[] { "_GBUFFER_NORMALS_OCT", "_WRITE_RENDERING_LAYERS", "LOD_FADE_CROSSFADE", "INSTANCING_ON" },
             new[] { "DOTS_INSTANCING_ON", "LOD_FADE_CROSSFADE" }
@@ -103,92 +110,148 @@ namespace TechDemo.Editor
 
         public static bool SpreadSelfTest()
         {
-            var area = new Bounds(Vector3.zero, new Vector3(64f, 12f, 64f));
             var settings = RustGrowthSettings.Default;
             bool ok = true;
-            float time = 0f;
-
-            var grid = new RustGrid(area, 256, settings);
-            var mouth = new Vector2(8f, 10f);
-            int firstSlot = grid.AddMouth(mouth.x, mouth.y, 3f);
-            int repeatSlot = grid.AddMouth(mouth.x + 0.2f, mouth.y, 3f);
-            bool repeatOk = firstSlot >= 0 && repeatSlot == firstSlot;
-            Debug.Log(Tag + "repeated AddMouth at the same spot: slots " + firstSlot + " and " + repeatSlot + " " + (repeatOk ? "OK" : "FAIL"));
-            ok &= repeatOk;
             var watch = Stopwatch.StartNew();
-            int ticks = 0;
-            while (time < 60f)
+            var grid = TakenValley(settings);
+            double takeMs = watch.Elapsed.TotalMilliseconds;
+            float half = WorldLayout.Width * 0.5f;
+            float maxX = grid.MinX + grid.Width * grid.CellSize;
+            float maxZ = grid.MinZ + grid.Height * grid.CellSize;
+            bool layoutOk = grid.CellSize >= 0.24f && grid.CellSize <= 0.34f && grid.MinX <= -half + 0.01f && maxX >= half - 0.01f && grid.MinZ <= WorldLayout.SouthZ + 0.01f && maxZ >= WorldLayout.NorthZ - 0.01f;
+            Report(ref ok, "valley grid " + grid.Width + " x " + grid.Height + " cells of " + grid.CellSize.ToString("F3") + " m, x " + grid.MinX.ToString("F1") + " to " + maxX.ToString("F1") + ", z " + grid.MinZ.ToString("F1") + " to " + maxZ.ToString("F1") + ", taken in " + takeMs.ToString("F1") + " ms", layoutOk);
+
+            float startClean = 1f - grid.Coverage;
+            bool takenOk = startClean > 0.02f && startClean < 0.06f && grid.RegionCoverage(0) > 0.86f && grid.RegionCoverage(1) > 0.999f && grid.RegionCoverage(2) > 0.999f;
+            Report(ref ok, "taken start: clean share " + startClean.ToString("P2") + ", rust per region " + grid.RegionCoverage(0).ToString("P1") + ", " + grid.RegionCoverage(1).ToString("P1") + ", " + grid.RegionCoverage(2).ToString("P1"), takenOk);
+
+            var camp = WorldLayout.Camp;
+            int campCell = grid.CellIndex(camp.x, camp.z);
+            int bandCell = grid.CellIndex(camp.x + WorldLayout.CampRadius - 1f, camp.z);
+            int outsideCell = grid.CellIndex(camp.x, camp.z + WorldLayout.CampRadius + 3f);
+            bool campOk = grid.RustByte(campCell) == 0 && grid.LifeByte(campCell) > 250 && grid.RustByte(bandCell) == 0 && grid.LifeByte(bandCell) < 60 && grid.RustByte(outsideCell) >= RustGrid.SolidValue;
+            Report(ref ok, "camp: centre rust " + grid.RustByte(campCell) + " life " + grid.LifeByte(campCell) + ", scorched band rust " + grid.RustByte(bandCell) + " life " + grid.LifeByte(bandCell) + ", 3 m outside rust " + grid.RustByte(outsideCell), campOk);
+
+            CrustStats(grid, out float thinShare, out int thinnest, out float nearMean, out float farMean);
+            bool crustOk = thinShare > 0.12f && thinShare < 0.6f && thinnest >= 130 && nearMean > farMean + 10f;
+            Report(ref ok, "crust: thin share " + thinShare.ToString("P1") + ", thinnest " + thinnest + ", mean within 10 m of a mouth " + nearMean.ToString("F0") + ", mean beyond 25 m " + farMean.ToString("F0"), crustOk);
+
+            float time = Advance(grid, 0f, 2f);
+            float drift = Mathf.Abs(grid.Coverage - (1f - startClean));
+            Report(ref ok, "taken land holds still for 2 s: coverage drift " + drift.ToString("F5"), drift < 0.0005f);
+
+            var patch = new Vector2(-6f, 24f);
+            grid.BurnPatch(patch.x, patch.y, 3f);
+            float burned = Fraction(grid, patch, 2.4f);
+            var line = new StringBuilder();
+            float at8 = 0f;
+            float at20 = 0f;
+            float at40 = 0f;
+            float tendrilAt = -1f;
+            float tendrilDepth = -1f;
+            for (int second = 1; second <= 40; second++)
             {
-                time += TickSeconds;
-                grid.Tick(TickSeconds, time);
-                ticks++;
+                time = Advance(grid, time, 1f);
+                float share = Fraction(grid, patch, 2.4f);
+                if (tendrilAt < 0f && share >= 0.08f)
+                {
+                    tendrilAt = second;
+                    tendrilDepth = Deepest(grid, patch, 2.4f);
+                }
+                if (second % 4 == 0)
+                {
+                    line.Append(second).Append(" s ").Append(share.ToString("P0")).Append(", ");
+                }
+                if (second == 8)
+                {
+                    at8 = share;
+                }
+                else if (second == 20)
+                {
+                    at20 = share;
+                }
+                else if (second == 40)
+                {
+                    at40 = share;
+                }
             }
-            double tickMs = watch.Elapsed.TotalMilliseconds / ticks;
-            Reach(grid, mouth, 30f, out float meanRadius, out float maxReach, out int solid);
-            bool claimOk = meanRadius >= 6f && meanRadius <= 11.5f && maxReach >= 8f && maxReach <= 17f;
-            Debug.Log(Tag + "spread after 60 s: equivalent radius " + meanRadius.ToString("F2") + " m, furthest rust " + maxReach.ToString("F2") + " m, cells " + solid + ", frontier " + grid.FrontierCount + ", coverage " + grid.Coverage.ToString("P2") + ", " + tickMs.ToString("F3") + " ms per tick " + (claimOk ? "OK" : "FAIL"));
-            ok &= claimOk;
+            Report(ref ok, "regrowth of a 3 m burn while its mouth lives: " + line + "burned at once " + (1f - burned).ToString("P0"), burned < 0.001f && at8 < 0.3f && at20 > 0.15f && at40 > 0.85f);
+            Report(ref ok, "tendrils first: when 8% of the core had regrown (" + tendrilAt + " s) rust already reached " + tendrilDepth.ToString("F2") + " m from the centre of the 2.4 m core", tendrilAt > 0f && tendrilDepth >= 0f && tendrilDepth < 1.6f);
 
-            float centerRust = grid.Sample(mouth.x, mouth.y);
-            float farRust = grid.Sample(-25f, -25f);
-            bool sampleOk = centerRust > 0.9f && farRust < 0.01f;
-            Debug.Log(Tag + "sample at mouth " + centerRust.ToString("F3") + ", far grass " + farRust.ToString("F3") + " " + (sampleOk ? "OK" : "FAIL"));
-            ok &= sampleOk;
+            grid.BurnPatch(camp.x + WorldLayout.CampRadius - 1f, camp.z, 3f);
+            time = Advance(grid, time, 45f);
+            int campRust = CountRust(grid, new Vector2(camp.x, camp.z), WorldLayout.CampRadius - 0.3f);
+            Report(ref ok, "a burn at the camp edge regrows outside but never enters the camp: rust cells inside " + campRust, campRust == 0);
 
-            grid.Cleanse(mouth.x, mouth.y, 12f, 1.2f);
-            time = Advance(grid, time, 1.3f);
-            Reach(grid, mouth, 11.5f, out _, out _, out int left);
-            int burn = grid.BurnByte(grid.CellIndex(mouth.x + 3f, mouth.y));
-            bool cleanseOk = left == 0 && burn > 100;
-            Debug.Log(Tag + "cleanse r=12 over 1.2 s: rust cells left inside 11.5 m " + left + ", burn at 3 m " + burn + " " + (cleanseOk ? "OK" : "FAIL"));
-            ok &= cleanseOk;
+            float rust0 = grid.RegionCoverage(0);
+            float rust2 = grid.RegionCoverage(2);
+            Vector3 mouth1 = WorldLayout.MouthPosition(1);
+            grid.CleanseRegion(1, mouth1.x, mouth1.z, 5f);
+            float waveWorst = AdvanceTimed(grid, ref time, 6f);
+            int southOfWall = grid.RustByte(grid.CellIndex(0f, WorldLayout.WallZ(0) - 0.4f));
+            int northOfWall = grid.RustByte(grid.CellIndex(0f, WorldLayout.WallZ(1) + 0.4f));
+            bool cleanseOk = grid.RegionCoverage(1) == 0f && grid.IsRegionCleansed(1) && !grid.IsRegionAlive(1) && Mathf.Abs(grid.RegionCoverage(0) - rust0) < 0.002f && grid.RegionCoverage(2) >= rust2 - 0.0001f && southOfWall >= RustGrid.SolidValue && northOfWall >= RustGrid.SolidValue;
+            Report(ref ok, "cleanse region 1 over 5 s: rust left " + grid.RegionCoverage(1).ToString("P2") + ", region 0 " + rust0.ToString("P2") + " to " + grid.RegionCoverage(0).ToString("P2") + ", region 2 " + grid.RegionCoverage(2).ToString("P2") + ", rust beside the walls " + southOfWall + " and " + northOfWall + ", worst tick " + waveWorst.ToString("F2") + " ms", cleanseOk);
 
-            time = Advance(grid, time, 20f);
-            Reach(grid, mouth, 11.5f, out float regrowRadius, out _, out int regrown);
-            bool regrowOk = regrown > 0;
-            Debug.Log(Tag + "regrowth 20 s after cleanse with the mouth open: cells " + regrown + ", radius " + regrowRadius.ToString("F2") + " m " + (regrowOk ? "OK" : "FAIL"));
-            ok &= regrowOk;
+            time = Advance(grid, time, 8f);
+            float grass = LifeShare(grid, 1, 200);
+            Report(ref ok, "region 1 greens behind the wave: grass on " + grass.ToString("P1") + " of it 8 s after the wave", grass > 0.95f);
 
-            bool removed = grid.RemoveMouth(mouth.x + 0.4f, mouth.y - 0.3f);
-            time = Advance(grid, time, 3f);
-            float before = grid.Coverage;
-            time = Advance(grid, time, 30f);
-            float after = grid.Coverage;
-            bool removeOk = removed && after - before < 0.0005f;
-            Debug.Log(Tag + "remove mouth: removed " + removed + ", coverage " + before.ToString("P3") + " 3 s after removal, " + after.ToString("P3") + " 30 s later " + (removeOk ? "OK" : "FAIL"));
-            ok &= removeOk;
+            time = Advance(grid, time, 60f);
+            grid.BurnPatch(mouth1.x - 9f, mouth1.z - 2f, 3f);
+            time = Advance(grid, time, 40f);
+            Report(ref ok, "a cleansed region never regrows: rust " + grid.RegionCoverage(1).ToString("P2") + " after 100 s and a fresh burn", grid.RegionCoverage(1) == 0f);
 
-            var load = new RustGrid(area, 256, settings);
-            load.StampPatches(5, settings.Seed, new Vector2(0f, -3f), 12f);
-            load.AddMouth(-20f, 18f, 3f);
-            load.AddMouth(18f, 20f, 3f);
-            load.AddMouth(-22f, -16f, 3f);
-            load.AddMouth(21f, -18f, 3f);
-            load.AddMouth(0f, 26f, 3f);
-            load.AddMouth(-4f, 10f, 3f);
-            double worst = 0.0;
-            watch.Restart();
-            ticks = 0;
-            float loadTime = 0f;
+            Vector3 mouth0 = WorldLayout.MouthPosition(0);
+            grid.CleanseRegion(0, mouth0.x, mouth0.z, 0f);
+            time = Advance(grid, time, 1.2f);
+            bool instantOk = grid.RegionCoverage(0) == 0f && grid.LifeByte(campCell) > 250 && !grid.IsRegionAlive(0) && grid.IsRegionAlive(2);
+            Report(ref ok, "instant cleanse of region 0: rust " + grid.RegionCoverage(0).ToString("P2") + ", camp life " + grid.LifeByte(campCell) + ", living regions " + Alive(grid), instantOk);
+            float twoThirds = 1f - grid.Coverage;
+            Report(ref ok, "clean share with two regions cleansed " + twoThirds.ToString("P1"), twoThirds > 0.6f && twoThirds < 0.72f);
+
+            var load = TakenValley(settings);
+            var random = new SeededRandom(77);
+            for (int i = 0; i < 40; i++)
+            {
+                load.BurnPatch(random.Range(-28f, 28f), random.Range(-12f, 84f), random.Range(1.8f, 3f));
+            }
             var single = new Stopwatch();
-            while (loadTime < 150f)
+            double total = 0.0;
+            double worst = 0.0;
+            int ticks = 0;
+            float loadTime = 0f;
+            bool cleansed = false;
+            bool ringed = false;
+            while (loadTime < 60f)
             {
                 loadTime += TickSeconds;
                 single.Restart();
                 load.AdvanceRings(TickSeconds);
-                if (ticks % 240 == 120)
+                if (!cleansed && loadTime > 10f)
                 {
-                    load.Cleanse(-20f, 18f, 9f, 1.2f);
+                    load.CleanseRegion(1, mouth1.x, mouth1.z, 5f);
+                    cleansed = true;
+                }
+                if (!ringed && loadTime > 20f)
+                {
+                    load.Cleanse(4f, 70f, 9f, 1.2f);
+                    ringed = true;
+                }
+                if (ticks % 6 == 0)
+                {
+                    float z = random.Value() < 0.5f ? random.Range(-12f, 7f) : random.Range(49f, 86f);
+                    load.BurnPatch(random.Range(-28f, 28f), z, random.Range(1.8f, 2.5f));
                 }
                 load.Tick(TickSeconds, loadTime);
                 load.ClearFlakes();
-                worst = Math.Max(worst, single.Elapsed.TotalMilliseconds);
+                double ms = single.Elapsed.TotalMilliseconds;
+                total += ms;
+                worst = Math.Max(worst, ms);
                 ticks++;
             }
-            double loadMs = watch.Elapsed.TotalMilliseconds / ticks;
-            bool loadOk = loadMs < 4.0;
-            Debug.Log(Tag + "six mouths for 150 s with cleanses: coverage " + load.Coverage.ToString("P1") + ", frontier " + load.FrontierCount + ", " + loadMs.ToString("F3") + " ms per tick, worst " + worst.ToString("F2") + " ms " + (loadOk ? "OK" : "FAIL"));
-            ok &= loadOk;
+            double mean = total / ticks;
+            Report(ref ok, "load over 60 s with 40 burns, a new burn every 0.5 s, a region cleanse and a ring: " + mean.ToString("F3") + " ms per tick, worst " + worst.ToString("F2") + " ms, growing " + load.GrowingCount + ", healing " + load.HealingCount, mean < 1.5 && worst < 8.0);
 
             Debug.Log(Tag + "SpreadSelfTest " + (ok ? "PASS" : "FAIL"));
             return ok;
@@ -196,63 +259,56 @@ namespace TechDemo.Editor
 
         public static void PreviewRender()
         {
-            string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "td-runs", "ground-preview"));
+            string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "td-runs", PreviewFolderName));
             Directory.CreateDirectory(folder);
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-
-            var sunObject = new GameObject("Sun");
-            var sun = sunObject.AddComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.74f, 0.5f);
-            sun.intensity = 2.4f;
-            sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.92f;
-            sunObject.transform.rotation = Quaternion.Euler(24f, 58f, 0f);
-            RenderSettings.sun = sun;
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.34f, 0.37f, 0.44f);
-            RenderSettings.ambientEquatorColor = new Color(0.36f, 0.29f, 0.23f);
-            RenderSettings.ambientGroundColor = new Color(0.12f, 0.1f, 0.08f);
+            RenderSettings.ambientIntensity = 1f;
             RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.011f;
-            var haze = new Color(0.42f, 0.35f, 0.3f);
-            RenderSettings.fogColor = haze;
+            RenderSettings.fogMode = FogMode.Linear;
 
+            var sunRotation = Quaternion.Euler(28f, 145f, 0f);
+            var moonRotation = Quaternion.Euler(42f, 22f, 0f);
+            var sun = Directional("Sun", sunRotation);
+            var moon = Directional("Moon", moonRotation);
+            moon.enabled = false;
+            RenderSettings.sun = sun;
+            var takenCookie = SunCookie(sunRotation, -1000f, 0.12f, out Vector2 sunSize, out Vector2 sunOffset);
+            var halfCookie = SunCookie(sunRotation, WorldLayout.WallZ(0), 0.12f, out _, out _);
+            var moonCookie = SunCookie(moonRotation, WorldLayout.WallZ(0), 0.06f, out Vector2 moonSize, out Vector2 moonOffset);
+            AttachCookie(sun, takenCookie, sunSize, sunOffset);
+            AttachCookie(moon, moonCookie, moonSize, moonOffset);
+
+            var buildWatch = Stopwatch.StartNew();
             var host = new GameObject("Rust Field");
             var field = host.AddComponent<RustField>();
             field.Build(new DemoContext());
+            double buildMs = buildWatch.Elapsed.TotalMilliseconds;
             var grid = (RustGrid)ReadField(field, "_grid");
+            var material = ReadField(field, "_material") as Material;
             var tufts = ReadField(field, "_tufts");
             var thorns = ReadField(field, "_thorns");
-            Debug.Log(Tag + "preview: ground material " + DescribeMaterial(ReadField(field, "_material") as Material) + ", tufts " + (tufts != null ? tufts.GetType().GetProperty("Count").GetValue(tufts) : "off") + ", thorns " + (thorns != null ? thorns.GetType().GetProperty("Count").GetValue(thorns) : "off") + " with " + DescribeMaterial(ReadField(field, "_thornMaterial") as Material));
+            Debug.Log(Tag + "preview: RustField.Build " + buildMs.ToString("F0") + " ms, ground " + DescribeMaterial(material) + ", tufts " + Count(tufts) + ", thorns " + Count(thorns) + ", map " + Describe(field.MapTexture));
 
-            var mouthA = new Vector2(-11f, 15f);
-            var mouthB = new Vector2(14f, 11f);
-            var mouthC = new Vector2(2f, 25f);
-            field.AddMouth(new Vector3(mouthA.x, 0f, mouthA.y), 2.5f);
-            field.AddMouth(new Vector3(mouthB.x, 0f, mouthB.y), 2.5f);
-            field.AddMouth(new Vector3(mouthC.x, 0f, mouthC.y), 2.5f);
-            float time = Advance(grid, 0f, 75f);
-
-            AddCard(UnitKind.Templar, new Vector3(-1.5f, 0f, 6f), 2f);
-            AddCard(UnitKind.Commander, new Vector3(0.6f, 0f, 5.2f), 2.1f);
-            AddCard(UnitKind.Enferrujado, new Vector3(-8f, 0f, 12.5f), 1.9f);
-            AddCard(UnitKind.Enferrujado, new Vector3(-6.5f, 0f, 14f), 1.9f);
-            AddCard(UnitKind.Bigorna, new Vector3(11f, 0f, 9f), 2.6f);
-            AddBlock(new Vector3(5f, 0f, 3f), new Vector3(1.4f, 1.1f, 1.2f));
-            AddBlock(new Vector3(-4f, 0f, 2f), new Vector3(0.8f, 2.4f, 0.8f));
-            AddFire(new Vector3(-10f, 1.2f, 13f), 7f, 10f);
-            AddFire(new Vector3(3f, 1.2f, 8f), 5f, 8f);
+            AddMouths();
+            AddFire(WorldLayout.Camp + new Vector3(0f, 1.4f, 0f), 9f, 15f, new Color(1f, 0.55f, 0.2f));
+            AddFire(WorldLayout.Camp + new Vector3(3.5f, 1.2f, 2.5f), 5f, 10f, new Color(1f, 0.5f, 0.18f));
+            AddCard(UnitKind.Commander, new Vector3(0.5f, 0f, -16f), 2.1f);
+            AddCard(UnitKind.Templar, new Vector3(-1.6f, 0f, -17f), 2f);
+            AddCard(UnitKind.Crossbowman, new Vector3(2.2f, 0f, -18.4f), 1.9f);
+            AddCard(UnitKind.Enferrujado, new Vector3(-5.5f, 0f, -4f), 1.9f);
+            AddCard(UnitKind.Faminto, new Vector3(3f, 0f, -2f), 1.7f);
+            AddCard(UnitKind.Faminto, new Vector3(-1.5f, 0f, 1f), 1.7f);
+            AddCard(UnitKind.Bigorna, new Vector3(7.5f, 0f, 26f), 2.6f);
+            AddCard(UnitKind.Faminto, new Vector3(3f, 0f, 21f), 1.7f);
 
             var cameraObject = new GameObject("Preview Camera");
             var camera = cameraObject.AddComponent<Camera>();
             camera.fieldOfView = 28f;
             camera.nearClipPlane = 0.5f;
-            camera.farClipPlane = 400f;
+            camera.farClipPlane = 450f;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = haze;
             camera.allowHDR = true;
             TargetCamera(tufts, camera);
             TargetCamera(thorns, camera);
@@ -272,47 +328,140 @@ namespace TechDemo.Editor
 
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             var bloom = profile.Add<Bloom>(true);
-            bloom.intensity.Override(0.9f);
-            bloom.threshold.Override(0.95f);
+            bloom.intensity.Override(0.75f);
+            bloom.threshold.Override(1f);
             bloom.scatter.Override(0.65f);
+            bloom.clamp.Override(8f);
             var tonemapping = profile.Add<Tonemapping>(true);
             tonemapping.mode.Override(TonemappingMode.ACES);
+            var grade = profile.Add<ColorAdjustments>(true);
+            var vignette = profile.Add<Vignette>(true);
+            vignette.smoothness.Override(0.45f);
             var volume = new GameObject("Preview Volume").AddComponent<Volume>();
             volume.isGlobal = true;
             volume.priority = 10f;
             volume.sharedProfile = profile;
 
-            Place(camera, new Vector3(2f, 0f, 11f), 42f);
-            Shot(field, grid, tufts, camera, time, Path.Combine(folder, "1-dusk-overview.png"));
+            var gloomSun = new Color(0.6f, 0.55f, 0.52f);
+            var daySun = new Color(1f, 0.78f, 0.52f);
+            var gloomSky = new Color(0.33f, 0.34f, 0.36f);
+            var gloomEquator = new Color(0.37f, 0.3f, 0.26f);
+            var gloomGround = new Color(0.15f, 0.115f, 0.095f);
+            var gloomFog = new Color(0.3f, 0.2f, 0.15f);
+            var gloomFilter = new Color(1f, 0.94f, 0.88f);
+            SetSun(sun, gloomSun, 0.3f, 0.35f);
+            SetLook(camera, grade, vignette, gloomSky, gloomEquator, gloomGround, gloomFog, 0.3f, 2.05f, 37f, 0.25f, 14f, -25f, gloomFilter, 0.4f);
+            Color expected = Color.Lerp(gloomEquator, gloomSky, 0.667f).linear;
+            Color measured = MeasureAmbient(camera, sun, moon);
+            Debug.Log(Tag + "preview: a white Lit quad lit by the trilight ambient alone reads " + measured + " in linear, the gloom colours give " + expected);
+            float time = Advance(grid, 0f, 1f);
 
-            Place(camera, new Vector3(mouthB.x - 5f, 0f, mouthB.y - 6f), 22f);
-            Shot(field, grid, tufts, camera, time, Path.Combine(folder, "2-dusk-close.png"));
+            SetLook(camera, grade, vignette, gloomSky, gloomEquator, gloomGround, gloomFog, 0.3f, 2.05f, 205f, 0.25f, 14f, -25f, gloomFilter, 0.4f);
+            RenderSettings.fog = false;
+            Place(camera, new Vector3(0f, 0f, 30f), 205f, 58f);
+            Shot(field, material, camera, time, PulseCrest, Path.Combine(folder, "0-valley-taken.png"));
+            SaveMap(field.MapTexture, Path.Combine(folder, "map-taken.png"));
+            RenderSettings.fog = true;
 
-            grid.Cleanse(mouthA.x, mouthA.y, 9f, 1.4f);
-            time = Advance(grid, time, 0.75f);
-            Place(camera, new Vector3(mouthA.x + 1f, 0f, mouthA.y - 1f), 27f);
-            Shot(field, grid, tufts, camera, time, Path.Combine(folder, "3-cleanse-ring.png"));
+            SetLook(camera, grade, vignette, gloomSky, gloomEquator, gloomGround, gloomFog, 0.3f, 2.05f, 37f, 0.25f, 14f, -25f, gloomFilter, 0.4f);
+            Place(camera, new Vector3(0f, 0f, -13f), 37f, 40f);
+            Shot(field, material, camera, time, PulseCrest, Path.Combine(folder, "1-camp-taken.png"));
 
-            time = Advance(grid, time, 2.5f);
-            Shot(field, grid, tufts, camera, time, Path.Combine(folder, "4-after-cleanse.png"));
+            Vector3 mouth0 = WorldLayout.MouthPosition(0);
+            SetLook(camera, grade, vignette, gloomSky, gloomEquator, gloomGround, gloomFog, 0.3f, 2.05f, 27f, 0.25f, 14f, -25f, gloomFilter, 0.4f);
+            Place(camera, mouth0 + new Vector3(3f, 0f, -2.5f), 27f, 40f);
+            Shot(field, material, camera, time, PulseCrest, Path.Combine(folder, "2-mouth-veins.png"));
 
-            time = Advance(grid, time, 12f);
-            Shot(field, grid, tufts, camera, time, Path.Combine(folder, "5-ash-fading.png"));
+            SetLook(camera, grade, vignette, gloomSky, gloomEquator, gloomGround, gloomFog, 0.3f, 2.05f, 32f, 0.25f, 14f, -25f, gloomFilter, 0.4f);
+            Place(camera, new Vector3(6f, 0f, 23f), 32f, 40f);
+            Shot(field, material, camera, time, PulseCrest + 1.3f, Path.Combine(folder, "3-aldeia-veins.png"));
 
-            sun.color = new Color(0.62f, 0.7f, 0.82f);
-            sun.intensity = 0.35f;
-            sunObject.transform.rotation = Quaternion.Euler(38f, -35f, 0f);
-            RenderSettings.ambientSkyColor = new Color(0.07f, 0.085f, 0.11f);
-            RenderSettings.ambientEquatorColor = new Color(0.06f, 0.06f, 0.07f);
-            RenderSettings.ambientGroundColor = new Color(0.02f, 0.02f, 0.02f);
-            var night = new Color(0.05f, 0.06f, 0.075f);
-            RenderSettings.fogColor = night;
-            camera.backgroundColor = night;
-            Place(camera, new Vector3(2f, 0f, 13f), 42f);
-            Shot(field, grid, tufts, camera, time, Path.Combine(folder, "6-night.png"));
+            AttachCookie(sun, halfCookie, sunSize, sunOffset);
+            SetSun(sun, daySun, 1.7f, 0.85f);
+            float ratio = CookieProof(camera, sun, moon, new Vector3(-4f, 0f, WorldLayout.WallZ(0)), out float litGain, out float shadedGain);
+            Debug.Log(Tag + "preview: cookie proof, the sun adds " + litGain.ToString("F4") + " to the ground under the open cookie and " + shadedGain.ToString("F4") + " under the closed one, ratio " + ratio.ToString("F2") + " against a cookie dark level of 0.12");
+            if (litGain < 0.01f || ratio > 0.5f)
+            {
+                throw new InvalidOperationException("the ground shader does not take the main light cookie: ratio " + ratio.ToString("F2") + ", lit gain " + litGain.ToString("F4"));
+            }
+            AttachCookie(sun, takenCookie, sunSize, sunOffset);
+            SetSun(sun, gloomSun, 0.3f, 0.35f);
+
+            field.BurnPatch(new Vector3(2f, 0f, -9f), 2.6f);
+            field.BurnPatch(new Vector3(5.2f, 0f, -6.6f), 2.2f);
+            field.BurnPatch(new Vector3(0.6f, 0f, -5.4f), 2.4f);
+            time = Advance(grid, time, 0.6f);
+            SetLook(camera, grade, vignette, gloomSky, gloomEquator, gloomGround, gloomFog, 0.3f, 2.05f, 22f, 0.25f, 14f, -25f, gloomFilter, 0.4f);
+            Place(camera, new Vector3(3f, 0f, -7f), 22f, 40f);
+            Shot(field, material, camera, time, PulseCrest, Path.Combine(folder, "4-burn-fresh.png"));
+            time = Advance(grid, time, 11.4f);
+            Shot(field, material, camera, time, PulseCrest, Path.Combine(folder, "5-burn-tendrils.png"));
+            time = Advance(grid, time, 14f);
+            Shot(field, material, camera, time, PulseCrest, Path.Combine(folder, "6-burn-filling.png"));
+
+            field.CleanseRegion(0, mouth0, 5f);
+            time = Advance(grid, time, 0.7f);
+            SetLook(camera, grade, vignette, gloomSky, gloomEquator, gloomGround, gloomFog, 0.3f, 2.05f, 37f, 0.25f, 14f, -25f, gloomFilter, 0.4f);
+            Place(camera, mouth0 + new Vector3(3f, 0f, -6f), 37f, 40f);
+            Shot(field, material, camera, time, PulseCrest, Path.Combine(folder, "7-cleanse-wave.png"));
+            time = Advance(grid, time, 1.6f);
+            Shot(field, material, camera, time, PulseCrest, Path.Combine(folder, "7b-cleanse-behind.png"));
+
+            time = Advance(grid, time, 9.7f);
+            float third = 1f / WorldLayout.RegionCount;
+            AttachCookie(sun, halfCookie, sunSize, sunOffset);
+            SetSun(sun, Color.Lerp(gloomSun, daySun, third), Mathf.Lerp(0.3f, 1.7f, third), Mathf.Lerp(0.35f, 0.85f, third));
+            float look = third * 0.75f;
+            var sky = Color.Lerp(gloomSky, new Color(0.46f, 0.48f, 0.52f), look);
+            var equator = Color.Lerp(gloomEquator, new Color(0.52f, 0.45f, 0.37f), look);
+            var ground = Color.Lerp(gloomGround, new Color(0.24f, 0.2f, 0.15f), look);
+            var fog = Color.Lerp(gloomFog, new Color(0.64f, 0.6f, 0.52f), look);
+            float fogStart = Mathf.Lerp(0.3f, 1.3f, look);
+            float fogEnd = Mathf.Lerp(2.05f, 5.9f, look);
+            var filter = Color.Lerp(gloomFilter, new Color(1f, 0.98f, 0.95f), look);
+            SetLook(camera, grade, vignette, sky, equator, ground, fog, fogStart, fogEnd, 37f, Mathf.Lerp(0.25f, 0.1f, look), 13f, Mathf.Lerp(-25f, -5f, look), filter, 0.35f);
+            Place(camera, new Vector3(0f, 0f, 1.5f), 37f, 40f);
+            Shot(field, material, camera, time, PulseCrest, Path.Combine(folder, "8-half-cleansed.png"));
+            SaveMap(field.MapTexture, Path.Combine(folder, "map-half.png"));
+
+            RenderSettings.fog = false;
+            Place(camera, new Vector3(0f, 0f, 30f), 205f, 58f);
+            Shot(field, material, camera, time, PulseCrest, Path.Combine(folder, "9-valley-half.png"));
+            RenderSettings.fog = true;
+
+            sun.enabled = false;
+            moon.enabled = true;
+            RenderSettings.sun = moon;
+            SetSun(moon, new Color(0.5f, 0.68f, 0.85f), 1.4f, 0.7f);
+            SetLook(camera, grade, vignette, new Color(0.12f, 0.14f, 0.16f), new Color(0.1f, 0.105f, 0.11f), new Color(0.035f, 0.037f, 0.04f), new Color(0.05f, 0.06f, 0.065f), 0.3f, 1.9f, 32f, -0.2f, 14f, -32f, new Color(0.95f, 0.98f, 1f), 0.5f);
+            Place(camera, new Vector3(4f, 0f, 14f), 32f, 40f);
+            Shot(field, material, camera, time, PulseCrest, Path.Combine(folder, "10-night-edge.png"));
 
             Object.DestroyImmediate(profile);
+            Object.DestroyImmediate(takenCookie);
+            Object.DestroyImmediate(halfCookie);
+            Object.DestroyImmediate(moonCookie);
             Debug.Log(Tag + "preview images written to " + folder);
+        }
+
+        public static void Preview()
+        {
+            bool ok = true;
+            try
+            {
+                Ensure();
+                PreviewRender();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                ok = false;
+            }
+            Debug.Log(Tag + "Preview " + (ok ? "PASS" : "FAIL"));
+            if (Application.isBatchMode)
+            {
+                EditorApplication.Exit(ok ? 0 : 1);
+            }
         }
 
         public static void Verify()
@@ -320,8 +469,8 @@ namespace TechDemo.Editor
             bool ok = true;
             try
             {
-                Ensure();
-                Debug.Log(Tag + "Ensure ok");
+                DemoSetup.Run();
+                Debug.Log(Tag + "DemoSetup.Run ok");
             }
             catch (Exception exception)
             {
@@ -332,7 +481,6 @@ namespace TechDemo.Editor
             ok &= SpreadSelfTest();
             try
             {
-                ProbeColorSpace();
                 PreviewRender();
             }
             catch (Exception exception)
@@ -345,79 +493,6 @@ namespace TechDemo.Editor
             {
                 EditorApplication.Exit(ok ? 0 : 1);
             }
-        }
-
-        public static void ProbeColorSpace()
-        {
-            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
-            var litShader = Shader.Find(LitShaderName);
-            if (unlitShader == null || litShader == null)
-            {
-                Debug.LogWarning(Tag + "color probe skipped, URP shaders not found");
-                return;
-            }
-            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            RenderSettings.skybox = null;
-            RenderSettings.fog = false;
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = Color.black;
-            var unlit = new Material(unlitShader);
-            unlit.SetColor("_BaseColor", new Color(0.5f, 0.5f, 0.5f, 1f));
-            var materials = new[] { unlit, ProbeEmission(litShader, 0.5f), ProbeEmission(litShader, 2f) };
-            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            quad.transform.localScale = new Vector3(1.5f, 1.5f, 1f);
-            var quadRenderer = quad.GetComponent<MeshRenderer>();
-            var camera = new GameObject("Probe Camera").AddComponent<Camera>();
-            camera.transform.position = new Vector3(0f, 0f, -5f);
-            camera.orthographic = true;
-            camera.orthographicSize = 1f;
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = Color.black;
-            camera.allowHDR = true;
-            camera.allowMSAA = false;
-            var cameraData = camera.GetUniversalAdditionalCameraData();
-            cameraData.renderPostProcessing = false;
-            cameraData.antialiasing = AntialiasingMode.None;
-            if (RendererCount() > DemoPaths.Renderer3DIndex)
-            {
-                cameraData.SetRenderer(DemoPaths.Renderer3DIndex);
-            }
-            var target = new RenderTexture(32, 32, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
-            camera.targetTexture = target;
-            var readback = new Texture2D(32, 32, TextureFormat.RGBAHalf, false, true);
-            var values = new float[materials.Length];
-            for (int i = 0; i < materials.Length; i++)
-            {
-                quadRenderer.sharedMaterial = materials[i];
-                camera.Render();
-                var previous = RenderTexture.active;
-                RenderTexture.active = target;
-                readback.ReadPixels(new Rect(0f, 0f, 32f, 32f), 0, 0);
-                readback.Apply(false);
-                RenderTexture.active = previous;
-                values[i] = readback.GetPixel(16, 16).r;
-            }
-            Debug.Log(Tag + "color probe: Color 0.5 renders " + values[0].ToString("F3") + ", [HDR] emission 0.5 renders " + values[1].ToString("F3") + ", [HDR] emission 2 renders " + values[2].ToString("F3") + " (0.214 and 4.59 mean sRGB to linear conversion)");
-            camera.targetTexture = null;
-            Object.DestroyImmediate(readback);
-            Object.DestroyImmediate(target);
-            for (int i = 0; i < materials.Length; i++)
-            {
-                Object.DestroyImmediate(materials[i]);
-            }
-        }
-
-        private static Material ProbeEmission(Shader litShader, float value)
-        {
-            var material = new Material(litShader);
-            material.SetColor("_BaseColor", Color.black);
-            material.SetFloat("_SpecularHighlights", 0f);
-            material.SetFloat("_EnvironmentReflections", 0f);
-            material.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
-            material.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
-            material.EnableKeyword("_EMISSION");
-            material.SetColor("_EmissionColor", new Color(value, value, value, 1f));
-            return material;
         }
 
         private static Shader LoadShader()
@@ -460,20 +535,25 @@ namespace TechDemo.Editor
             var rustAlbedo = FindTexture("rust_albedo");
             var rustHeight = FindTexture("rust_height");
             var rustEmbers = FindTexture("rust_embers");
+            var dirtAlbedo = FindTexture("dirt_albedo");
+            var dirtHeight = FindTexture("dirt_height");
             material.SetTexture("_GrassAlbedo", grassAlbedo);
             material.SetTexture("_GrassHeight", grassHeight);
-            material.SetFloat("_GrassHeightMode", HeightMode(grassHeight));
             material.SetTexture("_RustAlbedo", rustAlbedo);
             material.SetTexture("_RustHeight", rustHeight);
-            material.SetFloat("_RustHeightMode", HeightMode(rustHeight));
             material.SetTexture("_RustEmbers", rustEmbers);
+            material.SetTexture("_DirtAlbedo", dirtAlbedo);
+            material.SetTexture("_DirtHeight", dirtHeight);
             material.SetTexture("_RustMask", null);
             material.enableInstancing = false;
             material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+            WarnIfNotNormalMap(grassHeight);
+            WarnIfNotNormalMap(rustHeight);
+            WarnIfNotNormalMap(dirtHeight);
             if (EditorJsonUtility.ToJson(material) != before)
             {
                 EditorUtility.SetDirty(material);
-                Debug.Log(Tag + "RustGround material configured: grass " + Name(grassAlbedo) + "/" + Name(grassHeight) + " mode " + HeightMode(grassHeight) + ", rust " + Name(rustAlbedo) + "/" + Name(rustHeight) + " mode " + HeightMode(rustHeight) + ", embers " + Name(rustEmbers));
+                Debug.Log(Tag + "RustGround material configured: grass " + Name(grassAlbedo) + "/" + Name(grassHeight) + ", rust " + Name(rustAlbedo) + "/" + Name(rustHeight) + ", embers " + Name(rustEmbers) + ", dirt " + Name(dirtAlbedo) + "/" + Name(dirtHeight));
             }
             else
             {
@@ -519,6 +599,14 @@ namespace TechDemo.Editor
                 }
             }
             return null;
+        }
+
+        private static void WarnIfNotNormalMap(Texture2D texture)
+        {
+            if (texture != null && HeightMode(texture) < 1.5f)
+            {
+                Debug.LogWarning(Tag + texture.name + " is not imported as a normal map; the ground shader reads it as one");
+            }
         }
 
         private static float HeightMode(Texture2D texture)
@@ -717,11 +805,11 @@ namespace TechDemo.Editor
             material.SetTexture("_BaseMap", albedo);
             material.SetTextureScale("_BaseMap", new Vector2(1f, 0.6f));
             material.SetTextureOffset("_BaseMap", Vector2.zero);
-            material.SetColor("_BaseColor", albedo != null ? new Color(0.72f, 0.6f, 0.52f, 1f) : new Color(0.18f, 0.1f, 0.075f, 1f));
+            material.SetColor("_BaseColor", albedo != null ? new Color(0.46f, 0.41f, 0.39f, 1f) : new Color(0.12f, 0.095f, 0.085f, 1f));
             material.SetTexture("_BumpMap", normalMap ? normal : null);
-            material.SetFloat("_BumpScale", 0.7f);
-            material.SetFloat("_Metallic", 0.5f);
-            material.SetFloat("_Smoothness", 0.4f);
+            material.SetFloat("_BumpScale", 0.9f);
+            material.SetFloat("_Metallic", 0.25f);
+            material.SetFloat("_Smoothness", 0.24f);
             material.SetFloat("_SmoothnessTextureChannel", 0f);
             material.SetFloat("_SpecularHighlights", 1f);
             material.SetFloat("_EnvironmentReflections", 1f);
@@ -850,6 +938,7 @@ namespace TechDemo.Editor
             var seen = new HashSet<string>();
             int problems = 0;
             int compiled = 0;
+            int cookieVariants = 0;
             var watch = Stopwatch.StartNew();
             for (int p = 0; p < subshader.PassCount; p++)
             {
@@ -878,6 +967,7 @@ namespace TechDemo.Editor
                 int passProblems = 0;
                 for (int s = 0; s < sets.Count; s++)
                 {
+                    bool cookie = Array.IndexOf(sets[s], "_LIGHT_COOKIES") >= 0;
                     for (int st = 0; st < stages.Length; st++)
                     {
                         if (!pass.HasShaderStage(stages[st]))
@@ -886,6 +976,10 @@ namespace TechDemo.Editor
                         }
                         var info = pass.CompileVariant(stages[st], sets[s], ShaderCompilerPlatform.D3D, BuildTarget.StandaloneWindows64);
                         compiled++;
+                        if (cookie && info.Success)
+                        {
+                            cookieVariants++;
+                        }
                         bool bad = !info.Success;
                         var messages = info.Messages;
                         if (messages != null)
@@ -910,10 +1004,10 @@ namespace TechDemo.Editor
                         }
                     }
                 }
-                Debug.Log(Tag + "pass " + p + " '" + pass.Name + "': " + names.Count + " keywords, " + sets.Count + " keyword sets, " + passProblems + " variants with errors or warnings");
+                Debug.Log(Tag + "pass " + p + " '" + pass.Name + "': " + names.Count + " keywords (cookie keyword " + (names.Contains("_LIGHT_COOKIES") ? "present" : "absent") + "), " + sets.Count + " keyword sets, " + passProblems + " variants with errors or warnings");
                 problems += passProblems;
             }
-            Debug.Log(Tag + "compiled " + compiled + " D3D variants (D3D11 and D3D12 share DXBC) in " + (watch.ElapsedMilliseconds / 1000.0).ToString("F1") + " s, " + problems + " with errors or warnings");
+            Debug.Log(Tag + "compiled " + compiled + " D3D variants (D3D11 and D3D12 share DXBC) in " + (watch.ElapsedMilliseconds / 1000.0).ToString("F1") + " s, " + cookieVariants + " of them with _LIGHT_COOKIES, " + problems + " with errors or warnings");
             return problems;
         }
 
@@ -930,7 +1024,7 @@ namespace TechDemo.Editor
             var result = new List<string>();
             for (int i = 0; i < keywords.Length; i++)
             {
-                if (valid.Contains(keywords[i]))
+                if (valid.Contains(keywords[i]) && !result.Contains(keywords[i]))
                 {
                     result.Add(keywords[i]);
                 }
@@ -941,6 +1035,11 @@ namespace TechDemo.Editor
         private static string Describe(ShaderMessage message)
         {
             return message.severity + " [" + message.platform + "] " + message.message + " (" + message.file + ":" + message.line + ") " + message.messageDetails;
+        }
+
+        private static string Describe(Texture texture)
+        {
+            return texture != null ? texture.width + " x " + texture.height : "none";
         }
 
         private static string Name(Object asset)
@@ -957,10 +1056,46 @@ namespace TechDemo.Editor
             return material.name + " (" + (material.shader != null ? material.shader.name : "no shader") + ")";
         }
 
+        private static string Count(object instanced)
+        {
+            if (instanced == null)
+            {
+                return "off";
+            }
+            var property = instanced.GetType().GetProperty("Count");
+            return property != null ? property.GetValue(instanced).ToString() : "?";
+        }
+
+        private static RustGrid TakenValley(RustGrowthSettings settings)
+        {
+            var grid = new RustGrid(WorldLayout.PlayArea, GridResolution, settings);
+            grid.Take(new Vector2(WorldLayout.Camp.x, WorldLayout.Camp.z), WorldLayout.CampRadius);
+            for (int i = 0; i < WorldLayout.RegionCount; i++)
+            {
+                Vector3 mouth = WorldLayout.MouthPosition(i);
+                grid.AddMouth(mouth.x, mouth.z, WorldLayout.MouthRadius(i));
+            }
+            return grid;
+        }
+
+        private static void Report(ref bool ok, string message, bool pass)
+        {
+            Debug.Log(Tag + message + " " + (pass ? "OK" : "FAIL"));
+            ok &= pass;
+        }
+
         private static float Advance(RustGrid grid, float time, float seconds)
+        {
+            AdvanceTimed(grid, ref time, seconds);
+            return time;
+        }
+
+        private static float AdvanceTimed(RustGrid grid, ref float time, float seconds)
         {
             float end = time + seconds;
             float sinceTick = 0f;
+            double worst = 0.0;
+            var single = new Stopwatch();
             while (time < end)
             {
                 time += FrameSeconds;
@@ -968,41 +1103,201 @@ namespace TechDemo.Editor
                 sinceTick += FrameSeconds;
                 if (sinceTick >= TickSeconds)
                 {
+                    single.Restart();
                     grid.Tick(sinceTick, time);
+                    worst = Math.Max(worst, single.Elapsed.TotalMilliseconds);
                     grid.ClearFlakes();
                     sinceTick = 0f;
                 }
             }
-            return time;
+            return (float)worst;
         }
 
-        private static void Reach(RustGrid grid, Vector2 center, float limit, out float equivalentRadius, out float furthest, out int cells)
+        private static float Fraction(RustGrid grid, Vector2 center, float radius)
         {
-            cells = 0;
-            furthest = 0f;
-            float limitSquared = limit * limit;
+            int total = 0;
+            int rust = 0;
+            float squared = radius * radius;
             for (int z = 0; z < grid.Height; z++)
             {
-                float wz = grid.MinZ + (z + 0.5f) * grid.CellSize - center.y;
+                float dz = grid.MinZ + (z + 0.5f) * grid.CellSize - center.y;
+                if (dz * dz > squared)
+                {
+                    continue;
+                }
                 for (int x = 0; x < grid.Width; x++)
                 {
-                    float wx = grid.MinX + (x + 0.5f) * grid.CellSize - center.x;
-                    float squared = wx * wx + wz * wz;
-                    if (squared > limitSquared || grid.RustByte(z * grid.Width + x) < RustGrid.SolidValue)
+                    float dx = grid.MinX + (x + 0.5f) * grid.CellSize - center.x;
+                    if (dx * dx + dz * dz > squared)
                     {
                         continue;
                     }
-                    cells++;
-                    furthest = Mathf.Max(furthest, Mathf.Sqrt(squared));
+                    total++;
+                    if (grid.RustByte(z * grid.Width + x) >= RustGrid.SolidValue)
+                    {
+                        rust++;
+                    }
                 }
             }
-            equivalentRadius = Mathf.Sqrt(cells * grid.CellSize * grid.CellSize / Mathf.PI);
+            return total > 0 ? (float)rust / total : 0f;
+        }
+
+        private static float Deepest(RustGrid grid, Vector2 center, float radius)
+        {
+            float best = -1f;
+            float squared = radius * radius;
+            for (int z = 0; z < grid.Height; z++)
+            {
+                float dz = grid.MinZ + (z + 0.5f) * grid.CellSize - center.y;
+                if (dz * dz > squared)
+                {
+                    continue;
+                }
+                for (int x = 0; x < grid.Width; x++)
+                {
+                    float dx = grid.MinX + (x + 0.5f) * grid.CellSize - center.x;
+                    float distance = dx * dx + dz * dz;
+                    if (distance > squared || grid.RustByte(z * grid.Width + x) < RustGrid.SolidValue)
+                    {
+                        continue;
+                    }
+                    distance = Mathf.Sqrt(distance);
+                    if (best < 0f || distance < best)
+                    {
+                        best = distance;
+                    }
+                }
+            }
+            return best;
+        }
+
+        private static int CountRust(RustGrid grid, Vector2 center, float radius)
+        {
+            int count = 0;
+            float squared = radius * radius;
+            for (int z = 0; z < grid.Height; z++)
+            {
+                float dz = grid.MinZ + (z + 0.5f) * grid.CellSize - center.y;
+                for (int x = 0; x < grid.Width; x++)
+                {
+                    float dx = grid.MinX + (x + 0.5f) * grid.CellSize - center.x;
+                    if (dx * dx + dz * dz <= squared && grid.RustByte(z * grid.Width + x) >= RustGrid.SolidValue)
+                    {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
+
+        private static float LifeShare(RustGrid grid, int region, int limit)
+        {
+            int total = 0;
+            int alive = 0;
+            float minZ = WorldLayout.RegionMinZ(region);
+            float maxZ = WorldLayout.RegionMaxZ(region);
+            for (int z = 0; z < grid.Height; z++)
+            {
+                float wz = grid.MinZ + (z + 0.5f) * grid.CellSize;
+                if (wz < minZ || wz >= maxZ)
+                {
+                    continue;
+                }
+                for (int x = 0; x < grid.Width; x++)
+                {
+                    total++;
+                    if (grid.LifeByte(z * grid.Width + x) >= limit)
+                    {
+                        alive++;
+                    }
+                }
+            }
+            return total > 0 ? (float)alive / total : 0f;
+        }
+
+        private static void CrustStats(RustGrid grid, out float thinShare, out int thinnest, out float nearMean, out float farMean)
+        {
+            int rusted = 0;
+            int thin = 0;
+            thinnest = 255;
+            double nearSum = 0.0;
+            int nearCount = 0;
+            double farSum = 0.0;
+            int farCount = 0;
+            for (int z = 0; z < grid.Height; z++)
+            {
+                float wz = grid.MinZ + (z + 0.5f) * grid.CellSize;
+                for (int x = 0; x < grid.Width; x++)
+                {
+                    int value = grid.RustByte(z * grid.Width + x);
+                    if (value < RustGrid.SolidValue)
+                    {
+                        continue;
+                    }
+                    float wx = grid.MinX + (x + 0.5f) * grid.CellSize;
+                    float campX = wx - WorldLayout.Camp.x;
+                    float campZ = wz - WorldLayout.Camp.z;
+                    if (campX * campX + campZ * campZ < (WorldLayout.CampRadius + 3f) * (WorldLayout.CampRadius + 3f))
+                    {
+                        continue;
+                    }
+                    rusted++;
+                    thinnest = Mathf.Min(thinnest, value);
+                    if (value < 215)
+                    {
+                        thin++;
+                    }
+                    float nearest = float.MaxValue;
+                    for (int i = 0; i < WorldLayout.RegionCount; i++)
+                    {
+                        Vector3 mouth = WorldLayout.MouthPosition(i);
+                        float dx = wx - mouth.x;
+                        float dz = wz - mouth.z;
+                        nearest = Mathf.Min(nearest, Mathf.Sqrt(dx * dx + dz * dz) - WorldLayout.MouthRadius(i));
+                    }
+                    if (nearest < 10f)
+                    {
+                        nearSum += value;
+                        nearCount++;
+                    }
+                    else if (nearest > 25f)
+                    {
+                        farSum += value;
+                        farCount++;
+                    }
+                }
+            }
+            thinShare = rusted > 0 ? (float)thin / rusted : 0f;
+            nearMean = nearCount > 0 ? (float)(nearSum / nearCount) : 0f;
+            farMean = farCount > 0 ? (float)(farSum / farCount) : 0f;
+        }
+
+        private static string Alive(RustGrid grid)
+        {
+            var text = new StringBuilder();
+            for (int i = 0; i < WorldLayout.RegionCount; i++)
+            {
+                if (grid.IsRegionAlive(i))
+                {
+                    text.Append(i).Append(' ');
+                }
+            }
+            return text.Length > 0 ? text.ToString().Trim() : "none";
         }
 
         private static object ReadField(object target, string name)
         {
             var field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
             return field != null ? field.GetValue(target) : null;
+        }
+
+        private static void WriteField(object target, string name, object value)
+        {
+            var field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            if (field != null)
+            {
+                field.SetValue(target, value);
+            }
         }
 
         private static void Call(object target, string name, params object[] arguments)
@@ -1039,16 +1334,231 @@ namespace TechDemo.Editor
             return list != null && list.isArray ? list.arraySize : 0;
         }
 
-        private static void Place(Camera camera, Vector3 target, float distance)
+        private static Light Directional(string name, Quaternion rotation)
         {
-            var rotation = Quaternion.Euler(40f, 0f, 0f);
-            camera.transform.SetPositionAndRotation(target - rotation * Vector3.forward * distance, rotation);
+            var host = new GameObject(name);
+            host.transform.SetPositionAndRotation(Vector3.zero, rotation);
+            var light = host.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.shadows = LightShadows.Soft;
+            light.shadowBias = 0.6f;
+            light.shadowNormalBias = 0.35f;
+            light.shadowNearPlane = 0.2f;
+            return light;
         }
 
-        private static void Shot(RustField field, RustGrid grid, object tufts, Camera camera, float time, string path)
+        private static void SetSun(Light light, Color color, float intensity, float shadowStrength)
         {
+            light.color = color;
+            light.intensity = intensity;
+            light.shadowStrength = shadowStrength;
+        }
+
+        private static void AttachCookie(Light light, Texture2D cookie, Vector2 size, Vector2 offset)
+        {
+            light.cookie = cookie;
+            var data = light.GetUniversalAdditionalLightData();
+            data.lightCookieSize = size;
+            data.lightCookieOffset = offset;
+        }
+
+        private static Texture2D SunCookie(Quaternion rotation, float litBelowZ, float dark, out Vector2 size, out Vector2 offset)
+        {
+            var right = rotation * Vector3.right;
+            var up = rotation * Vector3.up;
+            var forward = rotation * Vector3.forward;
+            float halfWidth = WorldLayout.Width * 0.5f + CookieMargin;
+            float south = WorldLayout.SouthZ - CookieMargin;
+            float north = WorldLayout.NorthZ + CookieMargin;
+            float minA = float.MaxValue;
+            float maxA = float.MinValue;
+            float minB = float.MaxValue;
+            float maxB = float.MinValue;
+            for (int corner = 0; corner < 4; corner++)
+            {
+                var point = new Vector3((corner & 1) == 0 ? -halfWidth : halfWidth, 0f, (corner & 2) == 0 ? south : north);
+                float a = Vector3.Dot(point, right);
+                float b = Vector3.Dot(point, up);
+                minA = Mathf.Min(minA, a);
+                maxA = Mathf.Max(maxA, a);
+                minB = Mathf.Min(minB, b);
+                maxB = Mathf.Max(maxB, b);
+            }
+            size = new Vector2(maxA - minA, maxB - minB);
+            offset = new Vector2((minA + maxA) * 0.5f, (minB + maxB) * 0.5f);
+            var pixels = new byte[CookieResolution * CookieResolution];
+            for (int j = 0; j < CookieResolution; j++)
+            {
+                float b = offset.y + ((j + 0.5f) / CookieResolution - 0.5f) * size.y;
+                for (int i = 0; i < CookieResolution; i++)
+                {
+                    float a = offset.x + ((i + 0.5f) / CookieResolution - 0.5f) * size.x;
+                    var onPlane = right * a + up * b;
+                    var ground = onPlane + forward * (-onPlane.y / forward.y);
+                    float edge = litBelowZ + (Mathf.PerlinNoise(ground.x * 0.09f + 3.1f, 7.3f) - 0.5f) * 7f;
+                    float t = Mathf.Clamp01((edge - ground.z) / 6f + 0.5f);
+                    float value = Mathf.Lerp(dark, 1f, t * t * (3f - 2f * t));
+                    pixels[j * CookieResolution + i] = (byte)(value * 255f + 0.5f);
+                }
+            }
+            var texture = new Texture2D(CookieResolution, CookieResolution, TextureFormat.R8, false, true);
+            texture.name = "Preview Cookie";
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.filterMode = FilterMode.Bilinear;
+            texture.SetPixelData(pixels, 0);
+            texture.Apply(false, false);
+            return texture;
+        }
+
+        private static void SetLook(Camera camera, ColorAdjustments grade, Vignette vignette, Color sky, Color equator, Color ground, Color fog, float fogStart, float fogEnd, float focus, float exposure, float contrast, float saturation, Color filter, float vignetteIntensity)
+        {
+            RenderSettings.ambientSkyColor = sky;
+            RenderSettings.ambientEquatorColor = equator;
+            RenderSettings.ambientGroundColor = ground;
+            RenderSettings.fogColor = fog;
+            RenderSettings.fogStartDistance = fogStart * focus;
+            RenderSettings.fogEndDistance = fogEnd * focus;
+            camera.backgroundColor = fog;
+            grade.postExposure.Override(exposure);
+            grade.contrast.Override(contrast);
+            grade.saturation.Override(saturation);
+            grade.colorFilter.Override(filter);
+            vignette.intensity.Override(vignetteIntensity);
+        }
+
+        private static Color MeasureAmbient(Camera camera, Light sun, Light moon)
+        {
+            var lit = Shader.Find(LitShaderName);
+            if (lit == null)
+            {
+                return Color.clear;
+            }
+            var white = new Material(lit);
+            white.SetColor("_BaseColor", Color.white);
+            white.SetFloat("_Smoothness", 0f);
+            white.SetFloat("_Metallic", 0f);
+            white.SetFloat("_EnvironmentReflections", 0f);
+            white.SetFloat("_SpecularHighlights", 0f);
+            BaseShaderGUI.SetMaterialKeywords(white, UrpLitGUI.SetMaterialKeywords);
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.DestroyImmediate(quad.GetComponent<Collider>());
+            quad.transform.SetPositionAndRotation(new Vector3(0f, -40f, 600f), Quaternion.Euler(90f, 0f, 0f));
+            quad.transform.localScale = Vector3.one * 6f;
+            quad.GetComponent<MeshRenderer>().sharedMaterial = white;
+            var data = camera.GetUniversalAdditionalCameraData();
+            bool post = data.renderPostProcessing;
+            var position = camera.transform.position;
+            var rotation = camera.transform.rotation;
+            bool fog = RenderSettings.fog;
+            bool sunOn = sun.enabled;
+            bool moonOn = moon.enabled;
+            data.renderPostProcessing = false;
+            camera.transform.SetPositionAndRotation(new Vector3(0f, -35f, 600f), Quaternion.Euler(90f, 0f, 0f));
+            RenderSettings.fog = false;
+            sun.enabled = false;
+            moon.enabled = false;
+            var target = RenderTexture.GetTemporary(64, 64, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            camera.targetTexture = target;
+            camera.Render();
+            var previous = RenderTexture.active;
+            RenderTexture.active = target;
+            var image = new Texture2D(64, 64, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0f, 0f, 64f, 64f), 0, 0);
+            image.Apply(false);
+            Color value = image.GetPixel(32, 32).linear;
+            RenderTexture.active = previous;
+            camera.targetTexture = null;
+            RenderTexture.ReleaseTemporary(target);
+            sun.enabled = sunOn;
+            moon.enabled = moonOn;
+            RenderSettings.fog = fog;
+            camera.transform.SetPositionAndRotation(position, rotation);
+            data.renderPostProcessing = post;
+            Object.DestroyImmediate(image);
+            Object.DestroyImmediate(quad);
+            Object.DestroyImmediate(white);
+            return value;
+        }
+
+        private static float CookieProof(Camera camera, Light sun, Light moon, Vector3 center, out float lit, out float shaded)
+        {
+            var data = camera.GetUniversalAdditionalCameraData();
+            bool post = data.renderPostProcessing;
+            bool ortho = camera.orthographic;
+            float size = camera.orthographicSize;
+            var position = camera.transform.position;
+            var rotation = camera.transform.rotation;
+            bool fog = RenderSettings.fog;
+            bool moonOn = moon.enabled;
+            data.renderPostProcessing = false;
+            RenderSettings.fog = false;
+            moon.enabled = false;
+            camera.orthographic = true;
+            camera.orthographicSize = 4f;
+            camera.transform.SetPositionAndRotation(center + new Vector3(0f, 60f, 0f), Quaternion.Euler(90f, 0f, 0f));
+            Vector2 withSun = MeanQuarters(camera);
+            sun.enabled = false;
+            Vector2 withoutSun = MeanQuarters(camera);
+            sun.enabled = true;
+            camera.transform.SetPositionAndRotation(position, rotation);
+            camera.orthographic = ortho;
+            camera.orthographicSize = size;
+            moon.enabled = moonOn;
+            RenderSettings.fog = fog;
+            data.renderPostProcessing = post;
+            lit = withSun.x - withoutSun.x;
+            shaded = withSun.y - withoutSun.y;
+            return shaded / Mathf.Max(lit, 0.0001f);
+        }
+
+        private static Vector2 MeanQuarters(Camera camera)
+        {
+            const int Size = 64;
+            var target = RenderTexture.GetTemporary(Size, Size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            camera.targetTexture = target;
+            camera.Render();
+            var previous = RenderTexture.active;
+            RenderTexture.active = target;
+            var image = new Texture2D(Size, Size, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0f, 0f, Size, Size), 0, 0);
+            image.Apply(false);
+            RenderTexture.active = previous;
+            camera.targetTexture = null;
+            RenderTexture.ReleaseTemporary(target);
+            float low = 0f;
+            float high = 0f;
+            for (int y = 0; y < Size / 4; y++)
+            {
+                for (int x = 0; x < Size; x++)
+                {
+                    low += image.GetPixel(x, y).linear.grayscale;
+                    high += image.GetPixel(x, Size - 1 - y).linear.grayscale;
+                }
+            }
+            Object.DestroyImmediate(image);
+            float count = Size * Size / 4f;
+            return new Vector2(low / count, high / count);
+        }
+
+        private static void Place(Camera camera, Vector3 target, float distance, float pitch)
+        {
+            var rotation = Quaternion.Euler(pitch, 0f, 0f);
+            camera.transform.SetPositionAndRotation(target + new Vector3(0f, 0.9f, 0f) - rotation * Vector3.forward * distance, rotation);
+        }
+
+        private static void Shot(RustField field, Material material, Camera camera, float time, float pulseTime, string path)
+        {
+            Call(field, "UpdateVeins", 30f);
             Call(field, "Upload");
             Call(field, "PushRings");
+            WriteField(field, "_mapDirty", true);
+            Call(field, "RefreshMap", 30f);
+            if (material != null)
+            {
+                material.SetVector("_Pulse", new Vector4(pulseTime, WorldLayout.PulsePeriod, WorldLayout.PulseWavelength, 0f));
+            }
+            var grid = ReadField(field, "_grid");
+            var tufts = ReadField(field, "_tufts");
             var thorns = ReadField(field, "_thorns");
             if (tufts != null)
             {
@@ -1084,7 +1594,60 @@ namespace TechDemo.Editor
             RenderTexture.ReleaseTemporary(target);
             File.WriteAllBytes(path, image.EncodeToPNG());
             Object.DestroyImmediate(image);
-            Debug.Log(Tag + "wrote " + path + " (coverage " + grid.Coverage.ToString("P1") + ")");
+            Debug.Log(Tag + "wrote " + path + " (clean share " + field.CleansedFraction.ToString("P1") + ", rust per region " + field.RegionCoverage(0).ToString("P0") + " " + field.RegionCoverage(1).ToString("P0") + " " + field.RegionCoverage(2).ToString("P0") + ")");
+        }
+
+        private static void SaveMap(Texture texture, string path)
+        {
+            if (!(texture is Texture2D map))
+            {
+                Debug.LogWarning(Tag + "no map texture to save");
+                return;
+            }
+            const int Scale = 4;
+            var source = map.GetPixels32();
+            var scaled = new Color32[source.Length * Scale * Scale];
+            int width = map.width * Scale;
+            for (int y = 0; y < map.height * Scale; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    scaled[y * width + x] = source[(y / Scale) * map.width + x / Scale];
+                }
+            }
+            var image = new Texture2D(width, map.height * Scale, TextureFormat.RGBA32, false);
+            image.SetPixels32(scaled);
+            image.Apply(false);
+            File.WriteAllBytes(path, image.EncodeToPNG());
+            Object.DestroyImmediate(image);
+            Debug.Log(Tag + "wrote " + path + " (" + map.width + " x " + map.height + " map, " + map.format + ")");
+        }
+
+        private static void AddMouths()
+        {
+            var lit = Shader.Find(LitShaderName);
+            if (lit == null)
+            {
+                return;
+            }
+            var maw = new Material(lit);
+            maw.name = "Preview Maw";
+            maw.SetColor("_BaseColor", new Color(0.012f, 0.01f, 0.009f, 1f));
+            maw.SetFloat("_Smoothness", 0.1f);
+            maw.EnableKeyword("_EMISSION");
+            maw.SetColor("_EmissionColor", new Color(0.16f, 0.03f, 0.005f, 1f));
+            for (int i = 0; i < WorldLayout.RegionCount; i++)
+            {
+                Vector3 mouth = WorldLayout.MouthPosition(i);
+                float radius = WorldLayout.MouthRadius(i);
+                var pit = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                pit.name = "Preview Mouth " + i;
+                Object.DestroyImmediate(pit.GetComponent<Collider>());
+                pit.transform.position = mouth + new Vector3(0f, 0.01f, 0f);
+                pit.transform.localScale = new Vector3(radius * 1.5f, 0.01f, radius * 1.5f);
+                pit.GetComponent<MeshRenderer>().sharedMaterial = maw;
+                AddFire(mouth + new Vector3(0f, 1.2f, 0f), 5f, radius * 2.5f + 6f, new Color(1f, 0.34f, 0.08f));
+            }
         }
 
         private static void AddCard(UnitKind kind, Vector3 feet, float height)
@@ -1108,23 +1671,11 @@ namespace TechDemo.Editor
             meshRenderer.shadowCastingMode = ShadowCastingMode.On;
         }
 
-        private static void AddBlock(Vector3 feet, Vector3 size)
-        {
-            var template = Resources.Load<Material>(DemoPaths.StoneMaterial);
-            var block = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            block.transform.position = feet + new Vector3(0f, size.y * 0.5f, 0f);
-            block.transform.localScale = size;
-            if (template != null)
-            {
-                block.GetComponent<MeshRenderer>().sharedMaterial = template;
-            }
-        }
-
-        private static void AddFire(Vector3 position, float intensity, float range)
+        private static void AddFire(Vector3 position, float intensity, float range, Color color)
         {
             var fire = new GameObject("Fire").AddComponent<Light>();
             fire.type = LightType.Point;
-            fire.color = new Color(1f, 0.52f, 0.18f);
+            fire.color = color;
             fire.intensity = intensity;
             fire.range = range;
             fire.shadows = LightShadows.Soft;

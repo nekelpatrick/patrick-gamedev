@@ -32,6 +32,31 @@ float RustFbm(float2 p)
     return RustValueNoise(p) * 0.62 + RustValueNoise(p * 2.07 + 17.13) * 0.38;
 }
 
+float RustRidge(float2 p)
+{
+    return 1.0 - abs(RustValueNoise(p) * 2.0 - 1.0);
+}
+
+float RustValueNoiseWrap(float2 p, float period)
+{
+    float2 i = floor(p);
+    float2 f = frac(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    float x0 = i.x - period * floor(i.x / period);
+    float x1 = x0 + 1.0;
+    x1 = x1 >= period ? x1 - period : x1;
+    float a = RustHash21(float2(x0, i.y));
+    float b = RustHash21(float2(x1, i.y));
+    float c = RustHash21(float2(x0, i.y + 1.0));
+    float d = RustHash21(float2(x1, i.y + 1.0));
+    return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+}
+
+float RustRidgeWrap(float2 p, float period)
+{
+    return 1.0 - abs(RustValueNoiseWrap(p, period) * 2.0 - 1.0);
+}
+
 float3 RustVoronoi(float2 p)
 {
     float2 cell = floor(p);

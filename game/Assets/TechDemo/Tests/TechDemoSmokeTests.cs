@@ -13,6 +13,8 @@ namespace TechDemo.Tests
         private const string SceneName = "TechDemo";
         private const string RunnerAssembly = "UnityEngine.TestRunner";
         private const float LoadTimeout = 30f;
+        private const float CleanseSimSeconds = 20f;
+        private const float HangGuard = 120f;
 
         private readonly List<GameObject> _parked = new List<GameObject>();
         private readonly HashSet<GameObject> _before = new HashSet<GameObject>();
@@ -72,6 +74,11 @@ namespace TechDemo.Tests
                     }
                 }
             }
+            var sweep = Resources.UnloadUnusedAssets();
+            while (!sweep.isDone)
+            {
+                yield return null;
+            }
             TimeControl.Arbiter.Reset();
             Time.timeScale = 1f;
             Time.fixedDeltaTime = _fixedDeltaTime;
@@ -100,8 +107,58 @@ namespace TechDemo.Tests
             Assert.IsNotNull(_context.Audio, "no audio");
             Assert.IsNotNull(_context.HitStop, "no hit stop");
             Assert.IsNotNull(_context.Game, "no game");
-            Assert.Greater(_context.Arena.MouthCount, 0, "the arena opened no mouths");
+            Assert.AreEqual(WorldLayout.RegionCount, _context.Arena.MouthCount, "one mouth per region");
+            for (var i = 0; i < WorldLayout.RegionCount; i++)
+            {
+                Assert.AreEqual(WorldLayout.MouthPosition(i), _context.Arena.MouthPosition(i), "mouth " + i + " is off the shared layout");
+            }
+            Assert.IsNotNull(_context.Rust.MapTexture, "the rust field made no map");
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Start_OnLoad_LandIsTakenAroundTheCamp()
+        {
+            Assert.Less(_context.Rust.CleansedFraction, 0.15f, "the valley does not start taken");
+            Assert.AreEqual(0, _context.Game.CleansedRegions, "a region starts cleansed");
+            Assert.AreEqual(0, WorldLayout.RegionAt(_context.Game.Commander.position), "the commander does not start in the first region");
+            Assert.IsFalse(_context.Arena.IsWallOpen(0), "the first wall starts open");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ForceCleanseRegion_First_OpensWallAndCleansLand()
+        {
+            var game = _context.Game;
+            game.ForceCleanseRegion(0);
+            var simulated = 0f;
+            var guard = Time.realtimeSinceStartup + HangGuard;
+            while (!(_context.Arena.IsWallOpen(0) && _context.Rust.CleansedFraction > 0.2f) && simulated < CleanseSimSeconds && Time.realtimeSinceStartup < guard)
+            {
+                yield return null;
+                simulated += Time.deltaTime;
+            }
+            Assert.AreEqual(1, game.CleansedRegions, "the region did not count as cleansed");
+            Assert.IsTrue(_context.Arena.IsWallOpen(0), "the thorn wall did not open");
+            Assert.Greater(_context.Rust.CleansedFraction, 0.2f, "the land did not turn clean");
+            Assert.IsFalse(_context.Arena.IsWallOpen(1), "the cleanse opened the next wall too");
+        }
+
+        [UnityTest]
+        public IEnumerator ForceCleanseRegion_First_SurvivorsJoinTheArmy()
+        {
+            var game = _context.Game;
+            var before = game.AliveAllies;
+            game.ForceCleanseRegion(0);
+            var simulated = 0f;
+            var guard = Time.realtimeSinceStartup + HangGuard;
+            while (!(game.AliveAllies > before && SurvivorStands()) && simulated < CleanseSimSeconds && Time.realtimeSinceStartup < guard)
+            {
+                yield return null;
+                simulated += Time.deltaTime;
+            }
+            Assert.IsTrue(SurvivorStands(), "no peasant came out of the ruins");
+            Assert.Greater(game.AliveAllies, before, "the survivors did not join the army");
         }
 
         [UnityTest]
@@ -120,10 +177,12 @@ namespace TechDemo.Tests
         public IEnumerator Horde_FirstSeconds_EnemiesSpawn()
         {
             var game = _context.Game;
-            var deadline = Time.realtimeSinceStartup + 10f;
-            while (game.AliveEnemies == 0 && Time.realtimeSinceStartup < deadline)
+            var simulated = 0f;
+            var guard = Time.realtimeSinceStartup + HangGuard;
+            while (game.AliveEnemies == 0 && simulated < 10f && Time.realtimeSinceStartup < guard)
             {
                 yield return null;
+                simulated += Time.deltaTime;
             }
             Assert.Greater(game.AliveEnemies, 0, "no enemy came out of the mouths");
         }
@@ -146,10 +205,12 @@ namespace TechDemo.Tests
         public IEnumerator Play_SixSeconds_LogsNoErrors()
         {
             var startFrame = Time.frameCount;
-            var deadline = Time.realtimeSinceStartup + 6f;
-            while (Time.realtimeSinceStartup < deadline)
+            var simulated = 0f;
+            var guard = Time.realtimeSinceStartup + HangGuard;
+            while (simulated < 6f && Time.realtimeSinceStartup < guard)
             {
                 yield return null;
+                simulated += Time.deltaTime;
             }
             LogAssert.NoUnexpectedReceived();
             Assert.Greater(Time.frameCount - startFrame, 30, "the demo ran too few frames");
@@ -205,6 +266,19 @@ namespace TechDemo.Tests
                 }
             }
             return null;
+        }
+
+        private static bool SurvivorStands()
+        {
+            var cards = Object.FindObjectsByType<CardActor>();
+            for (var i = 0; i < cards.Length; i++)
+            {
+                if ((cards[i].Kind == UnitKind.Aldeao || cards[i].Kind == UnitKind.Aldea) && !cards[i].IsDead)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static CardActor ActiveCard(Transform anchor)

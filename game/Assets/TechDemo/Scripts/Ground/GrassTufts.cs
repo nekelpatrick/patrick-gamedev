@@ -12,6 +12,7 @@ namespace TechDemo
         private const float RegrowSeconds = 3.5f;
         private const byte RustLimit = 50;
         private const byte BurnLimit = 90;
+        private const byte LifeLimit = 150;
         private const float Hidden = 0.0005f;
 
         private readonly Mesh[] _meshes;
@@ -24,6 +25,7 @@ namespace TechDemo
         private readonly float[] _grow;
         private readonly bool[] _alive;
         private readonly bool[] _blocked;
+        private readonly bool[] _shown;
         private readonly int[] _cells;
         private readonly int[] _groupStart;
         private readonly int[] _groupCount;
@@ -92,6 +94,7 @@ namespace TechDemo
             _grow = new float[_count];
             _alive = new bool[_count];
             _blocked = new bool[_count];
+            _shown = new bool[_count];
             _cells = new int[_count];
 
             int used = 0;
@@ -136,6 +139,7 @@ namespace TechDemo
                 _phase[index] = random.Range(0f, 6.2831f);
                 _mirror[index] = random.Value() < 0.5f ? -1f : 1f;
                 _cells[index] = grid.Inside(position.x, position.z) ? grid.CellIndex(position.x, position.z) : -1;
+                _matrices[index] = HiddenMatrix(position);
             }
 
             for (int g = 0; g < _groups; g++)
@@ -176,7 +180,7 @@ namespace TechDemo
             for (int i = 0; i < _count; i++)
             {
                 int cell = _cells[i];
-                _alive[i] = !_blocked[i] && (cell < 0 || (grid.RustByte(cell) < RustLimit && grid.BurnByte(cell) < BurnLimit));
+                _alive[i] = !_blocked[i] && cell >= 0 && grid.LifeByte(cell) >= LifeLimit && grid.RustByte(cell) < RustLimit && grid.BurnByte(cell) < BurnLimit;
             }
         }
 
@@ -202,46 +206,68 @@ namespace TechDemo
             float regrow = deltaTime / RegrowSeconds;
             float gustA = time * 1.3f;
             float gustB = time * 2.9f;
-            for (int i = 0; i < _count; i++)
-            {
-                float grow = _grow[i];
-                if (_alive[i])
-                {
-                    grow = grow + regrow < 1f ? grow + regrow : 1f;
-                }
-                else
-                {
-                    grow = grow - wither > 0f ? grow - wither : 0f;
-                }
-                _grow[i] = grow;
-                Vector3 position = _positions[i];
-                var matrix = new Matrix4x4();
-                matrix.m33 = 1f;
-                matrix.m22 = 1f;
-                matrix.m03 = position.x;
-                matrix.m13 = position.y;
-                matrix.m23 = position.z;
-                if (grow < 0.02f)
-                {
-                    matrix.m00 = Hidden;
-                    matrix.m11 = Hidden;
-                    _matrices[i] = matrix;
-                    continue;
-                }
-                float eased = grow * grow * (3f - 2f * grow);
-                float height = _height[i] * eased;
-                float wind = Mathf.Sin(gustA + position.x * 0.11f + position.z * 0.07f) * 0.6f + Mathf.Sin(gustB + _phase[i]) * 0.4f;
-                matrix.m00 = _mirror[i] * _width[i] * (0.55f + 0.45f * eased);
-                matrix.m11 = height;
-                matrix.m01 = (0.05f + wind * 0.11f) * height;
-                matrix.m21 = 0.08f * height;
-                _matrices[i] = matrix;
-            }
-
             for (int g = 0; g < _groups; g++)
             {
-                Graphics.RenderMeshInstanced(in _params[g], _meshes[_groupMesh[g]], 0, _matrices, _groupCount[g], _groupStart[g]);
+                int start = _groupStart[g];
+                int end = start + _groupCount[g];
+                bool visible = false;
+                for (int i = start; i < end; i++)
+                {
+                    float grow = _grow[i];
+                    if (_alive[i])
+                    {
+                        grow = grow + regrow < 1f ? grow + regrow : 1f;
+                    }
+                    else
+                    {
+                        grow = grow - wither > 0f ? grow - wither : 0f;
+                    }
+                    _grow[i] = grow;
+                    Vector3 position = _positions[i];
+                    if (grow < 0.02f)
+                    {
+                        if (_shown[i])
+                        {
+                            _shown[i] = false;
+                            _matrices[i] = HiddenMatrix(position);
+                        }
+                        continue;
+                    }
+                    _shown[i] = true;
+                    visible = true;
+                    var matrix = new Matrix4x4();
+                    matrix.m33 = 1f;
+                    matrix.m22 = 1f;
+                    matrix.m03 = position.x;
+                    matrix.m13 = position.y;
+                    matrix.m23 = position.z;
+                    float eased = grow * grow * (3f - 2f * grow);
+                    float height = _height[i] * eased;
+                    float wind = Mathf.Sin(gustA + position.x * 0.11f + position.z * 0.07f) * 0.6f + Mathf.Sin(gustB + _phase[i]) * 0.4f;
+                    matrix.m00 = _mirror[i] * _width[i] * (0.55f + 0.45f * eased);
+                    matrix.m11 = height;
+                    matrix.m01 = (0.05f + wind * 0.11f) * height;
+                    matrix.m21 = 0.08f * height;
+                    _matrices[i] = matrix;
+                }
+                if (visible)
+                {
+                    Graphics.RenderMeshInstanced(in _params[g], _meshes[_groupMesh[g]], 0, _matrices, _groupCount[g], _groupStart[g]);
+                }
             }
+        }
+
+        private static Matrix4x4 HiddenMatrix(Vector3 position)
+        {
+            var matrix = new Matrix4x4();
+            matrix.m00 = Hidden;
+            matrix.m11 = Hidden;
+            matrix.m22 = 1f;
+            matrix.m33 = 1f;
+            matrix.m03 = position.x;
+            matrix.m13 = position.y;
+            matrix.m23 = position.z;
+            return matrix;
         }
     }
 }

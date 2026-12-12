@@ -17,13 +17,15 @@ namespace TechDemo
         private readonly float[] _intensity;
         private readonly bool[] _active;
         private readonly bool _column;
+        private readonly Color _tint;
         private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
         private int _cursor;
 
-        public FxMeshSlots(Transform parent, string name, Mesh template, Material material, int count, bool column, FxMaterials owner)
+        public FxMeshSlots(Transform parent, string name, Mesh template, Material material, int count, bool column, FxMaterials owner, Color tint)
         {
             count = Mathf.Max(1, count);
             _column = column;
+            _tint = tint;
             _transforms = new Transform[count];
             _renderers = new MeshRenderer[count];
             _meshes = new Mesh[count];
@@ -114,7 +116,7 @@ namespace TechDemo
                 }
 
                 var level = _intensity[i];
-                _block.SetVector(FxMaterials.TintId, new Vector4(level, level, level, alpha));
+                _block.SetVector(FxMaterials.TintId, new Vector4(_tint.r * level, _tint.g * level, _tint.b * level, alpha));
                 _renderers[i].SetPropertyBlock(_block);
                 _renderers[i].enabled = true;
             }

@@ -18,6 +18,7 @@ namespace TechDemo
         public Vector2 Heading;
         public Vector2 Offset;
         public Vector2 ShownFacing;
+        public Vector2 Home;
         public float Lift;
         public float LiftSpeed;
         public float ShownLift;
@@ -36,6 +37,8 @@ namespace TechDemo
         public float DeathTimer;
         public float LastHurt;
         public float Phase;
+        public float WanderTimer;
+        public float BurnTimer;
         public UnitAction Action;
         public Unit Target;
         public int TargetId;
@@ -43,6 +46,7 @@ namespace TechDemo
         public int Id;
         public int HashIndex = -1;
         public int Slot;
+        public int Region;
         public bool Alive;
         public bool Quiet;
         public bool Ghost;
@@ -50,6 +54,9 @@ namespace TechDemo
         public bool Arriving;
         public bool Returning;
         public bool Shattered;
+        public bool Wander;
+        public bool Asleep;
+        public bool AtWall;
 
         public bool Airborne => Lift > 0.001f || LiftSpeed > 0.001f;
 

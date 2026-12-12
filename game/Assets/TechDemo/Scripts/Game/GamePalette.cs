@@ -27,5 +27,10 @@ namespace TechDemo
         public static readonly Color DownTint = new Color(0.42f, 0.4f, 0.38f, 1f);
         public static readonly Color Clear = new Color(0f, 0f, 0f, 0f);
         public static readonly Color NoGlow = new Color(0f, 0f, 0f, 1f);
+        public static readonly Color MapBack = new Color(0.16f, 0.07f, 0.035f, 1f);
+        public static readonly Color MapFrame = new Color(0.02f, 0.018f, 0.016f, 0.9f);
+        public static readonly Color Thorns = new Color(0.5f, 0.15f, 0.05f, 1f);
+        public static readonly Color ControlsBack = new Color(0.02f, 0.018f, 0.016f, 0.84f);
+        public static readonly Color ControlsText = new Color(0.86f, 0.83f, 0.76f, 1f);
     }
 }

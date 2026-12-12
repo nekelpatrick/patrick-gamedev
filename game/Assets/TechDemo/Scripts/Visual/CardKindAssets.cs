@@ -9,6 +9,7 @@ namespace TechDemo
         private const int WhiteKey = TintSteps | (TintSteps << 6) | (TintSteps << 12);
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int CullId = Shader.PropertyToID("_Cull");
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
         private readonly Material[] _tintMaterials;
         private readonly Color[] _tintColors;
@@ -23,6 +24,7 @@ namespace TechDemo
         {
             Kind = kind;
             Style = style;
+            Traits = CardKindTraits.For(kind);
             Height = style.Height;
             _tintMaterials = new Material[tintCapacity];
             _tintColors = new Color[tintCapacity];
@@ -35,6 +37,8 @@ namespace TechDemo
         public UnitKind Kind { get; }
 
         public CardKindStyle Style { get; }
+
+        public CardKindTraits Traits { get; }
 
         public Texture2D Texture { get; set; }
 
@@ -74,6 +78,12 @@ namespace TechDemo
 
         public Mesh PieceMesh { get; set; }
 
+        public Mesh LowerMesh { get; set; }
+
+        public Mesh UpperMesh { get; set; }
+
+        public float HipHeight { get; set; } = 0.85f;
+
         public Vector2 BodyCenter { get; set; }
 
         public Vector2 BodySize { get; set; } = Vector2.one;
@@ -90,7 +100,23 @@ namespace TechDemo
 
         public bool HasMask { get; set; }
 
+        public Color BaseEmission { get; private set; } = Color.black;
+
         public CardShardLayout[] Layouts { get; set; }
+
+        public void SetBaseEmission(Color color)
+        {
+            BaseEmission = color;
+            if (BaseMaterial == null || !BaseMaterial.HasProperty(EmissionColorId))
+            {
+                return;
+            }
+            BaseMaterial.SetColor(EmissionColorId, color);
+            for (int i = 0; i < _tintCount; i++)
+            {
+                _tintMaterials[i].SetColor(EmissionColorId, color);
+            }
+        }
 
         public Material TintMaterial(Color tint)
         {

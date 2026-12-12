@@ -24,6 +24,7 @@ namespace TechDemo.Editor
                 RenderPipelineSetup.ConfigurePipeline(pipelines[i]);
             }
 
+            RenderPipelineSetup.EnsureCardRenderingLayer();
             AssetDatabase.SaveAssets();
             FixTextureImports();
             RenderMaterialSetup.Run();

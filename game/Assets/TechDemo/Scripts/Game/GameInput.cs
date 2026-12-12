@@ -38,9 +38,19 @@ namespace TechDemo
             Focus = 0;
         }
 
-        public void Read(Camera camera, float now)
+        public void Read(Camera camera, float now, bool keyboardOnly)
         {
             Clear();
+            if (!Application.isFocused)
+            {
+                return;
+            }
+            if (keyboardOnly)
+            {
+                UsingPad = false;
+                ReadKeyboard(Keyboard.current);
+                return;
+            }
             ReadKeyboard(Keyboard.current);
             ReadMouse(Mouse.current, camera, now);
             ReadPad(Gamepad.current);

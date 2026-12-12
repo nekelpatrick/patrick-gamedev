@@ -10,8 +10,17 @@ namespace TechDemo
         private const int HowlCount = 5;
         private const float LowHealth = 0.3f;
         private const float SafeHealth = 0.6f;
-        private const int ThinWaves = 14;
+        private const float EngageRadius = 4.5f;
+        private const float WaitEngageRadius = 9f;
+        private const float StrikeSlack = 0.4f;
         private const float StuckSeconds = 1.6f;
+        private const float RestRadius = 6f;
+        private const float MusterSeconds = 6f;
+        private const float HoldGap = 4.5f;
+        private const float LingerGap = 7f;
+        private const float SeamGap = 4f;
+        private const float WallGap = 3.5f;
+        private const float OffSideGrace = 5f;
 
         private readonly Roster _roster;
         private readonly DemoGame _game;
@@ -22,6 +31,9 @@ namespace TechDemo
         private float _stuckTimer;
         private float _wanderUntil;
         private float _wanderAngle;
+        private float _musterUntil = -1f;
+        private float _offSideSince = -1f;
+        private Vector2 _musterPoint;
         private bool _attack;
         private bool _dash;
         private bool _howl;
@@ -61,6 +73,11 @@ namespace TechDemo
             _now = now;
             var self = commander.Unit;
             var position = self.Position;
+            if (_musterUntil < 0f)
+            {
+                _musterUntil = now + MusterSeconds;
+                _musterPoint = MusterPoint(position);
+            }
             var reach = commander.Reach;
             TrackStuck(position, now);
             _attack = false;
@@ -91,8 +108,7 @@ namespace TechDemo
             if (nearest != null && nearestDistance <= reach + nearest.Radius + 0.2f)
             {
                 _attack = true;
-                var toEnemy = nearest.Position - position;
-                _move = toEnemy.normalized * 0.35f;
+                _move = (nearest.Position - position).normalized * 0.35f;
                 return;
             }
             if (_retreat)
@@ -100,25 +116,85 @@ namespace TechDemo
                 Head(position, _game.RallyPoint, self.Radius, 1.5f);
                 return;
             }
-            if (_game.AliveEnemies <= ThinWaves &&_game.NearestOpenMouth(position, 200f, out var mouth))
+            if (now < _musterUntil)
             {
-                var toMouth = mouth - position;
-                if (toMouth.magnitude <= reach + _game.MouthReach)
+                Head(position, _musterPoint, self.Radius, 0.6f);
+                return;
+            }
+            if (_game.CleanseBusy)
+            {
+                if (nearest != null && nearestDistance <= EngageRadius)
                 {
-                    _attack = true;
-                    _move = toMouth.normalized * 0.3f;
+                    Close(position, nearest, reach, self.Radius);
                     return;
                 }
-                Head(position, mouth, self.Radius, 0.5f);
+                Head(position, LingerPoint(), self.Radius, 1.5f);
                 return;
             }
-            if (nearest != null)
+            var region = _game.ObjectiveRegion;
+            if (region < 0)
             {
-                var edge = nearest.Position + (position - nearest.Position).normalized * (reach * 0.75f);
-                Head(position, edge, self.Radius, 0.2f);
+                if (nearest != null && nearestDistance <= WaitEngageRadius)
+                {
+                    Close(position, nearest, reach, self.Radius);
+                    return;
+                }
+                Rest(position, self.Radius, now);
                 return;
             }
-            Wander(position, self.Radius, now);
+            if (!_game.IsAwake(region))
+            {
+                if (nearest != null && nearestDistance <= WaitEngageRadius)
+                {
+                    Close(position, nearest, reach, self.Radius);
+                    return;
+                }
+                Head(position, _game.WaitPoint(region, position), self.Radius, 0.6f);
+                return;
+            }
+            var mouth = _game.MouthCenter(region);
+            var toMouth = mouth - position;
+            var mouthDistance = toMouth.magnitude;
+            if (_game.MouthHeld)
+            {
+                if (nearest != null && nearestDistance <= WaitEngageRadius)
+                {
+                    Close(position, nearest, reach, self.Radius);
+                    return;
+                }
+                Head(position, mouth + Vector2.right * (_game.MouthHitRadius(region) + HoldGap), self.Radius, 1f);
+                return;
+            }
+            var strike = reach + _game.MouthHitRadius(region) - StrikeSlack;
+            var onSide = position.x >= mouth.x + strike * 0.35f;
+            if (mouthDistance > strike)
+            {
+                _offSideSince = -1f;
+            }
+            else if (!onSide && _offSideSince < 0f)
+            {
+                _offSideSince = now;
+            }
+            var late = _offSideSince >= 0f && now - _offSideSince > OffSideGrace;
+            if (mouthDistance <= strike && (onSide || late))
+            {
+                _attack = true;
+                _move = toMouth / Mathf.Max(0.01f, mouthDistance) * 0.3f;
+                return;
+            }
+            if (nearest != null && nearestDistance <= EngageRadius)
+            {
+                Close(position, nearest, reach, self.Radius);
+                return;
+            }
+            Head(position, mouth + Vector2.right * (strike * 0.85f), self.Radius, 0.6f);
+        }
+
+        private void Close(Vector2 position, Unit target, float reach, float radius)
+        {
+            var away = position - target.Position;
+            var edge = target.Position + (away.sqrMagnitude > 0.0001f ? away.normalized : Vector2.down) * (reach * 0.75f);
+            Head(position, edge, radius, 0.2f);
         }
 
         private void Head(Vector2 position, Vector2 point, float radius, float stop)
@@ -138,10 +214,31 @@ namespace TechDemo
             _move = direction * Mathf.Clamp01(distance / 1.5f + 0.3f);
         }
 
-        private void Wander(Vector2 position, float radius, float now)
+        private Vector2 MusterPoint(Vector2 position)
+        {
+            var cleansed = _game.CleansedRegions;
+            if (cleansed <= 0 || cleansed >= WorldLayout.RegionCount)
+            {
+                return position;
+            }
+            return new Vector2(position.x, WorldLayout.WallZ(cleansed - 1) - SeamGap);
+        }
+
+        private Vector2 LingerPoint()
+        {
+            var beacon = _game.Beacon;
+            var region = WorldLayout.RegionAt(new Vector3(beacon.x, 0f, beacon.y));
+            if (region >= WorldLayout.WallCount)
+            {
+                return beacon + Vector2.down * LingerGap;
+            }
+            return new Vector2(beacon.x, Mathf.Min(beacon.y + LingerGap, WorldLayout.WallZ(region) - WallGap));
+        }
+
+        private void Rest(Vector2 position, float radius, float now)
         {
             var angle = now * 0.25f;
-            var point = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 8f;
+            var point = _game.Beacon + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * RestRadius;
             Head(position, point, radius, 1f);
         }
 
@@ -173,7 +270,7 @@ namespace TechDemo
             for (var i = 0; i < horde.Count; i++)
             {
                 var unit = horde[i];
-                if (!unit.Alive || (unit.Position - position).sqrMagnitude > radiusSqr)
+                if (!unit.Alive || unit.Asleep || (unit.Position - position).sqrMagnitude > radiusSqr)
                 {
                     continue;
                 }

@@ -39,6 +39,10 @@ namespace TechDemo
         [SerializeField] private float _riseRadius = 4.5f;
         [SerializeField] private float _knightStepEvery = 0.34f;
         [SerializeField] private float _beastStepEvery = 0.22f;
+        [SerializeField] private float _heavyBurn = 1.8f;
+        [SerializeField] private float _clawBurn = 1.2f;
+        [SerializeField] private float _clawHeavyBurn = 2.1f;
+        [SerializeField] private float _burnReachShare = 0.6f;
 
         private DemoGame _game;
         private DemoContext _context;
@@ -359,7 +363,7 @@ namespace TechDemo
                 FaceToward(target.Position);
                 return;
             }
-            if (_game.NearestOpenMouth(unit.Position, Reach + 2f, out var mouth))
+            if (_game.NearestOpenMouth(unit.Position, Reach + 5f, out var mouth))
             {
                 FaceToward(mouth);
             }
@@ -416,6 +420,10 @@ namespace TechDemo
             var facing3 = new Vector3(facing.x, 0f, facing.y);
             var slashAt = unit.World + Vector3.up * (unit.Lift + unit.Card.Height * 0.5f) + facing3 * (step.Reach * 0.45f);
             _combat.Effect(_wolf ? VfxKind.ClawSlash : VfxKind.Slash, slashAt, facing3, step.Reach / 2.6f * (heavy ? 1.3f : 1f));
+            if (heavy || _wolf)
+            {
+                _game.BurnStrike(origin + facing * (step.Reach * _burnReachShare), _wolf ? (heavy ? _clawHeavyBurn : _clawBurn) : _heavyBurn);
+            }
             if (hits <= 0)
             {
                 return;
@@ -532,7 +540,7 @@ namespace TechDemo
             for (var i = 0; i < horde.Count; i++)
             {
                 var enemy = horde[i];
-                if (!enemy.Alive)
+                if (!enemy.Alive || enemy.Asleep)
                 {
                     continue;
                 }

@@ -14,6 +14,7 @@ namespace TechDemo
         Splat,
         Slash,
         Column,
-        Glow
+        Glow,
+        Haze
     }
 }

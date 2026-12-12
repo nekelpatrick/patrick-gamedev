@@ -31,6 +31,7 @@ namespace TechDemo
         private float _uvScale = 0.5f;
         private Vector2 _uvOffset;
         private Matrix4x4 _matrix = Matrix4x4.identity;
+        private Color _color = Color.white;
 
         public MeshBuilder()
         {
@@ -41,6 +42,8 @@ namespace TechDemo
         }
 
         public int VertexCount => _vertices.Count;
+
+        public List<Object> Sink { get; set; }
 
         public void Begin(int submeshCount)
         {
@@ -57,11 +60,104 @@ namespace TechDemo
             _uvScale = 0.5f;
             _uvOffset = Vector2.zero;
             _matrix = Matrix4x4.identity;
+            _color = Color.white;
         }
 
         public void Submesh(int index)
         {
             _submesh = Mathf.Clamp(index, 0, _submeshCount - 1);
+        }
+
+        public void Paint(Color color)
+        {
+            _color = color;
+        }
+
+        public int Vertex(Vector3 local, Vector3 localNormal, Vector2 uvMeters)
+        {
+            var index = _vertices.Count;
+            AddExplicit(local, localNormal, uvMeters);
+            return index;
+        }
+
+        public void Indices(int a, int b, int c)
+        {
+            var list = _indices[_submesh];
+            list.Add(a);
+            list.Add(b);
+            list.Add(c);
+        }
+
+        public void QuadUv(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 uvMin, Vector2 uvMax)
+        {
+            var n = Vector3.Cross(c - a, d - b);
+            if (n.sqrMagnitude < 1e-12f)
+            {
+                return;
+            }
+            n.Normalize();
+            var start = _vertices.Count;
+            AddFixed(a, n, uvMin);
+            AddFixed(b, n, new Vector2(uvMin.x, uvMax.y));
+            AddFixed(c, n, uvMax);
+            AddFixed(d, n, new Vector2(uvMax.x, uvMin.y));
+            var list = _indices[_submesh];
+            list.Add(start);
+            list.Add(start + 1);
+            list.Add(start + 2);
+            list.Add(start);
+            list.Add(start + 2);
+            list.Add(start + 3);
+        }
+
+        public void Tube(Vector3[] points, float[] radii, int count, int sides, float phase, bool baseCap)
+        {
+            if (count < 2)
+            {
+                return;
+            }
+            sides = Mathf.Clamp(sides, 3, 32);
+            var tangent = PathDirection(points, 0, count);
+            Frame(tangent, out var right, out _);
+            FillRing(_ringA, points[0], tangent, right, radii[0], sides, phase);
+            if (baseCap && radii[0] > 0.0005f)
+            {
+                for (var k = 0; k < sides; k++)
+                {
+                    Triangle(points[0], _ringA[k], _ringA[(k + 1) % sides]);
+                }
+            }
+            for (var i = 1; i < count; i++)
+            {
+                tangent = PathDirection(points, i, count);
+                right -= tangent * Vector3.Dot(right, tangent);
+                if (right.sqrMagnitude < 1e-8f)
+                {
+                    Frame(tangent, out right, out _);
+                }
+                else
+                {
+                    right.Normalize();
+                }
+                if (radii[i] <= 0.0005f)
+                {
+                    for (var k = 0; k < sides; k++)
+                    {
+                        Triangle(_ringA[k], points[i], _ringA[(k + 1) % sides]);
+                    }
+                    return;
+                }
+                FillRing(_ringB, points[i], tangent, right, radii[i], sides, phase);
+                for (var k = 0; k < sides; k++)
+                {
+                    var n = (k + 1) % sides;
+                    Quad(_ringA[k], _ringB[k], _ringB[n], _ringA[n]);
+                }
+                for (var k = 0; k < sides; k++)
+                {
+                    _ringA[k] = _ringB[k];
+                }
+            }
         }
 
         public void Tile(float meters)
@@ -376,6 +472,10 @@ namespace TechDemo
         {
             var mesh = new Mesh();
             mesh.name = name;
+            if (Sink != null)
+            {
+                Sink.Add(mesh);
+            }
             if (_vertices.Count > 65000)
             {
                 mesh.indexFormat = IndexFormat.UInt32;
@@ -485,7 +585,7 @@ namespace TechDemo
             _vertices.Add(_matrix.MultiplyPoint3x4(local));
             _normals.Add(_matrix.MultiplyVector(localNormal).normalized);
             _uvs.Add(uv * _uvScale + _uvOffset);
-            _colors.Add(Color.white);
+            _colors.Add(_color);
         }
 
         private void AddExplicit(Vector3 local, Vector3 localNormal, Vector2 uvMeters)
@@ -494,7 +594,32 @@ namespace TechDemo
             var n = _matrix.MultiplyVector(localNormal);
             _normals.Add(n.sqrMagnitude > 1e-12f ? n.normalized : Vector3.up);
             _uvs.Add(uvMeters * _uvScale + _uvOffset);
-            _colors.Add(Color.white);
+            _colors.Add(_color);
+        }
+
+        private void AddFixed(Vector3 local, Vector3 localNormal, Vector2 uv)
+        {
+            _vertices.Add(_matrix.MultiplyPoint3x4(local));
+            var n = _matrix.MultiplyVector(localNormal);
+            _normals.Add(n.sqrMagnitude > 1e-12f ? n.normalized : Vector3.up);
+            _uvs.Add(uv);
+            _colors.Add(_color);
+        }
+
+        private static Vector3 PathDirection(Vector3[] points, int index, int count)
+        {
+            var d = points[Mathf.Min(count - 1, index + 1)] - points[Mathf.Max(0, index - 1)];
+            return d.sqrMagnitude > 1e-10f ? d.normalized : Vector3.up;
+        }
+
+        private static void FillRing(Vector3[] ring, Vector3 center, Vector3 tangent, Vector3 right, float radius, int sides, float phase)
+        {
+            var forward = Vector3.Cross(right, tangent);
+            for (var k = 0; k < sides; k++)
+            {
+                var angle = phase + k * Tau / sides;
+                ring[k] = center + (right * Mathf.Cos(angle) + forward * Mathf.Sin(angle)) * radius;
+            }
         }
 
         private static Vector2 SegmentNormal(Vector2 a, Vector2 b)

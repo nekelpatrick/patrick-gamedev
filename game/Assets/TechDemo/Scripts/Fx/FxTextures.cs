@@ -4,7 +4,7 @@ namespace TechDemo
 {
     public static class FxTextures
     {
-        public const int Count = 10;
+        public const int Count = 11;
         private const float Tau = Mathf.PI * 2f;
         private const int FlakeCorners = 7;
         private const int SplatDrops = 6;
@@ -31,6 +31,8 @@ namespace TechDemo
                     return "fx_slash";
                 case FxTexture.Splat:
                     return "fx_splat";
+                case FxTexture.Haze:
+                    return "fx_haze";
                 default:
                     return "fx_noise";
             }
@@ -52,6 +54,7 @@ namespace TechDemo
                 case FxTexture.Smoke:
                 case FxTexture.Dust:
                 case FxTexture.Noise:
+                case FxTexture.Haze:
                     width = 128;
                     height = 128;
                     return;
@@ -120,6 +123,8 @@ namespace TechDemo
                     return Slash(u, v);
                 case FxTexture.Splat:
                     return Splat(px, py, r);
+                case FxTexture.Haze:
+                    return Haze(u, v, r);
                 default:
                     return Gray(1f, (Fbm(u * 8f, v * 3f, 5, 8, 3, 61) - 0.3f) * 2.2f);
             }
@@ -149,6 +154,16 @@ namespace TechDemo
             var d = r + (n - 0.5f) * 0.5f;
             var alpha = (1f - Smooth(0.1f, 0.9f, d)) * (0.55f + 0.45f * grain) * (1f - Smooth(0.75f, 1f, r));
             return Gray(0.82f + 0.18f * n, alpha);
+        }
+
+        private static Color32 Haze(float u, float v, float r)
+        {
+            var n = Fbm(u * 2.5f, v * 2.5f, 4, 0, 0, 91);
+            var wisp = Fbm(u * 6f + 2.3f, v * 6f + 0.9f, 3, 0, 0, 97);
+            var d = r + (n - 0.5f) * 0.4f;
+            var body = Mathf.Pow(1f - Smooth(0f, 1f, d), 1.4f);
+            var alpha = body * (0.62f + 0.38f * wisp) * (1f - Smooth(0.82f, 1f, r));
+            return Gray(0.84f + 0.16f * n, alpha);
         }
 
         private static Color32 Flake(float px, float py)

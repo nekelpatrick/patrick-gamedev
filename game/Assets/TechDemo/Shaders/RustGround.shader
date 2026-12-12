@@ -3,51 +3,81 @@ Shader "TechDemo/RustGround"
     Properties
     {
         _GrassAlbedo("Grass Albedo", 2D) = "white" {}
-        _GrassHeight("Grass Height", 2D) = "gray" {}
-        _GrassHeightMode("Grass Height Mode", Float) = 0
+        [Normal] _GrassHeight("Grass Normal", 2D) = "bump" {}
         _GrassTiling("Grass Tiling", Float) = 0.3
         _GrassBump("Grass Bump", Float) = 0.8
         _GrassSmoothness("Grass Smoothness", Range(0, 1)) = 0.12
-        _GrassColor("Grass Color", Color) = (0.33, 0.43, 0.18, 1)
-        _GrassDryColor("Grass Dry Color", Color) = (0.5, 0.46, 0.24, 1)
-        _GrassDarkColor("Grass Dark Color", Color) = (0.2, 0.28, 0.12, 1)
+        _GrassColor("Grass Color", Color) = (0.36, 0.44, 0.19, 1)
+        _GrassDryColor("Grass Dry Color", Color) = (0.55, 0.49, 0.25, 1)
+        _GrassDarkColor("Grass Dark Color", Color) = (0.21, 0.28, 0.12, 1)
 
         _RustAlbedo("Rust Albedo", 2D) = "white" {}
-        _RustHeight("Rust Height", 2D) = "gray" {}
+        [Normal] _RustHeight("Rust Normal", 2D) = "bump" {}
         _RustEmbers("Rust Embers", 2D) = "black" {}
-        _RustHeightMode("Rust Height Mode", Float) = 0
         _RustTiling("Rust Tiling", Float) = 0.25
-        _RustBump("Rust Bump", Float) = 1.2
-        _RustSmoothness("Rust Smoothness", Range(0, 1)) = 0.18
-        _RustColor("Rust Color", Color) = (0.4, 0.27, 0.2, 1)
-        _RustYoungColor("Rust Young Color", Color) = (0.58, 0.37, 0.24, 1)
-        _RustDarkColor("Rust Dark Color", Color) = (0.19, 0.165, 0.153, 1)
-        _RimColor("Rim Color", Color) = (0.23, 0.2, 0.18, 1)
-        _BurnColor("Burn Color", Color) = (0.24, 0.225, 0.21, 1)
-        [HDR] _EmberColor("Ember Color", Color) = (0.75, 0.14, 0.018, 1)
-        [HDR] _CleanseColor("Cleanse Color", Color) = (1.05, 0.46, 0.08, 1)
+        _RustBump("Rust Bump", Float) = 1.25
+        _RustSmoothness("Rust Smoothness", Range(0, 1)) = 0.16
+        _RustColor("Rust Color", Color) = (0.47, 0.31, 0.215, 1)
+        _RustYoungColor("Rust Young Color", Color) = (0.52, 0.35, 0.25, 1)
+        _RustDarkColor("Rust Dark Color", Color) = (0.21, 0.165, 0.14, 1)
+        _StainColor("Stain Multiplier", Vector) = (1.06, 0.94, 0.86, 1)
+
+        _BlightColor("Blight Color", Color) = (0.31, 0.25, 0.22, 1)
+        _BlightDarkColor("Blight Dark Color", Color) = (0.1, 0.082, 0.074, 1)
+        _CrustDeadColor("Dead Crust Color", Color) = (0.6, 0.565, 0.52, 1)
+        _BlightSmoothness("Blight Smoothness", Range(0, 1)) = 0.2
+        _StrandAmount("Strand Amount", Range(0, 1)) = 1
+        _StrandBump("Strand Bump", Range(0, 0.2)) = 0.025
+        _PoreGlow("Pore Glow", Range(0, 4)) = 1
+        _PoreReach("Pore Reach", Float) = 9
+
+        _DirtAlbedo("Dirt Albedo", 2D) = "white" {}
+        [Normal] _DirtHeight("Dirt Normal", 2D) = "bump" {}
+        _DirtTiling("Dirt Tiling", Float) = 0.28
+        _DirtBump("Dirt Bump", Float) = 1
+        _DeadSmoothness("Dead Smoothness", Range(0, 1)) = 0.1
+        _DeadColor("Dead Earth Color", Color) = (0.42, 0.37, 0.32, 1)
+        _CharColor("Char Color", Color) = (0.23, 0.21, 0.2, 1)
+        _CharAmount("Char Amount", Range(0, 1)) = 0.85
+        _BurnColor("Burn Color", Color) = (0.4, 0.38, 0.36, 1)
+
+        _IronColor("Iron Color", Color) = (0.13, 0.118, 0.11, 1)
+        _IronMetallic("Iron Metallic", Range(0, 1)) = 0.2
+        _IronSmoothness("Iron Smoothness", Range(0, 1)) = 0.14
+        _VeinWidth("Vein Half Width", Float) = 0.24
+        _VeinReach("Vein Reach", Float) = 64
+        _VeinGlow("Vein Glow", Float) = 0.85
+        [HDR] _VeinColor("Vein Color", Color) = (0.95, 0.3, 0.06, 1)
+        [HDR] _EmberColor("Ember Color", Color) = (0.8, 0.22, 0.045, 1)
+        [HDR] _CleanseColor("Cleanse Color", Color) = (1, 0.7, 0.28, 1)
+        _CleanseCap("Cleanse Cap", Float) = 1.15
 
         _RustMask("Rust Mask", 2D) = "black" {}
-        _RustMaskST("Rust Mask ST", Vector) = (0.015625, 0.015625, 0.5, 0.5)
-        _Threshold("Threshold", Range(0, 1)) = 0.3
-        _EdgeNoise("Edge Noise", Range(0, 1)) = 0.28
-        _EdgeHeight("Edge Height", Range(0, 1)) = 0.35
-        _RimWidth("Rim Width", Range(0.01, 1)) = 0.22
+        _RustMaskST("Rust Mask ST", Vector) = (0.015625, 0.008333, 0.5, 0.2333)
+        _Valley("Valley", Vector) = (-32, 40, 3, 0)
+        _Camp("Camp", Vector) = (0, -22, 9, 0)
+        _Pulse("Pulse", Vector) = (0, 2.6, 14, 0)
+        _Mouth0("Mouth 0", Vector) = (-10, -1, 3.4, 1)
+        _Mouth1("Mouth 1", Vector) = (11, 30, 3.8, 1)
+        _Mouth2("Mouth 2", Vector) = (0, 71, 5.2, 1)
+        _Mouth3("Mouth 3", Vector) = (0, -1000, 1, 0)
         _CrackScale("Crack Scale", Float) = 3.2
         _CrackWidth("Crack Width", Range(0.01, 0.5)) = 0.05
         _EmberPulse("Ember Pulse", Float) = 0.9
-        _EmberFront("Ember Front", Range(0, 2)) = 0.25
+        _EmberFront("Ember Front", Range(0, 2)) = 0.08
+        _CrustGlow("Crust Glow", Range(0, 0.5)) = 0
         _TintScale("Tint Scale", Float) = 0.045
-        _TrailLength("Trail Length", Float) = 3
-        _MarginRust("Margin Rust", Range(0, 1)) = 0.85
-        _MarginStart("Margin Start", Float) = 4
-        _MarginRamp("Margin Ramp", Float) = 10
+        _TrailLength("Trail Length", Float) = 5
+        _MarginStart("Margin Start", Float) = 3
+        _MarginRamp("Margin Ramp", Float) = 9
 
         _CleanseRing("Cleanse Ring", Vector) = (0, 0, 0, 1)
         _CleanseRing1("Cleanse Ring 1", Vector) = (0, 0, 0, 1)
         _CleanseRing2("Cleanse Ring 2", Vector) = (0, 0, 0, 1)
         _CleanseRing3("Cleanse Ring 3", Vector) = (0, 0, 0, 1)
         _CleanseStrength("Cleanse Strength", Vector) = (0, 0, 0, 0)
+        _CleanseZMin("Cleanse Z Min", Vector) = (-100000, -100000, -100000, -100000)
+        _CleanseZMax("Cleanse Z Max", Vector) = (100000, 100000, 100000, 100000)
     }
 
     SubShader

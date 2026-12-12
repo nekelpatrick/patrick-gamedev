@@ -1,6 +1,7 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using ParticleGUI = UnityEditor.Rendering.Universal.ShaderGUI.ParticleGUI;
 using UrpLitGUI = UnityEditor.Rendering.Universal.ShaderGUI.LitGUI;
 
 namespace TechDemo.Editor
@@ -10,7 +11,11 @@ namespace TechDemo.Editor
         public const string MaterialsFolder = "Assets/TechDemo/Resources/TechDemo/Materials";
         public const string TexturesFolder = "Assets/TechDemo/Resources/TechDemo/Textures";
         public const string LitShaderName = "Universal Render Pipeline/Lit";
+        public const string ParticleShaderName = "Universal Render Pipeline/Particles/Unlit";
         public const float CardSmoothness = 0.12f;
+        public const float DecalSmoothness = 0.1f;
+        public const float ShaftSoftFade = 3f;
+        public const string ShadowCasterPass = "ShadowCaster";
 
         public static void Run()
         {
@@ -29,6 +34,8 @@ namespace TechDemo.Editor
             Surface(lit, "Dirt", "dirt_albedo", "dirt_height", Color.white, new Color(0.33f, 0.26f, 0.19f), 0.1f, 0f, false, false, false);
             Surface(lit, "Iron", "iron_albedo", "iron_height", Color.white, new Color(0.3f, 0.29f, 0.28f), 0.45f, 0.65f, false, false, false);
             Surface(lit, "Banner", "banner", null, Color.white, new Color(0.62f, 0.09f, 0.07f), 0.1f, 0f, true, true, false);
+            Surface(lit, "Decal", null, null, Color.white, Color.white, DecalSmoothness, 0f, true, false, false, TechDemoTextureImport.DecalCutoff, false);
+            Shaft();
         }
 
         public static Texture2D FindTexture(string fileName)
@@ -51,13 +58,13 @@ namespace TechDemo.Editor
             return null;
         }
 
-        private static void Surface(Shader lit, string materialName, string albedoName, string heightName, Color texturedColor, Color fallbackColor, float smoothness, float metallic, bool clip, bool twoSided, bool emission)
+        private static Material Load(Shader shader, string materialName)
         {
             var path = MaterialsFolder + "/" + materialName + ".mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
-                material = new Material(lit);
+                material = new Material(shader);
                 material.name = materialName;
                 AssetDatabase.CreateAsset(material, path);
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
@@ -65,6 +72,12 @@ namespace TechDemo.Editor
                 RenderSetupLog.Change("created material " + path);
             }
 
+            return material;
+        }
+
+        private static void Surface(Shader lit, string materialName, string albedoName, string heightName, Color texturedColor, Color fallbackColor, float smoothness, float metallic, bool clip, bool twoSided, bool emission, float cutoff = TechDemoTextureImport.AlphaCutoff, bool castShadows = true)
+        {
+            var material = Load(lit, materialName);
             var before = EditorJsonUtility.ToJson(material);
             var albedo = FindTexture(albedoName);
             var normal = FindTexture(heightName);
@@ -77,9 +90,10 @@ namespace TechDemo.Editor
             material.SetFloat("_Surface", 0f);
             material.SetFloat("_Blend", 0f);
             material.SetFloat("_AlphaClip", clip ? 1f : 0f);
-            material.SetFloat("_Cutoff", TechDemoTextureImport.AlphaCutoff);
+            material.SetFloat("_Cutoff", cutoff);
             material.SetFloat("_Cull", twoSided ? 0f : 2f);
             material.SetFloat("_ReceiveShadows", 1f);
+            material.SetFloat("_CastShadows", castShadows ? 1f : 0f);
             material.SetFloat("_QueueOffset", 0f);
             material.SetTexture("_BaseMap", albedo);
             material.SetTextureScale("_BaseMap", Vector2.one);
@@ -103,14 +117,63 @@ namespace TechDemo.Editor
                 material.EnableKeyword("_EMISSION");
             }
 
+            if (material.GetShaderPassEnabled(ShadowCasterPass) != castShadows)
+            {
+                material.SetShaderPassEnabled(ShadowCasterPass, castShadows);
+            }
+
+            Finish(material, before, "albedo " + Describe(albedo) + ", normal " + Describe(normal) + (castShadows ? "" : ", casts no shadow"));
+        }
+
+        private static void Shaft()
+        {
+            var particle = Shader.Find(ParticleShaderName);
+            if (particle == null)
+            {
+                RenderSetupLog.Warn("shader " + ParticleShaderName + " not found, LightShaft skipped");
+                return;
+            }
+
+            var material = Load(particle, "LightShaft");
+            var before = EditorJsonUtility.ToJson(material);
+            if (material.shader != particle)
+            {
+                material.shader = particle;
+            }
+
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 2f);
+            material.SetFloat("_ColorMode", 0f);
+            material.SetFloat("_Cull", 0f);
+            material.SetFloat("_AlphaClip", 0f);
+            material.SetFloat("_QueueOffset", 0f);
+            material.SetFloat("_FlipbookBlending", 0f);
+            material.SetFloat("_SoftParticlesEnabled", 1f);
+            material.SetFloat("_SoftParticlesNearFadeDistance", 0f);
+            material.SetFloat("_SoftParticlesFarFadeDistance", ShaftSoftFade);
+            material.SetFloat("_CameraFadingEnabled", 0f);
+            material.SetFloat("_DistortionEnabled", 0f);
+            material.SetTexture("_BaseMap", null);
+            material.SetTextureScale("_BaseMap", Vector2.one);
+            material.SetTextureOffset("_BaseMap", Vector2.zero);
+            material.SetColor("_BaseColor", Color.white);
+            material.SetColor("_EmissionColor", Color.black);
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
+            material.enableInstancing = false;
+            BaseShaderGUI.SetMaterialKeywords(material, null, ParticleGUI.SetMaterialKeywords);
+            Finish(material, before, "additive, soft fade " + ShaftSoftFade + " m");
+        }
+
+        private static void Finish(Material material, string before, string detail)
+        {
             if (EditorJsonUtility.ToJson(material) != before)
             {
                 EditorUtility.SetDirty(material);
-                RenderSetupLog.Change("material " + materialName + " configured (albedo " + Describe(albedo) + ", normal " + Describe(normal) + ", keywords " + string.Join(" ", material.shaderKeywords) + ")");
+                RenderSetupLog.Change("material " + material.name + " configured (" + detail + ", keywords " + string.Join(" ", material.shaderKeywords) + ")");
             }
             else
             {
-                RenderSetupLog.Info("material " + materialName + " unchanged");
+                RenderSetupLog.Info("material " + material.name + " unchanged");
             }
         }
 

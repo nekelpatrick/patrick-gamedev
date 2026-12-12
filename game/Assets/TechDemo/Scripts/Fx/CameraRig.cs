@@ -17,7 +17,7 @@ namespace TechDemo
         [SerializeField] private float _targetHeight = 0.9f;
         [SerializeField] private float _followFrequency = 6f;
         [SerializeField] private float _zoomFrequency = 1.6f;
-        [SerializeField] private float _lookAheadDistance = 1.6f;
+        [SerializeField] private float _lookAheadDistance = 2.1f;
         [SerializeField] private float _lookAheadTime = 0.3f;
         [SerializeField] private float _lookAheadSharpness = 3f;
         [SerializeField] private float _kickFrequency = 16f;
@@ -34,6 +34,13 @@ namespace TechDemo
         [SerializeField] private bool _autoZoom = true;
         [SerializeField] private float _autoZoomFromAllies = 3f;
         [SerializeField] private float _autoZoomAllySpan = 13f;
+        [SerializeField] private float _revealPull = 0.6f;
+        [SerializeField] private float _revealMaxSide = 9f;
+        [SerializeField] private float _revealMaxNorth = 5f;
+        [SerializeField] private float _revealMaxSouth = 8f;
+        [SerializeField] private float _revealBack = 7f;
+        [SerializeField] private float _revealIn = 0.8f;
+        [SerializeField] private float _revealOut = 1.1f;
 
         private DemoContext _context;
         private Transform _cameraTransform;
@@ -48,6 +55,10 @@ namespace TechDemo
         private float _currentDistance;
         private float _distanceVelocity;
         private float _zoom;
+        private Vector3 _revealPoint;
+        private float _revealStart = -1f;
+        private float _revealSeconds;
+        private float _reveal;
         private bool _zoomSet;
         private bool _explicitTarget;
         private bool _built;
@@ -165,6 +176,7 @@ namespace TechDemo
             }
 
             var step = Mathf.Min(Time.unscaledDeltaTime, MaxStep);
+            _reveal = RevealWeight();
             if (_target != null)
             {
                 var position = _target.position;
@@ -190,7 +202,7 @@ namespace TechDemo
                 }
             }
 
-            var distanceGoal = Mathf.Lerp(_distance, _zoomedOutDistance, _zoom);
+            var distanceGoal = Mathf.Lerp(_distance, _zoomedOutDistance, _zoom) + _revealBack * _reveal;
             FxSpring.Step(ref _currentDistance, ref _distanceVelocity, distanceGoal, _zoomFrequency, step);
             FxSpring.Step(ref _kick, ref _kickVelocity, Vector3.zero, _kickFrequency, step);
             _shake.Tick(step);
@@ -233,7 +245,49 @@ namespace TechDemo
                 return _focus;
             }
 
-            return Clamp(_target.position + Vector3.up * _targetHeight + _lookAhead);
+            var goal = _target.position + Vector3.up * _targetHeight + _lookAhead;
+            if (_reveal > 0f)
+            {
+                var shift = _revealPoint - goal;
+                shift.y = 0f;
+                shift *= _revealPull;
+                shift.x = Mathf.Clamp(shift.x, -_revealMaxSide, _revealMaxSide);
+                shift.z = Mathf.Clamp(shift.z, -_revealMaxSouth, _revealMaxNorth);
+                goal += shift * _reveal;
+            }
+
+            return Clamp(goal);
+        }
+
+        private float RevealWeight()
+        {
+            if (_revealStart < 0f)
+            {
+                return 0f;
+            }
+
+            var t = Time.unscaledTime - _revealStart;
+            if (t >= _revealSeconds)
+            {
+                _revealStart = -1f;
+                return 0f;
+            }
+
+            var fadeIn = Mathf.Min(_revealIn, _revealSeconds * 0.35f);
+            var fadeOut = Mathf.Min(_revealOut, _revealSeconds * 0.4f);
+            if (t < fadeIn)
+            {
+                return Ease(t / fadeIn);
+            }
+
+            var left = _revealSeconds - t;
+            return left < fadeOut ? Ease(left / fadeOut) : 1f;
+        }
+
+        private static float Ease(float t)
+        {
+            t = Mathf.Clamp01(t);
+            return t * t * (3f - 2f * t);
         }
 
         private Vector3 Clamp(Vector3 point)
@@ -282,8 +336,16 @@ namespace TechDemo
             }
         }
 
-        public void Reveal(UnityEngine.Vector3 point, float seconds)
+        public void Reveal(Vector3 point, float seconds)
         {
+            if (seconds <= 0f)
+            {
+                return;
+            }
+
+            _revealPoint = point;
+            _revealSeconds = Mathf.Max(0.5f, seconds);
+            _revealStart = Time.unscaledTime;
         }
     }
 }

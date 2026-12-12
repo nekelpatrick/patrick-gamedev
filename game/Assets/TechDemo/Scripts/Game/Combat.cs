@@ -48,6 +48,8 @@ namespace TechDemo
                 case UnitKind.Crossbowman:
                 case UnitKind.Chaplain:
                 case UnitKind.Wolf:
+                case UnitKind.Aldeao:
+                case UnitKind.Aldea:
                     return VfxKind.Blood;
                 default:
                     return VfxKind.RustFlakes;
@@ -65,6 +67,9 @@ namespace TechDemo
                 case UnitKind.Crossbowman:
                 case UnitKind.Chaplain:
                 case UnitKind.Wolf:
+                case UnitKind.Aldeao:
+                case UnitKind.Aldea:
+                case UnitKind.Faminto:
                     return SfxKind.HitFlesh;
                 default:
                     return SfxKind.HitRust;
@@ -104,7 +109,7 @@ namespace TechDemo
 
         public bool Strike(Unit target, Unit source, float damage, Vector2 direction, float knock, float lift, float stun, bool player)
         {
-            if (!target.Alive || target.Invulnerable)
+            if (!target.Alive || target.Invulnerable || target.Asleep)
             {
                 return false;
             }
@@ -222,7 +227,7 @@ namespace TechDemo
                 _game.CommanderDowned(direction);
                 return;
             }
-            var shatter = IsRust(unit.Kind);
+            var shatter = IsRust(unit.Kind) || unit.Kind == UnitKind.Faminto;
             unit.Alive = false;
             unit.Shattered = shatter;
             unit.Move = Vector2.zero;

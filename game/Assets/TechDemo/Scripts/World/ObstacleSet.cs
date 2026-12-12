@@ -30,6 +30,17 @@ namespace TechDemo
             _items.Add(new Vector3(center.x, radius, center.z));
         }
 
+        public void Disable(int from, int to)
+        {
+            var end = Mathf.Min(to, _items.Count);
+            for (var i = Mathf.Max(0, from); i < end; i++)
+            {
+                var item = _items[i];
+                item.y = 0f;
+                _items[i] = item;
+            }
+        }
+
         public void AddLine(Vector3 from, Vector3 to, float radius)
         {
             var delta = to - from;
@@ -41,6 +52,34 @@ namespace TechDemo
             {
                 Add(from + delta * ((float)i / count), radius);
             }
+        }
+
+        public void Enable(int from, int to, float[] radii)
+        {
+            var end = Mathf.Min(to, _items.Count);
+            for (var i = Mathf.Max(0, from); i < end; i++)
+            {
+                var item = _items[i];
+                var k = i - from;
+                item.y = radii != null && k < radii.Length ? radii[k] : 0.5f;
+                _items[i] = item;
+            }
+        }
+
+        public bool Blocked(Vector3 point, float margin)
+        {
+            for (var i = 0; i < _items.Count; i++)
+            {
+                var item = _items[i];
+                var dx = point.x - item.x;
+                var dz = point.z - item.z;
+                var reach = item.y + margin;
+                if (dx * dx + dz * dz < reach * reach)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public void Get(int index, out Vector3 center, out float radius)

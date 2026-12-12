@@ -275,7 +275,7 @@ namespace TechDemo
             for (var i = 0; i < found; i++)
             {
                 var unit = units[_near[i]];
-                if (unit != null && unit.Alive && unit.Team == Team.Rust && Mathf.Abs(unit.Chest.y - position.y) < 1.1f)
+                if (unit != null && unit.Alive && !unit.Asleep && unit.Team == Team.Rust && Mathf.Abs(unit.Chest.y - position.y) < 1.1f)
                 {
                     return unit;
                 }

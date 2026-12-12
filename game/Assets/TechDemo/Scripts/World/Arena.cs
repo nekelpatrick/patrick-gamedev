@@ -5,11 +5,6 @@ namespace TechDemo
     public sealed class Arena : MonoBehaviour
     {
         [SerializeField] private int _seed = 1207;
-        [SerializeField] private Vector3 _playerSpawn = new Vector3(0f, 0f, -2f);
-        [SerializeField] private Vector3 _campPosition = new Vector3(0f, 0f, -6f);
-        [SerializeField] private Vector3 _mouthA = new Vector3(-14f, 0f, 14f);
-        [SerializeField] private Vector3 _mouthB = new Vector3(16f, 0f, 10f);
-        [SerializeField] private float _mouthRadius = 4f;
         [SerializeField] private float _cameraPitch = 40f;
         [SerializeField] private float _propRespawnSeconds = 35f;
         [SerializeField] private float _chunkSettleSeconds = 5f;
@@ -18,33 +13,48 @@ namespace TechDemo
         [SerializeField] private float _barrelBreakDamage = 70f;
         [SerializeField] private float _shatterForce = 9f;
         [SerializeField] private float _lanternWind = 1.2f;
+        [SerializeField] private float _windReach = 34f;
         [SerializeField] private float _brazierIntensity = 10f;
         [SerializeField] private float _brazierRange = 10f;
         [SerializeField] private float _towerIntensity = 42f;
         [SerializeField] private float _towerRange = 26f;
         [SerializeField] private float _lanternIntensity = 5f;
         [SerializeField] private float _lanternRange = 7f;
-        [SerializeField] private float _mouthIntensity = 13f;
-        [SerializeField] private float _mouthRange = 12f;
+        [SerializeField] private float _mouthIntensity = 6f;
+        [SerializeField] private float _mouthRange = 9.5f;
+        [SerializeField] private int _rustChunks = 72;
+        [SerializeField] private float _rustChunkSettleSeconds = 4f;
+        [SerializeField] private float _rustChunkSinkSeconds = 2.4f;
+        [SerializeField] private float _wallRoadHalfWidth = 22f;
+        [SerializeField] private float _wallLightIntensity = 3f;
+        [SerializeField] private float _wallLightRange = 13f;
+        [SerializeField] private float _cleanseWaveSeconds = 5f;
+        [SerializeField] private float _cleanseWaveMargin = 2f;
+        [SerializeField] private float _beaconDelay = 1.1f;
 
+        private readonly float[] _beaconAt = new float[WorldLayout.RegionCount];
+        private readonly bool[] _cleansed = new bool[WorldLayout.RegionCount];
         private ArenaKit _kit;
+        private CameraRig _rig;
         private ObstacleSet _obstacles;
         private PropYard _yard;
         private RustMouth[] _mouths = new RustMouth[0];
+        private ThornWall[] _walls = new ThornWall[0];
+        private Beacon[] _beacons = new Beacon[0];
         private float _night;
         private int _turn;
         private bool _deepNight;
         private bool _built;
 
-        public Vector3 PlayerSpawn => _playerSpawn;
+        public Vector3 PlayerSpawn => WorldLayout.PlayerSpawn;
 
-        public Vector3 CampPosition => _campPosition;
+        public Vector3 CampPosition => WorldLayout.Camp;
 
         public int MouthCount => _mouths.Length;
 
         public int ObstacleCount => _obstacles != null ? _obstacles.Count : 0;
 
-        public float MouthRadius => _mouthRadius;
+        public float MouthRadius => WorldLayout.MouthRadius(0);
 
         public int PropCount => _yard != null ? _yard.Count : 0;
 
@@ -55,6 +65,7 @@ namespace TechDemo
                 return;
             }
             transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            _rig = context.CameraRig;
             var staticRoot = new GameObject("Static").transform;
             staticRoot.SetParent(transform, false);
             var dynamicRoot = new GameObject("Dynamic").transform;
@@ -74,32 +85,56 @@ namespace TechDemo
                 var floor = new GameObject("Floor Collider");
                 floor.transform.SetParent(staticRoot, false);
                 var box = floor.AddComponent<BoxCollider>();
-                box.center = new Vector3(0f, -0.5f, 0f);
-                box.size = new Vector3(200f, 1f, 200f);
+                box.center = new Vector3(0f, -0.5f, WorldLayout.PlayArea.center.z);
+                box.size = new Vector3(200f, 1f, 240f);
             }
             _yard = new PropYard(_kit, _propRespawnSeconds, _chunkSettleSeconds, _chunkSinkSeconds, _crateBreakDamage, _barrelBreakDamage, _shatterForce);
+            _kit.Chunks = new RustChunks(_kit, _rustChunks, _rustChunkSettleSeconds, _rustChunkSinkSeconds);
             BackdropBuilder.Build(_kit);
-            AbbeyBuilder.Build(_kit);
             EdgeBuilder.Build(_kit);
-            CampBuilder.Build(_kit, _yard, _campPosition);
-            _mouths = new RustMouth[2];
-            _mouths[0] = RustMouth.Create(_kit, "Mouth West", _mouthA, _mouthRadius, _seed + 11);
-            _mouths[1] = RustMouth.Create(_kit, "Mouth East", _mouthB, _mouthRadius, _seed + 23);
-            if (context.Rust != null)
+            CampBuilder.Build(_kit, _yard, WorldLayout.Camp);
+            PlaceCampProps(WorldLayout.Camp);
+            _mouths = new RustMouth[WorldLayout.RegionCount];
+            for (var i = 0; i < _mouths.Length; i++)
             {
-                for (var i = 0; i < _mouths.Length; i++)
-                {
-                    context.Rust.AddMouth(_mouths[i].Center, _mouthRadius);
-                }
+                _mouths[i] = RustMouth.Create(_kit, "Mouth " + WorldLayout.RegionName(i), WorldLayout.MouthPosition(i), WorldLayout.MouthRadius(i), _seed + 11 + i * 12);
             }
-            PlaceProps();
+            _walls = new ThornWall[WorldLayout.WallCount];
+            for (var w = 0; w < _walls.Length; w++)
+            {
+                _walls[w] = ThornWall.Create(_kit, w, WorldLayout.WallZ(w), _wallRoadHalfWidth, _wallLightIntensity, _wallLightRange);
+            }
+            AbbeyBuilder.Build(_kit);
+            RegionDressing.Build(_kit, _yard);
+            BlightGrowth.Build(_kit);
+            _beacons = new Beacon[WorldLayout.RegionCount];
+            for (var i = 0; i < _beacons.Length; i++)
+            {
+                var mouth = WorldLayout.MouthPosition(i);
+                var foot = mouth + new Vector3(0f, 0f, -(WorldLayout.MouthRadius(i) * 1.12f + 0.8f));
+                _beacons[i] = Beacon.Create(_kit, foot, _seed + 400 + i * 7);
+                _beaconAt[i] = -1f;
+            }
+            _kit.Decals.Build(_kit);
+            _kit.Points.Settle(_obstacles);
             StaticBatchingUtility.Combine(staticRoot.gameObject);
+            _kit.OwnBatchedMeshes(staticRoot);
             _built = true;
+        }
+
+        private void OnDestroy()
+        {
+            if (_kit != null)
+            {
+                _kit.Release();
+                _kit = null;
+            }
+            _built = false;
         }
 
         public Vector3 MouthPosition(int index)
         {
-            return ValidMouth(index) ? _mouths[index].Center : Vector3.zero;
+            return ValidMouth(index) ? WorldLayout.MouthPosition(index) : Vector3.zero;
         }
 
         public bool IsMouthOpen(int index)
@@ -135,6 +170,65 @@ namespace TechDemo
             }
         }
 
+        public bool IsWallOpen(int wall)
+        {
+            return wall >= 0 && wall < _walls.Length && _walls[wall].IsOpen;
+        }
+
+        public void OpenWall(int wall)
+        {
+            if (wall < 0 || wall >= _walls.Length || _walls[wall].IsOpen)
+            {
+                return;
+            }
+            var origin = Mathf.Clamp(WorldLayout.MouthPosition(wall).x, -WorldLayout.Width * 0.5f, WorldLayout.Width * 0.5f);
+            _walls[wall].Open(origin);
+        }
+
+        public void SetRegionCleansed(int region)
+        {
+            if (!_built || region < 0 || region >= WorldLayout.RegionCount || _cleansed[region])
+            {
+                return;
+            }
+            _cleansed[region] = true;
+            var mouth = WorldLayout.MouthPosition(region);
+            var speed = WaveRadius(region) / Mathf.Max(0.1f, _cleanseWaveSeconds);
+            var clusters = _kit.Clusters;
+            for (var i = 0; i < clusters.Count; i++)
+            {
+                var cluster = clusters[i];
+                if (cluster.Crumbled || WorldLayout.RegionAt(cluster.Center) != region)
+                {
+                    continue;
+                }
+                var offset = cluster.Center - mouth;
+                offset.y = 0f;
+                cluster.Crumble(offset.magnitude / speed);
+            }
+            _beaconAt[region] = _beaconDelay;
+        }
+
+        public int SurvivorSpawnCount(int region)
+        {
+            return _built ? _kit.Points.SurvivorCount(region) : 0;
+        }
+
+        public Vector3 SurvivorSpawn(int region, int index)
+        {
+            return _built ? _kit.Points.Survivor(region, index) : WorldLayout.RegionCenter(region);
+        }
+
+        public int DormantDeadCount(int region)
+        {
+            return _built ? _kit.Points.DormantCount(region) : 0;
+        }
+
+        public Vector3 DormantDead(int region, int index)
+        {
+            return _built ? _kit.Points.Dormant(region, index) : WorldLayout.RegionCenter(region);
+        }
+
         public void GetObstacle(int index, out Vector3 center, out float radius)
         {
             if (_obstacles == null)
@@ -153,6 +247,7 @@ namespace TechDemo
                 return;
             }
             _yard.Shockwave(center, radius, force);
+            _kit.Chunks.Shockwave(center, radius, force);
             var lanterns = _kit.Lanterns;
             for (var i = 0; i < lanterns.Count; i++)
             {
@@ -242,6 +337,28 @@ namespace TechDemo
             {
                 _mouths[i].Tick(deltaTime, time, _night);
             }
+            var masses = _kit.Masses;
+            for (var i = 0; i < masses.Count; i++)
+            {
+                masses[i].Tick(deltaTime);
+            }
+            for (var w = 0; w < _walls.Length; w++)
+            {
+                _walls[w].Tick(deltaTime);
+            }
+            for (var i = 0; i < _beacons.Length; i++)
+            {
+                if (_beaconAt[i] >= 0f)
+                {
+                    _beaconAt[i] -= deltaTime;
+                    if (_beaconAt[i] < 0f)
+                    {
+                        _beacons[i].Light();
+                    }
+                }
+                _beacons[i].Tick(deltaTime, time, _night);
+            }
+            _kit.Chunks.Tick(deltaTime);
             _yard.Tick(deltaTime);
             if (_kit.Bell != null)
             {
@@ -249,7 +366,7 @@ namespace TechDemo
             }
             if (_kit.Banner != null)
             {
-                _kit.Banner.Tick(time);
+                _kit.Banner.Tick(time, NearFocus(_kit.Banner.Position));
             }
         }
 
@@ -263,8 +380,22 @@ namespace TechDemo
             var lanterns = _kit.Lanterns;
             for (var i = 0; i < lanterns.Count; i++)
             {
-                lanterns[i].Push(time, _lanternWind);
+                if (NearFocus(lanterns[i].LampPosition))
+                {
+                    lanterns[i].Push(time, _lanternWind);
+                }
             }
+        }
+
+        private bool NearFocus(Vector3 position)
+        {
+            if (_rig == null)
+            {
+                return true;
+            }
+            var offset = position - _rig.FocusPoint;
+            offset.y = 0f;
+            return offset.sqrMagnitude < _windReach * _windReach;
         }
 
         private bool ValidMouth(int index)
@@ -272,64 +403,28 @@ namespace TechDemo
             return index >= 0 && index < _mouths.Length && _mouths[index] != null;
         }
 
-        private void PlaceProps()
+        private float WaveRadius(int region)
         {
-            var camp = _campPosition;
-            _yard.AddCrate(camp + new Vector3(-8.4f, 0f, -4.6f), 8f, 2);
-            _yard.AddCrate(camp + new Vector3(-8.35f, 1.12f, -4.55f), 31f, 0);
-            _yard.AddCrate(camp + new Vector3(-9.7f, 0f, -3.8f), -14f, 1);
-            _yard.AddBarrel(camp + new Vector3(-7.1f, 0f, -5.4f), 0f, false);
-            _yard.AddBarrel(camp + new Vector3(-9.3f, 0f, -5.8f), 40f, true);
-            _yard.AddCrate(camp + new Vector3(6f, 0f, -4.8f), 25f, 1);
-            _yard.AddCrate(camp + new Vector3(7.2f, 0f, -5.5f), -8f, 0);
-            _yard.AddBarrel(camp + new Vector3(4.95f, 0f, -5.65f), 0f, false);
-            _yard.AddBarrel(camp + new Vector3(6.6f, 0f, -3.55f), 0f, false);
-            _yard.AddBarrel(camp + new Vector3(7.9f, 0f, -4.3f), 110f, true);
-            _yard.AddCrate(camp + new Vector3(6.8f, 0f, 3.4f), 33f, 1);
-            _yard.AddBarrel(camp + new Vector3(7.75f, 0f, 2.55f), 0f, false);
-            _yard.AddCrate(new Vector3(-11.6f, 0f, 28.2f), 6f, 2);
-            _yard.AddCrate(new Vector3(-12.95f, 0f, 27.5f), -20f, 0);
-            _yard.AddBarrel(new Vector3(-11f, 0f, 27.15f), 0f, false);
-            _yard.AddCrate(new Vector3(7.6f, 0f, 29.4f), 12f, 1);
-            _yard.AddBarrel(new Vector3(8.8f, 0f, 29.9f), 0f, false);
-            _yard.AddBarrel(new Vector3(6.45f, 0f, 29.75f), 0f, false);
-            _yard.AddCrate(new Vector3(-27.8f, 0f, -3.5f), 18f, 1);
-            _yard.AddCrate(new Vector3(-27.1f, 0f, -2.3f), -9f, 0);
-            _yard.AddCrate(new Vector3(27.2f, 0f, -6f), 4f, 2);
-            _yard.AddBarrel(new Vector3(26.1f, 0f, -6.9f), 0f, false);
+            var mouth = WorldLayout.MouthPosition(region);
+            var half = WorldLayout.Width * 0.5f;
+            var dx = Mathf.Max(Mathf.Abs(-half - mouth.x), Mathf.Abs(half - mouth.x));
+            var dz = Mathf.Max(Mathf.Abs(WorldLayout.RegionMinZ(region) - mouth.z), Mathf.Abs(WorldLayout.RegionMaxZ(region) - mouth.z));
+            return Mathf.Sqrt(dx * dx + dz * dz) + _cleanseWaveMargin;
         }
 
-        public bool IsWallOpen(int wall)
+        private void PlaceCampProps(Vector3 camp)
         {
-            return false;
-        }
-
-        public void OpenWall(int wall)
-        {
-        }
-
-        public void SetRegionCleansed(int region)
-        {
-        }
-
-        public int SurvivorSpawnCount(int region)
-        {
-            return 0;
-        }
-
-        public UnityEngine.Vector3 SurvivorSpawn(int region, int index)
-        {
-            return WorldLayout.MouthPosition(region);
-        }
-
-        public int DormantDeadCount(int region)
-        {
-            return 0;
-        }
-
-        public UnityEngine.Vector3 DormantDead(int region, int index)
-        {
-            return WorldLayout.RegionCenter(region);
+            _yard.AddCrate(camp + new Vector3(-7.6f, 0f, -4.9f), 8f, 2);
+            _yard.AddCrate(camp + new Vector3(-7.55f, 1.12f, -4.85f), 31f, 0);
+            _yard.AddCrate(camp + new Vector3(-8.7f, 0f, -3.7f), -14f, 1);
+            _yard.AddBarrel(camp + new Vector3(-6.7f, 0f, -6.6f), 0f, false);
+            _yard.AddBarrel(camp + new Vector3(-8.6f, 0f, -6.2f), 40f, true);
+            _yard.AddCrate(camp + new Vector3(7.5f, 0f, -5f), 25f, 1);
+            _yard.AddCrate(camp + new Vector3(8.5f, 0f, -6.1f), -8f, 0);
+            _yard.AddBarrel(camp + new Vector3(7f, 0f, -6.8f), 0f, false);
+            _yard.AddBarrel(camp + new Vector3(8.7f, 0f, -4f), 110f, true);
+            _yard.AddCrate(camp + new Vector3(7.2f, 0f, 3.9f), 33f, 1);
+            _yard.AddBarrel(camp + new Vector3(8.1f, 0f, 3f), 0f, false);
         }
     }
 }

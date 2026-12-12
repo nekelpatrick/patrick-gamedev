@@ -9,6 +9,8 @@ namespace TechDemo
         [SerializeField] private UnitTuning _templar = new UnitTuning(160f, 4.6f, 0.42f, 2f, 16f, 1.5f, 0.22f, 0.85f, 3f, 0.7f, 0);
         [SerializeField] private UnitTuning _crossbowman = new UnitTuning(80f, 4.4f, 0.38f, 1.2f, 24f, 14f, 0.25f, 1.1f, 2.6f, 1f, 0);
         [SerializeField] private UnitTuning _chaplain = new UnitTuning(90f, 4.2f, 0.38f, 1.2f, 8f, 1.3f, 0.25f, 1.3f, 2f, 0.9f, 0);
+        [SerializeField] private UnitTuning _aldeao = new UnitTuning(40f, 4.3f, 0.36f, 1f, 8f, 1.2f, 0.3f, 1.15f, 2.2f, 1f, 0);
+        [SerializeField] private UnitTuning _aldea = new UnitTuning(35f, 4.3f, 0.34f, 0.9f, 0f, 0f, 0f, 0f, 0f, 1f, 0);
         [SerializeField] private float _engageRadius = 7f;
         [SerializeField] private float _leashRadius = 10f;
         [SerializeField] private float _rangedReachBonus = 4f;
@@ -29,26 +31,43 @@ namespace TechDemo
         [SerializeField] private float _chaplainGuard = 2.6f;
         [SerializeField] private float _healRadius = 5f;
         [SerializeField] private float _healPerSecond = 4f;
+        [SerializeField] private float _breadRadius = 4f;
+        [SerializeField] private float _breadPerSecond = 2f;
+        [SerializeField] private float _aldeaShy = 2.6f;
         [SerializeField] private float _healSparkEvery = 1.4f;
         [SerializeField] private float _lanternRange = 7f;
         [SerializeField] private float _lanternIntensity = 2.4f;
         [SerializeField] private float _lanternNightBoost = 0.9f;
         [SerializeField] private float _lanternHeight = 1.75f;
+        [SerializeField] private float _lanternBurnEvery = 0.5f;
+        [SerializeField] private float _lanternBurnRadius = 3f;
+        [SerializeField] private float _torchRange = 4f;
+        [SerializeField] private float _torchIntensity = 0.5f;
+        [SerializeField] private float _torchHeight = 2f;
+        [SerializeField] private float _torchForward = 0.9f;
+        [SerializeField] private float _commanderLightRange = 6.5f;
+        [SerializeField] private float _commanderLightIntensity = 1.6f;
+        [SerializeField] private float _commanderLightHeight = 2.1f;
+        [SerializeField] private float _commanderLightForward = 0.9f;
+        [SerializeField] private Color _commanderNightColor = new Color(0.62f, 0.74f, 0.9f, 1f);
         [SerializeField] private float _arrivalBoost = 1.35f;
         [SerializeField] private float _thinkEvery = 0.25f;
         [SerializeField] private float _headingTurn = 1.6f;
 
         private readonly Stack<Light> _lanterns = new Stack<Light>(8);
+        private DemoGame _game;
         private Roster _roster;
         private Combat _combat;
         private Projectiles _projectiles;
         private SeededRandom _random;
         private Transform _lanternRoot;
+        private Light _commanderLight;
         private Vector2 _heading = Vector2.up;
         private float _healSparkTimer;
 
-        public void Setup(Roster roster, Combat combat, Projectiles projectiles, SeededRandom random)
+        public void Setup(DemoGame game, Roster roster, Combat combat, Projectiles projectiles, SeededRandom random)
         {
+            _game = game;
             _roster = roster;
             _combat = combat;
             _projectiles = projectiles;
@@ -59,9 +78,10 @@ namespace TechDemo
             {
                 _lanterns.Push(MakeLantern());
             }
-            roster.Prewarm(UnitKind.Templar, 18);
-            roster.Prewarm(UnitKind.Crossbowman, 14);
-            roster.Prewarm(UnitKind.Chaplain, 10);
+            _commanderLight = MakeLantern();
+            _commanderLight.name = "Commander Light";
+            _commanderLight.range = _commanderLightRange;
+            _commanderLight.enabled = true;
         }
 
         public UnitTuning TuningOf(UnitKind kind)
@@ -72,6 +92,10 @@ namespace TechDemo
                     return _crossbowman;
                 case UnitKind.Chaplain:
                     return _chaplain;
+                case UnitKind.Aldeao:
+                    return _aldeao;
+                case UnitKind.Aldea:
+                    return _aldea;
                 default:
                     return _templar;
             }
@@ -84,16 +108,19 @@ namespace TechDemo
             unit.Speed = unit.Tuning.Speed * _random.Range(0.94f, 1.06f);
             unit.Arriving = arriving;
             unit.ThinkTimer = _random.Range(0f, _thinkEvery);
+            unit.BurnTimer = _random.Range(0f, _lanternBurnEvery);
             if (kind == UnitKind.Chaplain)
             {
-                unit.Lantern = _lanterns.Count > 0 ? _lanterns.Pop() : MakeLantern();
-                unit.Lantern.intensity = 0f;
-                unit.Lantern.enabled = true;
+                unit.Lantern = TakeLantern(_lanternRange);
+            }
+            else if (kind == UnitKind.Aldeao || kind == UnitKind.Aldea)
+            {
+                unit.Lantern = TakeLantern(_torchRange);
             }
             return unit;
         }
 
-        public void Tick(float deltaTime, float now, Unit commander, bool commanderDown, bool night, float nightBlend, Vector2 camp)
+        public void Tick(float deltaTime, float now, Unit commander, bool commanderDown, bool night, float nightBlend, Vector2 beacon, float beaconRadius)
         {
             FadeFallenLanterns(deltaTime);
             if (deltaTime <= 0f)
@@ -101,6 +128,7 @@ namespace TechDemo
                 return;
             }
             UpdateHeading(commander, deltaTime);
+            TickCommanderLight(commander, commanderDown, nightBlend, deltaTime);
             var order = _roster.Order;
             var allies = 0;
             for (var i = 0; i < order.Count; i++)
@@ -112,11 +140,14 @@ namespace TechDemo
             }
             var slot = 0;
             slot = AssignSlots(order, commander, UnitKind.Templar, slot);
+            slot = AssignSlots(order, commander, UnitKind.Aldeao, slot);
             slot = AssignSlots(order, commander, UnitKind.Chaplain, slot);
+            slot = AssignSlots(order, commander, UnitKind.Aldea, slot);
             AssignSlots(order, commander, UnitKind.Crossbowman, slot);
-            var leash = night ? camp : commander.Position;
-            var engage = night ? _campEngageRadius : _engageRadius;
-            var leashLimit = night ? _campLeash : _leashRadius;
+            var ring = Mathf.Max(_campRadius, beaconRadius);
+            var leash = night ? beacon : commander.Position;
+            var engage = night ? _campEngageRadius + (ring - _campRadius) : _engageRadius;
+            var leashLimit = night ? _campLeash + (ring - _campRadius) : _leashRadius;
             var healSpark = false;
             _healSparkTimer -= deltaTime;
             if (_healSparkTimer <= 0f)
@@ -131,14 +162,52 @@ namespace TechDemo
                 {
                     continue;
                 }
-                var home = night ? CampSlot(unit.Slot, allies, camp, now, unit) : MarchSlot(unit.Slot, allies, commander.Position, now, unit);
+                var home = night ? CampSlot(unit.Slot, allies, beacon, ring, now, unit) : MarchSlot(unit.Slot, allies, commander.Position, now, unit);
                 StepAlly(unit, home, leash, engage, leashLimit, deltaTime);
                 if (unit.Kind == UnitKind.Chaplain)
                 {
-                    Heal(unit, commander, commanderDown, deltaTime, healSpark);
+                    Heal(unit, commander, commanderDown, deltaTime, healSpark, _healRadius, _healPerSecond, 0.35f);
                     Swing(unit, nightBlend, now, deltaTime);
+                    Burn(unit, deltaTime);
+                }
+                else if (unit.Kind == UnitKind.Aldea)
+                {
+                    Heal(unit, commander, commanderDown, deltaTime, healSpark, _breadRadius, _breadPerSecond, 0.22f);
+                }
+                if (unit.Lantern != null && unit.Kind != UnitKind.Chaplain)
+                {
+                    Carry(unit, nightBlend, deltaTime);
                 }
             }
+        }
+
+        private Light TakeLantern(float range)
+        {
+            var lantern = _lanterns.Count > 0 ? _lanterns.Pop() : MakeLantern();
+            lantern.range = range;
+            lantern.intensity = 0f;
+            lantern.enabled = true;
+            return lantern;
+        }
+
+        private void TickCommanderLight(Unit commander, bool down, float nightBlend, float deltaTime)
+        {
+            if (_commanderLight == null)
+            {
+                return;
+            }
+            _commanderLight.transform.position = commander.World + new Vector3(0f, _commanderLightHeight + commander.Lift, -_commanderLightForward);
+            _commanderLight.color = Color.Lerp(GamePalette.Lantern, _commanderNightColor, nightBlend);
+            var target = down ? 0f : _commanderLightIntensity * (1f + 0.4f * nightBlend);
+            _commanderLight.intensity = Mathf.MoveTowards(_commanderLight.intensity, target, deltaTime * 3f);
+        }
+
+        private void Carry(Unit unit, float nightBlend, float deltaTime)
+        {
+            var lantern = unit.Lantern;
+            lantern.transform.position = unit.World + new Vector3(0f, _torchHeight + unit.Lift, -_torchForward);
+            var target = _torchIntensity * (1f + _lanternNightBoost * nightBlend);
+            lantern.intensity = Mathf.MoveTowards(lantern.intensity, target, deltaTime * 4f);
         }
 
         private Light MakeLantern()
@@ -216,14 +285,14 @@ namespace TechDemo
             var back = _slotDepth + row * _slotSpacing * 0.9f;
             var right = new Vector2(_heading.y, -_heading.x);
             var sway = new Vector2(Mathf.Sin(now * 0.7f + unit.Phase), Mathf.Cos(now * 0.53f + unit.Phase * 1.3f)) * 0.22f;
-            return _roster.Clamp(leader + right * lateral - _heading * back + unit.Offset + sway);
+            return _roster.ClampSide(leader + right * lateral - _heading * back + unit.Offset + sway, leader.y, unit.Radius);
         }
 
-        private Vector2 CampSlot(int slot, int count, Vector2 camp, float now, Unit unit)
+        private Vector2 CampSlot(int slot, int count, Vector2 camp, float ring, float now, Unit unit)
         {
             var share = count > 0 ? (float)slot / count : 0f;
             var angle = share * Mathf.PI * 2f + 0.4f;
-            var radius = _campRadius + (slot % 2) * 0.9f;
+            var radius = ring + (slot % 2) * 0.9f;
             var sway = Mathf.Sin(now * 0.6f + unit.Phase) * 0.15f;
             return _roster.Clamp(camp + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (radius + sway) + unit.Offset * 0.5f);
         }
@@ -264,6 +333,11 @@ namespace TechDemo
                 return;
             }
             var speed = unit.Speed * (unit.Arriving || unit.Returning ? _arrivalBoost : 1f);
+            if (unit.Kind == UnitKind.Aldea)
+            {
+                Tend(unit, home, speed, deltaTime);
+                return;
+            }
             var target = unit.HasTarget && !unit.Arriving && !unit.Returning ? unit.Target : null;
             if (target == null)
             {
@@ -285,6 +359,21 @@ namespace TechDemo
             }
         }
 
+        private void Tend(Unit unit, Vector2 home, float speed, float deltaTime)
+        {
+            var close = unit.Arriving ? null : _roster.Nearest(unit.Position, _aldeaShy, Team.Rust);
+            if (close != null)
+            {
+                UnitMotion.Walk(_roster, unit, unit.Position - close.Position, speed * 0.85f, deltaTime, true);
+                return;
+            }
+            UnitMotion.Approach(_roster, unit, home, speed, 0.25f, deltaTime);
+            if (unit.Move.sqrMagnitude < 0.2f)
+            {
+                UnitMotion.Turn(unit, _heading, deltaTime);
+            }
+        }
+
         private void Think(Unit unit, Vector2 leash, float engage)
         {
             if (unit.Returning || unit.Arriving)
@@ -298,6 +387,9 @@ namespace TechDemo
                     break;
                 case UnitKind.Chaplain:
                     unit.SetTarget(_roster.NearestLeashed(unit.Position, _chaplainGuard, Team.Rust, leash, engage));
+                    break;
+                case UnitKind.Aldea:
+                    unit.SetTarget(null);
                     break;
                 default:
                     unit.SetTarget(_roster.NearestLeashed(unit.Position, engage + 2f, Team.Rust, leash, engage));
@@ -394,19 +486,20 @@ namespace TechDemo
                 _combat.Sound(SfxKind.HitMetal, unit.World, 0.5f, 0.08f);
                 return;
             }
+            var peasant = unit.Kind == UnitKind.Aldeao;
             var hits = _combat.Sweep(unit, unit.Position, unit.Facing, unit.Tuning.Reach + 0.3f, _meleeArc, unit.Tuning.Damage, unit.Tuning.Knock, 0f, 0.15f, Team.Rust, false);
-            _combat.Effect(VfxKind.Slash, unit.World + Vector3.up * (unit.Card.Height * 0.5f) + facing3 * 0.7f, facing3, 0.6f);
+            _combat.Effect(VfxKind.Slash, unit.World + Vector3.up * (unit.Card.Height * 0.5f) + facing3 * 0.7f, facing3, peasant ? 0.45f : 0.6f);
             if (hits == 0)
             {
-                _combat.Sound(SfxKind.Swing, unit.World, 0.25f, 0.07f);
+                _combat.Sound(SfxKind.Swing, unit.World, peasant ? 0.2f : 0.25f, 0.07f);
             }
         }
 
-        private void Heal(Unit chaplain, Unit commander, bool commanderDown, float deltaTime, bool spark)
+        private void Heal(Unit healer, Unit commander, bool commanderDown, float deltaTime, bool spark, float radius, float perSecond, float sparkScale)
         {
             var order = _roster.Order;
-            var radiusSqr = _healRadius * _healRadius;
-            var amount = _healPerSecond * deltaTime;
+            var radiusSqr = radius * radius;
+            var amount = perSecond * deltaTime;
             for (var i = 0; i < order.Count; i++)
             {
                 var unit = order[i];
@@ -414,14 +507,14 @@ namespace TechDemo
                 {
                     continue;
                 }
-                if ((unit.Position - chaplain.Position).sqrMagnitude > radiusSqr)
+                if ((unit.Position - healer.Position).sqrMagnitude > radiusSqr)
                 {
                     continue;
                 }
                 unit.Health = Mathf.Min(unit.MaxHealth, unit.Health + amount);
                 if (spark && unit.Health < unit.MaxHealth * 0.7f)
                 {
-                    _combat.Effect(VfxKind.GoldSparks, unit.Chest, Vector3.up, 0.35f);
+                    _combat.Effect(VfxKind.GoldSparks, unit.Chest, Vector3.up, sparkScale);
                 }
             }
         }
@@ -439,6 +532,17 @@ namespace TechDemo
             var flicker = 1f + 0.06f * Mathf.Sin(now * 13.7f + chaplain.Phase) + 0.04f * Mathf.Sin(now * 23.1f);
             var target = _lanternIntensity * (1f + _lanternNightBoost * nightBlend) * flicker;
             lantern.intensity = Mathf.MoveTowards(lantern.intensity, target, deltaTime * 6f);
+        }
+
+        private void Burn(Unit chaplain, float deltaTime)
+        {
+            chaplain.BurnTimer -= deltaTime;
+            if (chaplain.BurnTimer > 0f)
+            {
+                return;
+            }
+            chaplain.BurnTimer = _lanternBurnEvery;
+            _game.BurnLantern(chaplain.Position, _lanternBurnRadius);
         }
     }
 }

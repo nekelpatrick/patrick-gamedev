@@ -47,11 +47,11 @@ namespace TechDemo
             _shatterForce = shatterForce;
             _propRoot = kit.Group("Props", kit.DynamicRoot);
             _chunkRoot = kit.Group("Debris", kit.DynamicRoot);
-            _woodSurface = new PhysicsMaterial("Arena Wood");
+            _woodSurface = kit.Own(new PhysicsMaterial("Arena Wood"));
             _woodSurface.dynamicFriction = 0.55f;
             _woodSurface.staticFriction = 0.65f;
             _woodSurface.bounciness = 0.08f;
-            _barrelSurface = new PhysicsMaterial("Arena Barrel");
+            _barrelSurface = kit.Own(new PhysicsMaterial("Arena Barrel"));
             _barrelSurface.dynamicFriction = 0.35f;
             _barrelSurface.staticFriction = 0.5f;
             _barrelSurface.bounciness = 0.05f;

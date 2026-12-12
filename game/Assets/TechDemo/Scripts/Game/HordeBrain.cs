@@ -10,6 +10,7 @@ namespace TechDemo
         [SerializeField] private UnitTuning _cao = new UnitTuning(25f, 5.5f, 0.34f, 0.7f, 6f, 0.9f, 0.24f, 1.7f, 2f, 1f, 1);
         [SerializeField] private UnitTuning _bigorna = new UnitTuning(300f, 1.8f, 0.8f, 6f, 22f, 2.3f, 0.8f, 3.2f, 10f, 1f, 6);
         [SerializeField] private UnitTuning _fundidor = new UnitTuning(60f, 2.4f, 0.4f, 1.1f, 12f, 14f, 0.55f, 3.4f, 3.5f, 1f, 2);
+        [SerializeField] private UnitTuning _faminto = new UnitTuning(30f, 1.4f, 0.34f, 0.8f, 6f, 3f, 0.42f, 2.2f, 1.6f, 1f, 1);
         [SerializeField] private float _rustBoost = 0.3f;
         [SerializeField] private float _nightBoost = 0.1f;
         [SerializeField] private float _thinkEvery = 0.3f;
@@ -19,6 +20,10 @@ namespace TechDemo
         [SerializeField] private float _lungeSpeed = 11f;
         [SerializeField] private float _lungeSeconds = 0.28f;
         [SerializeField] private float _lungeHop = 3.2f;
+        [SerializeField] private float _famintoLungeDistance = 2.6f;
+        [SerializeField] private float _famintoLungeSeconds = 0.34f;
+        [SerializeField] private float _famintoHop = 1.6f;
+        [SerializeField] private float _famintoFlare = 0.35f;
         [SerializeField] private float _flankOffset = 1.6f;
         [SerializeField] private float _slamRadius = 2.9f;
         [SerializeField] private float _slamLift = 8f;
@@ -31,6 +36,15 @@ namespace TechDemo
         [SerializeField] private float _slagSpread = 1.2f;
         [SerializeField] private float _slagLead = 0.7f;
         [SerializeField] private float _fearSpeed = 1.2f;
+        [SerializeField] private float _wanderAggro = 8f;
+        [SerializeField] private float _wanderHurtAggro = 16f;
+        [SerializeField] private float _wanderLeash = 16f;
+        [SerializeField] private float _wanderRadius = 4.5f;
+        [SerializeField] private float _wanderShare = 0.45f;
+        [SerializeField] private float _wanderMinSeconds = 3f;
+        [SerializeField] private float _wanderMaxSeconds = 7.5f;
+        [SerializeField] private float _dozeShare = 0.3f;
+        [SerializeField] private float _dozeRadius = 2.5f;
 
         private DemoContext _context;
         private Roster _roster;
@@ -39,6 +53,8 @@ namespace TechDemo
         private SeededRandom _random;
         private int _frame;
 
+        public UnitTuning Faminto => _faminto;
+
         public void Setup(DemoContext context, Roster roster, Combat combat, Projectiles projectiles, SeededRandom random)
         {
             _context = context;
@@ -46,10 +62,6 @@ namespace TechDemo
             _combat = combat;
             _projectiles = projectiles;
             _random = random;
-            roster.Prewarm(UnitKind.Enferrujado, 150);
-            roster.Prewarm(UnitKind.CaoDeFerro, 70);
-            roster.Prewarm(UnitKind.Fundidor, 30);
-            roster.Prewarm(UnitKind.Bigorna, 12);
         }
 
         public UnitTuning TuningOf(UnitKind kind)
@@ -62,6 +74,8 @@ namespace TechDemo
                     return _bigorna;
                 case UnitKind.Fundidor:
                     return _fundidor;
+                case UnitKind.Faminto:
+                    return _faminto;
                 default:
                     return _enferrujado;
             }
@@ -82,13 +96,46 @@ namespace TechDemo
             return unit;
         }
 
-        public void Tick(float deltaTime, Unit commander, bool commanderDown, bool night)
+        public Unit SpawnWanderer(UnitKind kind, Vector2 position, int region)
+        {
+            var unit = _roster.Spawn(kind, Team.Rust, TuningOf(kind), position);
+            unit.Speed = unit.Tuning.Speed * _random.Range(0.85f, 1.15f);
+            unit.Offset = _random.InsideUnitCircle() * _crowdSpread;
+            unit.ThinkTimer = _random.Range(0f, _thinkEvery);
+            unit.AttackCooldown = _random.Range(0.5f, 1.5f);
+            unit.Facing = _random.Value() < 0.5f ? Vector2.left : Vector2.right;
+            unit.Wander = true;
+            unit.Region = region;
+            unit.Home = unit.Position;
+            unit.AimPoint = unit.Position;
+            unit.WanderTimer = _random.Range(0f, _wanderMaxSeconds);
+            unit.Card.SetGlow(GamePalette.NoGlow);
+            return unit;
+        }
+
+        public void Raise(Unit unit, Vector2 position, int region, Vector2 toward, float seconds)
+        {
+            _roster.Enlist(unit, UnitKind.Faminto, Team.Rust, _faminto, position);
+            unit.Speed = unit.Tuning.Speed * _random.Range(0.95f, 1.2f);
+            unit.Offset = _random.InsideUnitCircle() * _crowdSpread;
+            unit.ThinkTimer = 0f;
+            unit.AttackCooldown = seconds + _random.Range(0.2f, 0.6f);
+            unit.StunTimer = seconds;
+            unit.Region = region;
+            var facing = toward - position;
+            unit.Facing = facing.sqrMagnitude > 0.0001f ? facing.normalized : Vector2.right;
+            unit.Card.SetGlow(GamePalette.NoGlow);
+            unit.Card.PlayRise(seconds);
+        }
+
+        public void Tick(float deltaTime, Unit commander, bool commanderDown, bool night, int awakeMin, int awakeMax)
         {
             if (deltaTime <= 0f)
             {
                 return;
             }
             _frame++;
+            var now = Time.time;
             var horde = _roster.Horde;
             var order = _roster.Order;
             var rust = _context.Rust;
@@ -98,6 +145,26 @@ namespace TechDemo
                 var unit = horde[i];
                 if (!unit.Alive)
                 {
+                    continue;
+                }
+                var asleep = unit.Region < awakeMin || unit.Region > awakeMax;
+                if (asleep != unit.Asleep)
+                {
+                    unit.Asleep = asleep;
+                    if (asleep)
+                    {
+                        Settle(unit);
+                    }
+                }
+                if (asleep)
+                {
+                    if (unit.StunTimer > 0f || unit.Airborne)
+                    {
+                        unit.StunTimer -= deltaTime;
+                        UnitMotion.Brake(unit, deltaTime);
+                        continue;
+                    }
+                    Shamble(unit, unit.Speed * _dozeShare, _dozeRadius, deltaTime);
                     continue;
                 }
                 if (rust != null && ((unit.Id + _frame) & 3) == 0)
@@ -111,7 +178,7 @@ namespace TechDemo
                 if (unit.ThinkTimer <= 0f)
                 {
                     unit.ThinkTimer = _thinkEvery;
-                    unit.SetTarget(Choose(unit, order, commander, commanderDown));
+                    unit.SetTarget(unit.Wander ? Notice(unit, order, commander, commanderDown, now) : Choose(unit, order, commander, commanderDown));
                 }
                 if (unit.Action == UnitAction.Lunge)
                 {
@@ -132,7 +199,18 @@ namespace TechDemo
                 var target = unit.HasTarget ? unit.Target : null;
                 if (target == null)
                 {
-                    UnitMotion.Approach(_roster, unit, commander.Position + unit.Offset * 3f, speed * 0.6f, 2f, deltaTime);
+                    if (unit.Action == UnitAction.Windup)
+                    {
+                        Settle(unit);
+                    }
+                    if (unit.Wander)
+                    {
+                        Shamble(unit, unit.Speed * _wanderShare, _wanderRadius, deltaTime);
+                    }
+                    else
+                    {
+                        UnitMotion.Approach(_roster, unit, commander.Position + unit.Offset * 3f, speed * 0.6f, 2f, deltaTime);
+                    }
                     continue;
                 }
                 switch (unit.Kind)
@@ -145,6 +223,9 @@ namespace TechDemo
                         break;
                     case UnitKind.Fundidor:
                         Smelter(unit, target, speed, deltaTime);
+                        break;
+                    case UnitKind.Faminto:
+                        Starved(unit, target, speed, deltaTime);
                         break;
                     default:
                         Miner(unit, target, speed, deltaTime);
@@ -178,12 +259,95 @@ namespace TechDemo
             return best;
         }
 
+        private Unit Notice(Unit unit, List<Unit> order, Unit commander, bool commanderDown, float now)
+        {
+            var current = unit.HasTarget ? unit.Target : null;
+            if (current != null && !(current == commander && commanderDown) && (current.Position - unit.Position).sqrMagnitude <= _wanderLeash * _wanderLeash)
+            {
+                return current;
+            }
+            var radius = now - unit.LastHurt < 1.5f ? _wanderHurtAggro : _wanderAggro;
+            Unit best = null;
+            var bestSqr = radius * radius;
+            for (var i = 0; i < order.Count; i++)
+            {
+                var candidate = order[i];
+                if (!candidate.Alive || (candidate == commander && commanderDown))
+                {
+                    continue;
+                }
+                var sqr = (candidate.Position - unit.Position).sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = candidate;
+                }
+            }
+            if (best != null && current == null)
+            {
+                _combat.Sound(SfxKind.Groan, unit.World, 0.28f, 0.9f);
+            }
+            return best;
+        }
+
+        private void Shamble(Unit unit, float speed, float radius, float deltaTime)
+        {
+            unit.WanderTimer -= deltaTime;
+            if (unit.WanderTimer <= 0f)
+            {
+                unit.WanderTimer = _random.Range(_wanderMinSeconds, _wanderMaxSeconds);
+                var point = unit.Home + _random.InsideUnitCircle() * radius;
+                unit.AimPoint = _roster.ClampSide(point, unit.Position.y, unit.Radius);
+            }
+            UnitMotion.Approach(_roster, unit, unit.AimPoint, speed, 0.4f, deltaTime);
+        }
+
         private Vector2 ApproachPoint(Unit unit, Unit target)
         {
             var offset = target.Position - unit.Position;
             var distance = offset.magnitude;
             var spread = Mathf.Clamp01((distance - 3f) / 8f);
             return target.Position + unit.Offset * (spread * 2.5f);
+        }
+
+        private void Starved(Unit unit, Unit target, float speed, float deltaTime)
+        {
+            var offset = target.Position - unit.Position;
+            var distance = offset.magnitude;
+            switch (unit.Action)
+            {
+                case UnitAction.Windup:
+                    unit.ActionTime += deltaTime;
+                    UnitMotion.Brake(unit, deltaTime);
+                    UnitMotion.Turn(unit, offset, deltaTime);
+                    if (unit.ActionTime >= unit.Tuning.Windup)
+                    {
+                        var aim = target.Position + target.Move * 0.15f - unit.Position;
+                        unit.Heading = aim.sqrMagnitude > 0.0001f ? aim.normalized : unit.Facing;
+                        unit.Facing = unit.Heading;
+                        unit.Action = UnitAction.Lunge;
+                        unit.ActionTime = 0f;
+                        unit.Skill = 0;
+                        unit.Lift = 0.01f;
+                        unit.LiftSpeed = _famintoHop;
+                        unit.Quiet = true;
+                        unit.Card.SetGlow(GamePalette.NoGlow);
+                        unit.Card.PlayAttack(new Vector3(unit.Heading.x, 0f, unit.Heading.y));
+                    }
+                    return;
+                case UnitAction.Recover:
+                    Recover(unit, deltaTime);
+                    return;
+            }
+            if (distance <= unit.Tuning.Reach && unit.AttackCooldown <= 0f)
+            {
+                unit.Action = UnitAction.Windup;
+                unit.ActionTime = 0f;
+                UnitMotion.FaceNow(unit, target.Position);
+                unit.Card.SetGlow(GamePalette.Ember * _famintoFlare);
+                return;
+            }
+            UnitMotion.Approach(_roster, unit, ApproachPoint(unit, target), speed, unit.Radius + target.Radius + 0.4f, deltaTime);
         }
 
         private void Miner(Unit unit, Unit target, float speed, float deltaTime)
@@ -264,8 +428,11 @@ namespace TechDemo
 
         private void StepLunge(Unit unit, List<Unit> order, float deltaTime)
         {
+            var faminto = unit.Kind == UnitKind.Faminto;
+            var seconds = faminto ? _famintoLungeSeconds : _lungeSeconds;
+            var lungeSpeed = faminto ? _famintoLungeDistance / Mathf.Max(0.05f, _famintoLungeSeconds) : _lungeSpeed;
             unit.ActionTime += deltaTime;
-            unit.Move = unit.Heading * _lungeSpeed;
+            unit.Move = unit.Heading * (unit.Skill == 0 ? lungeSpeed : lungeSpeed * 0.3f);
             if (unit.Skill == 0)
             {
                 for (var i = 0; i < order.Count; i++)
@@ -286,7 +453,7 @@ namespace TechDemo
                     break;
                 }
             }
-            if (unit.ActionTime < _lungeSeconds)
+            if (unit.ActionTime < seconds)
             {
                 return;
             }
@@ -414,7 +581,7 @@ namespace TechDemo
         {
             var flight = Mathf.Lerp(_slagFlightMin, _slagFlightMax, Mathf.Clamp01(distance / unit.Tuning.Reach));
             var aim = target.Position + target.Move * (flight * _slagLead) + _random.InsideUnitCircle() * _slagSpread;
-            aim = _roster.Clamp(aim);
+            aim = _roster.ClampSide(aim, unit.Position.y, 0f);
             var facing3 = new Vector3(unit.Facing.x, 0f, unit.Facing.y);
             var from = unit.World + Vector3.up * (unit.Card.Height * 0.75f + unit.Lift) + facing3 * 0.3f;
             _projectiles.LobSlag(from, new Vector3(aim.x, 0f, aim.y), flight);
@@ -426,11 +593,22 @@ namespace TechDemo
         {
             if (unit.Action == UnitAction.Windup)
             {
-                EndWindup(unit);
-                unit.Card.SetGlow(GamePalette.NoGlow);
+                Settle(unit);
             }
             var away = unit.Position - commander.Position;
             UnitMotion.Walk(_roster, unit, away, speed * _fearSpeed, deltaTime, true);
+        }
+
+        private void Settle(Unit unit)
+        {
+            if (unit.Action == UnitAction.Windup || unit.Action == UnitAction.Lunge)
+            {
+                unit.Action = UnitAction.Recover;
+                unit.ActionTime = 0f;
+                unit.AttackCooldown = Mathf.Max(unit.AttackCooldown, unit.Tuning.Cooldown * 0.5f);
+            }
+            unit.SetTarget(null);
+            unit.Card.SetGlow(GamePalette.NoGlow);
         }
 
         private void StartWindup(Unit unit, Unit target, bool heavy)

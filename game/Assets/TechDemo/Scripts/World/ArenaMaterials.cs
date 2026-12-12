@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TechDemo
@@ -13,7 +14,18 @@ namespace TechDemo
         public static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
         public static readonly int CullId = Shader.PropertyToID("_Cull");
         public static readonly int CutoffId = Shader.PropertyToID("_Cutoff");
+        public static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        public static readonly int BumpScaleId = Shader.PropertyToID("_BumpScale");
 
+        public const int DecalCorpses = 0;
+        public const int DecalTemplar = 1;
+        public const int DecalBones = 2;
+        public const int DecalKinds = 3;
+
+        private const string DecalMaterialPath = DemoPaths.Materials + "Decal";
+        private const string ThornMaterialPath = DemoPaths.Materials + "RustThorn";
+
+        private readonly List<Object> _created = new List<Object>(48);
         private Material _litTemplate;
 
         private ArenaMaterials()
@@ -34,6 +46,22 @@ namespace TechDemo
         public Material Dirt { get; private set; }
         public Material DirtDark { get; private set; }
         public Material Banner { get; private set; }
+        public Material IronBlack { get; private set; }
+        public Material ThornRust { get; private set; }
+        public Material WoodCharred { get; private set; }
+        public Material Thatch { get; private set; }
+        public Material Daub { get; private set; }
+        public Material Rag { get; private set; }
+        public Material Earth { get; private set; }
+        public Material PitFloor { get; private set; }
+        public Material Cliff { get; private set; }
+        public Material CliffTop { get; private set; }
+        public Material Tumor { get; private set; }
+        public Material TumorBlack { get; private set; }
+        public Material TumorDead { get; private set; }
+        public Material StoneChar { get; private set; }
+        public Material[] Decals { get; } = new Material[DecalKinds];
+        public bool DecalsFromAsset { get; private set; }
         public Material FxFire { get; private set; }
         public Material FxEmber { get; private set; }
         public Material FxGlow { get; private set; }
@@ -46,6 +74,15 @@ namespace TechDemo
             var set = new ArenaMaterials();
             set.LoadAll();
             return set;
+        }
+
+        public void Release()
+        {
+            for (var i = 0; i < _created.Count; i++)
+            {
+                ArenaKit.Free(_created[i]);
+            }
+            _created.Clear();
         }
 
         public static Material[] Set(Material a)
@@ -115,30 +152,158 @@ namespace TechDemo
 
         private void LoadAll()
         {
-            GlowTexture = BuildGlowTexture();
-            PuffTexture = BuildPuffTexture();
+            GlowTexture = Keep(BuildGlowTexture());
+            PuffTexture = Keep(BuildPuffTexture());
             _litTemplate = FirstLit();
             Stone = Lit(DemoPaths.StoneMaterial, new Color(0.42f, 0.4f, 0.36f), 0f, 0.12f, null);
             Cobble = Lit(DemoPaths.CobbleMaterial, new Color(0.36f, 0.34f, 0.31f), 0f, 0.15f, null);
             Wood = Lit(DemoPaths.WoodMaterial, new Color(0.38f, 0.27f, 0.17f), 0f, 0.1f, null);
             Iron = Lit(DemoPaths.IronMaterial, new Color(0.25f, 0.24f, 0.23f), 0.6f, 0.38f, null);
             Dirt = Lit(DemoPaths.DirtMaterial, new Color(0.29f, 0.22f, 0.16f), 0f, 0.08f, null);
-            Banner = Lit(DemoPaths.BannerMaterial, Color.white, 0f, 0.1f, BuildBannerTexture());
+            Banner = Lit(DemoPaths.BannerMaterial, Color.white, 0f, 0.1f, Keep(BuildBannerTexture()));
             if (Banner != null && Banner.HasProperty(CullId))
             {
-                Banner = new Material(Banner);
+                Banner = Keep(new Material(Banner));
                 Banner.name = "Banner Two Sided";
                 Banner.SetFloat(CullId, 0f);
             }
-            StoneDark = Tinted(Stone, new Color(0.6f, 0.58f, 0.56f), "Stone Dark");
-            StoneRust = Tinted(Stone, new Color(0.62f, 0.42f, 0.32f), "Stone Rust");
-            StoneBlack = Tinted(Stone, new Color(0.11f, 0.085f, 0.07f), "Stone Black");
-            WoodDark = Tinted(Wood, new Color(0.55f, 0.5f, 0.47f), "Wood Dark");
-            WoodBlack = Tinted(Wood, new Color(0.24f, 0.21f, 0.2f), "Wood Black");
-            IronRust = Tinted(Iron, new Color(0.95f, 0.5f, 0.32f), "Iron Rust");
-            Bronze = Tinted(Iron, new Color(1f, 0.74f, 0.4f), "Bronze");
-            DirtDark = Tinted(Dirt, new Color(0.62f, 0.58f, 0.55f), "Dirt Dark");
+            StoneDark = Keep(Tinted(Stone, new Color(0.6f, 0.58f, 0.56f), "Stone Dark"));
+            StoneRust = Keep(Tinted(Stone, new Color(0.62f, 0.42f, 0.32f), "Stone Rust"));
+            StoneBlack = Keep(Tinted(Stone, new Color(0.11f, 0.085f, 0.07f), "Stone Black"));
+            WoodDark = Keep(Tinted(Wood, new Color(0.55f, 0.5f, 0.47f), "Wood Dark"));
+            WoodBlack = Keep(Tinted(Wood, new Color(0.24f, 0.21f, 0.2f), "Wood Black"));
+            IronRust = Keep(Tinted(Iron, new Color(0.95f, 0.5f, 0.32f), "Iron Rust"));
+            Bronze = Keep(Tinted(Iron, new Color(1f, 0.74f, 0.4f), "Bronze"));
+            DirtDark = Keep(Tinted(Dirt, new Color(0.62f, 0.58f, 0.55f), "Dirt Dark"));
+            IronBlack = Keep(Tinted(Iron, new Color(0.2f, 0.17f, 0.155f), "Iron Black"));
+            var thorn = Resources.Load<Material>(ThornMaterialPath);
+            ThornRust = thorn != null ? thorn : IronRust;
+            WoodCharred = Keep(Tinted(Wood, new Color(0.13f, 0.11f, 0.1f), "Wood Charred"));
+            Thatch = Keep(Tinted(Dirt, new Color(0.31f, 0.26f, 0.21f), "Thatch Burnt"));
+            Daub = Keep(Tinted(Dirt, new Color(0.55f, 0.5f, 0.45f), "Daub"));
+            Rag = Keep(Tinted(Banner, new Color(0.46f, 0.4f, 0.34f), "Rag"));
+            Earth = Keep(Tinted(Dirt, new Color(0.78f, 0.7f, 0.62f), "Earth"));
+            PitFloor = Keep(Tinted(Dirt, new Color(0.3f, 0.26f, 0.23f), "Pit Floor"));
+            Cliff = Keep(Tinted(Stone, new Color(0.48f, 0.43f, 0.4f), "Cliff"));
+            CliffTop = Keep(Tinted(Dirt, new Color(0.42f, 0.38f, 0.35f), "Cliff Top"));
+            Tumor = Surface(Keep(Tinted(Dirt, new Color(0.94f, 0.82f, 0.8f), "Tumor")), 0.24f, 1.25f);
+            StoneChar = Keep(Tinted(Stone, new Color(0.27f, 0.24f, 0.22f), "Stone Char"));
+            TumorBlack = Surface(Keep(Tinted(Dirt, new Color(0.42f, 0.38f, 0.38f), "Tumor Black")), 0.2f, 1.25f);
+            TumorDead = Surface(Keep(Tinted(Stone, new Color(0.86f, 0.83f, 0.8f), "Tumor Dead")), 0.05f, 1f);
+            LoadDecals();
             LoadEffects();
+        }
+
+        private T Keep<T>(T item) where T : Object
+        {
+            if (item != null)
+            {
+                _created.Add(item);
+            }
+            return item;
+        }
+
+        private static Material Surface(Material material, float smoothness, float bump)
+        {
+            if (material == null)
+            {
+                return null;
+            }
+            if (material.HasProperty(SmoothnessId))
+            {
+                material.SetFloat(SmoothnessId, smoothness);
+            }
+            if (material.HasProperty(MetallicId))
+            {
+                material.SetFloat(MetallicId, 0f);
+            }
+            if (material.HasProperty(BumpScaleId))
+            {
+                material.SetFloat(BumpScaleId, bump);
+            }
+            return material;
+        }
+
+        private void LoadDecals()
+        {
+            var template = Resources.Load<Material>(DecalMaterialPath);
+            DecalsFromAsset = Usable(template);
+            if (!DecalsFromAsset)
+            {
+                template = Resources.Load<Material>(DemoPaths.BannerMaterial);
+                if (!Usable(template))
+                {
+                    template = Resources.Load<Material>(DemoPaths.CardMaterial);
+                }
+                if (!Usable(template))
+                {
+                    template = null;
+                }
+            }
+            var paths = new[] { DemoPaths.DecalCorpses, DemoPaths.DecalDeadTemplar, DemoPaths.DecalBones };
+            var names = new[] { "Decal Corpses", "Decal Templar", "Decal Bones" };
+            for (var i = 0; i < DecalKinds; i++)
+            {
+                var texture = Resources.Load<Texture2D>(paths[i]);
+                if (template == null || texture == null)
+                {
+                    Decals[i] = null;
+                    continue;
+                }
+                var material = Keep(new Material(template));
+                material.name = names[i];
+                SetMainTexture(material, texture);
+                if (!DecalsFromAsset)
+                {
+                    if (material.HasProperty(BaseColorId))
+                    {
+                        material.SetColor(BaseColorId, new Color(0.9f, 0.86f, 0.82f, 1f));
+                    }
+                    if (material.HasProperty(CutoffId))
+                    {
+                        material.SetFloat(CutoffId, 0.42f);
+                    }
+                    if (material.HasProperty(SmoothnessId))
+                    {
+                        material.SetFloat(SmoothnessId, 0.08f);
+                    }
+                    if (material.HasProperty(EmissionColorId))
+                    {
+                        material.SetColor(EmissionColorId, Color.black);
+                    }
+                    if (material.HasProperty(BumpMapId))
+                    {
+                        material.SetTexture(BumpMapId, null);
+                    }
+                }
+                if (material.HasProperty(BaseColorId))
+                {
+                    material.SetColor(BaseColorId, material.GetColor(BaseColorId) * DecalTint(i));
+                }
+                Decals[i] = material;
+            }
+        }
+
+        private static Color DecalTint(int kind)
+        {
+            switch (kind)
+            {
+                case DecalCorpses:
+                    return new Color(0.74f, 0.77f, 0.79f, 1f);
+                case DecalTemplar:
+                    return new Color(0.86f, 0.87f, 0.88f, 1f);
+                default:
+                    return new Color(0.92f, 0.9f, 0.88f, 1f);
+            }
+        }
+
+        private static bool Usable(Material material)
+        {
+            if (material == null || material.shader == null || !material.shader.isSupported)
+            {
+                return false;
+            }
+            return material.HasProperty(BaseMapId) || material.HasProperty(MainTexId);
         }
 
         private void LoadEffects()
@@ -163,7 +328,7 @@ namespace TechDemo
 
         private Material Effect(Material source, Color color, string name, bool forceGlowTexture)
         {
-            var material = new Material(source);
+            var material = Keep(new Material(source));
             material.name = name;
             if (material.HasProperty(BaseColorId))
             {
@@ -208,36 +373,19 @@ namespace TechDemo
             {
                 return asset;
             }
-            Material material = null;
-            if (_litTemplate != null)
+            if (_litTemplate == null)
             {
-                material = new Material(_litTemplate);
-                SetMainTexture(material, fallbackTexture);
-                if (material.HasProperty(BumpMapId))
-                {
-                    material.SetTexture(BumpMapId, null);
-                }
-                if (material.HasProperty(CutoffId))
-                {
-                    material.SetFloat(CutoffId, 0f);
-                }
+                return null;
             }
-            else
+            var material = Keep(new Material(_litTemplate));
+            SetMainTexture(material, fallbackTexture);
+            if (material.HasProperty(BumpMapId))
             {
-                var shader = Shader.Find("Universal Render Pipeline/Lit");
-                if (shader == null)
-                {
-                    shader = Shader.Find("Universal Render Pipeline/Simple Lit");
-                }
-                if (shader == null)
-                {
-                    return null;
-                }
-                material = new Material(shader);
-                if (fallbackTexture != null)
-                {
-                    SetMainTexture(material, fallbackTexture);
-                }
+                material.SetTexture(BumpMapId, null);
+            }
+            if (material.HasProperty(CutoffId))
+            {
+                material.SetFloat(CutoffId, 0f);
             }
             material.name = path + " (fallback)";
             if (material.HasProperty(BaseColorId))

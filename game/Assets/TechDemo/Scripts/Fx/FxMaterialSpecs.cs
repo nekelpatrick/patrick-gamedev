@@ -4,7 +4,7 @@ namespace TechDemo
     {
         public const string ParticleShader = "Universal Render Pipeline/Particles/Unlit";
         public const string FallbackShader = "Sprites/Default";
-        public const int Count = (int)FxMaterialKind.Glow + 1;
+        public const int Count = (int)FxMaterialKind.Haze + 1;
 
         public static string AssetName(FxMaterialKind kind)
         {
@@ -34,6 +34,8 @@ namespace TechDemo
                     return "FxSlash";
                 case FxMaterialKind.Glow:
                     return "FxGlow";
+                case FxMaterialKind.Haze:
+                    return "FxHaze";
                 default:
                     return "FxColumn";
             }
@@ -62,6 +64,8 @@ namespace TechDemo
                     return FxTexture.Slash;
                 case FxMaterialKind.Column:
                     return FxTexture.Noise;
+                case FxMaterialKind.Haze:
+                    return FxTexture.Haze;
                 default:
                     return FxTexture.Dot;
             }
@@ -76,6 +80,7 @@ namespace TechDemo
                 case FxMaterialKind.Dust:
                 case FxMaterialKind.Flake:
                 case FxMaterialKind.Splat:
+                case FxMaterialKind.Haze:
                     return false;
                 default:
                     return true;
@@ -99,6 +104,8 @@ namespace TechDemo
                     return 0.8f;
                 case FxMaterialKind.Column:
                     return 1.2f;
+                case FxMaterialKind.Haze:
+                    return 1.5f;
                 default:
                     return 0f;
             }

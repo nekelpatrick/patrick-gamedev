@@ -10,10 +10,13 @@ namespace TechDemo.Editor
     {
         public const string Root = "Assets/TechDemo/Resources/TechDemo/";
         public const float AlphaCutoff = 0.4f;
-        private const uint ImportVersion = 2;
+        public const float DecalCutoff = 0.5f;
+        public const int DecalMaxSize = 1024;
+        private const uint ImportVersion = 3;
         private const string CharactersFolder = "Characters/";
         private const string TexturesFolder = "Textures/";
         private const string FxFolder = "Fx/";
+        private const string DecalsFolder = "Decals/";
         private const string HeightSuffix = "_height";
         private const string AlbedoSuffix = "_albedo";
         private const string BannerName = "banner";
@@ -76,6 +79,10 @@ namespace TechDemo.Editor
             else if (relative.StartsWith(FxFolder, StringComparison.Ordinal))
             {
                 ApplyFx(importer, ref changed);
+            }
+            else if (relative.StartsWith(DecalsFolder, StringComparison.Ordinal))
+            {
+                ApplyDecal(importer, ref changed);
             }
 
             return changed;
@@ -181,6 +188,24 @@ namespace TechDemo.Editor
             Set(ref changed, importer.wrapMode, TextureWrapMode.Clamp, v => importer.wrapMode = v);
             Set(ref changed, importer.filterMode, FilterMode.Trilinear, v => importer.filterMode = v);
             ApplyStorage(importer, ref changed, 1024);
+        }
+
+        private static void ApplyDecal(TextureImporter importer, ref bool changed)
+        {
+            Set(ref changed, importer.textureType, TextureImporterType.Default, v => importer.textureType = v);
+            Set(ref changed, importer.textureShape, TextureImporterShape.Texture2D, v => importer.textureShape = v);
+            Set(ref changed, importer.sRGBTexture, true, v => importer.sRGBTexture = v);
+            Set(ref changed, importer.alphaSource, TextureImporterAlphaSource.FromInput, v => importer.alphaSource = v);
+            Set(ref changed, importer.alphaIsTransparency, true, v => importer.alphaIsTransparency = v);
+            Set(ref changed, importer.mipmapEnabled, true, v => importer.mipmapEnabled = v);
+            Set(ref changed, importer.mipmapFilter, TextureImporterMipFilter.KaiserFilter, v => importer.mipmapFilter = v);
+            Set(ref changed, importer.mipMapsPreserveCoverage, true, v => importer.mipMapsPreserveCoverage = v);
+            Set(ref changed, importer.alphaTestReferenceValue, DecalCutoff, v => importer.alphaTestReferenceValue = v);
+            Set(ref changed, importer.npotScale, TextureImporterNPOTScale.None, v => importer.npotScale = v);
+            Set(ref changed, importer.wrapMode, TextureWrapMode.Clamp, v => importer.wrapMode = v);
+            Set(ref changed, importer.filterMode, FilterMode.Trilinear, v => importer.filterMode = v);
+            Set(ref changed, importer.anisoLevel, 4, v => importer.anisoLevel = v);
+            ApplyStorage(importer, ref changed, DecalMaxSize);
         }
 
         private static void ApplyStorage(TextureImporter importer, ref bool changed, int maxSize)

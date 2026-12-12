@@ -6,7 +6,6 @@ namespace TechDemo
 {
     internal sealed class Roster
     {
-        private const int KindCount = 9;
         private const float CellSize = 1.6f;
         private const float MaxRadius = 0.9f;
         private const float Gravity = 26f;
@@ -18,15 +17,32 @@ namespace TechDemo
         private const float LookAhead = 2.6f;
         private const float FaceDot = 0.9994f;
         private const float LandDustSpeed = 4.5f;
+        private const float WallHalfDepth = 0.9f;
+        private const float ObstacleCell = 4f;
+        private const int WarmSlots = 16;
+
+        private static readonly int KindCount = System.Enum.GetValues(typeof(UnitKind)).Length;
 
         private readonly DemoContext _context;
         private readonly Transform _parent;
-        private readonly Stack<Unit>[] _pools = new Stack<Unit>[KindCount];
+        private readonly Stack<Unit>[] _pools;
         private readonly int[] _neighbors = new int[64];
+        private readonly float[] _wallZ = new float[WorldLayout.WallCount];
+        private readonly bool[] _wallClosed = new bool[WorldLayout.WallCount];
+        private readonly UnitKind[] _warmKinds = new UnitKind[WarmSlots];
+        private readonly int[] _warmCounts = new int[WarmSlots];
+        private readonly int[] _obstacleStart;
+        private readonly int[] _obstacleFill;
+        private readonly int _obstacleColumns;
+        private readonly int _obstacleRows;
+        private readonly Vector2 _obstacleOrigin;
         private Unit[] _hashUnits = new Unit[512];
         private Vector2[] _obstacleCenters = new Vector2[0];
         private float[] _obstacleRadii = new float[0];
+        private int[] _obstacleItems = new int[0];
         private int _obstacleCount;
+        private int _warmHead;
+        private int _warmTail;
         private int _nextId = 1;
         private Vector2 _min;
         private Vector2 _max;
@@ -35,6 +51,7 @@ namespace TechDemo
         {
             _context = context;
             _parent = parent;
+            _pools = new Stack<Unit>[KindCount];
             for (var i = 0; i < KindCount; i++)
             {
                 _pools[i] = new Stack<Unit>(64);
@@ -42,9 +59,19 @@ namespace TechDemo
             var area = context.PlayArea;
             _min = new Vector2(area.min.x + EdgeMargin, area.min.z + EdgeMargin);
             _max = new Vector2(area.max.x - EdgeMargin, area.max.z - EdgeMargin);
+            _obstacleOrigin = new Vector2(area.min.x, area.min.z);
+            _obstacleColumns = Mathf.Max(1, Mathf.CeilToInt(area.size.x / ObstacleCell));
+            _obstacleRows = Mathf.Max(1, Mathf.CeilToInt(area.size.z / ObstacleCell));
+            _obstacleStart = new int[_obstacleColumns * _obstacleRows + 1];
+            _obstacleFill = new int[_obstacleColumns * _obstacleRows];
+            for (var w = 0; w < _wallZ.Length; w++)
+            {
+                _wallZ[w] = WorldLayout.WallZ(w);
+                _wallClosed[w] = true;
+            }
         }
 
-        public List<Unit> Order { get; } = new List<Unit>(32);
+        public List<Unit> Order { get; } = new List<Unit>(48);
 
         public List<Unit> Horde { get; } = new List<Unit>(256);
 
@@ -53,6 +80,16 @@ namespace TechDemo
         public SpatialHash2D Hash { get; } = new SpatialHash2D(CellSize, 10, 512);
 
         public Unit[] HashUnits => _hashUnits;
+
+        public bool Warming => _warmHead != _warmTail;
+
+        public void SetWallClosed(int wall, bool closed)
+        {
+            if (wall >= 0 && wall < _wallClosed.Length)
+            {
+                _wallClosed[wall] = closed;
+            }
+        }
 
         public void CacheObstacles()
         {
@@ -70,6 +107,67 @@ namespace TechDemo
                 _obstacleCenters[i] = new Vector2(center.x, center.z);
                 _obstacleRadii[i] = Mathf.Max(0f, radius);
             }
+            BucketObstacles();
+        }
+
+        private void BucketObstacles()
+        {
+            var cells = _obstacleFill.Length;
+            System.Array.Clear(_obstacleStart, 0, _obstacleStart.Length);
+            var total = 0;
+            for (var i = 0; i < _obstacleCount; i++)
+            {
+                ObstacleSpan(i, out var x0, out var x1, out var y0, out var y1);
+                for (var y = y0; y <= y1; y++)
+                {
+                    for (var x = x0; x <= x1; x++)
+                    {
+                        _obstacleStart[y * _obstacleColumns + x + 1]++;
+                        total++;
+                    }
+                }
+            }
+            for (var c = 0; c < cells; c++)
+            {
+                _obstacleStart[c + 1] += _obstacleStart[c];
+                _obstacleFill[c] = _obstacleStart[c];
+            }
+            if (total > _obstacleItems.Length)
+            {
+                _obstacleItems = new int[Mathf.NextPowerOfTwo(total)];
+            }
+            for (var i = 0; i < _obstacleCount; i++)
+            {
+                ObstacleSpan(i, out var x0, out var x1, out var y0, out var y1);
+                for (var y = y0; y <= y1; y++)
+                {
+                    for (var x = x0; x <= x1; x++)
+                    {
+                        var cell = y * _obstacleColumns + x;
+                        _obstacleItems[_obstacleFill[cell]] = i;
+                        _obstacleFill[cell]++;
+                    }
+                }
+            }
+        }
+
+        private void ObstacleSpan(int index, out int x0, out int x1, out int y0, out int y1)
+        {
+            var reach = _obstacleRadii[index] + MaxRadius + SteerMargin;
+            var forward = reach + LookAhead;
+            var influence = Mathf.Sqrt(forward * forward + reach * reach) + 0.1f;
+            var center = _obstacleCenters[index] - _obstacleOrigin;
+            x0 = Mathf.Clamp(Mathf.FloorToInt((center.x - influence) / ObstacleCell), 0, _obstacleColumns - 1);
+            x1 = Mathf.Clamp(Mathf.FloorToInt((center.x + influence) / ObstacleCell), 0, _obstacleColumns - 1);
+            y0 = Mathf.Clamp(Mathf.FloorToInt((center.y - influence) / ObstacleCell), 0, _obstacleRows - 1);
+            y1 = Mathf.Clamp(Mathf.FloorToInt((center.y + influence) / ObstacleCell), 0, _obstacleRows - 1);
+        }
+
+        private int ObstacleCellOf(Vector2 point)
+        {
+            var x = Mathf.Clamp(Mathf.FloorToInt((point.x - _obstacleOrigin.x) / ObstacleCell), 0, _obstacleColumns - 1);
+            var y = Mathf.Clamp(Mathf.FloorToInt((point.y - _obstacleOrigin.y) / ObstacleCell), 0, _obstacleRows - 1);
+            return y * _obstacleColumns + x;
         }
 
         public void Prewarm(UnitKind kind, int count)
@@ -84,6 +182,41 @@ namespace TechDemo
             }
         }
 
+        public void QueuePrewarm(UnitKind kind, int count)
+        {
+            if (count <= 0 || _warmTail >= WarmSlots)
+            {
+                return;
+            }
+            _warmKinds[_warmTail] = kind;
+            _warmCounts[_warmTail] = count;
+            _warmTail++;
+        }
+
+        public void PrewarmStep(int budget)
+        {
+            while (budget > 0 && _warmHead < _warmTail)
+            {
+                var take = Mathf.Min(budget, _warmCounts[_warmHead]);
+                Prewarm(_warmKinds[_warmHead], take);
+                budget -= take;
+                _warmCounts[_warmHead] -= take;
+                if (_warmCounts[_warmHead] <= 0)
+                {
+                    _warmHead++;
+                }
+            }
+        }
+
+        public Unit Wrap(CardActor card)
+        {
+            var unit = new Unit();
+            unit.Card = card;
+            unit.Root = card.transform;
+            unit.Kind = card.Kind;
+            return unit;
+        }
+
         public Unit Adopt(CardActor card, Transform root, UnitKind kind, UnitTuning tuning, Vector2 position)
         {
             var unit = new Unit();
@@ -92,6 +225,19 @@ namespace TechDemo
             Init(unit, kind, Team.Order, tuning, position);
             Order.Add(unit);
             return unit;
+        }
+
+        public void Enlist(Unit unit, UnitKind kind, Team team, UnitTuning tuning, Vector2 position)
+        {
+            Init(unit, kind, team, tuning, position);
+            if (team == Team.Order)
+            {
+                Order.Add(unit);
+            }
+            else
+            {
+                Horde.Add(unit);
+            }
         }
 
         public Unit Spawn(UnitKind kind, Team team, UnitTuning tuning, Vector2 position)
@@ -106,21 +252,75 @@ namespace TechDemo
                 unit.Root.position = world;
                 unit.Root.gameObject.SetActive(true);
                 unit.Card.ResetForReuse();
+                if (unit.Card.IsLying)
+                {
+                    unit.Card.SetLying(false);
+                }
             }
             else
             {
                 unit = Create(kind, world);
             }
-            Init(unit, kind, team, tuning, position);
-            if (team == Team.Order)
+            Enlist(unit, kind, team, tuning, position);
+            return unit;
+        }
+
+        public void Dismiss(Unit unit)
+        {
+            if (!unit.Alive)
             {
-                Order.Add(unit);
+                return;
+            }
+            unit.Alive = false;
+            unit.HashIndex = -1;
+            if (unit.Team == Team.Order)
+            {
+                Order.Remove(unit);
             }
             else
             {
-                Horde.Add(unit);
+                var index = Horde.LastIndexOf(unit);
+                if (index >= 0)
+                {
+                    var last = Horde.Count - 1;
+                    Horde[index] = Horde[last];
+                    Horde.RemoveAt(last);
+                }
             }
-            return unit;
+            unit.Root.gameObject.SetActive(false);
+            _pools[(int)unit.Kind].Push(unit);
+        }
+
+        public void DismissHordeAt(int index)
+        {
+            if (index < 0 || index >= Horde.Count)
+            {
+                return;
+            }
+            var unit = Horde[index];
+            var last = Horde.Count - 1;
+            Horde[index] = Horde[last];
+            Horde.RemoveAt(last);
+            if (!unit.Alive)
+            {
+                return;
+            }
+            unit.Alive = false;
+            unit.HashIndex = -1;
+            unit.Root.gameObject.SetActive(false);
+            _pools[(int)unit.Kind].Push(unit);
+        }
+
+        public void Retire(Unit unit)
+        {
+            if (unit.Alive)
+            {
+                Dismiss(unit);
+                return;
+            }
+            unit.HashIndex = -1;
+            unit.Root.gameObject.SetActive(false);
+            _pools[(int)unit.Kind].Push(unit);
         }
 
         public void Retune(Unit unit, UnitKind kind, UnitTuning tuning, CardActor card)
@@ -220,7 +420,7 @@ namespace TechDemo
             for (var i = 0; i < found; i++)
             {
                 var unit = _hashUnits[_neighbors[i]];
-                if (unit != null && unit.Alive && unit.Team == team)
+                if (unit != null && unit.Alive && !unit.Asleep && unit.Team == team)
                 {
                     count++;
                 }
@@ -231,8 +431,11 @@ namespace TechDemo
         public Vector2 Steer(Vector2 from, Vector2 direction, float radius)
         {
             var result = direction;
-            for (var i = 0; i < _obstacleCount; i++)
+            var cell = ObstacleCellOf(from);
+            var end = _obstacleStart[cell + 1];
+            for (var k = _obstacleStart[cell]; k < end; k++)
             {
+                var i = _obstacleItems[k];
                 var toCenter = _obstacleCenters[i] - from;
                 var reach = _obstacleRadii[i] + radius + SteerMargin;
                 var ahead = Vector2.Dot(toCenter, direction);
@@ -260,12 +463,48 @@ namespace TechDemo
             return position;
         }
 
+        public Vector2 ClampSide(Vector2 position, float sideZ, float radius)
+        {
+            position = Clamp(position);
+            for (var w = 0; w < _wallZ.Length; w++)
+            {
+                if (!_wallClosed[w])
+                {
+                    continue;
+                }
+                var wall = _wallZ[w];
+                var margin = WallHalfDepth + radius;
+                if (sideZ <= wall)
+                {
+                    position.y = Mathf.Min(position.y, wall - margin);
+                }
+                else
+                {
+                    position.y = Mathf.Max(position.y, wall + margin);
+                }
+            }
+            return position;
+        }
+
+        public bool SameSide(float a, float b)
+        {
+            for (var w = 0; w < _wallZ.Length; w++)
+            {
+                if (_wallClosed[w] && (a <= _wallZ[w]) != (b <= _wallZ[w]))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         private Unit Create(UnitKind kind, Vector3 world)
         {
             var card = CardFactory.Create(kind, world, _parent, _context);
             var unit = new Unit();
             unit.Card = card;
             unit.Root = card.transform;
+            unit.Kind = kind;
             return unit;
         }
 
@@ -275,6 +514,7 @@ namespace TechDemo
             unit.Team = team;
             unit.Tuning = tuning;
             unit.Position = position;
+            unit.Home = position;
             unit.Facing = position.x > 0f ? Vector2.left : Vector2.right;
             unit.ShownFacing = Vector2.zero;
             unit.Move = Vector2.zero;
@@ -299,6 +539,8 @@ namespace TechDemo
             unit.RustFactor = 0f;
             unit.DeathTimer = 0f;
             unit.LastHurt = -100f;
+            unit.WanderTimer = 0f;
+            unit.BurnTimer = 0f;
             unit.Action = UnitAction.Idle;
             unit.Skill = 0;
             unit.SetTarget(null);
@@ -306,6 +548,7 @@ namespace TechDemo
             unit.Phase = (unit.Id * 0.618034f) % 1f * Mathf.PI * 2f;
             unit.HashIndex = -1;
             unit.Slot = 0;
+            unit.Region = WorldLayout.RegionAt(new Vector3(position.x, 0f, position.y));
             unit.Alive = true;
             unit.Quiet = false;
             unit.Ghost = false;
@@ -313,6 +556,9 @@ namespace TechDemo
             unit.Arriving = false;
             unit.Returning = false;
             unit.Shattered = false;
+            unit.Wander = false;
+            unit.Asleep = false;
+            unit.AtWall = false;
             unit.Lantern = null;
         }
 
@@ -438,8 +684,11 @@ namespace TechDemo
 
         private Vector2 PushOut(Unit unit, Vector2 position)
         {
-            for (var i = 0; i < _obstacleCount; i++)
+            var cell = ObstacleCellOf(position);
+            var end = _obstacleStart[cell + 1];
+            for (var k = _obstacleStart[cell]; k < end; k++)
             {
+                var i = _obstacleItems[k];
                 var away = position - _obstacleCenters[i];
                 var reach = _obstacleRadii[i] + unit.Radius;
                 var sqr = away.sqrMagnitude;
@@ -470,6 +719,32 @@ namespace TechDemo
             {
                 position.y = Mathf.Clamp(position.y, _min.y, _max.y);
                 unit.Knock.y = 0f;
+            }
+            unit.AtWall = false;
+            var from = unit.Position.y;
+            for (var w = 0; w < _wallZ.Length; w++)
+            {
+                if (!_wallClosed[w])
+                {
+                    continue;
+                }
+                var wall = _wallZ[w];
+                var margin = WallHalfDepth + unit.Radius;
+                if (from <= wall)
+                {
+                    if (position.y > wall - margin)
+                    {
+                        position.y = wall - margin;
+                        unit.Knock.y = Mathf.Min(0f, unit.Knock.y);
+                        unit.AtWall = true;
+                    }
+                }
+                else if (position.y < wall + margin)
+                {
+                    position.y = wall + margin;
+                    unit.Knock.y = Mathf.Max(0f, unit.Knock.y);
+                    unit.AtWall = true;
+                }
             }
             return position;
         }

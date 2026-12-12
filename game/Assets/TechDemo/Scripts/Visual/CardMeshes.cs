@@ -6,37 +6,12 @@ namespace TechDemo
     {
         public static Mesh Card(float minX, float maxX, float height, float minU, float maxU, float wrap, float upBottom, float upTop)
         {
-            float centerX = maxX - minX > 0.04f ? Mathf.Clamp(0f, minX + 0.02f, maxX - 0.02f) : (minX + maxX) * 0.5f;
-            float centerU = Mathf.Lerp(minU, maxU, Mathf.InverseLerp(minX, maxX, centerX));
-            var vertices = new[]
-            {
-                new Vector3(minX, 0f, 0f),
-                new Vector3(centerX, 0f, 0f),
-                new Vector3(maxX, 0f, 0f),
-                new Vector3(minX, height, 0f),
-                new Vector3(centerX, height, 0f),
-                new Vector3(maxX, height, 0f)
-            };
-            var uvs = new[]
-            {
-                new Vector2(minU, 0f),
-                new Vector2(centerU, 0f),
-                new Vector2(maxU, 0f),
-                new Vector2(minU, 1f),
-                new Vector2(centerU, 1f),
-                new Vector2(maxU, 1f)
-            };
-            var normals = new[]
-            {
-                Bent(-wrap, upBottom),
-                Bent(0f, upBottom),
-                Bent(wrap, upBottom),
-                Bent(-wrap, upTop),
-                Bent(0f, upTop),
-                Bent(wrap, upTop)
-            };
-            var triangles = new[] { 0, 3, 1, 3, 4, 1, 1, 4, 2, 4, 5, 2 };
-            return Finish("Card", vertices, normals, uvs, null, triangles);
+            return Strip("Card", minX, maxX, 0f, height, 0f, minU, maxU, 0f, 1f, wrap, upBottom, upTop);
+        }
+
+        public static Mesh Band(float minX, float maxX, float bottom, float top, float originY, float minU, float maxU, float bottomV, float topV, float wrap, float upBottom, float upTop)
+        {
+            return Strip("Card Band", minX, maxX, bottom, top, originY, minU, maxU, bottomV, topV, wrap, upBottom, upTop);
         }
 
         public static Mesh Quad(float minX, float maxX, float minY, float maxY, float minU, float maxU, bool addBackFaces)
@@ -135,6 +110,43 @@ namespace TechDemo
             var colors = new[] { new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255), new Color32(255, 255, 255, 255) };
             var triangles = new[] { 0, 2, 1, 2, 3, 1 };
             return Finish("Card Blob", vertices, normals, uvs, colors, triangles);
+        }
+
+        private static Mesh Strip(string meshName, float minX, float maxX, float bottom, float top, float originY, float minU, float maxU, float bottomV, float topV, float wrap, float upBottom, float upTop)
+        {
+            float centerX = maxX - minX > 0.04f ? Mathf.Clamp(0f, minX + 0.02f, maxX - 0.02f) : (minX + maxX) * 0.5f;
+            float centerU = Mathf.Lerp(minU, maxU, Mathf.InverseLerp(minX, maxX, centerX));
+            float low = bottom - originY;
+            float high = top - originY;
+            var vertices = new[]
+            {
+                new Vector3(minX, low, 0f),
+                new Vector3(centerX, low, 0f),
+                new Vector3(maxX, low, 0f),
+                new Vector3(minX, high, 0f),
+                new Vector3(centerX, high, 0f),
+                new Vector3(maxX, high, 0f)
+            };
+            var uvs = new[]
+            {
+                new Vector2(minU, bottomV),
+                new Vector2(centerU, bottomV),
+                new Vector2(maxU, bottomV),
+                new Vector2(minU, topV),
+                new Vector2(centerU, topV),
+                new Vector2(maxU, topV)
+            };
+            var normals = new[]
+            {
+                Bent(-wrap, upBottom),
+                Bent(0f, upBottom),
+                Bent(wrap, upBottom),
+                Bent(-wrap, upTop),
+                Bent(0f, upTop),
+                Bent(wrap, upTop)
+            };
+            var triangles = new[] { 0, 3, 1, 3, 4, 1, 1, 4, 2, 4, 5, 2 };
+            return Finish(meshName, vertices, normals, uvs, null, triangles);
         }
 
         private static void Corner(Vector3[] vertices, Vector3[] normals, Vector2[] uvs, int index, Vector2 point, Vector2 center, float pivotX, float height, float aspect, Vector3 normal)

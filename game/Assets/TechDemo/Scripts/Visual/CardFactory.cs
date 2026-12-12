@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -5,7 +6,7 @@ namespace TechDemo
 {
     public static class CardFactory
     {
-        private const int KindCount = (int)UnitKind.Fundidor + 1;
+        internal static readonly int KindCount = CountKinds();
         private static readonly Stack<CardActor>[] Pools = CreatePools();
 
         public static CardActor Create(UnitKind kind, Vector3 position, Transform parent, DemoContext context)
@@ -18,6 +19,7 @@ namespace TechDemo
                 {
                     continue;
                 }
+                pooled.Pooled = false;
                 var pooledTransform = pooled.transform;
                 pooledTransform.SetParent(parent, false);
                 pooledTransform.SetPositionAndRotation(position, Quaternion.identity);
@@ -40,11 +42,12 @@ namespace TechDemo
                 return;
             }
             actor.gameObject.SetActive(false);
-            var pool = Pools[Index(actor.Kind)];
-            if (!pool.Contains(actor))
+            if (actor.Pooled)
             {
-                pool.Push(actor);
+                return;
             }
+            actor.Pooled = true;
+            Pools[Index(actor.Kind)].Push(actor);
         }
 
         public static void Prepare(DemoContext context)
@@ -64,6 +67,21 @@ namespace TechDemo
         {
             int index = (int)kind;
             return index >= 0 && index < KindCount ? index : 0;
+        }
+
+        private static int CountKinds()
+        {
+            var values = (UnitKind[])Enum.GetValues(typeof(UnitKind));
+            int highest = 0;
+            for (int i = 0; i < values.Length; i++)
+            {
+                int value = (int)values[i];
+                if (value > highest)
+                {
+                    highest = value;
+                }
+            }
+            return highest + 1;
         }
 
         private static Stack<CardActor>[] CreatePools()

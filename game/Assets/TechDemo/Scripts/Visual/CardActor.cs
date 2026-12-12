@@ -34,8 +34,9 @@ namespace TechDemo
         [SerializeField] private float _lungeStretch = 0.14f;
         [SerializeField] private float _flashSeconds = 0.08f;
         [SerializeField] private float _flashFadeSeconds = 0.05f;
-        [SerializeField] private float _flashIntensity = 1.3f;
-        [SerializeField] private float _flashBoost = 2.5f;
+        [SerializeField] private float _flashIntensity = 0.6f;
+        [SerializeField] private float _flashBoost = 1.1f;
+        [SerializeField] private Color _flashTint = new Color(1f, 0.82f, 0.62f, 1f);
         [SerializeField] private float _hitSquash = 0.14f;
         [SerializeField] private float _hitKnock = 0.16f;
         [SerializeField] private float _hitLeanDegrees = 9f;
@@ -50,18 +51,56 @@ namespace TechDemo
         [SerializeField] private float _varietyWarmth = 0.05f;
         [SerializeField] private float _blobLift = 0.8f;
         [SerializeField] private float _blobHeight = 0.025f;
+        [SerializeField] private float _shambleLurch = 0.06f;
+        [SerializeField] private float _shambleDragDegrees = 5f;
+        [SerializeField] private float _shambleIdleDegrees = 1.6f;
+        [SerializeField] private Vector2 _twitchInterval = new Vector2(1.3f, 3.8f);
+        [SerializeField] private float _twitchDegrees = 6f;
+        [SerializeField] private float _twitchShift = 0.025f;
+        [SerializeField] private Vector2 _staggerInterval = new Vector2(3f, 7f);
+        [SerializeField] private float _staggerSeconds = 0.7f;
+        [SerializeField] private float _staggerDegrees = 12f;
+        [SerializeField] private float _staggerShift = 0.14f;
+        [SerializeField] private float _fearScanSeconds = 0.25f;
+        [SerializeField] private float _cowerSquash = 0.09f;
+        [SerializeField] private float _cowerLeanDegrees = 7f;
+        [SerializeField] private float _trembleShift = 0.012f;
+        [SerializeField] private float _trembleDegrees = 0.9f;
+        [SerializeField] private float _waryCrouch = 0.015f;
+        [SerializeField] private Vector2 _glanceInterval = new Vector2(2.4f, 5.5f);
+        [SerializeField] private Vector2 _glanceSeconds = new Vector2(0.7f, 1.4f);
+        [SerializeField] private Vector2 _lieYawRange = new Vector2(10f, 55f);
+        [SerializeField] private float _lieTwistDegrees = 6f;
+        [SerializeField] private float _lieHeadLiftDegrees = 3f;
+        [SerializeField] private float _lieHeight = 0.035f;
+        [SerializeField] private float _patchWidth = 1.15f;
+        [SerializeField] private float _patchLength = 1.08f;
+        [SerializeField] private bool _lyingTwitch = true;
+        [SerializeField] private Vector2 _lyingTwitchInterval = new Vector2(4f, 11f);
+        [SerializeField] private float _lyingTwitchDegrees = 7f;
+        [SerializeField] private float _riseSeconds = 1.9f;
+        [SerializeField] private float _riseSitDegrees = 80f;
+        [SerializeField] private float _riseJerkDegrees = 16f;
+        [SerializeField] private float _riseTrembleDegrees = 1.4f;
+        [SerializeField] private float _riseStaggerDegrees = 14f;
+        [SerializeField] private float _riseStaggerShift = 0.16f;
+        [SerializeField] private float _riseDustScale = 1f;
 
         private CardSystem _system;
         private CardKindAssets _assets;
         private CardKindStyle _style;
+        private CardKindTraits _traits;
         private Transform _root;
         private Transform _card;
+        private Transform _torso;
         private Transform _shadow;
         private Transform _blob;
         private MeshFilter _cardFilter;
+        private MeshFilter _torsoFilter;
         private MeshFilter _shadowFilter;
         private MeshFilter _blobFilter;
         private MeshRenderer _cardRenderer;
+        private MeshRenderer _torsoRenderer;
         private MeshRenderer _shadowRenderer;
         private MeshRenderer _blobRenderer;
         private MaterialPropertyBlock _block;
@@ -74,6 +113,7 @@ namespace TechDemo
         private bool _blockDirty;
         private bool _built;
         private bool _dead;
+        private bool _forcePose;
         private Quaternion _tilt = Quaternion.identity;
         private Quaternion _shadowLean = Quaternion.identity;
         private float _speed;
@@ -84,12 +124,14 @@ namespace TechDemo
         private float _lean;
         private int _motionFrame = -100;
         private Vector3 _lastRoot;
+        private Vector3 _moveDirection = Vector3.forward;
         private float _phase;
         private float _facing = 1f;
         private float _facingTarget = 1f;
         private bool _snapFacing;
         private float _breathPhase;
         private float _breathRate = 2.2f;
+        private float _breathClock;
         private float _lift;
         private float _attackTime = -1f;
         private Vector3 _attackDirection = Vector3.right;
@@ -99,21 +141,60 @@ namespace TechDemo
         private float _hitStrength = 1f;
         private float _hitSide = 1f;
         private float _flash;
+        private float _flashTime = -1f;
         private Vector3 _poseOffset;
         private Quaternion _poseRotation = Quaternion.identity;
         private float _poseMirror = 1f;
+        private float _dragSide = 1f;
+        private float _twitchTime = -1f;
+        private float _twitchWait;
+        private float _twitchSide = 1f;
+        private float _staggerTime = -1f;
+        private float _staggerWait;
+        private float _staggerSide = 1f;
+        private float _fear;
+        private float _fearTarget;
+        private float _fearSide = 1f;
+        private float _fearWait;
+        private bool _facingThreat;
+        private float _glanceTime = -1f;
+        private float _glanceWait;
+        private float _glanceLength = 1f;
+        private bool _lying;
+        private bool _rising;
+        private bool _split;
+        private bool _patch;
+        private bool _hidden;
+        private float _riseTime;
+        private float _riseLength = 1.9f;
+        private float _lieYaw;
+        private float _lieTwist;
+        private float _lieHeadLift;
+        private float _lieMirror = 1f;
+        private float _lieSide = 1f;
+        private Vector3 _lieRoot;
 
         public UnitKind Kind { get; private set; }
+
+        internal bool Pooled { get; set; }
 
         public float Height { get; private set; } = 1.8f;
 
         public bool IsDead => _dead;
 
+        public bool IsLying => _lying;
+
+        public bool IsRising => _rising;
+
         public int Facing => _facingTarget >= 0f ? 1 : -1;
 
-        public Vector3 Center => transform.position + _poseOffset + Vector3.up * (Height * 0.5f);
+        public Vector3 Center => _lying ? LyingCenter() : transform.position + _poseOffset + Vector3.up * (Height * 0.5f);
 
         internal int SystemIndex { get; set; } = -1;
+
+        internal bool Threatening => _built && !_dead && !_lying && _style.Rust;
+
+        internal Vector3 LastRoot => _lastRoot;
 
         public void Setup(UnitKind kind, DemoContext context)
         {
@@ -121,6 +202,7 @@ namespace TechDemo
             _system = CardSystem.Ensure(context);
             _assets = _system.Assets(kind);
             _style = _assets.Style;
+            _traits = _assets.Traits;
             Height = _assets.Height;
             _root = transform;
             _tilt = Quaternion.Euler(_tiltDegrees, 0f, 0f);
@@ -130,10 +212,13 @@ namespace TechDemo
             _variety = PickVariety();
             EnsureParts();
             _cardFilter.sharedMesh = _assets.CardMesh;
+            _torsoFilter.sharedMesh = _assets.UpperMesh;
             _shadowFilter.sharedMesh = _assets.CardMesh;
             _shadowRenderer.sharedMaterial = _assets.BaseMaterial;
             _blobFilter.sharedMesh = _system.BlobMesh;
             _blobRenderer.sharedMaterial = _system.BlobMaterial;
+            _split = false;
+            _patch = false;
             _built = true;
             ResetForReuse();
             if (isActiveAndEnabled)
@@ -170,7 +255,7 @@ namespace TechDemo
 
         public void PlayAttack(Vector3 direction)
         {
-            if (_dead)
+            if (_dead || _lying || _rising)
             {
                 return;
             }
@@ -197,6 +282,13 @@ namespace TechDemo
             {
                 return;
             }
+            _flashTime = 0f;
+            _flash = 1f;
+            _blockDirty = true;
+            if (_lying || _rising)
+            {
+                return;
+            }
             var flat = new Vector3(direction.x, 0f, direction.z);
             if (flat.sqrMagnitude < 0.0001f)
             {
@@ -209,8 +301,6 @@ namespace TechDemo
             _hitSide = Mathf.Abs(screenX) > 0.15f ? (screenX > 0f ? 1f : -1f) : -_facingTarget;
             _hitStrength = Mathf.Clamp(strength, 0.2f, 1.8f);
             _hitTime = 0f;
-            _flash = 1f;
-            _blockDirty = true;
         }
 
         public void PlayDeath(Vector3 impulse, bool shatter)
@@ -223,14 +313,18 @@ namespace TechDemo
             _attackTime = -1f;
             _hitTime = -1f;
             _flash = 0f;
+            _flashTime = -1f;
             _blockDirty = false;
             if (_blockActive)
             {
                 _cardRenderer.SetPropertyBlock(null);
+                _torsoRenderer.SetPropertyBlock(null);
                 _blockActive = false;
             }
             SetVisible(false);
-            _system.SpawnDeath(_assets, _material, _root.position + _poseOffset, _poseRotation, _poseMirror, impulse, shatter, _facingTarget);
+            _system.SpawnDeath(_assets, _material, _root.position + _poseOffset, _poseRotation, _poseMirror, impulse, shatter || _style.Rust, _facingTarget);
+            _lying = false;
+            _rising = false;
         }
 
         public void SetTint(Color tint)
@@ -246,6 +340,10 @@ namespace TechDemo
             {
                 _material = material;
                 _cardRenderer.sharedMaterial = material;
+                if (_split)
+                {
+                    _torsoRenderer.sharedMaterial = material;
+                }
             }
             _baseColor = _assets.TintColor(tint);
             if (_blockActive && !_assets.Emission)
@@ -267,6 +365,84 @@ namespace TechDemo
             _blockDirty = true;
         }
 
+        public void SetLying(bool lying)
+        {
+            if (!_built || _dead)
+            {
+                return;
+            }
+            if (lying)
+            {
+                if (!_lying && !_rising)
+                {
+                    PickLiePose();
+                }
+                _lying = true;
+                _rising = false;
+                _attackTime = -1f;
+                _hitTime = -1f;
+                _twitchTime = -1f;
+                _twitchWait = Range(_lyingTwitchInterval);
+                _lift = 0f;
+                _hidden = false;
+                SetSplit(false);
+                SetPatch(true);
+                SetVisible(true);
+                PlaceLying(0f);
+                return;
+            }
+            if (!_lying && !_rising)
+            {
+                return;
+            }
+            _lying = false;
+            _rising = false;
+            _twitchTime = -1f;
+            _hidden = false;
+            SetSplit(false);
+            SetPatch(false);
+            SetVisible(true);
+            _facing = _facingTarget;
+            _snapFacing = true;
+            _lastRoot = _root.position;
+            _forcePose = true;
+            Tick(0f, Time.time);
+        }
+
+        public void PlayRise(float seconds)
+        {
+            if (!_built || _dead || _rising)
+            {
+                return;
+            }
+            if (!_lying)
+            {
+                PickLiePose();
+            }
+            _lying = false;
+            _rising = true;
+            _riseTime = 0f;
+            _riseLength = seconds > 0.25f ? seconds : _riseSeconds;
+            _attackTime = -1f;
+            _hitTime = -1f;
+            _twitchTime = -1f;
+            _lift = 0f;
+            _hidden = false;
+            SetSplit(true);
+            SetPatch(true);
+            SetVisible(true);
+            var root = _root.position;
+            _lastRoot = root;
+            var vfx = _system.Vfx;
+            if (vfx != null)
+            {
+                var head = Quaternion.Euler(0f, _lieYaw, 0f) * Vector3.forward;
+                float reach = Height * 0.4f;
+                vfx.Play(VfxKind.RiseDust, new Vector3(root.x + head.x * reach, root.y + 0.05f, root.z + head.z * reach), Vector3.up, _riseDustScale * Height / ReferenceHeight);
+            }
+            RisePose(root, Time.time, true);
+        }
+
         public void ResetForReuse()
         {
             _dead = false;
@@ -274,6 +450,7 @@ namespace TechDemo
             _attackTime = -1f;
             _hitTime = -1f;
             _flash = 0f;
+            _flashTime = -1f;
             _speed = 0f;
             _maxSpeed = 1f;
             _speed01 = 0f;
@@ -281,34 +458,78 @@ namespace TechDemo
             _lean = 0f;
             _targetLean = 0f;
             _phase = 0f;
+            _breathClock = 0f;
             _facing = 1f;
             _facingTarget = 1f;
             _snapFacing = true;
             _motionFrame = -100;
+            _moveDirection = Vector3.forward;
             _glow = Color.black;
             _hasGlow = false;
             _blockDirty = false;
             _poseOffset = Vector3.zero;
             _poseMirror = 1f;
+            _lying = false;
+            _rising = false;
+            _riseTime = 0f;
+            _twitchTime = -1f;
+            _staggerTime = -1f;
+            _glanceTime = -1f;
+            _fear = 0f;
+            _fearTarget = 0f;
+            _facingThreat = false;
             if (!_built)
             {
                 return;
             }
+            _dragSide = NextSign();
+            _twitchWait = Range(_twitchInterval);
+            _staggerWait = Range(_staggerInterval);
+            _glanceWait = Range(_glanceInterval);
+            _fearWait = _system.NextRandom() * _fearScanSeconds;
             _lastRoot = _root.position;
             _poseRotation = CardView.Yaw * _tilt;
             _material = _assets.TintMaterial(_variety);
             _baseColor = _assets.TintColor(_variety);
             _cardRenderer.sharedMaterial = _material;
             _cardRenderer.SetPropertyBlock(null);
+            _torsoRenderer.SetPropertyBlock(null);
             _blockActive = false;
+            _split = false;
+            _cardFilter.sharedMesh = _assets.CardMesh;
+            _patch = false;
+            _hidden = false;
+            _blobRenderer.sharedMaterial = _system.BlobMaterial;
             SetVisible(true);
+            _forcePose = true;
             Tick(0f, Time.time);
+        }
+
+        internal void RefreshNight()
+        {
+            if (_blockActive && _traits.NightGlow > 0f)
+            {
+                _blockDirty = true;
+            }
         }
 
         internal void Tick(float dt, float time)
         {
             if (_dead)
             {
+                return;
+            }
+            if (_flashTime >= 0f)
+            {
+                TickFlash(dt);
+            }
+            if (_lying)
+            {
+                TickLying(dt);
+                if (_blockDirty)
+                {
+                    ApplyBlock();
+                }
                 return;
             }
             var rootPosition = _root.position;
@@ -326,17 +547,47 @@ namespace TechDemo
             {
                 _snapFacing = false;
             }
+            bool visible = _forcePose || _system.InView(new Vector3(rootPosition.x, rootPosition.y + Height * 0.5f, rootPosition.z), Height);
+            if (visible == _hidden)
+            {
+                _hidden = !visible;
+                SetVisible(true);
+            }
+            if (_rising)
+            {
+                _riseTime += dt;
+                if (_riseTime < _riseLength)
+                {
+                    RisePose(rootPosition, time, visible);
+                    _forcePose = false;
+                    if (_blockDirty)
+                    {
+                        ApplyBlock();
+                    }
+                    return;
+                }
+                EndRise();
+                visible = true;
+            }
             float blend = 1f - Mathf.Exp(-12f * dt);
             _speed01 += (_targetSpeed01 - _speed01) * blend;
             _lean += (_targetLean - _lean) * blend;
-            if (_facing != _facingTarget)
+            float gait = Mathf.Clamp01(_speed01 * 2.5f);
+            float idle = 1f - gait;
+            bool busy = _attackTime >= 0f || _hitTime >= 0f || _lift > 0.001f;
+            if (_traits.Gait == CardGait.Wary)
             {
-                _facing = Mathf.MoveTowards(_facing, _facingTarget, dt * 2f / Mathf.Max(0.01f, _turnSeconds));
+                TickFear(dt, rootPosition, idle, busy);
+            }
+            float shown = ShownFacing(idle, busy);
+            if (_facing != shown)
+            {
+                _facing = Mathf.MoveTowards(_facing, shown, dt * 2f / Mathf.Max(0.01f, _turnSeconds));
             }
             float width = Mathf.Sin(_facing * HalfPi);
             if (width > -MinWidth && width < MinWidth)
             {
-                width = _facingTarget >= 0f ? MinWidth : -MinWidth;
+                width = shown >= 0f ? MinWidth : -MinWidth;
             }
             float turnSquash = 1f - _turnSquash * (1f - Mathf.Abs(width));
             float heightScale = Height / ReferenceHeight;
@@ -348,19 +599,26 @@ namespace TechDemo
             }
             float wave = Mathf.Sin(_phase * Mathf.PI);
             float step = Mathf.Abs(wave);
-            float gait = Mathf.Clamp01(_speed01 * 2.5f);
             float hop = Mathf.Clamp01((_speed01 - 0.55f) * 2.2f);
             float bob = (_walkBob + _runHop * hop * _style.Hop) * heightScale * _style.Bob * gait * step;
             float land = 1f - step;
             land *= land;
             land *= land;
             float footSquash = _footSquash * _style.Squash * gait * land;
-            float idle = 1f - gait;
-            float breath = _breathAmount * _style.Breath * idle * Mathf.Sin(time * _breathRate + _breathPhase);
+            _breathClock += dt * _breathRate * (1f + 1.3f * _fear);
+            float breath = _breathAmount * _style.Breath * idle * Mathf.Sin(_breathClock + _breathPhase);
             float scaleX = 1f + footSquash * 0.5f;
             float scaleY = (1f + breath) * (1f - footSquash) * turnSquash;
-            float roll = _lean + _swayDegrees * _style.Sway * gait * wave + _idleSwayDegrees * idle * Mathf.Sin(time * _breathRate * 0.41f + _breathPhase * 1.7f);
+            float roll = _lean + _swayDegrees * _style.Sway * gait * wave + _idleSwayDegrees * idle * Mathf.Sin(_breathClock * 0.41f + _breathPhase * 1.7f) - _traits.Hunch * width;
             var offset = Vector3.zero;
+            if (_traits.Gait == CardGait.Shamble)
+            {
+                ShamblePose(dt, gait, idle, heightScale, ref offset, ref roll, ref scaleY, ref bob);
+            }
+            else if (_traits.Gait == CardGait.Wary)
+            {
+                WaryPose(time, idle, ref offset, ref roll, ref scaleX, ref scaleY);
+            }
             if (_attackTime >= 0f)
             {
                 _attackTime += dt;
@@ -375,21 +633,23 @@ namespace TechDemo
             {
                 roll -= _liftLeanDegrees * _hitSide * Mathf.Clamp01(_lift / 1.2f);
             }
-            float pitchCos = Mathf.Cos((CardView.Pitch - _tiltDegrees) * Mathf.Deg2Rad);
-            float stretch = 1f + _foreshortening * (1f / Mathf.Max(0.35f, pitchCos) - 1f);
             var position = rootPosition + offset;
             position.y += bob + _lift;
             var cardRotation = CardView.Yaw * _tilt * Quaternion.Euler(0f, 0f, roll);
-            _card.SetPositionAndRotation(position, cardRotation);
-            _card.localScale = new Vector3(width * scaleX, scaleY * stretch, 1f);
-            _shadow.SetPositionAndRotation(position + CardView.LightFlat * _shadowOffset, CardView.ShadowYaw * _shadowLean * Quaternion.Euler(0f, 0f, roll * CardView.ShadowRoll));
-            _shadow.localScale = new Vector3(width * scaleX * CardView.ShadowMirror, scaleY, 1f);
-            float shrink = 1f / (1f + (_lift + bob) * _blobLift);
-            _blob.SetPositionAndRotation(new Vector3(rootPosition.x + offset.x, rootPosition.y + _blobHeight, rootPosition.z + offset.z), Quaternion.identity);
-            _blob.localScale = new Vector3(_assets.BlobWidth * shrink, 1f, _assets.BlobDepth * shrink);
             _poseOffset = position - rootPosition;
             _poseRotation = cardRotation;
             _poseMirror = width >= 0f ? 1f : -1f;
+            if (visible)
+            {
+                _forcePose = false;
+                _card.SetPositionAndRotation(position, cardRotation);
+                _card.localScale = new Vector3(width * scaleX, scaleY * Stretch(), 1f);
+                _shadow.SetPositionAndRotation(position + CardView.LightFlat * _shadowOffset, CardView.ShadowYaw * _shadowLean * Quaternion.Euler(0f, 0f, roll * CardView.ShadowRoll));
+                _shadow.localScale = new Vector3(width * scaleX * CardView.ShadowMirror, scaleY, 1f);
+                float shrink = 1f / (1f + (_lift + bob) * _blobLift);
+                _blob.SetPositionAndRotation(new Vector3(rootPosition.x + offset.x, rootPosition.y + _blobHeight, rootPosition.z + offset.z), Quaternion.identity);
+                _blob.localScale = new Vector3(_assets.BlobWidth * shrink, 1f, _assets.BlobDepth * shrink);
+            }
             if (_blockDirty)
             {
                 ApplyBlock();
@@ -418,6 +678,10 @@ namespace TechDemo
             float x = velocity.x;
             float z = velocity.z;
             _speed = Mathf.Sqrt(x * x + z * z);
+            if (_speed > 0.05f)
+            {
+                _moveDirection = new Vector3(x / _speed, 0f, z / _speed);
+            }
             _maxSpeed = maxSpeed > 0.01f ? maxSpeed : Mathf.Max(_speed, 1f);
             _targetSpeed01 = Mathf.Clamp01(_speed / _maxSpeed);
             var right = CardView.Right;
@@ -433,12 +697,178 @@ namespace TechDemo
             }
         }
 
+        private void TickFlash(float dt)
+        {
+            _flashTime += dt;
+            float t = _flashTime;
+            float flash = t < _flashSeconds ? 1f : Mathf.Max(0f, 1f - (t - _flashSeconds) / Mathf.Max(0.001f, _flashFadeSeconds));
+            if (flash != _flash)
+            {
+                _flash = flash;
+                _blockDirty = true;
+            }
+            if (flash <= 0f)
+            {
+                _flashTime = -1f;
+            }
+        }
+
+        private float ShownFacing(float idle, bool busy)
+        {
+            if (_traits.Gait != CardGait.Wary || busy || idle < 0.6f)
+            {
+                return _facingTarget;
+            }
+            if (_facingThreat)
+            {
+                return _fearSide;
+            }
+            return _glanceTime >= 0f ? -_facingTarget : _facingTarget;
+        }
+
+        private void TickFear(float dt, Vector3 rootPosition, float idle, bool busy)
+        {
+            _fearWait -= dt;
+            if (_fearWait <= 0f)
+            {
+                _fearWait = _fearScanSeconds * (0.8f + 0.4f * _system.NextRandom());
+                _fearTarget = 0f;
+                float radius = _traits.FearRadius;
+                if (radius > 0f && _system.NearestThreat(rootPosition, radius, out var threat, out var distance))
+                {
+                    _fearTarget = 1f - CardArt.Smooth(radius * 0.45f, radius, distance);
+                    var right = CardView.Right;
+                    float side = (threat.x - rootPosition.x) * right.x + (threat.z - rootPosition.z) * right.z;
+                    if (side > 0.15f || side < -0.15f)
+                    {
+                        _fearSide = side > 0f ? 1f : -1f;
+                    }
+                }
+            }
+            _fear = Mathf.MoveTowards(_fear, _fearTarget, (_fearTarget > _fear ? 5f : 1.2f) * dt);
+            if (_fear > 0.4f)
+            {
+                _facingThreat = true;
+            }
+            else if (_fear < 0.25f)
+            {
+                _facingThreat = false;
+            }
+            if (busy || idle < 0.6f || _facingThreat)
+            {
+                _glanceTime = -1f;
+                if (_glanceWait < 1f)
+                {
+                    _glanceWait = 1f;
+                }
+                return;
+            }
+            if (_glanceTime >= 0f)
+            {
+                _glanceTime += dt;
+                if (_glanceTime >= _glanceLength)
+                {
+                    _glanceTime = -1f;
+                    _glanceWait = Range(_glanceInterval);
+                }
+                return;
+            }
+            _glanceWait -= dt;
+            if (_glanceWait <= 0f)
+            {
+                _glanceTime = 0f;
+                _glanceLength = Range(_glanceSeconds);
+            }
+        }
+
+        private void WaryPose(float time, float idle, ref Vector3 offset, ref float roll, ref float scaleX, ref float scaleY)
+        {
+            float crouch = _waryCrouch * idle;
+            float fear = _fear * (0.35f + 0.65f * idle);
+            if (fear > 0.001f)
+            {
+                float shiver = Mathf.Sin(time * 31f + _breathPhase) * (0.65f + 0.35f * Mathf.Sin(time * 7.3f + _breathPhase * 2.3f));
+                offset += CardView.Right * (_trembleShift * fear * shiver);
+                roll += _cowerLeanDegrees * _fearSide * fear + _trembleDegrees * fear * Mathf.Sin(time * 27f + _breathPhase * 1.3f);
+                crouch += _cowerSquash * fear;
+                scaleX *= 1f + _cowerSquash * 0.4f * fear;
+            }
+            scaleY *= 1f - crouch;
+        }
+
+        private void ShamblePose(float dt, float gait, float idle, float heightScale, ref Vector3 offset, ref float roll, ref float scaleY, ref float bob)
+        {
+            float cycle = _phase * 0.5f;
+            cycle -= Mathf.Floor(cycle);
+            bool drag = cycle >= 0.5f;
+            bob *= drag ? 0.35f : 1.25f;
+            float lurch = cycle < 0.18f ? Mathf.Lerp(-1f, 1f, EaseOut(cycle / 0.18f)) : Mathf.Lerp(1f, -1f, (cycle - 0.18f) / 0.82f);
+            offset += _moveDirection * (_shambleLurch * heightScale * gait * lurch);
+            if (drag)
+            {
+                roll += _shambleDragDegrees * _dragSide * gait * Mathf.Sin((cycle - 0.5f) * 2f * Mathf.PI);
+            }
+            roll += _shambleIdleDegrees * idle * Mathf.Sin(_breathClock * 0.23f + _breathPhase);
+            if (_twitchTime < 0f)
+            {
+                _twitchWait -= dt;
+                if (_twitchWait <= 0f)
+                {
+                    _twitchTime = 0f;
+                    _twitchSide = NextSign();
+                    _twitchWait = Range(_twitchInterval);
+                }
+            }
+            if (_twitchTime >= 0f)
+            {
+                _twitchTime += dt;
+                float t = _twitchTime;
+                float pulse = t < 0.025f ? t / 0.025f : Mathf.Exp(-(t - 0.025f) * 38f);
+                roll += _twitchSide * _twitchDegrees * pulse;
+                scaleY *= 1f - 0.035f * pulse;
+                offset += CardView.Right * (_twitchSide * _twitchShift * heightScale * pulse);
+                if (t > 0.2f)
+                {
+                    _twitchTime = -1f;
+                }
+            }
+            if (_staggerTime < 0f)
+            {
+                _staggerWait -= dt;
+                if (_staggerWait <= 0f && _attackTime < 0f && _hitTime < 0f)
+                {
+                    _staggerTime = 0f;
+                    _staggerSide = NextSign();
+                    _staggerWait = Range(_staggerInterval);
+                }
+            }
+            if (_staggerTime < 0f)
+            {
+                return;
+            }
+            _staggerTime += dt;
+            float k = _staggerTime / Mathf.Max(0.05f, _staggerSeconds);
+            if (k >= 1f)
+            {
+                _staggerTime = -1f;
+                return;
+            }
+            float s = k < 0.25f ? EaseOut(k / 0.25f) : 1f - EaseInOut((k - 0.25f) / 0.75f);
+            roll += _staggerSide * _staggerDegrees * s;
+            offset -= CardView.Right * (_staggerSide * _staggerShift * heightScale * s);
+            scaleY *= 1f - 0.05f * s;
+        }
+
         private void AttackPose(float heightScale, ref Vector3 offset, ref float roll, ref float scaleX, ref float scaleY)
         {
             float pace = _style.AttackPace;
+            float reach = _traits.LungeReach;
             float windup = Mathf.Max(0.01f, _windupSeconds * pace);
-            float lunge = Mathf.Max(0.01f, _lungeSeconds * pace);
+            float lunge = Mathf.Max(0.01f, _lungeSeconds * pace * _traits.LungeSnap);
             float recover = Mathf.Max(0.01f, _recoverSeconds * pace);
+            float leanScale = 0.7f + 0.3f * reach;
+            float windupLean = _windupLean * leanScale;
+            float lungeLean = _lungeLean * leanScale;
             float t = _attackTime;
             float push;
             float lean;
@@ -448,7 +878,7 @@ namespace TechDemo
             {
                 float k = EaseOut(t / windup);
                 push = -0.25f * k;
-                lean = _windupLean * k;
+                lean = windupLean * k;
                 squash = _windupSquash * k;
                 stretch = 0f;
             }
@@ -456,7 +886,7 @@ namespace TechDemo
             {
                 float k = EaseOut((t - windup) / lunge);
                 push = Mathf.Lerp(-0.25f, 1f, k);
-                lean = Mathf.Lerp(_windupLean, -_lungeLean, k);
+                lean = Mathf.Lerp(windupLean, -lungeLean, k);
                 squash = _windupSquash * (1f - k);
                 stretch = _lungeStretch * k;
             }
@@ -464,7 +894,7 @@ namespace TechDemo
             {
                 float k = EaseInOut((t - windup - lunge) / recover);
                 push = 1f - k;
-                lean = -_lungeLean * (1f - k);
+                lean = -lungeLean * (1f - k);
                 squash = 0f;
                 stretch = _lungeStretch * (1f - k);
             }
@@ -473,7 +903,7 @@ namespace TechDemo
                 _attackTime = -1f;
                 return;
             }
-            offset += _attackDirection * (push * _lungeDistance * heightScale);
+            offset += _attackDirection * (push * _lungeDistance * reach * heightScale);
             roll += lean * _attackSide;
             scaleX *= (1f + squash * 0.5f) * (1f + stretch);
             scaleY *= (1f - squash) * (1f - stretch * 0.45f);
@@ -495,16 +925,167 @@ namespace TechDemo
             {
                 offset += CardView.Right * (_hitShake * strength * shake * Mathf.Sin(95f * t + _breathPhase));
             }
-            float flash = t < _flashSeconds ? 1f : Mathf.Max(0f, 1f - (t - _flashSeconds) / Mathf.Max(0.001f, _flashFadeSeconds));
-            if (flash != _flash)
-            {
-                _flash = flash;
-                _blockDirty = true;
-            }
-            if (t >= _hitRecoverSeconds && flash <= 0f)
+            if (t >= _hitRecoverSeconds)
             {
                 _hitTime = -1f;
             }
+        }
+
+        private void TickLying(float dt)
+        {
+            if (_lyingTwitch && _traits.Gait == CardGait.Shamble && dt > 0f)
+            {
+                if (_twitchTime < 0f)
+                {
+                    _twitchWait -= dt;
+                    if (_twitchWait <= 0f)
+                    {
+                        _twitchTime = 0f;
+                        _twitchSide = NextSign();
+                        _twitchWait = Range(_lyingTwitchInterval);
+                    }
+                }
+                if (_twitchTime >= 0f)
+                {
+                    _twitchTime += dt;
+                    float t = _twitchTime;
+                    float pulse = t < 0.03f ? t / 0.03f : Mathf.Exp(-(t - 0.03f) * 30f);
+                    if (t > 0.3f)
+                    {
+                        _twitchTime = -1f;
+                        pulse = 0f;
+                    }
+                    PlaceLying(pulse);
+                    return;
+                }
+            }
+            var resting = _root.position;
+            float dx = resting.x - _lieRoot.x;
+            float dy = resting.y - _lieRoot.y;
+            float dz = resting.z - _lieRoot.z;
+            if (dx * dx + dy * dy + dz * dz > 0.0001f)
+            {
+                PlaceLying(0f);
+            }
+        }
+
+        private void PickLiePose()
+        {
+            _lieYaw = CardView.Yaw.eulerAngles.y + NextSign() * Range(_lieYawRange);
+            _lieTwist = (_system.NextRandom() * 2f - 1f) * _lieTwistDegrees;
+            _lieHeadLift = _system.NextRandom() * _lieHeadLiftDegrees;
+            _lieMirror = NextSign();
+            _lieSide = NextSign();
+        }
+
+        private void PlaceLying(float jolt)
+        {
+            var root = _root.position;
+            _lieRoot = root;
+            var yaw = Quaternion.Euler(0f, _lieYaw, 0f);
+            float spasm = jolt * _lyingTwitchDegrees;
+            var rotation = yaw * Quaternion.Euler(90f - _lieHeadLift - spasm, 0f, 0f) * Quaternion.Euler(0f, _lieTwist + spasm * 0.6f * _twitchSide, 0f) * Quaternion.Euler(0f, 0f, spasm * 0.4f * _twitchSide);
+            var feet = new Vector3(root.x, root.y + LieRest() + jolt * 0.02f, root.z);
+            _card.SetPositionAndRotation(feet, rotation);
+            _card.localScale = new Vector3(_lieMirror, 1f, 1f);
+            var head = yaw * Vector3.forward;
+            float half = Height * 0.5f;
+            _blob.SetPositionAndRotation(new Vector3(root.x + head.x * half, root.y + _blobHeight, root.z + head.z * half), yaw);
+            _blob.localScale = new Vector3(PatchWidth(), 1f, Height * _patchLength);
+            _poseOffset = feet - root;
+            _poseRotation = rotation;
+            _poseMirror = _lieMirror;
+        }
+
+        private void RisePose(Vector3 rootPosition, float time, bool visible)
+        {
+            float u = Mathf.Clamp01(_riseTime / Mathf.Max(0.05f, _riseLength));
+            float heightScale = Height / ReferenceHeight;
+            float bend;
+            float legs = 0f;
+            float roll = 0f;
+            float squash = 0f;
+            float jolt = 0f;
+            var offset = Vector3.zero;
+            if (u < 0.1f)
+            {
+                float k = u / 0.1f;
+                float spike = k < 0.3f ? k / 0.3f : Mathf.Exp(-(k - 0.3f) * 7f);
+                bend = -_riseJerkDegrees * spike;
+                jolt = 0.03f * heightScale * spike;
+                roll = 3.5f * _lieSide * spike;
+            }
+            else if (u < 0.18f)
+            {
+                float spike = Mathf.Sin((u - 0.1f) / 0.08f * Mathf.PI);
+                bend = -_riseJerkDegrees * 0.3f * spike * spike * spike;
+            }
+            else
+            {
+                float sit = Mathf.Clamp01((u - 0.18f) / 0.28f);
+                float settled = sit * sit * (3f - 2f * sit) + 0.2f * Mathf.Sin(sit * Mathf.PI * 5f) * sit * (1f - sit);
+                bend = -_riseSitDegrees * settled;
+            }
+            if (u >= 0.46f)
+            {
+                float stand = Mathf.Clamp01((u - 0.46f) / 0.28f);
+                legs = stand * stand * (3f - 2f * stand);
+                bend = -_riseSitDegrees * (1f - legs);
+            }
+            if (u >= 0.18f)
+            {
+                roll += _riseTrembleDegrees * (1f - legs) * Mathf.Sin(time * 33f + _breathPhase);
+            }
+            if (u >= 0.7f)
+            {
+                float g = Mathf.Clamp01((u - 0.7f) / 0.22f);
+                float w = Mathf.Sin(g * Mathf.PI) * (1f - 0.45f * g);
+                roll += _riseStaggerDegrees * _lieSide * w;
+                offset -= CardView.Right * (_riseStaggerShift * heightScale * _lieSide * w);
+                squash = 0.06f * w;
+            }
+            float turn = u > 0.78f ? (u - 0.78f) / 0.22f : 0f;
+            turn = turn * turn * (3f - 2f * turn);
+            float lying = 1f - legs;
+            float legsPitch = Mathf.Lerp(90f - _lieHeadLift, _tiltDegrees, legs);
+            var yaw = Quaternion.Slerp(Quaternion.Euler(0f, _lieYaw, 0f), CardView.Yaw, turn);
+            var legsRotation = yaw * Quaternion.Euler(legsPitch, 0f, 0f) * Quaternion.Euler(0f, _lieTwist * lying, 0f) * Quaternion.Euler(0f, 0f, roll);
+            float scaleY = (1f - squash) * Mathf.Lerp(1f, Stretch(), legs);
+            var feet = rootPosition + offset;
+            feet.y += LieRest() * lying + jolt;
+            _poseOffset = feet - rootPosition;
+            _poseRotation = legsRotation;
+            _poseMirror = _lieMirror;
+            SetPatch(legs < 0.6f);
+            if (!visible)
+            {
+                return;
+            }
+            var scale = new Vector3(_lieMirror, scaleY, 1f);
+            _card.SetPositionAndRotation(feet, legsRotation);
+            _card.localScale = scale;
+            if (_split)
+            {
+                _torso.SetPositionAndRotation(feet + legsRotation * new Vector3(0f, _assets.HipHeight * scaleY, 0f), legsRotation * Quaternion.Euler(bend, 0f, 0f));
+                _torso.localScale = scale;
+            }
+            float share = _assets.HipHeight / Mathf.Max(0.01f, Height);
+            float upright = Mathf.Clamp01(share * Mathf.Cos(legsPitch * Mathf.Deg2Rad) + (1f - share) * Mathf.Cos((legsPitch + bend) * Mathf.Deg2Rad));
+            _shadow.SetPositionAndRotation(feet + CardView.LightFlat * (_shadowOffset * upright), CardView.ShadowYaw * _shadowLean);
+            _shadow.localScale = new Vector3(_lieMirror * CardView.ShadowMirror, Mathf.Max(0.02f, upright) * (1f - squash), 1f);
+            var along = legsRotation * Vector3.up;
+            float reach = Height * 0.5f * lying;
+            _blob.SetPositionAndRotation(new Vector3(feet.x + along.x * reach, rootPosition.y + _blobHeight, feet.z + along.z * reach), yaw);
+            _blob.localScale = new Vector3(Mathf.Lerp(_assets.BlobWidth, PatchWidth(), lying), 1f, Mathf.Lerp(_assets.BlobDepth, Height * _patchLength, lying));
+        }
+
+        private void EndRise()
+        {
+            _rising = false;
+            SetSplit(false);
+            SetPatch(false);
+            _facing = _lieMirror;
+            _forcePose = true;
         }
 
         private void ApplyBlock()
@@ -516,6 +1097,10 @@ namespace TechDemo
                 if (_blockActive)
                 {
                     _cardRenderer.SetPropertyBlock(null);
+                    if (_split)
+                    {
+                        _torsoRenderer.SetPropertyBlock(null);
+                    }
                     _blockActive = false;
                 }
                 return;
@@ -523,36 +1108,78 @@ namespace TechDemo
             _block.Clear();
             if (_assets.Emission)
             {
-                var emission = _glow;
+                var emission = _assets.BaseEmission;
+                emission.r += _glow.r;
+                emission.g += _glow.g;
+                emission.b += _glow.b;
                 if (flashing)
                 {
                     float amount = _flashIntensity * _flash;
-                    emission.r += amount;
-                    emission.g += amount;
-                    emission.b += amount;
+                    emission.r += amount * _flashTint.r;
+                    emission.g += amount * _flashTint.g;
+                    emission.b += amount * _flashTint.b;
                     if (_assets.HasMask)
                     {
                         _block.SetTexture(EmissionMapId, Texture2D.whiteTexture);
                     }
                 }
+                emission.a = 1f;
                 _block.SetColor(EmissionColorId, emission);
             }
             else
             {
                 float boost = 1f + _flashBoost * _flash;
-                var color = new Color(_baseColor.r * boost + _glow.r * 0.35f, _baseColor.g * boost + _glow.g * 0.35f, _baseColor.b * boost + _glow.b * 0.35f, _baseColor.a);
+                float r = Mathf.Lerp(1f, _flashTint.r, _flash) * boost;
+                float g = Mathf.Lerp(1f, _flashTint.g, _flash) * boost;
+                float b = Mathf.Lerp(1f, _flashTint.b, _flash) * boost;
+                var color = new Color(_baseColor.r * r + _glow.r * 0.35f, _baseColor.g * g + _glow.g * 0.35f, _baseColor.b * b + _glow.b * 0.35f, _baseColor.a);
                 _block.SetColor(BaseColorId, color);
             }
             _cardRenderer.SetPropertyBlock(_block);
+            if (_split)
+            {
+                _torsoRenderer.SetPropertyBlock(_block);
+            }
             _blockActive = true;
+        }
+
+        private void SetSplit(bool on)
+        {
+            on = on && _assets.LowerMesh != null && _assets.UpperMesh != null;
+            if (_split == on)
+            {
+                return;
+            }
+            _split = on;
+            _cardFilter.sharedMesh = on ? _assets.LowerMesh : _assets.CardMesh;
+            if (on)
+            {
+                _torsoRenderer.sharedMaterial = _material;
+                _torsoRenderer.SetPropertyBlock(_blockActive ? _block : null);
+            }
+            _torsoRenderer.enabled = on && _cardRenderer.enabled;
+        }
+
+        private void SetPatch(bool on)
+        {
+            if (_patch == on)
+            {
+                return;
+            }
+            _patch = on;
+            var material = on && _system.PatchMaterial != null ? _system.PatchMaterial : _system.BlobMaterial;
+            _blobRenderer.sharedMaterial = material;
+            _blobRenderer.enabled = material != null && _cardRenderer.enabled;
         }
 
         private void SetVisible(bool visible)
         {
-            bool card = visible && _assets != null && _assets.BaseMaterial != null;
+            bool shown = visible && !_hidden;
+            bool card = shown && _assets != null && _assets.BaseMaterial != null;
             _cardRenderer.enabled = card;
-            _shadowRenderer.enabled = card;
-            _blobRenderer.enabled = visible && _system != null && _system.BlobMaterial != null;
+            _torsoRenderer.enabled = card && _split;
+            _shadowRenderer.enabled = card && !_lying;
+            _blobRenderer.enabled = shown && _system != null && (_patch ? _system.PatchMaterial != null || _system.BlobMaterial != null : _system.BlobMaterial != null);
         }
 
         private void EnsureParts()
@@ -565,6 +1192,12 @@ namespace TechDemo
             _card = CreatePart("Card", out _cardFilter, out _cardRenderer);
             _cardRenderer.shadowCastingMode = ShadowCastingMode.Off;
             _cardRenderer.receiveShadows = _receiveShadows;
+            _cardRenderer.renderingLayerMask = CardSystem.CardRenderingLayers;
+            _torso = CreatePart("Card Torso", out _torsoFilter, out _torsoRenderer);
+            _torsoRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            _torsoRenderer.receiveShadows = _receiveShadows;
+            _torsoRenderer.renderingLayerMask = CardSystem.CardRenderingLayers;
+            _torsoRenderer.enabled = false;
             _shadow = CreatePart("Card Shadow", out _shadowFilter, out _shadowRenderer);
             _shadowRenderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             _shadowRenderer.receiveShadows = false;
@@ -593,10 +1226,48 @@ namespace TechDemo
             {
                 return Color.white;
             }
+            if (_traits.Varied)
+            {
+                var tint = Color.Lerp(_traits.TintA, _traits.TintB, _system.NextRandom());
+                float shade = 1f + (_system.NextRandom() * 2f - 1f) * _traits.TintValue;
+                return new Color(tint.r * shade, tint.g * shade, tint.b * shade, 1f);
+            }
             float spread = _style.Rust ? 1f : 0.6f;
             float value = 1f + (_system.NextRandom() * 2f - 1f) * _varietyValue * spread;
             float warmth = (_system.NextRandom() * 2f - 1f) * _varietyWarmth * spread;
             return new Color(value * (1f + warmth), value, value * (1f - warmth * 1.5f), 1f);
+        }
+
+        private float Stretch()
+        {
+            float pitchCos = Mathf.Cos((CardView.Pitch - _tiltDegrees) * Mathf.Deg2Rad);
+            return 1f + _foreshortening * (1f / Mathf.Max(0.35f, pitchCos) - 1f);
+        }
+
+        private float LieRest()
+        {
+            return _lieHeight + Mathf.Abs(Mathf.Sin(_lieTwist * Mathf.Deg2Rad)) * _assets.BodySize.x * 0.5f;
+        }
+
+        private float PatchWidth()
+        {
+            return Mathf.Min(_assets.BodySize.x, Height * 0.42f) * _patchWidth;
+        }
+
+        private Vector3 LyingCenter()
+        {
+            var head = Quaternion.Euler(0f, _lieYaw, 0f) * Vector3.forward;
+            return transform.position + head * (Height * 0.45f) + Vector3.up * 0.2f;
+        }
+
+        private float NextSign()
+        {
+            return _system.NextRandom() < 0.5f ? -1f : 1f;
+        }
+
+        private float Range(Vector2 range)
+        {
+            return Mathf.Lerp(range.x, range.y, _system.NextRandom());
         }
 
         private static float EaseOut(float t)
@@ -624,18 +1295,6 @@ namespace TechDemo
                 return new Color(value, value, value, color.a);
             }
             return color;
-        }
-
-        public bool IsLying { get; private set; }
-
-        public void SetLying(bool lying)
-        {
-            IsLying = lying;
-        }
-
-        public void PlayRise(float seconds)
-        {
-            IsLying = false;
         }
     }
 }

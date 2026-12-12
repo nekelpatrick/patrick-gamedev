@@ -44,10 +44,21 @@ namespace TechDemo
 
         public static Texture2D MaskTexture(string textureName, float[] values, int width, int height, float floor)
         {
+            return MaskTexture(textureName, values, width, height, floor, 0f);
+        }
+
+        public static Texture2D MaskTexture(string textureName, float[] values, int width, int height, float floor, float cut)
+        {
             var pixels = new Color32[width * height];
+            float top = Mathf.Min(1f, cut + 0.35f);
             for (int i = 0; i < pixels.Length; i++)
             {
-                byte value = (byte)(Mathf.Clamp01(Mathf.Max(values[i], floor)) * 255f);
+                float raw = values[i];
+                if (cut > 0f)
+                {
+                    raw = Smooth(cut, top, raw);
+                }
+                byte value = (byte)(Mathf.Clamp01(Mathf.Max(raw, floor)) * 255f);
                 pixels[i] = new Color32(value, value, value, 255);
             }
             return Upload(textureName, pixels, width, height);

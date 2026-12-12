@@ -1,133 +1,172 @@
 using System.Collections.Generic;
+using PatrickGamedev.Core;
 using UnityEngine;
 
 namespace TechDemo
 {
     public static class BackdropBuilder
     {
-        private const float Edge = 32f;
-        private const float Reach = 84f;
-        private const float Step = 2f;
+        private const float EdgeX = 32.4f;
+        private const float Sink = 0.06f;
 
-        public static float HillHeight(float x, float z, int seed)
+        private static readonly List<float> _xs = new List<float>(96);
+        private static readonly List<float> _zs = new List<float>(128);
+
+        public static float Height(float x, float z)
         {
-            var dx = Mathf.Max(0f, Mathf.Abs(x) - Edge);
-            var dz = Mathf.Max(0f, Mathf.Abs(z) - Edge);
-            var outside = Mathf.Sqrt(dx * dx + dz * dz);
-            if (outside <= 0f)
+            var east = x > 0f;
+            var edge = EdgeX + (Mathf.PerlinNoise(z * 0.08f + (east ? 17.3f : 3.7f), 2.9f) - 0.5f) * 2.6f;
+            var side = Mathf.Abs(x) - edge;
+            var north = z - (WorldLayout.NorthZ + 1.5f + (Mathf.PerlinNoise(x * 0.06f + 3.1f, 7.7f) - 0.5f) * 2f);
+            var south = WorldLayout.SouthZ - 0.6f - z;
+            var height = 0f;
+            if (side > 0f)
             {
-                return 0f;
+                height = Mathf.Max(height, Cliff(side, x, z, east));
             }
-            var south = WorldNoise.Smoothstep(-20f, -40f, z);
-            var north = WorldNoise.Smoothstep(20f, 46f, z);
-            var amplitude = Mathf.Lerp(Mathf.Lerp(5f, 1.4f, south), 11f, north);
-            var ramp = WorldNoise.Smoothstep(0f, 22f, outside);
-            var broad = Mathf.PerlinNoise(x * 0.035f + seed * 0.013f, z * 0.035f + 4.1f);
-            var fine = Mathf.PerlinNoise(x * 0.13f + 17.3f, z * 0.13f + seed * 0.007f);
-            var height = amplitude * ramp * (0.55f + 0.75f * broad) + fine * 0.9f * ramp;
-            return height - WorldNoise.Smoothstep(0f, 3f, outside) * 0.02f;
+            if (north > 0f)
+            {
+                height = Mathf.Max(height, Hill(north, x, z));
+            }
+            if (south > 0f)
+            {
+                height = Mathf.Max(height, Low(south, x, z));
+            }
+            return height - Sink;
         }
 
         public static void Build(ArenaKit kit)
         {
-            var materials = kit.Materials;
-            var ground = BuildGroundMaterial(materials);
-            var hills = BuildHills(kit.Seed);
-            kit.Piece("Hills", kit.StaticRoot, Vector3.zero, Quaternion.identity, hills, ArenaMaterials.Set(ground), false, true);
-            BuildFarTrees(kit);
-            BuildHeadframe(kit, new Vector3(-31f, 0f, 47f), 13f, 20f, 1);
-            BuildHeadframe(kit, new Vector3(22f, 0f, 52f), 11f, -12f, 2);
+            BuildTerrain(kit);
+            BuildForest(kit);
+            BuildHeadframe(kit, new Vector3(-47f, 0f, 22f), 12f, 20f, 1);
+            BuildHeadframe(kit, new Vector3(49f, 0f, 63f), 11f, -12f, 2);
         }
 
-        private static Material BuildGroundMaterial(ArenaMaterials materials)
+        private static float Cliff(float d, float x, float z, bool east)
         {
-            var material = ArenaMaterials.Tinted(materials.Dirt, new Color(0.6f, 0.6f, 0.56f), "Backdrop Ground");
-            if (material == null)
-            {
-                return null;
-            }
-            var grass = Resources.Load<Texture2D>(DemoPaths.GrassAlbedo);
-            if (grass != null && material.HasProperty(ArenaMaterials.BaseMapId))
-            {
-                material.SetTexture(ArenaMaterials.BaseMapId, grass);
-                material.SetColor(ArenaMaterials.BaseColorId, new Color(0.5f, 0.48f, 0.42f));
-            }
-            return material;
+            var top = 8f + 3.5f * Mathf.PerlinNoise(z * 0.045f + (east ? 11.3f : 2.1f), 1.7f);
+            var face = 3.2f + 2.2f * Mathf.PerlinNoise(z * 0.11f + (east ? 5f : 9f), 4.4f);
+            var wall = WorldNoise.Smoothstep(0f, face, d) * top;
+            var ledge = 1.4f * WorldNoise.Smoothstep(face + 3f, face + 5f, d);
+            var rise = Mathf.Min(9f, Mathf.Max(0f, d - face - 5f) * 0.22f);
+            var rough = (Mathf.PerlinNoise(x * 0.31f + 1.3f, z * 0.31f + 8.2f) - 0.5f) * 1.6f * WorldNoise.Smoothstep(0f, 2f, d);
+            return wall + ledge + rise + rough;
         }
 
-        private static Mesh BuildHills(int seed)
+        private static float Hill(float d, float x, float z)
         {
-            var count = Mathf.RoundToInt(Reach * 2f / Step) + 1;
-            var vertices = new Vector3[count * count];
-            var uvs = new Vector2[vertices.Length];
-            for (var j = 0; j < count; j++)
+            var face = 5.5f * WorldNoise.Smoothstep(0f, 10f, d);
+            var rise = Mathf.Min(12f, Mathf.Max(0f, d - 10f) * 0.3f);
+            var rough = (Mathf.PerlinNoise(x * 0.23f + 4.4f, z * 0.23f + 1.9f) - 0.5f) * 1.4f * WorldNoise.Smoothstep(0f, 3f, d);
+            return face + rise + rough;
+        }
+
+        private static float Low(float d, float x, float z)
+        {
+            var rough = (Mathf.PerlinNoise(x * 0.2f + 6f, z * 0.2f) - 0.5f) * 0.8f * WorldNoise.Smoothstep(0f, 3f, d);
+            return 1.5f * WorldNoise.Smoothstep(0f, 9f, d) + rough;
+        }
+
+        private static void Steps(List<float> list, float from, float to, float step)
+        {
+            for (var v = from; v < to - 0.001f; v += step)
             {
-                for (var i = 0; i < count; i++)
+                list.Add(v);
+            }
+        }
+
+        private static void BuildTerrain(ArenaKit kit)
+        {
+            _xs.Clear();
+            Steps(_xs, -92f, -46f, 4f);
+            Steps(_xs, -46f, -30f, 1f);
+            Steps(_xs, -30f, 30f, 2f);
+            Steps(_xs, 30f, 46f, 1f);
+            Steps(_xs, 46f, 92f, 4f);
+            _xs.Add(92f);
+            _zs.Clear();
+            Steps(_zs, -58f, -34f, 3f);
+            Steps(_zs, -34f, 86f, 2f);
+            Steps(_zs, 86f, 104f, 1f);
+            Steps(_zs, 104f, 152f, 3f);
+            _zs.Add(152f);
+            var columns = _xs.Count;
+            var rows = _zs.Count;
+            var grid = new Vector3[columns * rows];
+            for (var j = 0; j < rows; j++)
+            {
+                for (var i = 0; i < columns; i++)
                 {
-                    var x = -Reach + i * Step;
-                    var z = -Reach + j * Step;
-                    var index = j * count + i;
-                    vertices[index] = new Vector3(x, HillHeight(x, z, seed), z);
-                    uvs[index] = new Vector2(x, z) * 0.16f;
+                    var x = _xs[i];
+                    var z = _zs[j];
+                    grid[j * columns + i] = new Vector3(x, Height(x, z), z);
                 }
             }
-            var triangles = new List<int>(count * count * 6);
-            for (var j = 0; j < count - 1; j++)
+            var mesh = kit.Mesh;
+            mesh.Begin(2);
+            mesh.Tile(3f);
+            var flat = 0.001f - Sink;
+            for (var j = 0; j < rows - 1; j++)
             {
-                for (var i = 0; i < count - 1; i++)
+                for (var i = 0; i < columns - 1; i++)
                 {
-                    var x0 = -Reach + i * Step;
-                    var z0 = -Reach + j * Step;
-                    if (x0 >= -Edge && x0 + Step <= Edge && z0 >= -Edge && z0 + Step <= Edge)
+                    var p00 = grid[j * columns + i];
+                    var p10 = grid[j * columns + i + 1];
+                    var p01 = grid[(j + 1) * columns + i];
+                    var p11 = grid[(j + 1) * columns + i + 1];
+                    if (p00.y < flat && p10.y < flat && p01.y < flat && p11.y < flat)
                     {
                         continue;
                     }
-                    var a = j * count + i;
-                    var b = a + count;
-                    triangles.Add(a);
-                    triangles.Add(b);
-                    triangles.Add(b + 1);
-                    triangles.Add(a);
-                    triangles.Add(b + 1);
-                    triangles.Add(a + 1);
+                    Face(mesh, p00, p01, p11);
+                    Face(mesh, p00, p11, p10);
                 }
             }
-            var mesh = new Mesh();
-            mesh.name = "Hills";
-            mesh.SetVertices(vertices);
-            mesh.SetUVs(0, uvs);
-            mesh.SetTriangles(triangles, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateTangents();
-            mesh.RecalculateBounds();
-            return mesh;
+            var materials = kit.Materials;
+            kit.Piece("Valley Walls", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Valley Walls"), ArenaMaterials.Set(materials.Cliff, materials.CliffTop), false, true);
         }
 
-        private static void BuildFarTrees(ArenaKit kit)
+        private static void Face(MeshBuilder mesh, Vector3 a, Vector3 b, Vector3 c)
+        {
+            var normal = Vector3.Cross(b - a, c - a);
+            if (normal.sqrMagnitude < 1e-10f)
+            {
+                return;
+            }
+            mesh.Submesh(normal.normalized.y < 0.72f ? 0 : 1);
+            mesh.Triangle(a, b, c);
+        }
+
+        private static void BuildForest(ArenaKit kit)
         {
             var mesh = kit.Mesh;
             mesh.Begin(1);
             mesh.Tile(1.2f);
-            var random = kit.Random;
+            var random = new SeededRandom(kit.Seed * 5 + 17);
             var placed = 0;
             var tries = 0;
-            while (placed < 34 && tries < 400)
+            while (placed < 72 && tries < 1200)
             {
                 tries++;
-                var x = random.Range(-70f, 70f);
-                var z = random.Range(-30f, 72f);
-                var dx = Mathf.Abs(x) - Edge;
-                var dz = z - Edge;
-                var outside = Mathf.Max(dx, dz);
-                if (outside < 3f || outside > 30f)
+                var x = random.Range(-72f, 72f);
+                var z = random.Range(-44f, 124f);
+                var beyondSides = Mathf.Abs(x) > 36.5f;
+                var beyondNorth = z > WorldLayout.NorthZ + 6f;
+                if (!beyondSides && !beyondNorth)
                 {
                     continue;
                 }
-                var root = new Vector3(x, HillHeight(x, z, kit.Seed) - 0.15f, z);
-                SetDressing.DeadTree(mesh, root, random.Range(5.5f, 10f), kit.Seed * 7 + placed);
+                var height = Height(x, z);
+                if (height < 4f)
+                {
+                    continue;
+                }
+                var root = new Vector3(x, height - 0.25f, z);
+                SetDressing.DeadTree(mesh, root, random.Range(5.5f, 10.5f), kit.Seed * 7 + placed);
                 placed++;
             }
-            kit.Piece("Far Trees", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Far Trees"), ArenaMaterials.Set(kit.Materials.WoodBlack), false, false);
+            kit.Piece("Dead Forest", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Dead Forest"), ArenaMaterials.Set(kit.Materials.WoodBlack), false, false);
         }
 
         private static void BuildHeadframe(ArenaKit kit, Vector3 foot, float height, float yaw, int seed)
@@ -135,7 +174,7 @@ namespace TechDemo
             var mesh = kit.Mesh;
             mesh.Begin(2);
             mesh.Tile(1.5f);
-            var baseY = HillHeight(foot.x, foot.z, kit.Seed) - 0.3f;
+            var baseY = Height(foot.x, foot.z) - 0.3f;
             var origin = new Vector3(foot.x, baseY, foot.z);
             var rotation = Quaternion.Euler(0f, yaw, 0f);
             var spread = height * 0.3f;
@@ -162,7 +201,7 @@ namespace TechDemo
             mesh.Box(new Vector3(-spread - 1.2f, 1.6f, 0f), new Vector3(3f, 3.2f, 3.6f), false);
             mesh.Spike(new Vector3(-spread - 1.2f, 3.2f, 0f), Vector3.up, 1.4f, 2.6f, 0f, 4, Mathf.PI * 0.25f, false);
             SetDressing.Wheel(mesh, origin + rotation * new Vector3(0f, top + 1.1f, 0f), rotation, 1.6f, 0.22f, 8, seed == 1 ? 0x24 : 0x9, 0, 1);
-            kit.Piece("Headframe", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Headframe"), ArenaMaterials.Set(kit.Materials.WoodBlack, kit.Materials.Iron), true, false);
+            kit.Piece("Headframe", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Headframe"), ArenaMaterials.Set(kit.Materials.WoodBlack, kit.Materials.Iron), false, false);
         }
     }
 }

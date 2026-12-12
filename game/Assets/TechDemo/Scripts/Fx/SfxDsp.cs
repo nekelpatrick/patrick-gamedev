@@ -8,10 +8,52 @@ namespace TechDemo
     {
         public const int Rate = 32000;
         private const double Tau = Math.PI * 2.0;
+        private static readonly float[] PlateRatios = { 1f, 2.76f, 5.4f, 8.93f, 13.34f };
+        private static readonly float[] PlateGains = { 1f, 0.75f, 0.5f, 0.32f, 0.18f };
 
         public static int Count(float seconds)
         {
             return Mathf.Max(1, Mathf.RoundToInt(seconds * Rate));
+        }
+
+        public static float[] Tone(float startHz, float endHz, float seconds, float decay)
+        {
+            return SfxSynth.Tone(startHz, endHz, seconds, decay, Rate);
+        }
+
+        public static float[] Noise(float seconds, float decay, float smoothing, int seed)
+        {
+            return SfxSynth.Noise(seconds, decay, smoothing, seed, Rate);
+        }
+
+        public static float[] Plate(float hz, float seconds, float decay)
+        {
+            return SfxSynth.Partials(Mathf.Min(hz, Rate * 0.45f / 13.34f), PlateRatios, PlateGains, seconds, decay, Rate);
+        }
+
+        public static float[] Grit(float seconds, int grains, float minSeconds, float maxSeconds, int seed)
+        {
+            var grit = Silence(seconds);
+            Crackle(grit, grains, 1f, minSeconds, maxSeconds, seed, false);
+            return grit;
+        }
+
+        public static float[] Finish(float[] samples, float drive, float peak)
+        {
+            if (drive > 0f)
+            {
+                Saturate(samples, drive);
+            }
+
+            return SfxSynth.Normalize(samples, peak);
+        }
+
+        public static void Gain(float[] samples, float gain)
+        {
+            for (var i = 0; i < samples.Length; i++)
+            {
+                samples[i] *= gain;
+            }
         }
 
         public static float[] Silence(float seconds)

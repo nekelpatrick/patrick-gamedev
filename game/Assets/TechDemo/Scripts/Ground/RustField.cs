@@ -7,12 +7,17 @@ namespace TechDemo
     {
         public const string TuftMaterialPath = DemoPaths.Materials + "GrassTuft";
         public const string ThornMaterialPath = DemoPaths.Materials + "RustThorn";
-        private const string LitShaderName = "Universal Render Pipeline/Lit";
         private const int ThornVariants = 3;
+        private const int MouthSlots = 4;
 
         private static readonly int RustMaskId = Shader.PropertyToID("_RustMask");
         private static readonly int RustMaskStId = Shader.PropertyToID("_RustMaskST");
+        private static readonly int ValleyId = Shader.PropertyToID("_Valley");
+        private static readonly int CampId = Shader.PropertyToID("_Camp");
+        private static readonly int PulseId = Shader.PropertyToID("_Pulse");
         private static readonly int StrengthId = Shader.PropertyToID("_CleanseStrength");
+        private static readonly int ZMinId = Shader.PropertyToID("_CleanseZMin");
+        private static readonly int ZMaxId = Shader.PropertyToID("_CleanseZMax");
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
         private static readonly int[] RingIds =
@@ -22,24 +27,31 @@ namespace TechDemo
             Shader.PropertyToID("_CleanseRing2"),
             Shader.PropertyToID("_CleanseRing3")
         };
+        private static readonly int[] MouthIds =
+        {
+            Shader.PropertyToID("_Mouth0"),
+            Shader.PropertyToID("_Mouth1"),
+            Shader.PropertyToID("_Mouth2"),
+            Shader.PropertyToID("_Mouth3")
+        };
 
         [SerializeField] private int _resolution = 256;
-        [SerializeField] private float _groundSize = 150f;
-        [SerializeField] private int _groundCells = 24;
+        [SerializeField] private float _groundMargin = 60f;
+        [SerializeField] private float _groundQuad = 6f;
         [SerializeField] private float _ticksPerSecond = 12f;
+        [SerializeField] private float _mapRefreshPerSecond = 4f;
+        [SerializeField] private float _mapPixelsPerMeter = 1f;
         [SerializeField] private int _seed = 1931;
-        [SerializeField] private int _patchCount = 5;
-        [SerializeField] private Vector3 _safeCenter = new Vector3(0f, 0f, -3f);
-        [SerializeField] private float _safeRadius = 12f;
-        [SerializeField] private float _initialSpeed = 0.3f;
-        [SerializeField] private float _slowdown = 1.2f;
-        [SerializeField] private float _burstSeconds = 2.2f;
-        [SerializeField] private float _rampSeconds = 1.6f;
-        [SerializeField] private float _matureSeconds = 24f;
-        [SerializeField] private float _veinBoost = 2.2f;
-        [SerializeField] private float _rootSpeed = 3.2f;
-        [SerializeField] private float _regrowDelay = 7f;
+        [SerializeField] private float _regrowDelay = 5f;
+        [SerializeField] private float _growSeconds = 2.8f;
+        [SerializeField] private float _laneSpeed = 1.5f;
+        [SerializeField] private float _fieldSpeed = 0.25f;
+        [SerializeField] private float _youthSeconds = 7f;
         [SerializeField] private float _burnSeconds = 22f;
+        [SerializeField] private float _cleanseBurnSeconds = 5f;
+        [SerializeField] private float _greenSeconds = 3.2f;
+        [SerializeField] private float _veinWakeSeconds = 0.8f;
+        [SerializeField] private float _veinFadeSeconds = 1.3f;
         [SerializeField] private float _rustFloor = 0.22f;
         [SerializeField] private float _rustSpan = 0.28f;
         [SerializeField] private bool _emitFlakes = true;
@@ -49,16 +61,18 @@ namespace TechDemo
         [SerializeField] private float _tuftMinHeight = 0.4f;
         [SerializeField] private float _tuftMaxHeight = 0.8f;
         [SerializeField] private bool _ironThorns = true;
-        [SerializeField] private float _thornSpacing = 1.6f;
+        [SerializeField] private float _thornSpacing = 1.5f;
         [SerializeField] private float _thornMinSize = 0.55f;
         [SerializeField] private float _thornMaxSize = 1.2f;
+        [SerializeField] private float _thornNearReach = 15f;
+        [SerializeField] private float _thornFarDensity = 0.1f;
         [SerializeField] private float _mouthClearLimit = 4f;
-        [SerializeField] private Color _fallbackColor = new Color(0.3f, 0.32f, 0.2f, 1f);
+        [SerializeField] private Color _fallbackColor = new Color(0.24f, 0.13f, 0.09f, 1f);
 
         private DemoContext _context;
         private RustGrid _grid;
+        private RustMap _map;
         private Texture2D _mask;
-        private byte[] _expanded;
         private Material _material;
         private Mesh _groundMesh;
         private GrassTufts _tufts;
@@ -68,24 +82,61 @@ namespace TechDemo
         private RustThorns _thorns;
         private Material _thornMaterial;
         private Mesh[] _thornMeshes;
+        private float[] _veinGlow;
         private bool _rustShader;
         private bool _ringsShown;
         private bool _obstaclesApplied;
+        private bool _mapDirty;
         private float _accumulator;
+        private float _mapTimer;
         private Vector4 _strengths;
+        private Vector4 _ringMinZ;
+        private Vector4 _ringMaxZ;
 
         public float Coverage => _grid != null ? _grid.Coverage : 0f;
+
+        public float CleansedFraction => _grid != null ? 1f - _grid.Coverage : 0f;
+
+        public Texture MapTexture => _map != null ? _map.Texture : null;
+
+        public static float CleanseReach(int region, Vector3 origin)
+        {
+            return RustGrid.RegionReach(Mathf.Clamp(region, 0, WorldLayout.RegionCount - 1), origin.x, origin.z);
+        }
+
+        public static float CleanseFront(float reach, float seconds, float elapsed)
+        {
+            return RustGrid.FrontRadius(reach, seconds, elapsed);
+        }
 
         public void Build(DemoContext context)
         {
             _context = context;
             Bounds area = context.PlayArea;
             _grid = new RustGrid(area, _resolution, Settings());
-            _grid.StampPatches(_patchCount, _seed, new Vector2(_safeCenter.x, _safeCenter.z), _safeRadius);
+            _grid.Take(new Vector2(WorldLayout.Camp.x, WorldLayout.Camp.z), WorldLayout.CampRadius);
+            _veinGlow = new float[WorldLayout.RegionCount];
             CreateMask();
             CreateGround(area);
             CreateTufts(area);
             CreateThorns(area);
+            for (int i = 0; i < WorldLayout.RegionCount; i++)
+            {
+                AddMouth(WorldLayout.MouthPosition(i), WorldLayout.MouthRadius(i));
+                _veinGlow[i] = 1f;
+            }
+            _map = new RustMap(_grid, _mapPixelsPerMeter, _seed + 77);
+            for (int w = 0; w < WorldLayout.WallCount; w++)
+            {
+                _map.SetWall(w, true);
+            }
+            _map.Refresh(_grid, _veinGlow);
+            if (_rustShader)
+            {
+                PushLayout();
+                PushMouths();
+                PushPulse();
+            }
         }
 
         public float RustAt(Vector3 position)
@@ -96,6 +147,16 @@ namespace TechDemo
             }
             float raw = _grid.Sample(position.x, position.z);
             return Mathf.Clamp01((raw - _rustFloor) / Mathf.Max(0.01f, _rustSpan));
+        }
+
+        public float RegionCoverage(int region)
+        {
+            return _grid != null ? _grid.RegionCoverage(region) : 0f;
+        }
+
+        public bool IsRegionCleansed(int region)
+        {
+            return _grid != null && _grid.IsRegionCleansed(region);
         }
 
         public void AddMouth(Vector3 center, float radius)
@@ -132,6 +193,26 @@ namespace TechDemo
             }
         }
 
+        public void CleanseRegion(int region, Vector3 origin, float seconds)
+        {
+            if (_grid == null)
+            {
+                return;
+            }
+            _grid.CleanseRegion(region, origin.x, origin.z, seconds);
+            _mapDirty = true;
+        }
+
+        public void BurnPatch(Vector3 center, float radius)
+        {
+            if (_grid == null)
+            {
+                return;
+            }
+            _grid.BurnPatch(center.x, center.z, radius);
+            _mapDirty = true;
+        }
+
         public void ClearGrass(Vector3 center, float radius)
         {
             if (_tufts != null)
@@ -166,11 +247,15 @@ namespace TechDemo
                 if (_grid.Dirty)
                 {
                     Upload();
+                    _mapDirty = true;
                 }
             }
+            UpdateVeins(deltaTime);
+            RefreshMap(Time.unscaledDeltaTime);
             if (_rustShader)
             {
                 PushRings();
+                PushPulse();
             }
         }
 
@@ -211,56 +296,40 @@ namespace TechDemo
                     Release(_thornMeshes[i]);
                 }
             }
+            if (_map != null)
+            {
+                _map.Release();
+            }
         }
 
         private RustGrowthSettings Settings()
         {
             var settings = RustGrowthSettings.Default;
             settings.Seed = _seed;
-            settings.InitialSpeed = Mathf.Max(0.01f, _initialSpeed);
-            settings.Slowdown = Mathf.Max(0f, _slowdown);
-            settings.BurstSeconds = _burstSeconds;
-            settings.RampSeconds = _rampSeconds;
-            settings.MatureSeconds = _matureSeconds;
-            settings.VeinBoost = _veinBoost;
-            settings.RootSpeed = _rootSpeed;
-            settings.RegrowDelay = _regrowDelay;
-            settings.BurnSeconds = _burnSeconds;
+            settings.RegrowDelay = Mathf.Max(0f, _regrowDelay);
+            settings.GrowSeconds = Mathf.Max(0.2f, _growSeconds);
+            settings.LaneSpeed = Mathf.Max(0.01f, _laneSpeed);
+            settings.FieldSpeed = Mathf.Max(0.01f, _fieldSpeed);
+            settings.YouthSeconds = Mathf.Max(0.2f, _youthSeconds);
+            settings.BurnSeconds = Mathf.Max(0.5f, _burnSeconds);
+            settings.CleanseBurnSeconds = Mathf.Max(0.5f, _cleanseBurnSeconds);
+            settings.GreenSeconds = Mathf.Max(0.2f, _greenSeconds);
             return settings;
         }
 
         private void CreateMask()
         {
-            bool twoChannel = SystemInfo.SupportsTextureFormat(TextureFormat.RG16);
-            _mask = new Texture2D(_grid.Width, _grid.Height, twoChannel ? TextureFormat.RG16 : TextureFormat.RGBA32, false, true);
+            _mask = new Texture2D(_grid.Width, _grid.Height, TextureFormat.RGBA32, false, true);
             _mask.name = "RustMask";
             _mask.wrapMode = TextureWrapMode.Clamp;
             _mask.filterMode = FilterMode.Bilinear;
             _mask.anisoLevel = 0;
-            if (!twoChannel)
-            {
-                _expanded = new byte[_grid.Width * _grid.Height * 4];
-            }
             Upload();
         }
 
         private void Upload()
         {
-            byte[] pixels = _grid.Pixels;
-            if (_expanded == null)
-            {
-                _mask.SetPixelData(pixels, 0);
-            }
-            else
-            {
-                int cells = _grid.Width * _grid.Height;
-                for (int i = 0; i < cells; i++)
-                {
-                    _expanded[i * 4] = pixels[i * 2];
-                    _expanded[i * 4 + 1] = pixels[i * 2 + 1];
-                }
-                _mask.SetPixelData(_expanded, 0);
-            }
+            _mask.SetPixelData(_grid.Pixels, 0);
             _mask.Apply(false, false);
             _grid.ClearDirty();
         }
@@ -270,7 +339,10 @@ namespace TechDemo
             var ground = new GameObject("Ground");
             ground.transform.SetParent(transform, false);
             ground.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-            _groundMesh = GroundMeshes.Ground(new Vector3(area.center.x, 0f, area.center.z), _groundSize, _groundCells);
+            float sizeX = area.size.x + _groundMargin * 2f;
+            float sizeZ = area.size.z + _groundMargin * 2f;
+            var center = new Vector3(area.center.x, 0f, area.center.z);
+            _groundMesh = GroundMeshes.Ground(center, sizeX, sizeZ, _groundQuad);
             ground.AddComponent<MeshFilter>().sharedMesh = _groundMesh;
             var meshRenderer = ground.AddComponent<MeshRenderer>();
             meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -278,8 +350,8 @@ namespace TechDemo
             _material = CreateMaterial();
             meshRenderer.sharedMaterial = _material;
             var box = ground.AddComponent<BoxCollider>();
-            box.center = new Vector3(area.center.x, -0.5f, area.center.z);
-            box.size = new Vector3(_groundSize, 1f, _groundSize);
+            box.center = new Vector3(center.x, -0.5f, center.z);
+            box.size = new Vector3(sizeX, 1f, sizeZ);
         }
 
         private Material CreateMaterial()
@@ -289,10 +361,7 @@ namespace TechDemo
             {
                 var material = new Material(template);
                 material.name = "RustGround Runtime";
-                float width = _grid.Width * _grid.CellSize;
-                float depth = _grid.Height * _grid.CellSize;
                 material.SetTexture(RustMaskId, _mask);
-                material.SetVector(RustMaskStId, new Vector4(1f / width, 1f / depth, -_grid.MinX / width, -_grid.MinZ / depth));
                 material.SetVector(StrengthId, Vector4.zero);
                 _rustShader = true;
                 return material;
@@ -303,29 +372,100 @@ namespace TechDemo
             {
                 fallback = Resources.Load<Material>(DemoPaths.StoneMaterial);
             }
-            if (fallback != null)
-            {
-                var material = new Material(fallback);
-                material.name = "RustGround Fallback";
-                if (material.HasProperty(BaseMapId))
-                {
-                    material.SetTextureScale(BaseMapId, new Vector2(0.25f, 0.25f));
-                    if (material.GetTexture(BaseMapId) == null && material.HasProperty(BaseColorId))
-                    {
-                        material.SetColor(BaseColorId, _fallbackColor);
-                    }
-                }
-                return material;
-            }
-            var shader = Shader.Find(LitShaderName);
-            if (shader == null)
+            if (fallback == null)
             {
                 return null;
             }
-            var plain = new Material(shader);
-            plain.name = "RustGround Plain";
-            plain.SetColor(BaseColorId, _fallbackColor);
+            var plain = new Material(fallback);
+            plain.name = "RustGround Fallback";
+            if (plain.HasProperty(BaseMapId))
+            {
+                plain.SetTextureScale(BaseMapId, new Vector2(0.25f, 0.25f));
+            }
+            if (plain.HasProperty(BaseColorId))
+            {
+                plain.SetColor(BaseColorId, _fallbackColor);
+            }
             return plain;
+        }
+
+        private void PushLayout()
+        {
+            float width = _grid.Width * _grid.CellSize;
+            float depth = _grid.Height * _grid.CellSize;
+            _material.SetVector(RustMaskStId, new Vector4(1f / width, 1f / depth, -_grid.MinX / width, -_grid.MinZ / depth));
+            _material.SetVector(ValleyId, new Vector4(WorldLayout.SouthZ, WorldLayout.RegionDepth, WorldLayout.RegionCount, 0f));
+            _material.SetVector(CampId, new Vector4(WorldLayout.Camp.x, WorldLayout.Camp.z, WorldLayout.CampRadius, 0f));
+            for (int i = WorldLayout.RegionCount; i < MouthSlots; i++)
+            {
+                _material.SetVector(MouthIds[i], new Vector4(0f, -1000f, 1f, 0f));
+            }
+        }
+
+        private void PushMouths()
+        {
+            int count = Mathf.Min(WorldLayout.RegionCount, MouthSlots);
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 mouth = WorldLayout.MouthPosition(i);
+                _material.SetVector(MouthIds[i], new Vector4(mouth.x, mouth.z, WorldLayout.MouthRadius(i), _veinGlow[i]));
+            }
+        }
+
+        private void PushPulse()
+        {
+            _material.SetVector(PulseId, new Vector4(Time.time, WorldLayout.PulsePeriod, WorldLayout.PulseWavelength, 0f));
+        }
+
+        private void UpdateVeins(float deltaTime)
+        {
+            bool changed = false;
+            for (int i = 0; i < _veinGlow.Length; i++)
+            {
+                bool alive = _grid.IsRegionAlive(i);
+                float target = alive ? 1f : 0f;
+                float current = _veinGlow[i];
+                if (current == target)
+                {
+                    continue;
+                }
+                float seconds = alive ? _veinWakeSeconds : _veinFadeSeconds;
+                _veinGlow[i] = Mathf.MoveTowards(current, target, deltaTime / Mathf.Max(0.05f, seconds));
+                changed = true;
+            }
+            if (changed)
+            {
+                _mapDirty = true;
+                if (_rustShader)
+                {
+                    PushMouths();
+                }
+            }
+        }
+
+        private void RefreshMap(float deltaTime)
+        {
+            _mapTimer += deltaTime;
+            if (_mapTimer < 1f / Mathf.Max(0.5f, _mapRefreshPerSecond))
+            {
+                return;
+            }
+            _mapTimer = 0f;
+            var arena = _context != null ? _context.Arena : null;
+            for (int w = 0; w < WorldLayout.WallCount; w++)
+            {
+                bool closed = arena != null ? !arena.IsWallOpen(w) : !_grid.IsRegionCleansed(w);
+                if (closed != _map.WallClosed(w))
+                {
+                    _map.SetWall(w, closed);
+                    _mapDirty = true;
+                }
+            }
+            if (_mapDirty)
+            {
+                _mapDirty = false;
+                _map.Refresh(_grid, _veinGlow);
+            }
         }
 
         private void CreateTufts(Bounds area)
@@ -373,7 +513,7 @@ namespace TechDemo
             {
                 _thornMeshes[i] = GroundMeshes.Thorns(_seed + 101 * (i + 1), "RustThorns" + i);
             }
-            _thorns = new RustThorns(_grid, area, _thornMaterial, _thornMeshes, _thornSpacing, _thornMinSize, _thornMaxSize, _seed + 23);
+            _thorns = new RustThorns(_grid, area, _thornMaterial, _thornMeshes, _thornSpacing, _thornMinSize, _thornMaxSize, _seed + 23, _thornNearReach, _thornFarDensity);
         }
 
         private void ApplyObstacles()
@@ -420,8 +560,10 @@ namespace TechDemo
             bool any = false;
             for (int i = 0; i < RustGrid.MaxRings; i++)
             {
-                float strength = _grid.RingVisual(i, out Vector4 ring);
+                float strength = _grid.RingVisual(i, out Vector4 ring, out Vector2 clip);
                 _strengths[i] = strength;
+                _ringMinZ[i] = clip.x;
+                _ringMaxZ[i] = clip.y;
                 if (strength > 0f)
                 {
                     any = true;
@@ -431,6 +573,8 @@ namespace TechDemo
             if (any || _ringsShown)
             {
                 _material.SetVector(StrengthId, _strengths);
+                _material.SetVector(ZMinId, _ringMinZ);
+                _material.SetVector(ZMaxId, _ringMaxZ);
             }
             _ringsShown = any;
         }
@@ -441,25 +585,6 @@ namespace TechDemo
             {
                 Destroy(target);
             }
-        }
-
-        public float CleansedFraction => 1f - Coverage;
-
-        public UnityEngine.Texture MapTexture => null;
-
-        public float RegionCoverage(int region)
-        {
-            return Coverage;
-        }
-
-        public void CleanseRegion(int region, UnityEngine.Vector3 origin, float seconds)
-        {
-            Cleanse(origin, WorldLayout.RegionDepth, seconds);
-        }
-
-        public void BurnPatch(UnityEngine.Vector3 center, float radius)
-        {
-            Cleanse(center, radius, 0.4f);
         }
     }
 }

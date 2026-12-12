@@ -8,6 +8,10 @@ namespace TechDemo
         private const float LandHeight = 0.45f;
         private const float FallLimit = -4f;
         private const float StuckGrace = 1.5f;
+        private const float PatchHeight = 0.02f;
+        private const float PatchGrowRate = 2.5f;
+        private const float PatchWidth = 1.2f;
+        private const float PatchLength = 1.1f;
 
         private readonly GameObject _host;
         private readonly Transform _transform;
@@ -16,6 +20,8 @@ namespace TechDemo
         private readonly Transform _meshTransform;
         private readonly MeshFilter _filter;
         private readonly MeshRenderer _renderer;
+        private readonly Transform _patch;
+        private readonly MeshRenderer _patchRenderer;
         private float _settle;
         private float _life;
         private float _sinkDepth;
@@ -24,11 +30,18 @@ namespace TechDemo
         private float _mirror = 1f;
         private float _kick = 1f;
         private float _dustScale = 0.5f;
+        private Vector2 _patchSize = Vector2.one;
+        private float _patchGrow;
+        private bool _patchShown;
         private bool _landed;
         private bool _sinking;
         private bool _registered;
 
-        public CardPiece(Transform parent, PhysicsMaterial material, int layer)
+        public CardPiece(Transform parent, PhysicsMaterial material, int layer) : this(parent, material, layer, null, null)
+        {
+        }
+
+        public CardPiece(Transform parent, PhysicsMaterial material, int layer, Mesh patchMesh, Material patchMaterial)
         {
             _host = new GameObject("Card Piece");
             _host.SetActive(false);
@@ -51,6 +64,24 @@ namespace TechDemo
             _renderer = meshHost.AddComponent<MeshRenderer>();
             _renderer.shadowCastingMode = ShadowCastingMode.On;
             _renderer.receiveShadows = true;
+            _renderer.renderingLayerMask = CardSystem.CardRenderingLayers;
+            if (patchMesh == null || patchMaterial == null)
+            {
+                return;
+            }
+            var patchHost = new GameObject("Card Patch");
+            patchHost.layer = layer;
+            _patch = patchHost.transform;
+            _patch.SetParent(parent, false);
+            var patchFilter = patchHost.AddComponent<MeshFilter>();
+            patchFilter.sharedMesh = patchMesh;
+            _patchRenderer = patchHost.AddComponent<MeshRenderer>();
+            _patchRenderer.sharedMaterial = patchMaterial;
+            _patchRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            _patchRenderer.receiveShadows = false;
+            _patchRenderer.lightProbeUsage = LightProbeUsage.Off;
+            _patchRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            _patchRenderer.enabled = false;
         }
 
         public bool Active { get; private set; }
@@ -71,6 +102,13 @@ namespace TechDemo
             _dustScale = dustScale;
             _landed = false;
             _sinking = false;
+            _patchSize = new Vector2(colliderSize.x, colliderSize.y);
+            _patchGrow = 0f;
+            _patchShown = false;
+            if (_patchRenderer != null)
+            {
+                _patchRenderer.enabled = false;
+            }
             _filter.sharedMesh = mesh;
             _renderer.sharedMaterial = material;
             _meshTransform.localPosition = Vector3.zero;
@@ -108,6 +146,10 @@ namespace TechDemo
                 if (!_landed && Age > 0.15f && position.y < LandHeight && _body.linearVelocity.y > -1f)
                 {
                     _landed = true;
+                    if (Mode == CardPieceMode.Corpse)
+                    {
+                        _patchShown = true;
+                    }
                     if (vfx != null && Mode != CardPieceMode.RustShard)
                     {
                         vfx.Play(VfxKind.Dust, new Vector3(position.x, 0.05f, position.z), Vector3.up, _dustScale);
@@ -116,6 +158,10 @@ namespace TechDemo
                 if (Age >= _settle && (_landed || Age >= _settle + StuckGrace))
                 {
                     BeginSink(vfx, position);
+                }
+                if (_patchShown)
+                {
+                    PlacePatch(dt, position, 1f);
                 }
                 return true;
             }
@@ -136,6 +182,10 @@ namespace TechDemo
                 position.y = _sinkStart - _sinkDepth * k * k;
             }
             _transform.position = position;
+            if (_patchShown)
+            {
+                PlacePatch(dt, position, 1f - k);
+            }
             return true;
         }
 
@@ -173,6 +223,11 @@ namespace TechDemo
             Forget();
             Active = false;
             _sinking = false;
+            _patchShown = false;
+            if (_patchRenderer != null)
+            {
+                _patchRenderer.enabled = false;
+            }
             _host.SetActive(false);
         }
 
@@ -182,6 +237,26 @@ namespace TechDemo
             {
                 Hittables.Unregister(_box);
                 _registered = false;
+            }
+        }
+
+        private void PlacePatch(float dt, Vector3 position, float fade)
+        {
+            if (_patch == null)
+            {
+                return;
+            }
+            _patchGrow = Mathf.Min(1f, _patchGrow + dt * PatchGrowRate);
+            float size = _patchGrow * Mathf.Clamp01(fade);
+            var up = _transform.up;
+            float along = Mathf.Sqrt(up.x * up.x + up.z * up.z);
+            var rotation = along > 0.05f ? Quaternion.LookRotation(new Vector3(up.x / along, 0f, up.z / along), Vector3.up) : Quaternion.identity;
+            float length = Mathf.Max(_patchSize.x, _patchSize.y * along);
+            _patch.SetPositionAndRotation(new Vector3(position.x, PatchHeight, position.z), rotation);
+            _patch.localScale = new Vector3(_patchSize.x * PatchWidth * size, 1f, length * PatchLength * size);
+            if (!_patchRenderer.enabled)
+            {
+                _patchRenderer.enabled = true;
             }
         }
 

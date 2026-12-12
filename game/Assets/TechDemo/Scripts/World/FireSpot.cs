@@ -22,8 +22,9 @@ namespace TechDemo
         private readonly float _nightBoost;
         private float _lastNight = -1f;
 
-        private FireSpot(Light light, ParticleSystem flames, Renderer glow, Color glowColor, float intensity, float jitter, float seed, float nightBoost)
+        private FireSpot(Transform root, Light light, ParticleSystem flames, Renderer glow, Color glowColor, float intensity, float jitter, float seed, float nightBoost)
         {
+            Root = root;
             _light = light;
             _lightTransform = light.transform;
             _lightHome = _lightTransform.localPosition;
@@ -35,6 +36,10 @@ namespace TechDemo
             _seed = seed;
             _nightBoost = nightBoost;
         }
+
+        public Transform Root { get; }
+
+        public float Level { get; set; } = 1f;
 
         public static FireSpot Create(ArenaKit kit, Transform parent, Vector3 position, float scale, float intensity, float range, bool shadows, float lightHeight)
         {
@@ -49,7 +54,7 @@ namespace TechDemo
             var glow = kit.Glow(host, position + Vector3.up * 0.04f, Quaternion.Euler(90f, 0f, 0f), 1.15f * scale, glowColor);
             kit.Glow(host, position + Vector3.up * (0.35f * scale), kit.CardFacing, 1.3f * scale, new Color(1.1f, 0.45f, 0.12f, 1f));
             var seed = kit.Range(0f, 100f);
-            return new FireSpot(light, flames, glow, glowColor, intensity, shadows ? 0.05f * scale : 0.12f * scale, seed, shadows ? 1.55f : 1.35f);
+            return new FireSpot(host, light, flames, glow, glowColor, intensity, shadows ? 0.05f * scale : 0.12f * scale, seed, shadows ? 1.55f : 1.35f);
         }
 
         public void Tick(float time, float night)
@@ -57,7 +62,7 @@ namespace TechDemo
             var slow = Mathf.PerlinNoise(time * 5.7f, _seed);
             var fast = Mathf.PerlinNoise(time * 15.3f, _seed + 11.3f);
             var flicker = 0.7f + 0.4f * slow + 0.18f * fast;
-            _light.intensity = _intensity * Mathf.Lerp(1f, _nightBoost, night) * flicker;
+            _light.intensity = _intensity * Level * Mathf.Lerp(1f, _nightBoost, night) * flicker;
             if (Mathf.Abs(night - _lastNight) > 0.01f)
             {
                 _lastNight = night;
@@ -75,7 +80,7 @@ namespace TechDemo
             }
             if (_glow != null)
             {
-                var color = _glowColor * (0.7f + 0.3f * flicker) * Mathf.Lerp(1f, 1.25f, night);
+                var color = _glowColor * (Level * (0.7f + 0.3f * flicker) * Mathf.Lerp(1f, 1.25f, night));
                 _block.SetColor(ArenaMaterials.BaseColorId, color);
                 _block.SetColor(ArenaMaterials.ColorId, color);
                 _glow.SetPropertyBlock(_block);

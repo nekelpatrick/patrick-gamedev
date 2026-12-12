@@ -8,6 +8,9 @@ namespace TechDemo
         private const float WallThickness = 1.3f;
         private const float FrontZ = WallZ - WallThickness * 0.5f;
         private const float ArcadeZ = 26f;
+        private const float Shift = 54.5f;
+
+        private static readonly Vector3 Offset = new Vector3(0f, 0f, Shift);
 
         private static readonly float[] _buttressX = { -24f, -17f, -10f, -3f, 4f, 11f, 18f };
         private static readonly float[] _buttressHeight = { 7.4f, 8.2f, 4.1f, 9.6f, 9f, 3.3f, 2.1f };
@@ -25,24 +28,38 @@ namespace TechDemo
             BuildMainWall(kit, mesh);
             BuildButtresses(kit, mesh);
             BuildTransepts(kit, mesh);
-            kit.Piece("Abbey", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Abbey"), stone, true, true);
+            kit.Piece("Abbey", kit.StaticRoot, Offset, Quaternion.identity, mesh.ToMesh("Abbey"), stone, true, true);
             mesh.Begin(2);
             mesh.Tile(2f);
             BuildArcade(kit, mesh);
-            kit.Piece("Arcade", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Arcade"), stone, true, true);
+            kit.Piece("Arcade", kit.StaticRoot, Offset, Quaternion.identity, mesh.ToMesh("Arcade"), stone, true, true);
             mesh.Begin(2);
             mesh.Tile(2.4f);
             BuildBellTower(kit, mesh);
             BuildCloister(kit, mesh);
-            kit.Piece("Abbey Back", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Abbey Back"), stone, true, false);
+            kit.Piece("Abbey Back", kit.StaticRoot, Offset, Quaternion.identity, mesh.ToMesh("Abbey Back"), stone, true, false);
             mesh.Begin(1);
             mesh.Tile(1.4f);
             BuildRubble(kit, mesh);
-            kit.Piece("Abbey Rubble", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Abbey Rubble"), ArenaMaterials.Set(materials.StoneDark), true, true);
+            kit.Piece("Abbey Rubble", kit.StaticRoot, Offset, Quaternion.identity, mesh.ToMesh("Abbey Rubble"), ArenaMaterials.Set(materials.StoneDark), true, true);
             mesh.Begin(1);
             mesh.Tile(0.8f);
             BuildGraves(kit, mesh);
-            kit.Piece("Graves", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Graves"), ArenaMaterials.Set(materials.WoodDark), true, false);
+            kit.Piece("Graves", kit.StaticRoot, Offset, Quaternion.identity, mesh.ToMesh("Graves"), ArenaMaterials.Set(materials.WoodDark), true, false);
+        }
+
+        public static Vector3 PortalPosition => new Vector3(-13.5f, 0f, WallZ - 2.2f + Shift);
+
+        public static Vector3 CloisterPosition => new Vector3(4.5f, 0f, ArcadeZ - 2f + Shift);
+
+        private static void Block(ArenaKit kit, Vector3 local, float radius)
+        {
+            kit.Obstacles.Add(local + Offset, radius);
+        }
+
+        private static void BlockLine(ArenaKit kit, Vector3 from, Vector3 to, float radius)
+        {
+            kit.Obstacles.AddLine(from + Offset, to + Offset, radius);
         }
 
         private static void BuildMainWall(ArenaKit kit, MeshBuilder mesh)
@@ -121,7 +138,7 @@ namespace TechDemo
                     mesh.Box(new Vector3(0f, height + 0.45f, z), new Vector3(0.62f, 1.4f, 0.62f), false);
                     mesh.Spike(new Vector3(0f, height + 1.15f, z), Vector3.up, 1.7f, 0.5f, 0f, 4, Mathf.PI * 0.25f, false);
                 }
-                kit.Obstacles.Add(new Vector3(x, 0f, FrontZ - 1.05f), 1.15f);
+                Block(kit, new Vector3(x, 0f, FrontZ - 1.05f), 1.15f);
             }
         }
 
@@ -131,11 +148,11 @@ namespace TechDemo
             var west = RuinWallShape.Plain(9.4f, 1.1f, 5.2f, 0.7f, kit.Seed + 21).WithArch(1.6f, 2.2f, 1f, -1.5f);
             west.Slope = 3f;
             Wall(mesh, new Vector3(-28.2f, 0f, 27.1f), Quaternion.Euler(0f, -90f, 0f), west);
-            kit.Obstacles.AddLine(new Vector3(-28.2f, 0f, 22.8f), new Vector3(-28.2f, 0f, 31f), 0.8f);
+            BlockLine(kit, new Vector3(-28.2f, 0f, 22.8f), new Vector3(-28.2f, 0f, 31f), 0.8f);
             var east = RuinWallShape.Plain(6.8f, 1f, 2.8f, 0.6f, kit.Seed + 22);
             east.Slope = -1.5f;
             Wall(mesh, new Vector3(21.6f, 0f, 28.4f), Quaternion.Euler(0f, 90f, 0f), east);
-            kit.Obstacles.AddLine(new Vector3(21.6f, 0f, 25.4f), new Vector3(21.6f, 0f, 31f), 0.7f);
+            BlockLine(kit, new Vector3(21.6f, 0f, 25.4f), new Vector3(21.6f, 0f, 31f), 0.7f);
         }
 
         private static void BuildArcade(ArenaKit kit, MeshBuilder mesh)
@@ -160,7 +177,7 @@ namespace TechDemo
                 {
                     mesh.Shaft(foot + Vector3.up * 0.5f, 0.5f, Mathf.Max(0.3f, height - 0.5f), 8, 0.35f, 0.3f, kit.Seed + i, Mathf.PI / 8f);
                 }
-                kit.Obstacles.Add(foot, 0.8f);
+                Block(kit, foot, 0.8f);
             }
             mesh.Submesh(0);
             var arch = RuinWallShape.Plain(6.2f, 0.8f, 11f, 0.45f, kit.Seed + 31).WithArch(4.6f, 7.65f, 0.6f, 0f).WithNotch(0.3f, 1.5f, 1.8f);
@@ -171,16 +188,16 @@ namespace TechDemo
             SetDressing.Drum(mesh, new Vector3(-3.7f, 0.42f, 23.4f), new Vector3(0.2f, 0f, 1f), 0.48f, 0.9f, 0.7f);
             SetDressing.Drum(mesh, new Vector3(1.4f, 0.42f, 24.7f), new Vector3(1f, 0f, -0.4f), 0.48f, 1.2f, 0.1f);
             SetDressing.Drum(mesh, new Vector3(9.6f, 0.4f, 23.8f), new Vector3(0.6f, 0.05f, 1f), 0.45f, 1f, 0.5f);
-            kit.Obstacles.Add(new Vector3(-5.2f, 0f, 24.3f), 0.75f);
-            kit.Obstacles.Add(new Vector3(-3.7f, 0f, 23.4f), 0.7f);
-            kit.Obstacles.Add(new Vector3(1.4f, 0f, 24.7f), 0.8f);
-            kit.Obstacles.Add(new Vector3(9.6f, 0f, 23.8f), 0.7f);
+            Block(kit, new Vector3(-5.2f, 0f, 24.3f), 0.75f);
+            Block(kit, new Vector3(-3.7f, 0f, 23.4f), 0.7f);
+            Block(kit, new Vector3(1.4f, 0f, 24.7f), 0.8f);
+            Block(kit, new Vector3(9.6f, 0f, 23.8f), 0.7f);
         }
 
         private static void BuildBellTower(ArenaKit kit, MeshBuilder mesh)
         {
             var center = new Vector3(-13.5f, 0f, 38.2f);
-            var y = BackdropBuilder.HillHeight(center.x, center.z - 2.2f, kit.Seed) - 0.6f;
+            var y = BackdropBuilder.Height(center.x, center.z - 2.2f + Shift) - 0.6f;
             const float half = 2.3f;
             const float thickness = 0.75f;
             mesh.Submesh(0);
@@ -209,11 +226,11 @@ namespace TechDemo
         {
             mesh.Submesh(0);
             var left = RuinWallShape.Plain(10f, 0.9f, 4.4f, 1f, kit.Seed + 51).WithArch(2.2f, 2.4f, 0.9f, 1.5f).WithNotch(-0.2f, 2f, 1.6f);
-            var y = BackdropBuilder.HillHeight(0f, 37f, kit.Seed) - 0.5f;
+            var y = BackdropBuilder.Height(0f, 37f + Shift) - 0.5f;
             Wall(mesh, new Vector3(0f, y, 37.4f), Quaternion.identity, left);
             var right = RuinWallShape.Plain(8f, 0.9f, 3f, 0.9f, kit.Seed + 52);
             right.Slope = -1.6f;
-            var y2 = BackdropBuilder.HillHeight(10f, 37f, kit.Seed) - 0.5f;
+            var y2 = BackdropBuilder.Height(10f, 37f + Shift) - 0.5f;
             Wall(mesh, new Vector3(10.5f, y2, 37.8f), Quaternion.Euler(0f, -8f, 0f), right);
         }
 
@@ -226,10 +243,10 @@ namespace TechDemo
             SetDressing.Rubble(mesh, random, new Vector3(2.6f, 0f, 24.9f), 0.9f, 3, 2, kit.Seed + 64);
             SetDressing.Rubble(mesh, random, new Vector3(-13.5f, 0f, 30.1f), 0.8f, 3, 2, kit.Seed + 65);
             mesh.Place(Vector3.zero);
-            kit.Obstacles.Add(new Vector3(-6.5f, 0f, 29.4f), 2f);
-            kit.Obstacles.Add(new Vector3(15.2f, 0f, 29.6f), 1.4f);
-            kit.Obstacles.Add(new Vector3(-25.2f, 0f, 27.6f), 1.3f);
-            kit.Obstacles.Add(new Vector3(2.6f, 0f, 24.9f), 0.9f);
+            Block(kit, new Vector3(-6.5f, 0f, 29.4f), 2f);
+            Block(kit, new Vector3(15.2f, 0f, 29.6f), 1.4f);
+            Block(kit, new Vector3(-25.2f, 0f, 27.6f), 1.3f);
+            Block(kit, new Vector3(2.6f, 0f, 24.9f), 0.9f);
         }
 
         private static void BuildGraves(ArenaKit kit, MeshBuilder mesh)
@@ -239,7 +256,7 @@ namespace TechDemo
             {
                 var foot = new Vector3(-22.6f + i * 1.25f + random.Range(-0.2f, 0.2f), 0f, 20.6f + random.Range(-0.5f, 0.5f) + (i & 1) * 0.9f);
                 SetDressing.GraveCross(mesh, foot, random.Range(1f, 1.35f), random.Range(-9f, 9f), random.Range(-12f, 12f));
-                kit.Obstacles.Add(foot, 0.3f);
+                Block(kit, foot, 0.3f);
             }
             mesh.Place(Vector3.zero);
         }

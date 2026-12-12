@@ -3,28 +3,26 @@ namespace TechDemo
     public struct RustGrowthSettings
     {
         public int Seed;
-        public float InitialSpeed;
-        public float Slowdown;
-        public float BurstSeconds;
-        public float RampSeconds;
-        public float MatureSeconds;
-        public float VeinBoost;
-        public float RootSpeed;
         public float RegrowDelay;
+        public float GrowSeconds;
+        public float LaneSpeed;
+        public float FieldSpeed;
+        public float YouthSeconds;
         public float BurnSeconds;
+        public float CleanseBurnSeconds;
+        public float GreenSeconds;
 
         public static RustGrowthSettings Default => new RustGrowthSettings
         {
             Seed = 1931,
-            InitialSpeed = 0.3f,
-            Slowdown = 1.2f,
-            BurstSeconds = 2.2f,
-            RampSeconds = 1.6f,
-            MatureSeconds = 24f,
-            VeinBoost = 2.2f,
-            RootSpeed = 3.2f,
-            RegrowDelay = 7f,
-            BurnSeconds = 22f
+            RegrowDelay = 5f,
+            GrowSeconds = 2.8f,
+            LaneSpeed = 1.5f,
+            FieldSpeed = 0.25f,
+            YouthSeconds = 7f,
+            BurnSeconds = 22f,
+            CleanseBurnSeconds = 5f,
+            GreenSeconds = 3.2f
         };
     }
 }

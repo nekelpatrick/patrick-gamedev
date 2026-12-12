@@ -31,6 +31,21 @@ namespace TechDemo
         public static readonly Color LightGold = new Color(1f, 0.8f, 0.48f);
         public static readonly Color LightEmber = new Color(1f, 0.5f, 0.2f);
         public static readonly Color LightWolf = new Color(1f, 0.32f, 0.1f);
+        public static readonly Color MurkBrown = new Color(0.155f, 0.13f, 0.112f);
+        public static readonly Color MurkDeep = new Color(0.088f, 0.075f, 0.066f);
+        public static readonly Color AshFall = new Color(0.58f, 0.55f, 0.52f);
+        public static readonly Color AshFallDark = new Color(0.38f, 0.36f, 0.34f);
+        public static readonly Color Spore = new Color(0.1f, 0.088f, 0.08f);
+        public static readonly Color Cinder = new Color(1f, 0.42f, 0.12f);
+        public static readonly Color Seed = new Color(1f, 0.9f, 0.68f);
+        public static readonly Color MistDay = new Color(0.86f, 0.76f, 0.6f);
+        public static readonly Color MistNight = new Color(0.32f, 0.36f, 0.42f);
+        public static readonly Color CleanseFire = new Color(1f, 0.72f, 0.3f);
+        public static readonly Color CleanseFireMid = new Color(1f, 0.8f, 0.55f);
+        public static readonly Color CleanseFireCool = new Color(0.86f, 0.36f, 0.14f);
+        public static readonly Color Iron = new Color(0.16f, 0.13f, 0.12f);
+        public static readonly Color ThornDust = new Color(0.38f, 0.25f, 0.18f);
+        public static readonly Color GraveDust = new Color(0.42f, 0.36f, 0.3f);
 
         public static Color Alpha(Color color, float alpha)
         {

@@ -14,15 +14,20 @@ namespace TechDemo
         private const int RocksResting = 0;
         private const int RocksErupting = 1;
         private const int RocksSinking = 2;
-        private const int Segments = 36;
-        private const int ThornCount = 14;
+        private const int Segments = 40;
         private const int RockCount = 6;
+        private const int Bands = 4;
+        private const float Tau = Mathf.PI * 2f;
+        private const float BaseRadius = 4f;
         private const float FloorRadius = 1.9f;
         private const float CrestRadius = 2.9f;
+        private const float OuterRadius = 4.1f;
         private const float ThornSinkSeconds = 1.3f;
-        private const float CloseSeconds = 2.8f;
-        private const float OpenSeconds = 1.4f;
-        private const float RestEmberRate = 12f;
+        private const float RootSinkSeconds = 2.6f;
+        private const float CloseSeconds = 3.4f;
+        private const float OpenSeconds = 1.6f;
+        private const float RestEmberRate = 4f;
+        private const float DangerEmberRate = 14f;
         private const float RestSmokeRate = 3.2f;
 
         private static readonly Vector2[] _profile =
@@ -32,76 +37,59 @@ namespace TechDemo
             new Vector2(4.1f, -0.06f)
         };
 
-        private static readonly Color _coreColor = new Color(2.6f, 0.68f, 0.13f, 1f);
-        private static readonly Color _heartColor = new Color(3.4f, 1.45f, 0.4f, 1f);
+        private static readonly Color _coreColor = new Color(1.45f, 0.34f, 0.055f, 1f);
+        private static readonly Color _heartColor = new Color(2.1f, 0.82f, 0.2f, 1f);
         private static readonly Color _hazeColor = new Color(0.8f, 0.2f, 0.04f, 1f);
-        private static readonly Color _lightColor = new Color(1f, 0.36f, 0.1f);
+        private static readonly Color _rootColor = new Color(1.05f, 0.25f, 0.04f, 1f);
+        private static readonly Color _lightColor = new Color(1f, 0.42f, 0.16f);
+        private static readonly List<Vector4> _blobs = new List<Vector4>(192);
+        private static readonly List<int> _blobBands = new List<int>(192);
+        private static readonly List<Transform> _thornList = new List<Transform>(16);
+        private static readonly List<float> _depthList = new List<float>(16);
 
-        private readonly SeededRandom _random;
-        private readonly Light _light;
-        private readonly ParticleSystem _embers;
-        private readonly ParticleSystem _smoke;
-        private readonly Renderer _core;
-        private readonly Renderer _heart;
-        private readonly Renderer _haze;
-        private readonly GameObject[] _thornObjects;
-        private readonly Transform[] _thorns;
-        private readonly Vector3[] _thornHome;
-        private readonly float[] _thornDepth;
-        private readonly float[] _thornDelay;
-        private readonly GameObject[] _rockObjects;
-        private readonly Rigidbody[] _rocks;
-        private readonly Collider[] _rockColliders;
-        private readonly Vector3[] _rockDrop;
         private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
-        private readonly float _intensity;
-        private readonly float _seed;
+        private readonly SeededRandom _random;
+        private readonly float _scale;
+        private Light _light;
+        private ParticleSystem _embers;
+        private ParticleSystem _smoke;
+        private Renderer _core;
+        private Renderer _heart;
+        private Renderer _haze;
+        private Renderer[] _bands;
+        private float[] _bandDistance;
+        private Transform _roots;
+        private Vector3 _rootsHome;
+        private float _rootDepth;
+        private GameObject[] _thornObjects;
+        private Transform[] _thorns;
+        private Vector3[] _thornHome;
+        private float[] _thornDepth;
+        private float[] _thornDelay;
+        private GameObject[] _rockObjects;
+        private Rigidbody[] _rocks;
+        private Collider[] _rockColliders;
+        private Vector3[] _rockDrop;
+        private ObstacleSet _obstacles;
+        private int _outerFrom;
+        private int _outerTo;
+        private float _intensity;
+        private float _seed;
         private int _state;
         private float _stateTime;
         private float _health = 1f;
-        private float _phase;
         private bool _rocksDropped;
         private int _rockPhase;
         private float _rockTimer;
         private float _emberRate = -1f;
         private bool _smokeStopped;
 
-        private RustMouth(ArenaKit kit, Vector3 center, float radius, Light light, ParticleSystem embers, ParticleSystem smoke, Renderer core, Renderer heart, Renderer haze, List<Transform> thorns, List<float> depths, List<GameObject> rocks)
+        private RustMouth(Vector3 center, float radius, float scale, int seed)
         {
-            _random = kit.Random;
             Center = center;
             Radius = radius;
-            _light = light;
-            _embers = embers;
-            _smoke = smoke;
-            _core = core;
-            _heart = heart;
-            _haze = haze;
-            _intensity = kit.MouthIntensity;
-            _seed = kit.Range(0f, 100f);
-            _thorns = thorns.ToArray();
-            _thornObjects = new GameObject[_thorns.Length];
-            _thornHome = new Vector3[_thorns.Length];
-            _thornDepth = depths.ToArray();
-            _thornDelay = new float[_thorns.Length];
-            for (var i = 0; i < _thorns.Length; i++)
-            {
-                _thornObjects[i] = _thorns[i].gameObject;
-                _thornHome[i] = _thorns[i].position;
-                _thornDelay[i] = kit.Range(0f, 0.9f);
-            }
-            _rockObjects = rocks.ToArray();
-            _rocks = new Rigidbody[_rockObjects.Length];
-            _rockColliders = new Collider[_rockObjects.Length];
-            _rockDrop = new Vector3[_rockObjects.Length];
-            for (var i = 0; i < _rockObjects.Length; i++)
-            {
-                _rocks[i] = _rockObjects[i].GetComponent<Rigidbody>();
-                _rockColliders[i] = _rockObjects[i].GetComponent<Collider>();
-                var angle = (i + kit.Range(0f, 0.6f)) * Mathf.PI * 2f / _rockObjects.Length;
-                var distance = kit.Range(0.7f, 2.3f);
-                _rockDrop[i] = center + new Vector3(Mathf.Cos(angle) * distance, kit.Range(2.2f, 4.2f), Mathf.Sin(angle) * distance);
-            }
+            _scale = scale;
+            _random = new SeededRandom(seed * 7 + 3);
         }
 
         public Vector3 Center { get; }
@@ -110,56 +98,40 @@ namespace TechDemo
 
         public static RustMouth Create(ArenaKit kit, string name, Vector3 center, float radius, int seed)
         {
+            var scale = Mathf.Max(0.5f, radius / BaseRadius);
+            var mouth = new RustMouth(center, radius, scale, seed);
+            var random = new SeededRandom(seed);
             var host = kit.Group(name, kit.DynamicRoot);
             host.position = center;
             var materials = kit.Materials;
-            var crater = BuildCrater(seed);
-            kit.Piece(name + " Crater", kit.StaticRoot, center, Quaternion.identity, crater, ArenaMaterials.Set(materials.StoneBlack, materials.StoneRust), true, true);
+            kit.Piece(name + " Crater", kit.StaticRoot, center, Quaternion.identity, kit.Own(BuildCrater(seed, scale)), ArenaMaterials.Set(materials.StoneBlack, materials.StoneChar != null ? materials.StoneChar : materials.StoneDark), true, true);
             var mesh = kit.Mesh;
             mesh.Begin(1);
             mesh.Tile(1.4f);
-            for (var i = 0; i < 11; i++)
+            var rimRocks = Mathf.RoundToInt(7f * scale);
+            for (var i = 0; i < rimRocks; i++)
             {
-                var angle = (i + kit.Range(-0.35f, 0.35f)) * Mathf.PI * 2f / 11f;
-                var distance = kit.Range(2.45f, 3.45f);
-                var height = SurfaceHeight(distance) - 0.18f;
-                var radii = new Vector3(kit.Range(0.35f, 0.75f), kit.Range(0.3f, 0.62f), kit.Range(0.35f, 0.75f));
-                mesh.Offset(kit.UvJitter());
+                var angle = (i + random.Range(-0.35f, 0.35f)) * Tau / rimRocks;
+                var distance = random.Range(2.45f, 3.45f) * scale;
+                var height = SurfaceHeight(distance / scale) * scale - 0.18f * scale;
+                var radii = new Vector3(random.Range(0.35f, 0.75f), random.Range(0.3f, 0.62f), random.Range(0.35f, 0.75f)) * scale;
+                mesh.Offset(new Vector2(random.Value(), random.Value()));
                 mesh.Rock(new Vector3(Mathf.Cos(angle) * distance, height, Mathf.Sin(angle) * distance), radii, seed * 31 + i, 0.32f, 0.35f);
             }
-            kit.Piece(name + " Rim Rocks", kit.StaticRoot, center, Quaternion.identity, mesh.ToMesh(name + " Rim Rocks"), ArenaMaterials.Set(materials.StoneRust), true, true);
-            var thornMeshes = new Mesh[3];
-            for (var i = 0; i < thornMeshes.Length; i++)
-            {
-                thornMeshes[i] = BuildThorn(mesh, 1f + 0.8f * i, 0.13f + 0.065f * i, i);
-            }
-            var thorns = new List<Transform>(ThornCount);
-            var depths = new List<float>(ThornCount);
-            var thornParent = kit.Group("Thorns", host);
-            for (var i = 0; i < ThornCount; i++)
-            {
-                var angle = (i + kit.Range(-0.4f, 0.4f)) * Mathf.PI * 2f / ThornCount;
-                var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                var distance = kit.Range(2.3f, 4.6f);
-                var variant = distance < 3.4f ? 2 - (i % 2) : i % 2;
-                var scale = kit.Range(0.8f, 1.15f);
-                var direction = (Vector3.up + outward * kit.Range(0.2f, 0.8f) + new Vector3(kit.Range(-0.15f, 0.15f), 0f, kit.Range(-0.15f, 0.15f))).normalized;
-                var position = center + outward * distance + Vector3.up * (SurfaceHeight(distance) - 0.1f);
-                var rotation = Quaternion.FromToRotation(Vector3.up, direction) * Quaternion.Euler(0f, kit.Range(0f, 360f), 0f);
-                var thorn = kit.Piece("Thorn", thornParent, position, rotation, thornMeshes[variant], ArenaMaterials.Set(materials.IronRust), true, false);
-                thorn.transform.localScale = new Vector3(scale, scale, scale);
-                thorns.Add(thorn.transform);
-                depths.Add((1.3f + 0.8f * variant) * scale + 0.45f);
-            }
-            var rocks = BuildCollapseRocks(kit, host, seed);
-            var light = kit.PointLight("Mouth Light", host, center + Vector3.up * 1.1f, _lightColor, kit.MouthIntensity, kit.MouthRange, false);
-            var core = kit.Glow(host, center + Vector3.up * 0.1f, Quaternion.Euler(90f, 0f, 0f), FloorRadius * 2.5f, _coreColor);
-            var heart = kit.Glow(host, center + Vector3.up * 0.14f, Quaternion.Euler(90f, 0f, 0f), FloorRadius * 1.2f, _heartColor);
-            var haze = kit.Glow(host, center + Vector3.up * 1f, kit.CardFacing, 3.4f, _hazeColor);
-            var embers = ParticleKit.Embers(host, center + Vector3.up * 0.2f, 1.1f, RestEmberRate, FloorRadius * 0.85f, 2.1f, materials.FxEmber);
-            var smoke = ParticleKit.Smoke(host, center + Vector3.up * 0.6f, 1.6f, RestSmokeRate, new Color(0.12f, 0.085f, 0.065f, 0.55f), materials.FxSmoke);
-            kit.Obstacles.Add(center, CrestRadius + 0.3f);
-            return new RustMouth(kit, center, radius, light, embers, smoke, core, heart, haze, thorns, depths, rocks);
+            kit.Piece(name + " Rim Rocks", kit.StaticRoot, center, Quaternion.identity, mesh.ToMesh(name + " Rim Rocks"), ArenaMaterials.Set(materials.StoneDark), true, true);
+            mouth.BuildRoots(kit, name, host, random);
+            mouth.BuildThorns(kit, host, random);
+            mouth.BuildCollapseRocks(kit, host, seed);
+            mouth._intensity = kit.MouthIntensity * scale;
+            mouth._seed = random.Range(0f, 100f);
+            mouth._light = kit.PointLight("Mouth Light", host, center + Vector3.up * (1.1f * scale), _lightColor, mouth._intensity, kit.MouthRange * scale, false);
+            mouth._core = kit.Glow(host, center + Vector3.up * 0.1f, Quaternion.Euler(90f, 0f, 0f), FloorRadius * 1.3f * scale, _coreColor);
+            mouth._heart = kit.Glow(host, center + Vector3.up * 0.14f, Quaternion.Euler(90f, 0f, 0f), FloorRadius * 0.5f * scale, _heartColor);
+            mouth._haze = null;
+            mouth._embers = ParticleKit.Embers(host, center + Vector3.up * 0.2f, 0.8f * scale, RestEmberRate * scale, FloorRadius * 0.85f * scale, 1.3f, materials.FxEmber);
+            mouth._smoke = ParticleKit.Smoke(host, center + Vector3.up * 0.6f, 1.6f * scale, RestSmokeRate * scale, new Color(0.12f, 0.085f, 0.065f, 0.55f), materials.FxSmoke);
+            kit.Obstacles.Add(center, (CrestRadius + 0.3f) * scale);
+            return mouth;
         }
 
         public void SetHealth(float health01)
@@ -167,7 +139,7 @@ namespace TechDemo
             var health = Mathf.Clamp01(health01);
             if (_state == StateOpen && health < _health - 0.004f && _embers != null)
             {
-                _embers.Emit(Mathf.Clamp(Mathf.RoundToInt((_health - health) * 140f), 2, 60));
+                _embers.Emit(Mathf.Clamp(Mathf.RoundToInt((_health - health) * 70f), 1, 24));
             }
             _health = health;
         }
@@ -181,6 +153,10 @@ namespace TechDemo
             _state = StateClosing;
             _stateTime = 0f;
             _smokeStopped = false;
+            if (_obstacles != null && _outerTo > _outerFrom)
+            {
+                _obstacles.Disable(_outerFrom, _outerTo);
+            }
             if (_rockPhase != RocksResting)
             {
                 _rockPhase = RocksResting;
@@ -223,9 +199,9 @@ namespace TechDemo
             {
                 _embers.Emit(120);
             }
-            ParticleKit.SetRate(_embers, RestEmberRate);
-            _emberRate = RestEmberRate;
-            ParticleKit.SetRate(_smoke, RestSmokeRate);
+            ParticleKit.SetRate(_embers, RestEmberRate * _scale);
+            _emberRate = RestEmberRate * _scale;
+            ParticleKit.SetRate(_smoke, RestSmokeRate * _scale);
             return true;
         }
 
@@ -235,10 +211,10 @@ namespace TechDemo
             switch (_state)
             {
                 case StateOpen:
-                    TickOpen(deltaTime, time, night);
+                    TickOpen(time, night);
                     break;
                 case StateClosing:
-                    TickClosing();
+                    TickClosing(time);
                     break;
                 case StateOpening:
                     TickOpening(time);
@@ -265,15 +241,16 @@ namespace TechDemo
             }
         }
 
-        private void TickOpen(float deltaTime, float time, float night)
+        private void TickOpen(float time, float night)
         {
             var danger = 1f - _health;
-            _phase += deltaTime * Mathf.Lerp(1.3f, 7.5f, danger);
-            var pulse = 0.5f + 0.5f * Mathf.Sin(_phase);
+            var beat = WorldLayout.Pulse(time, 0f);
             var flicker = Mathf.PerlinNoise(time * 4.3f, _seed);
-            var level = (0.6f + 0.26f * pulse + 0.24f * flicker) * (1f + 0.7f * danger) * Mathf.Lerp(1f, 1.35f, night);
+            var tremor = danger * 0.24f * (0.5f + 0.5f * Mathf.Sin(time * 23f + _seed));
+            var level = (0.5f + 0.42f * beat * beat + 0.16f * flicker + tremor) * (1f + 0.6f * danger) * Mathf.Lerp(1f, 1.3f, night);
             Apply(level);
-            var rate = Mathf.Lerp(RestEmberRate, 75f, danger);
+            ApplyRoots(time, Mathf.Lerp(1f, 1.25f, night) * (1f + 0.4f * danger));
+            var rate = Mathf.Lerp(RestEmberRate, DangerEmberRate, danger) * _scale;
             if (Mathf.Abs(rate - _emberRate) > 0.5f)
             {
                 _emberRate = rate;
@@ -281,11 +258,14 @@ namespace TechDemo
             }
         }
 
-        private void TickClosing()
+        private void TickClosing(float time)
         {
             var t = _stateTime;
             var level = t < 0.12f ? 1f + 12f * t : Mathf.Max(0f, 2.44f * (1f - (t - 0.12f) / 0.9f));
             Apply(level);
+            var rootGlow = t < 0.15f ? 1f + 6f * t : Mathf.Max(0f, 1.9f * (1f - (t - 0.15f) / 1.4f));
+            ApplyRoots(time, rootGlow);
+            SinkRoots(Mathf.Clamp01((t - 0.6f) / RootSinkSeconds));
             for (var i = 0; i < _thorns.Length; i++)
             {
                 if (!_thornObjects[i].activeSelf)
@@ -317,6 +297,7 @@ namespace TechDemo
             {
                 _state = StateClosed;
                 _light.enabled = false;
+                SinkRoots(1f);
                 SetVisible(false);
             }
         }
@@ -324,8 +305,10 @@ namespace TechDemo
         private void TickOpening(float time)
         {
             var t = _stateTime;
-            var level = WorldNoise.Smoothstep(0f, 1f, t) * (0.8f + 0.2f * Mathf.PerlinNoise(time * 4.3f, _seed));
-            Apply(level);
+            var ramp = WorldNoise.Smoothstep(0f, 1f, t);
+            Apply(ramp * (0.8f + 0.2f * Mathf.PerlinNoise(time * 4.3f, _seed)));
+            ApplyRoots(time, ramp);
+            SinkRoots(1f - Mathf.Clamp01(t / OpenSeconds));
             for (var i = 0; i < _thorns.Length; i++)
             {
                 var local = Mathf.Clamp01((t - _thornDelay[i] * 0.5f) / 0.8f);
@@ -335,6 +318,7 @@ namespace TechDemo
             if (t >= OpenSeconds)
             {
                 _state = StateOpen;
+                SinkRoots(0f);
                 for (var i = 0; i < _thorns.Length; i++)
                 {
                     _thorns[i].position = _thornHome[i];
@@ -434,6 +418,30 @@ namespace TechDemo
             Tint(_haze, _hazeColor * level);
         }
 
+        private void ApplyRoots(float time, float strength)
+        {
+            for (var b = 0; b < Bands; b++)
+            {
+                var band = _bands[b];
+                if (band == null)
+                {
+                    continue;
+                }
+                var beat = WorldLayout.Pulse(time, _bandDistance[b]);
+                Tint(band, _rootColor * (strength * (0.2f + 0.8f * beat * beat)));
+            }
+        }
+
+        private void SinkRoots(float t)
+        {
+            if (_roots == null)
+            {
+                return;
+            }
+            var eased = t * t * (3f - 2f * t);
+            _roots.position = _rootsHome - Vector3.up * (_rootDepth * eased);
+        }
+
         private void Tint(Renderer renderer, Color color)
         {
             if (renderer == null)
@@ -459,9 +467,186 @@ namespace TechDemo
             {
                 _haze.enabled = visible;
             }
+            for (var b = 0; b < Bands; b++)
+            {
+                if (_bands[b] != null)
+                {
+                    _bands[b].enabled = visible;
+                }
+            }
         }
 
-        private static float SurfaceHeight(float distance)
+        private void BuildRoots(ArenaKit kit, string name, Transform host, SeededRandom random)
+        {
+            var mesh = kit.Mesh;
+            mesh.Begin(1);
+            mesh.Tile(1.2f);
+            _blobs.Clear();
+            _blobBands.Clear();
+            var count = _scale > 1.1f ? 10 : 7;
+            var bandWidth = 1.7f * _scale;
+            var firstBand = OuterRadius * _scale * 0.95f;
+            var turn = random.Range(0f, Tau);
+            for (var r = 0; r < count; r++)
+            {
+                var angle = turn + (r + random.Range(-0.3f, 0.3f)) * Tau / count;
+                var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                var startDistance = CrestRadius * _scale * random.Range(0.92f, 1.04f);
+                var rise = SurfaceHeight(startDistance / _scale) * _scale * 0.85f;
+                var length = random.Range(4.6f, 7.6f) * _scale;
+                var rootRadius = random.Range(0.2f, 0.34f) * _scale;
+                var heading = Quaternion.Euler(0f, random.Range(-20f, 20f), 0f) * outward;
+                ThornShapes.Root(mesh, random, outward * startDistance, heading, length, rootRadius, rise, random.Range(1, 3));
+                var points = ThornShapes.PathCount;
+                for (var p = 1; p < points - 1; p++)
+                {
+                    var point = ThornShapes.PathPoint(p);
+                    var distance = new Vector2(point.x, point.z).magnitude;
+                    if (distance < firstBand || point.y > rootRadius * 0.9f)
+                    {
+                        continue;
+                    }
+                    if ((p + r) % 3 != 0)
+                    {
+                        continue;
+                    }
+                    var t = (float)p / (points - 1);
+                    var size = rootRadius * Mathf.Lerp(1.5f, 0.9f, t) + 0.12f;
+                    _blobs.Add(new Vector4(point.x, point.z, size, Mathf.Lerp(1f, 0.45f, t)));
+                    _blobBands.Add(Mathf.Clamp(Mathf.FloorToInt((distance - firstBand) / bandWidth), 0, Bands - 1));
+                }
+            }
+            var rootMaterial = kit.Materials.TumorBlack != null ? kit.Materials.TumorBlack : kit.Materials.IronBlack;
+            var rootObject = kit.Piece(name + " Roots", host, Center, Quaternion.identity, mesh.ToMesh(name + " Roots"), ArenaMaterials.Set(rootMaterial), true, false);
+            _roots = rootObject.transform;
+            _rootsHome = _roots.position;
+            _rootDepth = 0.5f * _scale;
+            _bands = new Renderer[Bands];
+            _bandDistance = new float[Bands];
+            for (var b = 0; b < Bands; b++)
+            {
+                _bandDistance[b] = firstBand + (b + 0.5f) * bandWidth;
+                mesh.Begin(1);
+                var any = false;
+                for (var i = 0; i < _blobs.Count; i++)
+                {
+                    if (_blobBands[i] != b)
+                    {
+                        continue;
+                    }
+                    any = true;
+                    var blob = _blobs[i];
+                    mesh.Paint(new Color(blob.w, blob.w, blob.w, 1f));
+                    SetDressing.Blob(mesh, new Vector3(blob.x, 0.06f + (i % 5) * 0.003f, blob.y), blob.z, blob.z * random.Range(0.7f, 1f), random.Range(0f, 180f));
+                }
+                if (any)
+                {
+                    _bands[b] = kit.GlowMesh("Root Glow", _roots, mesh.ToMesh("Root Glow"), _rootColor);
+                }
+            }
+        }
+
+        private void BuildThorns(ArenaKit kit, Transform host, SeededRandom random)
+        {
+            var mesh = kit.Mesh;
+            var materials = ArenaMaterials.Set(kit.Materials.IronBlack, kit.Materials.ThornRust);
+            var parent = kit.Group("Thorns", host);
+            var ring = Mathf.RoundToInt(8f * _scale);
+            var outer = _scale > 1.1f ? 5 : 0;
+            _thornList.Clear();
+            _depthList.Clear();
+            _obstacles = kit.Obstacles;
+            _outerFrom = kit.Obstacles.Count;
+            for (var g = 0; g < ring + outer; g++)
+            {
+                var inner = g < ring;
+                var slots = inner ? ring : outer;
+                var slot = inner ? g : g - ring;
+                var angle = (slot + random.Range(-0.3f, 0.3f)) * Tau / slots + (inner ? 0f : 0.31f);
+                var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                var distance = (inner ? random.Range(2.4f, 3.3f) : random.Range(4.3f, 5.1f)) * _scale;
+                var foot = Center + outward * distance + Vector3.up * (SurfaceHeight(distance / _scale) * _scale - 0.15f);
+                mesh.Begin(2);
+                mesh.Tile(1f);
+                var count = inner ? random.Range(2, 4) : random.Range(1, 3);
+                var tallest = 0f;
+                for (var j = 0; j < count; j++)
+                {
+                    var local = new Vector3(random.Range(-0.5f, 0.5f), 0f, random.Range(-0.5f, 0.5f)) * _scale;
+                    var fang = inner && j == 0 && random.Value() < 0.6f;
+                    var lean = fang ? -outward * random.Range(0.45f, 0.85f) + Vector3.up : outward * random.Range(0.2f, 0.7f) + Vector3.up;
+                    lean += new Vector3(random.Range(-0.2f, 0.2f), 0f, random.Range(-0.2f, 0.2f));
+                    var length = (inner ? random.Range(2f, 4.2f) : random.Range(4.2f, 6.2f)) * _scale * (fang ? 0.85f : 1f);
+                    var thickness = (inner ? random.Range(0.16f, 0.28f) : random.Range(0.26f, 0.36f)) * _scale;
+                    mesh.Submesh(j % 2);
+                    ThornShapes.Thorn(mesh, random, local, lean, length, thickness, random.Range(15f, 55f) * (fang ? 1.4f : 1f), random.Range(1, 4));
+                    tallest = Mathf.Max(tallest, length);
+                }
+                var thorn = kit.Piece("Mouth Thorns", parent, foot, Quaternion.identity, mesh.ToMesh("Mouth Thorns"), materials, true, false);
+                _thornList.Add(thorn.transform);
+                _depthList.Add(tallest + 0.6f);
+                if (!inner)
+                {
+                    kit.Obstacles.Add(foot, 0.9f * _scale);
+                }
+            }
+            _outerTo = kit.Obstacles.Count;
+            _thorns = _thornList.ToArray();
+            _thornDepth = _depthList.ToArray();
+            _thornObjects = new GameObject[_thorns.Length];
+            _thornHome = new Vector3[_thorns.Length];
+            _thornDelay = new float[_thorns.Length];
+            for (var i = 0; i < _thorns.Length; i++)
+            {
+                _thornObjects[i] = _thorns[i].gameObject;
+                _thornHome[i] = _thorns[i].position;
+                _thornDelay[i] = random.Range(0f, 0.9f);
+            }
+        }
+
+        private void BuildCollapseRocks(ArenaKit kit, Transform host, int seed)
+        {
+            var mesh = kit.Mesh;
+            var shapes = new Mesh[2];
+            for (var i = 0; i < shapes.Length; i++)
+            {
+                mesh.Begin(1);
+                mesh.Tile(1.3f);
+                var size = (0.5f + 0.22f * i) * _scale;
+                mesh.Rock(Vector3.zero, new Vector3(size, size * 0.8f, size * 0.9f), seed * 17 + i, 0.3f, 1f);
+                shapes[i] = mesh.ToMesh("Collapse Rock");
+            }
+            var parent = kit.Group("Collapse", host);
+            _rockObjects = new GameObject[RockCount];
+            _rocks = new Rigidbody[RockCount];
+            _rockColliders = new Collider[RockCount];
+            _rockDrop = new Vector3[RockCount];
+            for (var i = 0; i < RockCount; i++)
+            {
+                var shape = shapes[i % shapes.Length];
+                var rock = kit.Piece("Collapse Rock", parent, host.position, Quaternion.identity, shape, ArenaMaterials.Set(kit.Materials.StoneDark), true, false);
+                var collider = rock.AddComponent<MeshCollider>();
+                collider.sharedMesh = shape;
+                collider.convex = true;
+                var body = rock.AddComponent<Rigidbody>();
+                body.mass = (55f + 20f * (i % shapes.Length)) * _scale;
+                body.linearDamping = 0.05f;
+                body.angularDamping = 0.3f;
+                body.interpolation = RigidbodyInterpolation.Interpolate;
+                body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                body.maxLinearVelocity = 12f;
+                body.maxDepenetrationVelocity = 3f;
+                rock.SetActive(false);
+                _rockObjects[i] = rock;
+                _rocks[i] = body;
+                _rockColliders[i] = collider;
+                var angle = (i + _random.Range(0f, 0.6f)) * Tau / RockCount;
+                var distance = _random.Range(0.7f, 2.3f) * _scale;
+                _rockDrop[i] = Center + new Vector3(Mathf.Cos(angle) * distance, _random.Range(2.2f, 4.2f) * _scale, Mathf.Sin(angle) * distance);
+            }
+        }
+
+        public static float SurfaceHeight(float distance)
         {
             for (var i = 0; i < _profile.Length - 1; i++)
             {
@@ -475,25 +660,25 @@ namespace TechDemo
             return 0f;
         }
 
-        private static Mesh BuildCrater(int seed)
+        private static Mesh BuildCrater(int seed, float scale)
         {
             var rings = _profile.Length - 1;
             var vertices = new Vector3[1 + rings * Segments];
             var uvs = new Vector2[vertices.Length];
-            vertices[0] = new Vector3(0f, _profile[0].y, 0f);
+            vertices[0] = new Vector3(0f, _profile[0].y * scale, 0f);
             uvs[0] = Vector2.zero;
             for (var j = 1; j <= rings; j++)
             {
                 for (var k = 0; k < Segments; k++)
                 {
-                    var angle = k * Mathf.PI * 2f / Segments;
+                    var angle = k * Tau / Segments;
                     var c = Mathf.Cos(angle);
                     var s = Mathf.Sin(angle);
                     var probe = new Vector3(c * 1.4f, 0f, s * 1.4f);
                     var radiusNoise = WorldNoise.Field(probe, seed);
                     var heightNoise = WorldNoise.Field(probe * 1.7f + Vector3.up * 3f, seed + 5);
-                    var r = _profile[j].x;
-                    var y = _profile[j].y;
+                    var r = _profile[j].x * scale;
+                    var y = _profile[j].y * scale;
                     if (j >= 2)
                     {
                         r *= 1f + (radiusNoise - 0.5f) * 0.24f;
@@ -543,53 +728,6 @@ namespace TechDemo
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             return mesh;
-        }
-
-        private static Mesh BuildThorn(MeshBuilder mesh, float length, float radius, int seed)
-        {
-            mesh.Begin(1);
-            mesh.Tile(0.9f);
-            var lower = length * 0.55f + 0.3f;
-            var start = new Vector3(0f, -0.3f, 0f);
-            mesh.Spike(start, Vector3.up, lower, radius, radius * 0.55f, 5, seed * 0.7f, false);
-            var bend = Quaternion.Euler(0f, seed * 47f, 12f + seed * 4f) * Vector3.up;
-            mesh.Spike(start + Vector3.up * (lower - 0.02f), bend, length * 0.5f, radius * 0.56f, 0f, 5, seed * 0.7f, false);
-            return mesh.ToMesh("Thorn");
-        }
-
-        private static List<GameObject> BuildCollapseRocks(ArenaKit kit, Transform host, int seed)
-        {
-            var mesh = kit.Mesh;
-            var shapes = new Mesh[2];
-            for (var i = 0; i < shapes.Length; i++)
-            {
-                mesh.Begin(1);
-                mesh.Tile(1.3f);
-                var size = 0.5f + 0.22f * i;
-                mesh.Rock(Vector3.zero, new Vector3(size, size * 0.8f, size * 0.9f), seed * 17 + i, 0.3f, 1f);
-                shapes[i] = mesh.ToMesh("Collapse Rock");
-            }
-            var rocks = new List<GameObject>(RockCount);
-            var parent = kit.Group("Collapse", host);
-            for (var i = 0; i < RockCount; i++)
-            {
-                var shape = shapes[i % shapes.Length];
-                var rock = kit.Piece("Collapse Rock", parent, host.position, Quaternion.identity, shape, ArenaMaterials.Set(kit.Materials.StoneRust), true, false);
-                var collider = rock.AddComponent<MeshCollider>();
-                collider.sharedMesh = shape;
-                collider.convex = true;
-                var body = rock.AddComponent<Rigidbody>();
-                body.mass = 55f + 20f * (i % shapes.Length);
-                body.linearDamping = 0.05f;
-                body.angularDamping = 0.3f;
-                body.interpolation = RigidbodyInterpolation.Interpolate;
-                body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-                body.maxLinearVelocity = 12f;
-                body.maxDepenetrationVelocity = 3f;
-                rock.SetActive(false);
-                rocks.Add(rock);
-            }
-            return rocks;
         }
     }
 }

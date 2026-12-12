@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using PatrickGamedev.Core;
 using UnityEngine;
 
@@ -10,45 +11,56 @@ namespace TechDemo
         private const float ChoiceDelay = 0.55f;
         private const float CameraLookupEvery = 1f;
         private const float ObstacleRefreshEvery = 2f;
+        private const float MapRetryEvery = 1f;
+        private const float ShareEvery = 0.25f;
 
         private static readonly Plane Ground = new Plane(Vector3.up, Vector3.zero);
-        private static readonly Vector2[] FallbackMouths = { new Vector2(-22f, 18f), new Vector2(22f, 16f), new Vector2(0f, 26f) };
         private static readonly UnitKind[] RecruitKinds = { UnitKind.Templar, UnitKind.Crossbowman, UnitKind.Chaplain };
+        private static readonly UnitKind[] StartArmy = { UnitKind.Templar, UnitKind.Templar, UnitKind.Crossbowman, UnitKind.Chaplain };
+        private static readonly Vector2[] StartOffsets = { new Vector2(-1.4f, -1.6f), new Vector2(1.4f, -1.6f), new Vector2(-0.9f, -3.4f), new Vector2(1f, -3.4f) };
 
-        [SerializeField] private int _firstWave = 14;
-        [SerializeField] private int _waveGrowth = 10;
+        [SerializeField] private float[] _mouthMaxHealth = { 600f, 800f, 1400f };
+        [SerializeField] private int[] _firstWave = { 12, 16, 20 };
+        [SerializeField] private int[] _waveGrowth = { 8, 10, 12 };
+        [SerializeField] private float[] _famintoShare = { 0.45f, 0.28f, 0.2f };
         [SerializeField] private float _waveSeconds = 16f;
         [SerializeField] private float _firstWaveDelay = 1.5f;
+        [SerializeField] private float _regionWaveDelay = 6f;
         [SerializeField] private int _maxAlive = 160;
         [SerializeField] private float _spawnPerSecond = 14f;
-        [SerializeField] private int _fundidorWave = 2;
-        [SerializeField] private int _bigornaWave = 3;
         [SerializeField] private int _maxBigornasPerWave = 4;
         [SerializeField] private float _caoShare = 0.22f;
         [SerializeField] private float _caoNightShare = 0.35f;
         [SerializeField] private float _fundidorShare = 0.12f;
-        [SerializeField] private float _mouthMaxHealth = 1500f;
-        [SerializeField] private float _mouthReach = 1.8f;
-        [SerializeField] private float _mouthReopenSeconds = 30f;
-        [SerializeField] private float _mouthRustRadius = 10f;
-        [SerializeField] private float _cleanseRadius = 14f;
-        [SerializeField] private float _cleanseSeconds = 2.5f;
-        [SerializeField] private float _collapseRadius = 7f;
-        [SerializeField] private float _collapseDamage = 80f;
+        [SerializeField] private float _mouthHitShare = 0.85f;
+        [SerializeField] private float _mouthHitPad = 0.4f;
         [SerializeField] private int _mouthXp = 10;
-        [SerializeField] private float _dayLength = 150f;
+        [SerializeField] private float _killBurnMin = 1.8f;
+        [SerializeField] private float _killBurnMax = 2.5f;
+        [SerializeField] private float _killBurnGap = 0.05f;
+        [SerializeField] private float _killBurnRust = 0.25f;
+        [SerializeField] private float _wallDustEvery = 0.35f;
+        [SerializeField] private float _dayLength = 240f;
         [SerializeField] private float _nightLength = 90f;
         [SerializeField] private float _blendSeconds = 4f;
         [SerializeField] private int[] _levelSteps = { 10, 25, 45, 70 };
         [SerializeField] private int _levelStepAfter = 30;
+        [SerializeField] private float _levelFxGap = 1.2f;
+        [SerializeField] private float _levelFxScale = 0.9f;
         [SerializeField] private float _choiceSeconds = 6f;
         [SerializeField] private float _choiceTimeScale = 0.3f;
         [SerializeField] private float _autopilotPickSeconds = 1.2f;
         [SerializeField] private float _comboWindow = 2.2f;
         [SerializeField] private int _maxAllies = 16;
+        [SerializeField] private int _veteranLevels = 3;
         [SerializeField] private float _xpFallbackSeconds = 3.5f;
+        [SerializeField] private int _prewarmPerFrame = 6;
         [SerializeField] private int _seed = 1207;
 
+        private readonly float[] _mouthHealth = new float[WorldLayout.RegionCount];
+        private readonly float[] _mouthHitRadius = new float[WorldLayout.RegionCount];
+        private readonly bool[] _entered = new bool[WorldLayout.RegionCount];
+        private readonly bool[] _pendingCleanse = new bool[WorldLayout.RegionCount];
         private DemoContext _context;
         private SeededRandom _random;
         private ComboCounter _combo;
@@ -59,6 +71,8 @@ namespace TechDemo
         private CommanderControl _commander;
         private ArmyBrain _army;
         private HordeBrain _horde;
+        private Population _population;
+        private RegionCleanse _cleanse;
         private GameHud _hud;
         private GameInput _input;
         private Autopilot _autopilot;
@@ -66,13 +80,10 @@ namespace TechDemo
         private Camera _camera;
         private Transform _cameraTransform;
         private Action<int> _onMote;
-        private Vector2[] _mouthCenters;
-        private float[] _mouthHealth;
-        private float[] _mouthReopenAt;
-        private bool[] _mouthOpen;
-        private Vector2 _camp;
         private float _cameraLookupAt;
         private float _obstacleRefreshAt;
+        private float _mapRetryAt;
+        private float _shareAt;
         private float _phaseTime;
         private float _nightBlend;
         private float _waveTimer;
@@ -80,8 +91,17 @@ namespace TechDemo
         private float _choiceAt;
         private float _choiceOpenedAt;
         private float _xpDeadline;
-        private int _mouthCount;
-        private int _mouthCursor;
+        private float _killBurnAt;
+        private float _wallDustAt;
+        private float _levelFxAt;
+        private float _startTime;
+        private float _burnAt = -1f;
+        private int _awakeMin;
+        private int _awakeMax;
+        private int _heroRegion = -1;
+        private int _waveRegion = -2;
+        private int _regionWave;
+        private int _hordeFirst;
         private int _wave;
         private int _queued;
         private int _bigornasDue;
@@ -92,9 +112,13 @@ namespace TechDemo
         private int _choiceFocus = 1;
         private int _choiceClosedFrame = -1;
         private bool _built;
-        private bool _virtualMouths;
+        private bool _started;
+        private bool _burned;
         private bool _choosing;
         private bool _pendingTransform;
+        private bool _usedMove;
+        private bool _usedAttack;
+        private bool _usedDash;
 
         public Transform Commander { get; private set; }
 
@@ -106,9 +130,30 @@ namespace TechDemo
 
         public int Level { get; private set; } = 1;
 
-        internal float MouthReach => _mouthReach;
+        public int CleansedRegions => _cleanse != null ? _cleanse.Count : PendingCount();
 
-        internal Vector2 RallyPoint => IsNight ? _camp : ArmyCenter();
+        internal int ObjectiveRegion
+        {
+            get
+            {
+                for (var r = 0; r < WorldLayout.RegionCount; r++)
+                {
+                    if (!_cleanse.IsCleansed(r))
+                    {
+                        return r;
+                    }
+                }
+                return -1;
+            }
+        }
+
+        internal Vector2 Beacon => _cleanse.Beacon;
+
+        internal bool MouthHeld => _burnAt >= 0f && !_burned;
+
+        internal bool CleanseBusy => _cleanse.Busy;
+
+        internal Vector2 RallyPoint => IsNight ? _cleanse.Beacon : ArmyCenter();
 
         public void Build(DemoContext context)
         {
@@ -124,52 +169,68 @@ namespace TechDemo
             _commander = gameObject.AddComponent<CommanderControl>();
             _army = gameObject.AddComponent<ArmyBrain>();
             _horde = gameObject.AddComponent<HordeBrain>();
+            _population = gameObject.AddComponent<Population>();
+            _cleanse = gameObject.AddComponent<RegionCleanse>();
             _hud = gameObject.AddComponent<GameHud>();
-            _army.Setup(_roster, _combat, _projectiles, _random);
+            _army.Setup(this, _roster, _combat, _projectiles, _random);
             _horde.Setup(context, _roster, _combat, _projectiles, _random);
-            var arena = context.Arena;
-            var spawn = arena != null ? Flat(arena.PlayerSpawn) : Vector2.zero;
-            _camp = arena != null ? Flat(arena.CampPosition) : spawn + new Vector2(0f, -4f);
+            var cleansed = Mathf.Clamp(CommandLine.Int("-cleansed", 0), 0, WorldLayout.RegionCount);
+            for (var r = 0; r < cleansed; r++)
+            {
+                _pendingCleanse[r] = true;
+            }
+            var start = StartPoint(FirstPending());
             var anchor = new GameObject("Commander").transform;
             anchor.SetParent(transform, false);
-            _hero = _commander.Setup(this, context, _roster, _combat, anchor, spawn);
+            _hero = _commander.Setup(this, context, _roster, _combat, anchor, start);
             Commander = anchor;
             if (context.CameraRig != null)
             {
                 context.CameraRig.Follow(anchor);
             }
-            _army.Recruit(UnitKind.Templar, spawn + new Vector2(-1.4f, -2f), false);
-            _army.Recruit(UnitKind.Templar, spawn + new Vector2(1.4f, -2f), false);
-            _army.Recruit(UnitKind.Crossbowman, spawn + new Vector2(0f, -3.5f), false);
-            var army = Mathf.Clamp(CommandLine.Int("-army", 3), 3, _maxAllies);
-            for (var i = 3; i < army; i++)
-            {
-                var angle = i * 2.4f;
-                var offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (2.2f + 0.25f * i);
-                _army.Recruit(RecruitKinds[i % RecruitKinds.Length], spawn + offset, false);
-            }
-            AliveAllies = army;
-            var horde = CommandLine.Int("-horde", 0);
-            if (horde > 0)
-            {
-                _firstWave = Mathf.Min(horde, _maxAlive);
-                _spawnPerSecond = Mathf.Max(_spawnPerSecond, _firstWave / 4f);
-            }
-            BuildMouths();
+            RaiseArmy(start);
             var portraits = new Texture[RecruitKinds.Length];
             for (var i = 0; i < RecruitKinds.Length; i++)
             {
                 portraits[i] = Resources.Load<Texture2D>(DemoPaths.CharacterTexture(RecruitKinds[i]));
             }
-            _hud.Build(portraits, _virtualMouths ? 0 : _mouthCount, Pick);
+            _hud.Build(portraits, Pick);
+            _population.Setup(context, _roster, _horde, _combat, _random, transform, start);
+            _cleanse.Setup(context, _roster, _combat, _army, _population, _hud);
+            var instant = false;
+            for (var r = 0; r < WorldLayout.RegionCount; r++)
+            {
+                if (_pendingCleanse[r])
+                {
+                    instant |= _cleanse.Instant(r, start);
+                }
+            }
+            if (instant && context.Lighting != null)
+            {
+                context.Lighting.Settle();
+            }
+            if (cleansed > 0)
+            {
+                Veterans(cleansed, start);
+            }
+            InitMouths();
+            var startRegion = WorldLayout.RegionAt(World(start));
+            _population.Populate(startRegion, true);
+            var horde = CommandLine.Int("-horde", 0);
+            if (horde > 0)
+            {
+                _hordeFirst = Mathf.Min(horde, _maxAlive);
+                _spawnPerSecond = Mathf.Max(_spawnPerSecond, _hordeFirst / 4f);
+            }
+            _burnAt = CommandLine.Has("-burnat") ? Mathf.Max(0f, CommandLine.Float("-burnat", 0f)) : -1f;
             _onMote = OnMoteArrived;
             _input = new GameInput();
             if (CommandLine.Has("-autopilot"))
             {
                 _autopilot = new Autopilot(_roster, this);
             }
-            _waveTimer = _firstWaveDelay;
             _built = true;
+            TrackRegion();
             if (IsNight || CommandLine.Has("-night"))
             {
                 IsNight = false;
@@ -179,6 +240,17 @@ namespace TechDemo
             {
                 PushNight(0f);
             }
+            if (CleansedRegions == 0)
+            {
+                _hud.Banner(GameText.Taken, false);
+            }
+            else if (CleansedRegions >= WorldLayout.RegionCount)
+            {
+                _hud.Banner(GameText.ValleyClean, true);
+            }
+            _hud.Title(WorldLayout.RegionName(_heroRegion), _cleanse.IsCleansed(_heroRegion));
+            Recount();
+            StartCoroutine(Warm());
         }
 
         public void ForceNight(bool night)
@@ -212,11 +284,86 @@ namespace TechDemo
             }
         }
 
+        public void ForceCleanseRegion(int region)
+        {
+            if (region < 0 || region >= WorldLayout.RegionCount)
+            {
+                return;
+            }
+            if (!_built)
+            {
+                _pendingCleanse[region] = true;
+                return;
+            }
+            if (_started)
+            {
+                KillMouth(region);
+                return;
+            }
+            if (!_cleanse.Instant(region, _hero.Position))
+            {
+                return;
+            }
+            _mouthHealth[region] = 0f;
+            if (_context.Lighting != null)
+            {
+                _context.Lighting.Settle();
+            }
+            Recount();
+        }
+
+        internal bool IsAwake(int region)
+        {
+            return region >= _awakeMin && region <= _awakeMax;
+        }
+
+        internal Vector2 MouthCenter(int region)
+        {
+            return Flat(WorldLayout.MouthPosition(region));
+        }
+
+        internal float MouthHitRadius(int region)
+        {
+            return _mouthHitRadius[Mathf.Clamp(region, 0, WorldLayout.RegionCount - 1)];
+        }
+
+        internal Vector2 WaitPoint(int region, Vector2 position)
+        {
+            var from = WorldLayout.RegionAt(World(position));
+            var x = Mathf.Clamp(position.x, -18f, 18f);
+            if (from < region)
+            {
+                for (var w = from; w < region; w++)
+                {
+                    if (!_cleanse.IsWallOpen(w))
+                    {
+                        return new Vector2(x, WorldLayout.WallZ(w) - 3f);
+                    }
+                }
+            }
+            else
+            {
+                for (var w = from - 1; w >= region; w--)
+                {
+                    if (!_cleanse.IsWallOpen(w))
+                    {
+                        return new Vector2(x, WorldLayout.WallZ(w) + 3f);
+                    }
+                }
+            }
+            return MouthCenter(region);
+        }
+
         internal void EnemyKilled(Unit unit)
         {
             AliveEnemies = Mathf.Max(0, AliveEnemies - 1);
             _kills++;
+            if (_cleanse.Killing)
+            {
+                return;
+            }
             SendMotes(unit.Chest, unit.Tuning.Xp);
+            BurnKill(unit.Position);
         }
 
         internal void AllyKilled(Unit unit)
@@ -255,26 +402,33 @@ namespace TechDemo
             _hud.Banner(GameText.CommanderRose);
         }
 
+        internal void BurnStrike(Vector2 position, float radius)
+        {
+            Burn(position, radius);
+        }
+
+        internal void BurnLantern(Vector2 position, float radius)
+        {
+            Burn(position, radius);
+        }
+
         internal bool NearestOpenMouth(Vector2 position, float radius, out Vector2 center)
         {
             center = position;
-            if (_virtualMouths)
-            {
-                return false;
-            }
             var best = radius * radius;
             var found = false;
-            for (var i = 0; i < _mouthCount; i++)
+            for (var r = 0; r < WorldLayout.RegionCount; r++)
             {
-                if (!_mouthOpen[i])
+                if (_cleanse.IsCleansed(r) || !IsAwake(r))
                 {
                     continue;
                 }
-                var sqr = (_mouthCenters[i] - position).sqrMagnitude;
+                var mouth = MouthCenter(r);
+                var sqr = (mouth - position).sqrMagnitude;
                 if (sqr < best)
                 {
                     best = sqr;
-                    center = _mouthCenters[i];
+                    center = mouth;
                     found = true;
                 }
             }
@@ -283,43 +437,43 @@ namespace TechDemo
 
         internal int StrikeMouths(Vector2 origin, Vector2 facing, float reach, float arc, float damage)
         {
-            if (_virtualMouths)
-            {
-                return 0;
-            }
             var cosHalf = Mathf.Cos(arc * 0.5f * Mathf.Deg2Rad);
             var hits = 0;
-            for (var i = 0; i < _mouthCount; i++)
+            for (var r = 0; r < WorldLayout.RegionCount; r++)
             {
-                if (!_mouthOpen[i])
+                if (_cleanse.IsCleansed(r) || !IsAwake(r))
                 {
                     continue;
                 }
-                var offset = _mouthCenters[i] - origin;
+                var center = MouthCenter(r);
+                var hitRadius = _mouthHitRadius[r];
+                var offset = center - origin;
                 var distance = offset.magnitude;
-                if (distance > reach + _mouthReach)
+                if (distance > reach + hitRadius)
                 {
                     continue;
                 }
-                if (distance > _mouthReach && Vector2.Dot(offset / distance, facing) < cosHalf)
+                var toward = distance > 0.001f ? offset / distance : facing;
+                if (distance > hitRadius && Vector2.Dot(toward, facing) < cosHalf)
                 {
                     continue;
                 }
                 hits++;
-                _mouthHealth[i] -= damage;
+                _mouthHealth[r] -= MouthHeld ? 0f : damage;
                 _combo.Hit(Time.time);
-                var center = new Vector3(_mouthCenters[i].x, 0.4f, _mouthCenters[i].y);
+                var rim = center - toward * Mathf.Min(distance, hitRadius * 0.8f);
+                var at = new Vector3(rim.x, 0.4f, rim.y);
                 var push = new Vector3(facing.x, 0.5f, facing.y);
-                _combat.Effect(VfxKind.RustFlakes, center, push, 1.2f);
-                _combat.Effect(VfxKind.Embers, center, Vector3.up, 0.8f);
-                _combat.Sound(SfxKind.HitRust, center, 0.9f, 0.05f);
+                _combat.Effect(VfxKind.RustFlakes, at, push, 1.2f);
+                _combat.Effect(VfxKind.Embers, at, Vector3.up, 0.8f);
+                _combat.Sound(SfxKind.HitRust, at, 0.9f, 0.05f);
                 if (_context.Arena != null)
                 {
-                    _context.Arena.SetMouthHealth(i, Mathf.Clamp01(_mouthHealth[i] / _mouthMaxHealth));
+                    _context.Arena.SetMouthHealth(r, Mathf.Clamp01(_mouthHealth[r] / MouthMaxHealth(r)));
                 }
-                if (_mouthHealth[i] <= 0f)
+                if (_mouthHealth[r] <= 0f)
                 {
-                    CloseMouth(i);
+                    KillMouth(r);
                 }
             }
             return hits;
@@ -328,6 +482,11 @@ namespace TechDemo
         private static Vector2 Flat(Vector3 position)
         {
             return new Vector2(position.x, position.z);
+        }
+
+        private static Vector3 World(Vector2 position)
+        {
+            return new Vector3(position.x, 0f, position.y);
         }
 
         private static int RecruitIndex(UnitKind kind)
@@ -342,6 +501,154 @@ namespace TechDemo
                     return 2;
                 default:
                     return -1;
+            }
+        }
+
+        private static int Slot(int length, int region)
+        {
+            return Mathf.Clamp(region, 0, Mathf.Max(0, length - 1));
+        }
+
+        private static Vector2 StartPoint(int taken)
+        {
+            if (taken <= 0)
+            {
+                return Flat(WorldLayout.PlayerSpawn);
+            }
+            if (taken >= WorldLayout.RegionCount)
+            {
+                return new Vector2(0f, WorldLayout.RegionMinZ(WorldLayout.RegionCount - 1) + 12f);
+            }
+            return new Vector2(0f, WorldLayout.RegionMinZ(taken) + 4f);
+        }
+
+        private int FirstPending()
+        {
+            for (var r = 0; r < _pendingCleanse.Length; r++)
+            {
+                if (!_pendingCleanse[r])
+                {
+                    return r;
+                }
+            }
+            return _pendingCleanse.Length;
+        }
+
+        private int PendingCount()
+        {
+            var count = 0;
+            for (var r = 0; r < _pendingCleanse.Length; r++)
+            {
+                if (_pendingCleanse[r])
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        private float MouthMaxHealth(int region)
+        {
+            return _mouthMaxHealth.Length > 0 ? Mathf.Max(1f, _mouthMaxHealth[Slot(_mouthMaxHealth.Length, region)]) : 600f;
+        }
+
+        private void RaiseArmy(Vector2 start)
+        {
+            for (var i = 0; i < StartArmy.Length; i++)
+            {
+                _army.Recruit(StartArmy[i], _roster.ClampSide(start + StartOffsets[i], start.y, 0.4f), false);
+            }
+            var army = Mathf.Clamp(CommandLine.Int("-army", StartArmy.Length), StartArmy.Length, _maxAllies);
+            for (var i = StartArmy.Length; i < army; i++)
+            {
+                var angle = i * 2.4f;
+                var offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (2.2f + 0.25f * i);
+                _army.Recruit(RecruitKinds[i % RecruitKinds.Length], _roster.ClampSide(start + offset, start.y, 0.4f), false);
+            }
+        }
+
+        private void Veterans(int cleansed, Vector2 start)
+        {
+            var levels = Mathf.Max(0, _veteranLevels * cleansed);
+            Level += levels;
+            _xp = Threshold(Level - 1);
+            var room = _maxAllies - Mathf.Max(0, _roster.Order.Count - 1);
+            var count = Mathf.Min(levels, room);
+            for (var i = 0; i < count; i++)
+            {
+                var angle = i * 2.4f + 1.1f;
+                var offset = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (2.6f + 0.3f * i);
+                _army.Recruit(RecruitKinds[i % RecruitKinds.Length], _roster.ClampSide(start + offset, start.y, 0.4f), false);
+            }
+        }
+
+        private void InitMouths()
+        {
+            var arena = _context.Arena;
+            for (var r = 0; r < WorldLayout.RegionCount; r++)
+            {
+                var center = WorldLayout.MouthPosition(r);
+                var radius = WorldLayout.MouthRadius(r) * _mouthHitShare + _mouthHitPad;
+                var obstacles = arena != null ? arena.ObstacleCount : 0;
+                for (var i = 0; i < obstacles; i++)
+                {
+                    arena.GetObstacle(i, out var obstacle, out var obstacleRadius);
+                    var dx = obstacle.x - center.x;
+                    var dz = obstacle.z - center.z;
+                    if (dx * dx + dz * dz < 2.25f)
+                    {
+                        radius = Mathf.Max(radius, obstacleRadius + 0.35f);
+                    }
+                }
+                _mouthHitRadius[r] = radius;
+                var alive = !_cleanse.IsCleansed(r);
+                _mouthHealth[r] = alive ? MouthMaxHealth(r) : 0f;
+                if (alive && arena != null)
+                {
+                    arena.SetMouthHealth(r, 1f);
+                }
+            }
+        }
+
+        private IEnumerator Warm()
+        {
+            yield return null;
+            _roster.QueuePrewarm(UnitKind.Enferrujado, 24);
+            _roster.QueuePrewarm(UnitKind.Faminto, 16);
+            while (_roster.Warming)
+            {
+                _roster.PrewarmStep(_prewarmPerFrame);
+                yield return null;
+            }
+            for (var r = 0; r < WorldLayout.RegionCount; r++)
+            {
+                if (_population.IsPopulated(r))
+                {
+                    continue;
+                }
+                _roster.QueuePrewarm(UnitKind.Faminto, _population.WanderersMax);
+                while (_roster.Warming)
+                {
+                    _roster.PrewarmStep(_prewarmPerFrame);
+                    yield return null;
+                }
+                _population.Populate(r, false);
+                yield return null;
+            }
+            _roster.QueuePrewarm(UnitKind.Enferrujado, 76);
+            _roster.QueuePrewarm(UnitKind.Faminto, 30);
+            _roster.QueuePrewarm(UnitKind.Aldeao, 7);
+            _roster.QueuePrewarm(UnitKind.Aldea, 5);
+            _roster.QueuePrewarm(UnitKind.CaoDeFerro, 36);
+            _roster.QueuePrewarm(UnitKind.Fundidor, 14);
+            _roster.QueuePrewarm(UnitKind.Bigorna, 8);
+            _roster.QueuePrewarm(UnitKind.Templar, 6);
+            _roster.QueuePrewarm(UnitKind.Crossbowman, 5);
+            _roster.QueuePrewarm(UnitKind.Chaplain, 4);
+            while (_roster.Warming)
+            {
+                _roster.PrewarmStep(_prewarmPerFrame);
+                yield return null;
             }
         }
 
@@ -379,10 +686,16 @@ namespace TechDemo
             var now = Time.time;
             var real = Time.unscaledDeltaTime;
             var realNow = Time.unscaledTime;
+            if (!_started)
+            {
+                _started = true;
+                _startTime = realNow;
+            }
             _roster.Sweep();
             _roster.Rebuild();
             ResolveCamera(realNow);
-            _input.Read(_camera, realNow);
+            _input.Read(_camera, realNow, _autopilot != null);
+            TrackRegion();
             if (_autopilot != null)
             {
                 _autopilot.Drive(_input, _commander, deltaTime, now);
@@ -391,17 +704,23 @@ namespace TechDemo
             {
                 ToggleNight();
             }
+            _usedMove |= _input.Move.sqrMagnitude > 0.04f;
+            _usedAttack |= _input.Attack;
+            _usedDash |= _input.Dash;
             TickPhase(deltaTime, real);
             TickChoice(realNow);
             var canAct = !_choosing && Time.frameCount != _choiceClosedFrame;
             _commander.Tick(_input, deltaTime, now, canAct);
-            _army.Tick(deltaTime, now, _hero, _commander.IsDown, IsNight, _nightBlend, _camp);
-            _horde.Tick(deltaTime, _hero, _commander.IsDown, IsNight);
+            _army.Tick(deltaTime, now, _hero, _commander.IsDown, IsNight, _nightBlend, _cleanse.Beacon, _cleanse.BeaconRadius);
+            _horde.Tick(deltaTime, _hero, _commander.IsDown, IsNight, _awakeMin, _awakeMax);
             _roster.Step(deltaTime);
+            WallBump(now);
             _projectiles.Tick(deltaTime, _cameraTransform != null ? _cameraTransform.rotation : Quaternion.identity);
             _roster.TickDying(deltaTime);
+            TickBurnAt(realNow);
+            _cleanse.Tick(deltaTime, _hero);
             TickWaves(deltaTime);
-            TickMouths(now);
+            AliveEnemies += _population.Tick(deltaTime, _hero, _commander.IsDown, _awakeMin, _awakeMax, _maxAlive - AliveEnemies);
             TickXp(now);
             if (now >= _obstacleRefreshAt)
             {
@@ -409,7 +728,7 @@ namespace TechDemo
                 _roster.CacheObstacles();
             }
             Recount();
-            RefreshHud(real, now);
+            RefreshHud(real, now, realNow);
         }
 
         private void OnDestroy()
@@ -438,30 +757,106 @@ namespace TechDemo
             _cameraTransform = _camera != null ? _camera.transform : null;
         }
 
-        private void BuildMouths()
+        private void TrackRegion()
         {
-            var arena = _context.Arena;
-            var count = arena != null ? arena.MouthCount : 0;
-            _virtualMouths = count <= 0;
-            if (_virtualMouths)
+            var region = WorldLayout.RegionAt(_hero.World);
+            var min = region;
+            while (min > 0 && _cleanse.IsWallOpen(min - 1))
             {
-                count = FallbackMouths.Length;
+                min--;
             }
-            _mouthCount = count;
-            _mouthCenters = new Vector2[count];
-            _mouthHealth = new float[count];
-            _mouthReopenAt = new float[count];
-            _mouthOpen = new bool[count];
-            for (var i = 0; i < count; i++)
+            var max = region;
+            while (max < WorldLayout.RegionCount - 1 && _cleanse.IsWallOpen(max))
             {
-                _mouthCenters[i] = _virtualMouths ? FallbackMouths[i] : Flat(arena.MouthPosition(i));
-                _mouthHealth[i] = _mouthMaxHealth;
-                _mouthOpen[i] = true;
-                if (!_virtualMouths)
-                {
-                    arena.SetMouthHealth(i, 1f);
-                }
+                max++;
             }
+            _awakeMin = min;
+            _awakeMax = max;
+            if (region == _heroRegion)
+            {
+                return;
+            }
+            _heroRegion = region;
+            if (_entered[region])
+            {
+                return;
+            }
+            _entered[region] = true;
+            if (_started)
+            {
+                _hud.Title(WorldLayout.RegionName(region), _cleanse.IsCleansed(region));
+            }
+        }
+
+        private void KillMouth(int region)
+        {
+            if (_cleanse.IsCleansed(region))
+            {
+                return;
+            }
+            _mouthHealth[region] = 0f;
+            if (_cleanse.Begin(region))
+            {
+                SendMotes(WorldLayout.MouthPosition(region) + Vector3.up, _mouthXp);
+            }
+        }
+
+        private void TickBurnAt(float now)
+        {
+            if (_burned || _burnAt < 0f || now - _startTime < _burnAt)
+            {
+                return;
+            }
+            _burned = true;
+            var region = ObjectiveRegion;
+            if (region >= 0)
+            {
+                KillMouth(region);
+            }
+        }
+
+        private bool Taken(Vector3 world)
+        {
+            return !_cleanse.IsCleansed(WorldLayout.RegionAt(world)) && !WorldLayout.InCamp(world);
+        }
+
+        private void Burn(Vector2 position, float radius)
+        {
+            var rust = _context.Rust;
+            var world = World(position);
+            if (rust != null && Taken(world))
+            {
+                rust.BurnPatch(world, radius);
+            }
+        }
+
+        private void BurnKill(Vector2 position)
+        {
+            var now = Time.time;
+            var rust = _context.Rust;
+            if (rust == null || now < _killBurnAt)
+            {
+                return;
+            }
+            var world = World(position);
+            if (!Taken(world) || rust.RustAt(world) < _killBurnRust)
+            {
+                return;
+            }
+            _killBurnAt = now + _killBurnGap;
+            rust.BurnPatch(world, _random.Range(_killBurnMin, _killBurnMax));
+        }
+
+        private void WallBump(float now)
+        {
+            if (!_hero.AtWall || _hero.Move.sqrMagnitude < 1f || now < _wallDustAt)
+            {
+                return;
+            }
+            _wallDustAt = now + _wallDustEvery;
+            var push = _hero.Move.y >= 0f ? 1f : -1f;
+            var at = new Vector3(_hero.Position.x, 0f, _hero.Position.y + push * (_hero.Radius + 0.5f));
+            _combat.Effect(VfxKind.Dust, at, new Vector3(0f, 0.5f, -push), 0.6f);
         }
 
         private void PushNight(float blend)
@@ -547,7 +942,7 @@ namespace TechDemo
         {
             if (!_choosing)
             {
-                if (_pendingLevels > 0 && realNow >= _choiceAt)
+                if (_pendingLevels > 0 && realNow >= _choiceAt && !_cleanse.Busy)
                 {
                     OpenChoice(realNow);
                 }
@@ -678,7 +1073,7 @@ namespace TechDemo
             var hero = _hero.Position;
             if (_camera == null)
             {
-                return _roster.Clamp(hero + new Vector2(_random.Range(-6f, 6f), -12f));
+                return _roster.ClampSide(hero + new Vector2(_random.Range(-6f, 6f), -12f), hero.y, 0.4f);
             }
             var height = _random.Range(0.15f, 0.45f);
             var left = ScreenPoint(-0.05f, height, hero);
@@ -692,15 +1087,15 @@ namespace TechDemo
             return leftCrowd < rightCrowd ? left : right;
         }
 
-        private Vector2 ScreenPoint(float x, float y, Vector2 fallback)
+        private Vector2 ScreenPoint(float x, float y, Vector2 hero)
         {
             var ray = _camera.ViewportPointToRay(new Vector3(x, y, 0f));
             if (!Ground.Raycast(ray, out var enter))
             {
-                return _roster.Clamp(fallback + new Vector2(0f, -12f));
+                return _roster.ClampSide(hero + new Vector2(0f, -12f), hero.y, 0.4f);
             }
             var point = ray.GetPoint(enter);
-            return _roster.Clamp(new Vector2(point.x, point.z));
+            return _roster.ClampSide(new Vector2(point.x, point.z), hero.y, 0.4f);
         }
 
         private Vector2 ArmyCenter()
@@ -717,7 +1112,7 @@ namespace TechDemo
                     count++;
                 }
             }
-            return count > 0 ? sum / count : _camp;
+            return count > 0 ? sum / count : _cleanse.Beacon;
         }
 
         private void TickWaves(float deltaTime)
@@ -726,11 +1121,26 @@ namespace TechDemo
             {
                 return;
             }
+            var region = ObjectiveRegion;
+            if (region != _waveRegion)
+            {
+                _waveRegion = region;
+                _regionWave = 0;
+                _queued = 0;
+                _bigornasDue = 0;
+                _spawnBudget = 0f;
+                _waveTimer = _wave == 0 ? _firstWaveDelay : _regionWaveDelay;
+            }
+            if (region < 0 || !IsAwake(region))
+            {
+                _spawnBudget = 0f;
+                return;
+            }
             _waveTimer -= deltaTime;
             if (_waveTimer <= 0f)
             {
                 _waveTimer += _waveSeconds;
-                StartWave();
+                StartWave(region);
             }
             if (_queued <= 0)
             {
@@ -740,52 +1150,40 @@ namespace TechDemo
             _spawnBudget = Mathf.Min(_spawnBudget + deltaTime * _spawnPerSecond, 4f);
             while (_spawnBudget >= 1f && _queued > 0 && AliveEnemies < _maxAlive)
             {
-                var mouth = NextOpenMouth();
-                if (mouth < 0)
-                {
-                    break;
-                }
                 _spawnBudget -= 1f;
                 _queued--;
-                SpawnEnemy(NextKind(), mouth);
+                SpawnEnemy(NextKind(region), region);
             }
         }
 
-        private void StartWave()
+        private void StartWave(int region)
         {
             _wave++;
-            var size = _firstWave + _waveGrowth * (_wave - 1);
+            _regionWave++;
+            var size = _firstWave.Length > 0 ? _firstWave[Slot(_firstWave.Length, region)] : 12;
+            if (_regionWave == 1 && _hordeFirst > 0)
+            {
+                size = _hordeFirst;
+            }
+            var growth = _waveGrowth.Length > 0 ? _waveGrowth[Slot(_waveGrowth.Length, region)] : 8;
+            size += growth * (_regionWave - 1);
             _queued = Mathf.Min(_queued + size, _maxAlive);
-            _bigornasDue = _wave >= _bigornaWave ? Mathf.Min(_maxBigornasPerWave, 1 + (_wave - _bigornaWave) / 2) : 0;
-            if (_wave == _fundidorWave)
+            _bigornasDue = region >= 2 ? Mathf.Min(_maxBigornasPerWave, 1 + (_regionWave - 1) / 2) : 0;
+            if (_regionWave == 1 && region == 1)
             {
                 _hud.Banner(GameText.WaveFundidores);
             }
-            else if (_wave == _bigornaWave)
+            else if (_regionWave == 1 && region == 2)
             {
                 _hud.Banner(GameText.WaveBigornas);
             }
-            if (_wave > 1 && _mouthCount > 0 && !_virtualMouths)
+            if (_regionWave > 1)
             {
-                var mouth = _mouthCenters[_random.Range(0, _mouthCount)];
-                _combat.Sound(SfxKind.Groan, new Vector3(mouth.x, 0f, mouth.y), 0.6f, 2f);
+                _combat.Sound(SfxKind.Groan, WorldLayout.MouthPosition(region), 0.6f, 2f);
             }
         }
 
-        private int NextOpenMouth()
-        {
-            for (var tries = 0; tries < _mouthCount; tries++)
-            {
-                _mouthCursor = (_mouthCursor + 1) % _mouthCount;
-                if (_mouthOpen[_mouthCursor])
-                {
-                    return _mouthCursor;
-                }
-            }
-            return -1;
-        }
-
-        private UnitKind NextKind()
+        private UnitKind NextKind(int region)
         {
             if (_bigornasDue > 0 && (_random.Value() < 0.12f || _queued < _bigornasDue))
             {
@@ -793,19 +1191,31 @@ namespace TechDemo
                 return UnitKind.Bigorna;
             }
             var roll = _random.Value();
-            var fundidor = _wave >= _fundidorWave ? _fundidorShare : 0f;
-            if (roll < fundidor)
+            var faminto = _famintoShare.Length > 0 ? _famintoShare[Slot(_famintoShare.Length, region)] : 0.3f;
+            if (roll < faminto)
+            {
+                return UnitKind.Faminto;
+            }
+            if (region < 1)
+            {
+                return UnitKind.Enferrujado;
+            }
+            roll -= faminto;
+            if (roll < _fundidorShare)
             {
                 return UnitKind.Fundidor;
             }
-            return roll < fundidor + (IsNight ? _caoNightShare : _caoShare) ? UnitKind.CaoDeFerro : UnitKind.Enferrujado;
+            roll -= _fundidorShare;
+            return roll < (IsNight ? _caoNightShare : _caoShare) ? UnitKind.CaoDeFerro : UnitKind.Enferrujado;
         }
 
-        private void SpawnEnemy(UnitKind kind, int mouth)
+        private void SpawnEnemy(UnitKind kind, int region)
         {
-            var center = _mouthCenters[mouth];
-            var position = center + _random.OnUnitCircle() * _random.Range(0.8f, 2.2f);
+            var mouth = MouthCenter(region);
+            var position = mouth + _random.OnUnitCircle() * (WorldLayout.MouthRadius(region) * _random.Range(0.85f, 1.2f));
+            position = _roster.ClampSide(position, mouth.y, 0.4f);
             var unit = _horde.Spawn(kind, position, _hero.Position - position);
+            unit.Region = region;
             AliveEnemies++;
             var big = kind == UnitKind.Bigorna;
             _combat.Effect(VfxKind.Dust, unit.World, Vector3.up, big ? 1.8f : 0.9f);
@@ -814,109 +1224,6 @@ namespace TechDemo
             {
                 _combat.Sound(SfxKind.Groan, unit.World, 0.8f, 0.5f);
             }
-        }
-
-        private void TickMouths(float now)
-        {
-            if (_virtualMouths)
-            {
-                return;
-            }
-            for (var i = 0; i < _mouthCount; i++)
-            {
-                if (!_mouthOpen[i] && now >= _mouthReopenAt[i])
-                {
-                    ReopenMouth(i);
-                }
-            }
-        }
-
-        private void CloseMouth(int index)
-        {
-            _mouthOpen[index] = false;
-            _mouthHealth[index] = 0f;
-            _mouthReopenAt[index] = Time.time + _mouthReopenSeconds;
-            var center = new Vector3(_mouthCenters[index].x, 0f, _mouthCenters[index].y);
-            var arena = _context.Arena;
-            if (arena != null)
-            {
-                arena.SetMouthHealth(index, 0f);
-                arena.CloseMouth(index);
-                arena.Shockwave(center, _collapseRadius + 2f, 14f);
-            }
-            if (_context.Rust != null)
-            {
-                _context.Rust.RemoveMouth(center);
-                _context.Rust.Cleanse(center, _cleanseRadius, _cleanseSeconds);
-            }
-            _combat.Effect(VfxKind.MouthCollapse, center, Vector3.up, 1f);
-            var vfx = _context.Vfx;
-            _combat.Effect(VfxKind.CleanseRing, center, Vector3.up, vfx != null ? _cleanseRadius / vfx.CleanseRingRadius : 3f);
-            if (_context.HitStop != null)
-            {
-                _context.HitStop.SlowMotion(0.25f, 1f);
-            }
-            if (_context.CameraRig != null)
-            {
-                _context.CameraRig.AddTrauma(0.8f);
-            }
-            _combat.Sound(SfxKind.Bell, center, 1f, 0.2f);
-            _combat.Sound(SfxKind.Cleanse, center, 1f, 0.2f);
-            _combat.Sound(SfxKind.Break, center, 1f, 0.2f);
-            BurnAround(_mouthCenters[index]);
-            SendMotes(center + Vector3.up, _mouthXp);
-            _hud.Banner(GameText.MouthClosed);
-        }
-
-        private void BurnAround(Vector2 center)
-        {
-            var horde = _roster.Horde;
-            var radiusSqr = _collapseRadius * _collapseRadius;
-            for (var i = 0; i < horde.Count; i++)
-            {
-                var unit = horde[i];
-                if (!unit.Alive)
-                {
-                    continue;
-                }
-                var offset = unit.Position - center;
-                var sqr = offset.sqrMagnitude;
-                if (sqr > radiusSqr)
-                {
-                    continue;
-                }
-                var distance = Mathf.Sqrt(sqr);
-                var direction = distance > 0.001f ? offset / distance : Vector2.up;
-                var falloff = 1f - 0.5f * distance / _collapseRadius;
-                _combat.Strike(unit, null, _collapseDamage * falloff, direction, 12f * falloff, 7f * falloff, 0.6f, false);
-            }
-        }
-
-        private void ReopenMouth(int index)
-        {
-            _mouthOpen[index] = true;
-            _mouthHealth[index] = _mouthMaxHealth;
-            var center = new Vector3(_mouthCenters[index].x, 0f, _mouthCenters[index].y);
-            var arena = _context.Arena;
-            if (arena != null)
-            {
-                arena.OpenMouth(index);
-                arena.SetMouthHealth(index, 1f);
-            }
-            if (_context.Rust != null)
-            {
-                _context.Rust.AddMouth(center, arena != null ? arena.MouthRadius : _mouthRustRadius);
-            }
-            _combat.Effect(VfxKind.RustFlakes, center + Vector3.up * 0.3f, Vector3.up, 2f);
-            _combat.Effect(VfxKind.Dust, center, Vector3.up, 2.2f);
-            _combat.Effect(VfxKind.Embers, center, Vector3.up, 1.2f);
-            _combat.Sound(SfxKind.Groan, center, 1f, 0.3f);
-            var near = (_mouthCenters[index] - _hero.Position).magnitude;
-            if (near < 15f && _context.CameraRig != null)
-            {
-                _context.CameraRig.AddTrauma(0.3f * (1f - near / 15f));
-            }
-            _hud.Banner(GameText.MouthReopened);
         }
 
         private void SendMotes(Vector3 from, int count)
@@ -990,43 +1297,65 @@ namespace TechDemo
         private void LevelUp()
         {
             _pendingLevels++;
+            var realNow = Time.unscaledTime;
             if (!_choosing)
             {
-                _choiceAt = Mathf.Max(_choiceAt, Time.unscaledTime + ChoiceDelay);
+                _choiceAt = Mathf.Max(_choiceAt, realNow + ChoiceDelay);
             }
-            _combat.Effect(VfxKind.LevelUp, _hero.Chest, Vector3.up, 1.4f);
+            if (realNow >= _levelFxAt)
+            {
+                _levelFxAt = realNow + _levelFxGap;
+                _combat.Effect(VfxKind.LevelUp, _hero.Chest, Vector3.up, _levelFxScale);
+            }
             _combat.Sound(SfxKind.LevelUp, _hero.World, 1f, 0.2f);
             _combat.Sound(SfxKind.Bell, _hero.World, 0.8f, 0.3f);
-            if (_context.HitStop != null)
+            if (_context.HitStop != null && !_cleanse.Busy)
             {
                 _context.HitStop.SlowMotion(0.35f, 0.5f);
             }
         }
 
-        private void RefreshHud(float real, float now)
+        private void RefreshHud(float real, float now, float realNow)
         {
             _hud.SetCommander(_commander.IsWolf, _hero.Health, _hero.MaxHealth);
             _hud.SetLevel(Level, LevelProgress());
             _hud.SetKills(_kills);
             _hud.SetCounts(AliveAllies, AliveEnemies, _wave);
-            if (!_virtualMouths)
-            {
-                for (var i = 0; i < _mouthCount; i++)
-                {
-                    _hud.SetMouth(i, _mouthOpen[i], _mouthHealth[i] / _mouthMaxHealth, Mathf.CeilToInt(_mouthReopenAt[i] - now));
-                }
-            }
+            var objective = ObjectiveRegion;
+            _hud.SetObjective(objective, objective >= 0 ? _mouthHealth[objective] / MouthMaxHealth(objective) : 0f);
             _hud.SetHowl(_commander.IsWolf, Mathf.CeilToInt(_commander.HowlLeft));
-            _hud.SetControls(IsNight, _input.UsingPad);
+            _hud.SetControls(IsNight, _input.UsingPad, _usedMove && _usedAttack && _usedDash);
             _hud.SetCombo(_combo.Count(now));
+            RefreshMap(now, realNow);
             _hud.Tick(real, _combo.WindowLeft(now));
         }
 
-        public int CleansedRegions { get; private set; }
-
-        public void ForceCleanseRegion(int region)
+        private void RefreshMap(float now, float realNow)
         {
-            CleansedRegions = UnityEngine.Mathf.Max(CleansedRegions, region + 1);
+            var map = _hud.Map;
+            var rust = _context.Rust;
+            if (!map.HasTexture && rust != null && realNow >= _mapRetryAt)
+            {
+                _mapRetryAt = realNow + MapRetryEvery;
+                map.SetTexture(rust.MapTexture);
+            }
+            map.SetCommander(_hero.World);
+            var pulse = WorldLayout.Pulse(now, 0f);
+            for (var r = 0; r < WorldLayout.RegionCount; r++)
+            {
+                map.SetMouth(r, !_cleanse.IsCleansed(r), pulse);
+            }
+            for (var w = 0; w < WorldLayout.WallCount; w++)
+            {
+                map.SetWall(w, !_cleanse.IsWallOpen(w));
+            }
+            if (realNow < _shareAt)
+            {
+                return;
+            }
+            _shareAt = realNow + ShareEvery;
+            var share = _cleanse.Count >= WorldLayout.RegionCount ? 100 : rust != null ? Mathf.Clamp(Mathf.FloorToInt(rust.CleansedFraction * 100f), 0, 99) : 0;
+            map.SetShare(share);
         }
     }
 }

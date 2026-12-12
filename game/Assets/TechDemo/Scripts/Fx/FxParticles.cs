@@ -280,6 +280,47 @@ namespace TechDemo
             emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)count) });
         }
 
+        public static void Emit(ParticleSystem system, Vector3 position, Vector3 velocity, float size, float lifetime, Color32 color)
+        {
+            var emit = new ParticleSystem.EmitParams
+            {
+                position = position,
+                velocity = velocity,
+                startSize = size,
+                startLifetime = lifetime,
+                startColor = color,
+                applyShapeToPosition = false
+            };
+            system.Emit(emit, 1);
+        }
+
+        public static void Age(ParticleSystem system, ParticleSystem.Particle[] buffer, float minShare, float maxShare, PatrickGamedev.Core.SeededRandom random)
+        {
+            var count = system.GetParticles(buffer);
+            for (var i = 0; i < count; i++)
+            {
+                buffer[i].remainingLifetime = buffer[i].startLifetime * random.Range(minShare, maxShare);
+            }
+
+            system.SetParticles(buffer, count);
+        }
+
+        public static Color32 Rgba(Color color, float alpha)
+        {
+            return new Color32(Byte(color.r), Byte(color.g), Byte(color.b), Byte(alpha));
+        }
+
+        public static byte Byte(float value)
+        {
+            return (byte)Mathf.RoundToInt(Mathf.Clamp01(value) * 255f);
+        }
+
+        public static float Smooth(float edge0, float edge1, float x)
+        {
+            var t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
+            return t * t * (3f - 2f * t);
+        }
+
         public static void SubOnCollision(ParticleSystem parent, ParticleSystem child)
         {
             var sub = parent.subEmitters;

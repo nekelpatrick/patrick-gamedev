@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using PatrickGamedev.Core;
 using UnityEngine;
 
@@ -6,24 +7,52 @@ namespace TechDemo
 {
     public sealed class VfxLibrary : MonoBehaviour
     {
-        private const int KindCount = (int)VfxKind.MouthCollapse + 1;
+        private const int KindCount = (int)VfxKind.RiseDust + 1;
         private const float LiftBelow = 0.15f;
         private const float HitHeight = 0.9f;
 
+        private static readonly VfxKind[] PoolOrder =
+        {
+            VfxKind.HitSpark, VfxKind.DeathBurst, VfxKind.Dust, VfxKind.RustFlakes, VfxKind.Slash, VfxKind.ClawSlash, VfxKind.Embers, VfxKind.GoldSparks,
+            VfxKind.Blood, VfxKind.RiseDust, VfxKind.BoltTrail, VfxKind.SlagSplash, VfxKind.LevelUp, VfxKind.CleanseRing, VfxKind.MouthCollapse, VfxKind.WolfTransform
+        };
+
         [SerializeField] private int _seed = 1337;
         [SerializeField] private bool _ambientEnabled = true;
+        [SerializeField] private bool _deferPools = true;
         [SerializeField] private float _slashSeconds = 0.13f;
         [SerializeField] private float _slashIntensity = 3.2f;
         [SerializeField] private float _clawSeconds = 0.16f;
         [SerializeField] private float _clawIntensity = 2.4f;
         [SerializeField] private float _clawStagger = 0.025f;
-        [SerializeField] private float _columnSeconds = 1.6f;
-        [SerializeField] private float _columnHeight = 7f;
+        [SerializeField] private float _columnSeconds = 1.1f;
+        [SerializeField] private float _columnHeight = 4.2f;
+        [SerializeField] private float _columnIntensity = 0.85f;
+        [SerializeField] private float _levelUpGap = 1.2f;
+        [SerializeField] private float _levelUpLight = 2.4f;
         [SerializeField] private float _nightBlendSeconds = 4f;
         [SerializeField] private int _flashLights = 8;
         [SerializeField] private int _burnLights = 6;
+        [SerializeField] private float _maxRingScale = 2.6f;
+        [SerializeField] private float _ringFlash = 2f;
+        [SerializeField] private float _ringFlashSeconds = 0.35f;
+        [SerializeField] private float _collapseBurn = 3.2f;
+        [SerializeField] private float _collapseBurnSeconds = 1.6f;
+        [SerializeField] private float _crumbleFlashScale = 1.2f;
+        [SerializeField] private bool _murkEnabled = true;
+        [SerializeField] private int _murkBodyCount = 90;
+        [SerializeField] private int _murkBankCount = 44;
+        [SerializeField] private float _murkBodyAlpha = 0.4f;
+        [SerializeField] private float _murkBankAlpha = 0.55f;
+        [SerializeField] private float _murkDissolveSeconds = 4f;
+        [SerializeField] private float _murkClearInner = 3f;
+        [SerializeField] private float _murkClearOuter = 13f;
+        [SerializeField] private float _murkClearFloor = 0.35f;
+        [SerializeField] private float _murkFogBlend = 0.35f;
+        [SerializeField] private float _murkNightDim = 0.45f;
 
         private readonly FxPool[] _pools = new FxPool[KindCount];
+        private readonly float[] _murkTargets = { 1f, 1f, 1f };
         private DemoContext _context;
         private FxMaterials _materials;
         private FxMeshSlots _slashes;
@@ -33,9 +62,13 @@ namespace TechDemo
         private FxLights _burns;
         private FxGoldStream _goldStream;
         private FxAmbient _ambient;
+        private FxMurk _murk;
+        private FxCleanseWave _wave;
+        private FxCrumble _crumble;
         private SeededRandom _random;
         private Transform _ground;
         private float _night;
+        private float _levelUpReadyAt;
         private bool _flip;
         private bool _built;
 
@@ -55,31 +88,22 @@ namespace TechDemo
             _ground.SetParent(transform, false);
             _ground.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
 
-            TryBuild(VfxKind.HitSpark, () => FxRecipes.HitSpark(transform, _materials, _ground, _random));
-            TryBuild(VfxKind.Blood, () => FxRecipes.Blood(transform, _materials, _ground, _random));
-            TryBuild(VfxKind.RustFlakes, () => FxRecipes.RustFlakes(transform, _materials, _ground, _random));
-            TryBuild(VfxKind.Dust, () => FxRecipes.Dust(transform, _materials, _ground, _random));
-            TryBuild(VfxKind.Slash, () => FxRecipes.SlashMotes(transform, _materials, _random));
-            TryBuild(VfxKind.ClawSlash, () => FxRecipes.ClawBits(transform, _materials, _random));
-            TryBuild(VfxKind.DeathBurst, () => FxRecipes.DeathBurst(transform, _materials, _ground, _random));
-            TryBuild(VfxKind.GoldSparks, () => FxRecipes.GoldSparks(transform, _materials, _random));
-            TryBuild(VfxKind.LevelUp, () => FxRecipes.LevelUp(transform, _materials, _random));
-            TryBuild(VfxKind.CleanseRing, () => FxRecipes.CleanseRing(transform, _materials, _random));
-            TryBuild(VfxKind.WolfTransform, () => FxRecipes.WolfTransform(transform, _materials, _random));
-            TryBuild(VfxKind.BoltTrail, () => FxRecipes.BoltTrail(transform, _materials, _random));
-            TryBuild(VfxKind.SlagSplash, () => FxRecipes.SlagSplash(transform, _materials, _ground, _random));
-            TryBuild(VfxKind.Embers, () => FxRecipes.Embers(transform, _materials, _random));
-            TryBuild(VfxKind.MouthCollapse, () => FxRecipes.MouthCollapse(transform, _materials, _ground, _random));
-
             try
             {
                 BuildMeshes();
                 _flashes = new FxLights(transform, _flashLights);
                 _burns = new FxLights(transform, _burnLights);
                 _goldStream = new FxGoldStream(transform, _materials, _random);
+                _wave = new FxCleanseWave(transform, _materials, _ground, _random);
+                _crumble = new FxCrumble(transform, _materials, _ground, _random);
+                if (_murkEnabled)
+                {
+                    _murk = new FxMurk(transform, _materials, _random, _murkBodyCount, _murkBankCount, _murkBodyAlpha, _murkBankAlpha, _murkDissolveSeconds, _murkClearInner, _murkClearOuter, _murkClearFloor, _murkFogBlend, _murkNightDim);
+                }
+
                 if (_ambientEnabled)
                 {
-                    _ambient = new FxAmbient(transform, _materials);
+                    _ambient = new FxAmbient(transform, _materials, _random, _murk);
                 }
             }
             catch (Exception exception)
@@ -89,6 +113,16 @@ namespace TechDemo
 
             _night = -1f;
             _built = true;
+            if (_deferPools)
+            {
+                StartCoroutine(BuildPools());
+                return;
+            }
+
+            for (var i = 0; i < PoolOrder.Length; i++)
+            {
+                BuildPool(PoolOrder[i]);
+            }
         }
 
         public void Play(VfxKind kind, Vector3 position, Vector3 direction, float scale)
@@ -109,6 +143,12 @@ namespace TechDemo
                 case VfxKind.LevelUp:
                     LevelUp(position, scale);
                     return;
+                case VfxKind.ThornCrumble:
+                    Crumble(position, direction, scale);
+                    return;
+                case VfxKind.CleanseRing:
+                    scale = Mathf.Min(scale, _maxRingScale);
+                    break;
             }
 
             var index = (int)kind;
@@ -138,6 +178,45 @@ namespace TechDemo
             {
                 arrived(1);
             }
+        }
+
+        public void CleanseWave(Vector3 origin, float maxRadius, float seconds)
+        {
+            if (!_built || _wave == null)
+            {
+                return;
+            }
+
+            _wave.Launch(origin, maxRadius, seconds);
+        }
+
+        public void SetRegionMurk(int region, float amount)
+        {
+            if (region < 0 || region >= _murkTargets.Length)
+            {
+                return;
+            }
+
+            _murkTargets[region] = Mathf.Clamp01(amount);
+            if (amount > 0f && _wave != null)
+            {
+                _wave.Forget(region);
+            }
+
+            if (_murk != null)
+            {
+                _murk.SetTarget(region, amount);
+            }
+        }
+
+        public float RegionMurk(int region)
+        {
+            if (region < 0 || region >= _murkTargets.Length)
+            {
+                return 0f;
+            }
+
+            return _murk != null ? _murk.Amount(region) : _murkTargets[region];
         }
 
         private void LateUpdate()
@@ -174,14 +253,29 @@ namespace TechDemo
                 _goldStream.Tick(deltaTime);
             }
 
+            var rig = _context != null ? _context.CameraRig : null;
+            var focus = rig != null ? rig.FocusPoint : WorldLayout.PlayerSpawn;
+            var game = _context != null ? _context.Game : null;
+            var nightTarget = game != null && game.IsNight ? 1f : 0f;
+            _night = _night < 0f ? nightTarget : Mathf.MoveTowards(_night, nightTarget, Time.unscaledDeltaTime / Mathf.Max(0.1f, _nightBlendSeconds));
+            if (_wave != null)
+            {
+                _wave.Tick(deltaTime, focus, _context != null ? _context.Rust : null);
+            }
+
+            if (_murk != null)
+            {
+                _murk.Tick(focus, deltaTime, Time.unscaledDeltaTime, _night, RenderSettings.fogColor, _wave);
+            }
+
             if (_ambient != null)
             {
-                var rig = _context != null ? _context.CameraRig : null;
-                var focus = rig != null ? rig.FocusPoint : Vector3.zero;
-                var game = _context != null ? _context.Game : null;
-                var target = game != null && game.IsNight ? 1f : 0f;
-                _night = _night < 0f ? target : Mathf.MoveTowards(_night, target, Time.unscaledDeltaTime / Mathf.Max(0.1f, _nightBlendSeconds));
-                _ambient.Tick(focus, _night);
+                _ambient.Tick(focus, _night, deltaTime, _murk);
+            }
+
+            if (_crumble != null)
+            {
+                _crumble.Tick(deltaTime);
             }
         }
 
@@ -196,15 +290,70 @@ namespace TechDemo
             _built = false;
         }
 
-        private void TryBuild(VfxKind kind, Func<FxPool> recipe)
+        private IEnumerator BuildPools()
         {
+            for (var i = 0; i < PoolOrder.Length; i++)
+            {
+                BuildPool(PoolOrder[i]);
+                yield return null;
+            }
+        }
+
+        private void BuildPool(VfxKind kind)
+        {
+            if (_pools[(int)kind] != null || _materials == null)
+            {
+                return;
+            }
+
             try
             {
-                _pools[(int)kind] = recipe();
+                _pools[(int)kind] = Recipe(kind);
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception, this);
+            }
+        }
+
+        private FxPool Recipe(VfxKind kind)
+        {
+            switch (kind)
+            {
+                case VfxKind.HitSpark:
+                    return FxRecipes.HitSpark(transform, _materials, _ground, _random);
+                case VfxKind.Blood:
+                    return FxRecipes.Blood(transform, _materials, _ground, _random);
+                case VfxKind.RustFlakes:
+                    return FxRecipes.RustFlakes(transform, _materials, _ground, _random);
+                case VfxKind.Dust:
+                    return FxRecipes.Dust(transform, _materials, _ground, _random);
+                case VfxKind.Slash:
+                    return FxRecipes.SlashMotes(transform, _materials, _random);
+                case VfxKind.ClawSlash:
+                    return FxRecipes.ClawBits(transform, _materials, _random);
+                case VfxKind.DeathBurst:
+                    return FxRecipes.DeathBurst(transform, _materials, _ground, _random);
+                case VfxKind.GoldSparks:
+                    return FxRecipes.GoldSparks(transform, _materials, _random);
+                case VfxKind.LevelUp:
+                    return FxRecipes.LevelUp(transform, _materials, _random);
+                case VfxKind.CleanseRing:
+                    return FxRecipes.CleanseRing(transform, _materials, _random);
+                case VfxKind.WolfTransform:
+                    return FxRecipes.WolfTransform(transform, _materials, _random);
+                case VfxKind.BoltTrail:
+                    return FxRecipes.BoltTrail(transform, _materials, _random);
+                case VfxKind.SlagSplash:
+                    return FxRecipes.SlagSplash(transform, _materials, _ground, _random);
+                case VfxKind.Embers:
+                    return FxRecipes.Embers(transform, _materials, _random);
+                case VfxKind.MouthCollapse:
+                    return FxRecipes.MouthCollapse(transform, _materials, _ground, _random);
+                case VfxKind.RiseDust:
+                    return FxRecipes.RiseDust(transform, _materials, _ground, _random);
+                default:
+                    return null;
             }
         }
 
@@ -225,13 +374,13 @@ namespace TechDemo
 
             if (slashMaterial != null)
             {
-                _slashes = new FxMeshSlots(transform, "Slash", slashMesh, slashMaterial, 8, false, _materials);
-                _claws = new FxMeshSlots(transform, "Claw", clawMesh, slashMaterial, 12, false, _materials);
+                _slashes = new FxMeshSlots(transform, "Slash", slashMesh, slashMaterial, 8, false, _materials, Color.white);
+                _claws = new FxMeshSlots(transform, "Claw", clawMesh, slashMaterial, 12, false, _materials, Color.white);
             }
 
             if (columnMaterial != null)
             {
-                _columns = new FxMeshSlots(transform, "Column", columnMesh, columnMaterial, 4, true, _materials);
+                _columns = new FxMeshSlots(transform, "Column", columnMesh, columnMaterial, 4, true, _materials, FxMeshes.Linear(FxPalette.Gold));
             }
         }
 
@@ -293,12 +442,25 @@ namespace TechDemo
 
         private void LevelUp(Vector3 position, float scale)
         {
-            var s = Mathf.Clamp(scale, 0.3f, 3f);
+            var s = Mathf.Clamp(scale, 0.3f, 2f);
             var ground = new Vector3(position.x, 0.02f, position.z);
+            var now = Time.unscaledTime;
+            if (now < _levelUpReadyAt)
+            {
+                var sparks = _pools[(int)VfxKind.GoldSparks];
+                if (sparks != null)
+                {
+                    sparks.Play(ground + Vector3.up * 1.1f, Vector3.up, s * 0.6f);
+                }
+
+                return;
+            }
+
+            _levelUpReadyAt = now + _levelUpGap;
             if (_columns != null)
             {
-                _columns.Spawn(ground, Quaternion.identity, new Vector3(0.95f * s, _columnHeight * s, 0.95f * s), 0f, _columnSeconds, 1.5f);
-                _columns.Spawn(ground, Quaternion.Euler(0f, 90f, 0f), new Vector3(0.42f * s, _columnHeight * 1.2f * s, 0.42f * s), 0f, _columnSeconds * 0.92f, 2.3f);
+                _columns.Spawn(ground, Quaternion.identity, new Vector3(0.9f * s, _columnHeight * s, 0.9f * s), 0f, _columnSeconds, _columnIntensity);
+                _columns.Spawn(ground, Quaternion.Euler(0f, 90f, 0f), new Vector3(0.45f * s, _columnHeight * 1.15f * s, 0.45f * s), 0f, _columnSeconds * 0.9f, _columnIntensity * 1.3f);
             }
 
             var pool = _pools[(int)VfxKind.LevelUp];
@@ -309,7 +471,21 @@ namespace TechDemo
 
             if (_burns != null)
             {
-                _burns.Burn(ground + Vector3.up * 1.5f, FxPalette.LightGold, 4.5f, 9f * s, 1.5f);
+                _burns.Burn(ground + Vector3.up * 1.2f, FxPalette.LightGold, _levelUpLight, 6f * s, 0.9f);
+            }
+        }
+
+        private void Crumble(Vector3 position, Vector3 direction, float scale)
+        {
+            if (_crumble == null)
+            {
+                return;
+            }
+
+            _crumble.Play(position, direction, scale);
+            if (_flashes != null && scale <= _crumbleFlashScale)
+            {
+                _flashes.Flash(new Vector3(position.x, 0.9f, position.z), FxPalette.LightEmber, 1.6f, 4.5f * Mathf.Max(0.6f, scale), 0.3f);
             }
         }
 
@@ -327,7 +503,7 @@ namespace TechDemo
                     _flashes.Flash(position + Vector3.up * 0.3f, FxPalette.LightEmber, 4.5f, 5f * s, 0.22f);
                     break;
                 case VfxKind.CleanseRing:
-                    _flashes.Flash(new Vector3(position.x, 1.2f, position.z), FxPalette.LightGold, 3.2f, 9f * s, 0.9f);
+                    _flashes.Flash(new Vector3(position.x, 1.2f, position.z), FxPalette.LightGold, _ringFlash, Mathf.Min(9f * s, 12f), _ringFlashSeconds);
                     break;
                 case VfxKind.WolfTransform:
                     _flashes.Flash(position, FxPalette.LightWolf, 7f, 8f * s, 0.9f);
@@ -336,7 +512,7 @@ namespace TechDemo
                     _burns.Burn(new Vector3(position.x, 0.6f, position.z), FxPalette.LightEmber, 4f, 5f * s, 3f);
                     break;
                 case VfxKind.MouthCollapse:
-                    _burns.Burn(new Vector3(position.x, 1f, position.z), FxPalette.LightEmber, 6f, 10f * s, 2.8f);
+                    _burns.Burn(new Vector3(position.x, 1f, position.z), FxPalette.LightEmber, _collapseBurn, Mathf.Min(10f * s, 12f), _collapseBurnSeconds);
                     break;
             }
         }
@@ -345,14 +521,6 @@ namespace TechDemo
         {
             var flat = new Vector3(direction.x, 0f, direction.z);
             return flat.sqrMagnitude > 0.0001f ? flat.normalized : Vector3.forward;
-        }
-
-        public void CleanseWave(UnityEngine.Vector3 origin, float maxRadius, float seconds)
-        {
-        }
-
-        public void SetRegionMurk(int region, float amount)
-        {
         }
     }
 }

@@ -10,8 +10,12 @@ namespace TechDemo
     [DefaultExecutionOrder(50)]
     public sealed class CardSystem : MonoBehaviour
     {
-        private const int KindCount = (int)UnitKind.Fundidor + 1;
+        public const uint CardRenderingLayer = 1u << 1;
+        public const uint CardRenderingLayers = 1u | CardRenderingLayer;
+
         private const int ProbeCount = 5;
+        private const int PlaneCount = 6;
+        private static readonly int KindCount = CardFactory.KindCount;
         private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
         private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -19,14 +23,18 @@ namespace TechDemo
         private static readonly int BumpMapId = Shader.PropertyToID("_BumpMap");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         private static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
+        private static readonly int SoftFadeId = Shader.PropertyToID("_SoftParticleFadeParams");
 
         [SerializeField] private int _piecePool = 240;
         [SerializeField] private int _tintVariantsPerKind = 24;
         [SerializeField] private float _normalWrap = 0.65f;
         [SerializeField] private float _normalUpBottom = 0.12f;
         [SerializeField] private float _normalUpTop = 0.45f;
-        [SerializeField] private Color _blobColor = new Color(0.03f, 0.022f, 0.016f, 0.62f);
+        [SerializeField] private float _hipShare = 0.47f;
+        [SerializeField] private Color _blobColor = new Color(0.03f, 0.022f, 0.016f, 0.42f);
+        [SerializeField] private Color _patchColor = new Color(0.02f, 0.014f, 0.01f, 0.72f);
         [SerializeField] private int _blobQueue = 2950;
+        [SerializeField] private bool _hardContactEdges = true;
         [SerializeField] private float _blobFeetScale = 1.05f;
         [SerializeField] private float _blobPadding = 0.22f;
         [SerializeField] private float _blobDepthRatio = 0.55f;
@@ -38,6 +46,8 @@ namespace TechDemo
         [SerializeField] private float _shardBurst = 3.4f;
         [SerializeField] private float _corpseSettleSeconds = 3f;
         [SerializeField] private float _corpseLifeSeconds = 4.2f;
+        [SerializeField] private float _bodyLieSeconds = 12f;
+        [SerializeField] private float _bodySinkSeconds = 1.6f;
         [SerializeField] private float _corpseSinkDepth = 0.35f;
         [SerializeField] private float _corpseThickness = 0.09f;
         [SerializeField] private float _shardSettleSeconds = 1.5f;
@@ -45,15 +55,20 @@ namespace TechDemo
         [SerializeField] private float _rustCrumbleSeconds = 0.75f;
         [SerializeField] private Color _emberColor = new Color(1f, 0.3f, 0.05f, 1f);
         [SerializeField] private float _emberIntensity = 1.15f;
+        [SerializeField] private Color _eyeColor = new Color(1f, 0.32f, 0.06f, 1f);
+        [SerializeField] private float _nightFadeSeconds = 2.5f;
         [SerializeField] private float _albedoLift = 1.12f;
         [SerializeField] private float _kickScale = 1f;
         [SerializeField] private bool _piecesTakeHits = true;
         [SerializeField] private int _pieceLayer = 0;
+        [SerializeField] private bool _cullOffscreen = true;
+        [SerializeField] private float _cullMargin = 4.5f;
         [SerializeField] private int _seed = 1337;
 
-        private readonly List<Object> _owned = new List<Object>(96);
+        private readonly List<Object> _owned = new List<Object>(128);
         private readonly CardKindAssets[] _assets = new CardKindAssets[KindCount];
-        private CardActor[] _actors = new CardActor[256];
+        private readonly Plane[] _planes = new Plane[PlaneCount];
+        private CardActor[] _actors = new CardActor[512];
         private int _actorCount;
         private CardPiece[] _active = Array.Empty<CardPiece>();
         private int _activeCount;
@@ -65,8 +80,13 @@ namespace TechDemo
         private SeededRandom _random;
         private Material _cardTemplate;
         private Material _blobMaterial;
+        private Material _patchMaterial;
+        private Texture2D _blobTexture;
         private Mesh _blobMesh;
         private PhysicsMaterial _physicsMaterial;
+        private float _night;
+        private float _nightShown;
+        private bool _cull;
         private bool _alphaClip;
         private bool _emission;
         private bool _built;
@@ -77,11 +97,17 @@ namespace TechDemo
 
         public Material BlobMaterial => _blobMaterial;
 
+        public Material PatchMaterial => _patchMaterial;
+
         public int ActiveCards => _actorCount;
 
         public int ActivePieces => _activeCount;
 
         public int PieceLayer => _pieceLayer;
+
+        public float Night => _night;
+
+        internal VfxLibrary Vfx => _context != null ? _context.Vfx : null;
 
         public static CardSystem Ensure(DemoContext context)
         {
@@ -187,7 +213,54 @@ namespace TechDemo
             var spin = Vector3.Cross(Vector3.up, direction) * (_tumble * _random.Range(0.75f, 1.25f)) + RandomVector(1.2f);
             var size = new Vector3(assets.BodySize.x * 0.72f, assets.BodySize.y * 0.9f, _corpseThickness);
             float mass = (6f + 4f * assets.Height) * assets.Style.Mass;
-            piece.Spawn(CardPieceMode.Corpse, assets.PieceMesh, assets.PieceMaterial(material), bodyCenter, rotation, mirror, size, mass, launch, spin, _corpseSettleSeconds, _corpseLifeSeconds, _corpseSinkDepth, _kickScale, 0.45f + 0.2f * assets.Height, _piecesTakeHits);
+            float lie = assets.Style.Rust ? _corpseSettleSeconds : _bodyLieSeconds;
+            float life = assets.Style.Rust ? _corpseLifeSeconds : _bodyLieSeconds + _bodySinkSeconds;
+            piece.Spawn(CardPieceMode.Corpse, assets.PieceMesh, assets.PieceMaterial(material), bodyCenter, rotation, mirror, size, mass, launch, spin, lie, life, _corpseSinkDepth, _kickScale, 0.45f + 0.2f * assets.Height, _piecesTakeHits);
+        }
+
+        internal bool InView(Vector3 center, float radius)
+        {
+            if (!_cull)
+            {
+                return true;
+            }
+            float reach = -(radius + _cullMargin);
+            for (int i = 0; i < PlaneCount; i++)
+            {
+                var normal = _planes[i].normal;
+                if (normal.x * center.x + normal.y * center.y + normal.z * center.z + _planes[i].distance < reach)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        internal bool NearestThreat(Vector3 position, float radius, out Vector3 threat, out float distance)
+        {
+            float best = radius * radius;
+            bool found = false;
+            threat = position;
+            for (int i = 0; i < _actorCount; i++)
+            {
+                var actor = _actors[i];
+                if (!actor.Threatening)
+                {
+                    continue;
+                }
+                var other = actor.LastRoot;
+                float dx = other.x - position.x;
+                float dz = other.z - position.z;
+                float squared = dx * dx + dz * dz;
+                if (squared < best)
+                {
+                    best = squared;
+                    threat = other;
+                    found = true;
+                }
+            }
+            distance = Mathf.Sqrt(best);
+            return found;
         }
 
         private void SpawnShards(CardKindAssets assets, CardShardLayout layout, Material material, Vector3 position, Quaternion rotation, float mirror, Vector3 launch, Vector3 direction, Vector3 bodyCenter)
@@ -230,9 +303,17 @@ namespace TechDemo
                 }
                 piece.Spawn(mode, layout.Meshes[i], shardMaterial, world, rotation, mirror, size, mass, velocity, spin, settle, life, 0.35f, _kickScale, 0.3f, _piecesTakeHits);
             }
-            if (rust && _context != null && _context.Vfx != null)
+            var vfx = Vfx;
+            if (!rust || vfx == null)
             {
-                _context.Vfx.Play(VfxKind.Embers, bodyCenter, Vector3.up, 0.6f + 0.2f * assets.Height);
+                return;
+            }
+            vfx.Play(VfxKind.Embers, bodyCenter, Vector3.up, 0.6f + 0.2f * assets.Height);
+            float dust = assets.Traits.DeathDust;
+            if (dust > 0f)
+            {
+                vfx.Play(VfxKind.Dust, new Vector3(bodyCenter.x, 0.05f, bodyCenter.z), Vector3.up, dust * (0.6f + 0.25f * assets.Height));
+                vfx.Play(VfxKind.RustFlakes, bodyCenter, Vector3.up, dust * 0.6f);
             }
         }
 
@@ -253,13 +334,19 @@ namespace TechDemo
             }
             var light = MainLight();
             CardView.Refresh(_camera != null ? _cameraTransform : null, light != null ? light.transform : null, _fallbackLightDirection);
+            _cull = _cullOffscreen && _camera != null && _camera.isActiveAndEnabled;
+            if (_cull)
+            {
+                GeometryUtility.CalculateFrustumPlanes(_camera, _planes);
+            }
+            TickNight();
             float dt = Time.deltaTime;
             float time = Time.time;
             for (int i = 0; i < _actorCount; i++)
             {
                 _actors[i].Tick(dt, time);
             }
-            var vfx = _context != null ? _context.Vfx : null;
+            var vfx = Vfx;
             for (int i = _activeCount - 1; i >= 0; i--)
             {
                 var piece = _active[i];
@@ -308,7 +395,8 @@ namespace TechDemo
             CacheLights();
             LoadTemplate();
             _blobMesh = Own(CardMeshes.Blob());
-            _blobMaterial = BuildBlobMaterial();
+            _blobMaterial = BuildContactMaterial("Card Blob", _blobColor, _blobQueue);
+            _patchMaterial = BuildContactMaterial("Card Patch", _patchColor, _blobQueue - 1);
             _physicsMaterial = Own(new PhysicsMaterial("Card Piece"));
             _physicsMaterial.dynamicFriction = 0.65f;
             _physicsMaterial.staticFriction = 0.75f;
@@ -323,7 +411,56 @@ namespace TechDemo
             EnsureGround(context);
             var light = MainLight();
             CardView.Refresh(_cameraTransform, light != null ? light.transform : null, _fallbackLightDirection);
+            _night = NightTarget();
+            ShowNight();
             _built = true;
+        }
+
+        private void TickNight()
+        {
+            float target = NightTarget();
+            if (_night != target)
+            {
+                _night = Mathf.MoveTowards(_night, target, Time.unscaledDeltaTime / Mathf.Max(0.05f, _nightFadeSeconds));
+            }
+            if (Mathf.Abs(_night - _nightShown) > 0.015f || (_night == target && _nightShown != target))
+            {
+                ShowNight();
+            }
+        }
+
+        private float NightTarget()
+        {
+            return _context != null && _context.Game != null && _context.Game.IsNight ? 1f : 0f;
+        }
+
+        private void ShowNight()
+        {
+            _nightShown = _night;
+            bool changed = false;
+            for (int i = 0; i < KindCount; i++)
+            {
+                var assets = _assets[i];
+                if (assets == null || !assets.Emission || !assets.HasMask)
+                {
+                    continue;
+                }
+                float amount = assets.Traits.NightGlow * _night;
+                if (amount <= 0f && assets.BaseEmission.maxColorComponent <= 0f)
+                {
+                    continue;
+                }
+                assets.SetBaseEmission(new Color(_eyeColor.r * amount, _eyeColor.g * amount, _eyeColor.b * amount, 1f));
+                changed = true;
+            }
+            if (!changed)
+            {
+                return;
+            }
+            for (int i = 0; i < _actorCount; i++)
+            {
+                _actors[i].RefreshNight();
+            }
         }
 
         private Camera RigCamera()
@@ -416,7 +553,7 @@ namespace TechDemo
             }
         }
 
-        private Material BuildBlobMaterial()
+        private Material BuildContactMaterial(string materialName, Color color, int queue)
         {
             var template = Resources.Load<Material>(DemoPaths.FxAlphaMaterial);
             if (template == null)
@@ -424,27 +561,34 @@ namespace TechDemo
                 return null;
             }
             var material = Own(new Material(template));
-            material.name = "Card Blob";
-            var texture = Own(CardArt.BlobTexture());
+            material.name = materialName;
+            if (_blobTexture == null)
+            {
+                _blobTexture = Own(CardArt.BlobTexture());
+            }
             if (material.HasProperty(BaseMapId))
             {
-                material.SetTexture(BaseMapId, texture);
+                material.SetTexture(BaseMapId, _blobTexture);
             }
             if (material.HasProperty(MainTexId))
             {
-                material.SetTexture(MainTexId, texture);
+                material.SetTexture(MainTexId, _blobTexture);
             }
             if (material.HasProperty(BaseColorId))
             {
-                material.SetColor(BaseColorId, _blobColor);
+                material.SetColor(BaseColorId, color);
             }
             if (material.HasProperty(ColorId))
             {
-                material.SetColor(ColorId, _blobColor);
+                material.SetColor(ColorId, color);
+            }
+            if (_hardContactEdges && material.HasProperty(SoftFadeId))
+            {
+                material.SetVector(SoftFadeId, new Vector4(0f, 1000f, 0f, 0f));
             }
             if (template.renderQueue > 2500)
             {
-                material.renderQueue = Mathf.Max(2501, _blobQueue);
+                material.renderQueue = Mathf.Max(2501, queue);
             }
             return material;
         }
@@ -453,6 +597,7 @@ namespace TechDemo
         {
             var style = CardKindStyle.For(kind);
             var assets = new CardKindAssets(kind, style, Mathf.Max(1, _tintVariantsPerKind), _owned);
+            var traits = assets.Traits;
             var texture = Resources.Load<Texture2D>(DemoPaths.CharacterTexture(kind));
             float aspect = texture != null && texture.height > 0 ? (float)texture.width / texture.height : 0.62f;
             assets.Texture = texture;
@@ -480,9 +625,9 @@ namespace TechDemo
                 assets.MaxU = Mathf.Clamp01(assets.PivotU + half);
             }
             Texture2D mask = null;
-            if (_emission && textured && analyzed && assets.EmberCoverage >= 0.002f && assets.Ember != null)
+            if (_emission && traits.Embers && textured && analyzed && assets.EmberCoverage >= 0.002f && assets.Ember != null)
             {
-                mask = Own(CardArt.MaskTexture("Card Glow " + kind, assets.Ember, assets.EmberWidth, assets.EmberHeight, style.GlowFloor));
+                mask = Own(CardArt.MaskTexture("Card Glow " + kind, assets.Ember, assets.EmberWidth, assets.EmberHeight, style.GlowFloor, traits.GlowCut));
             }
             var material = BuildCardMaterial(kind, style, textured ? texture : null, mask);
             assets.BaseMaterial = material;
@@ -492,6 +637,12 @@ namespace TechDemo
             float minX = (assets.MinU - assets.PivotU) * assets.Width;
             float maxX = (assets.MaxU - assets.PivotU) * assets.Width;
             assets.CardMesh = Own(CardMeshes.Card(minX, maxX, assets.Height, assets.MinU, assets.MaxU, _normalWrap, _normalUpBottom, _normalUpTop));
+            float hipShare = Mathf.Clamp(_hipShare, 0.2f, 0.8f);
+            float hip = assets.Height * hipShare;
+            float upHip = Mathf.Lerp(_normalUpBottom, _normalUpTop, hipShare);
+            assets.HipHeight = hip;
+            assets.LowerMesh = Own(CardMeshes.Band(minX, maxX, 0f, hip, 0f, assets.MinU, assets.MaxU, 0f, hipShare, _normalWrap, _normalUpBottom, upHip));
+            assets.UpperMesh = Own(CardMeshes.Band(minX, maxX, hip, assets.Height, hip, assets.MinU, assets.MaxU, hipShare, 1f, _normalWrap, upHip, _normalUpTop));
             var center = new Vector2((minX + maxX) * 0.5f, assets.Height * 0.5f);
             assets.BodyCenter = center;
             assets.BodySize = new Vector2(maxX - minX, assets.Height);
@@ -581,7 +732,7 @@ namespace TechDemo
             _free = new Stack<CardPiece>(count);
             for (int i = 0; i < count; i++)
             {
-                _free.Push(new CardPiece(root, _physicsMaterial, layer));
+                _free.Push(new CardPiece(root, _physicsMaterial, layer, _blobMesh, _patchMaterial));
             }
         }
 
@@ -600,13 +751,28 @@ namespace TechDemo
             }
             int oldest = -1;
             float age = -1f;
+            int oldestBody = -1;
+            float bodyAge = -1f;
             for (int i = 0; i < _activeCount; i++)
             {
-                if (_active[i].Age > age)
+                var candidate = _active[i];
+                if (candidate.Mode == CardPieceMode.Corpse)
                 {
-                    age = _active[i].Age;
+                    if (candidate.Age > bodyAge)
+                    {
+                        bodyAge = candidate.Age;
+                        oldestBody = i;
+                    }
+                }
+                else if (candidate.Age > age)
+                {
+                    age = candidate.Age;
                     oldest = i;
                 }
+            }
+            if (oldest < 0)
+            {
+                oldest = oldestBody;
             }
             if (oldest < 0)
             {

@@ -10,5 +10,8 @@ namespace TechDemo
         public float Elapsed;
         public float Width;
         public float ClearedRadius;
+        public float MinZ;
+        public float MaxZ;
+        public bool Purify;
     }
 }

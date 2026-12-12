@@ -11,7 +11,7 @@ namespace TechDemo
         private static readonly string[] Levels = new string[128];
         private static readonly string[] ChoiceTitles = new string[128];
         private static readonly string[] HowlWaits = new string[32];
-        private static readonly string[] Seconds = new string[128];
+        private static readonly string[] CleanShares = new string[101];
         private static bool _ready;
 
         public static void Warm()
@@ -35,9 +35,9 @@ namespace TechDemo
             {
                 HowlWaits[i] = string.Format(culture, GameText.HowlWaitFormat, i);
             }
-            for (var i = 0; i < Seconds.Length; i++)
+            for (var i = 0; i < CleanShares.Length; i++)
             {
-                Seconds[i] = string.Format(culture, GameText.MouthClosedFormat, i);
+                CleanShares[i] = string.Format(culture, GameText.CleanLandFormat, i);
             }
         }
 
@@ -65,9 +65,9 @@ namespace TechDemo
             return HowlWaits[Clamp(seconds, HowlWaits.Length)];
         }
 
-        public static string SecondsLeft(int seconds)
+        public static string CleanLand(int percent)
         {
-            return Seconds[Clamp(seconds, Seconds.Length)];
+            return CleanShares[Clamp(percent, CleanShares.Length)];
         }
 
         private static int Clamp(int value, int length)

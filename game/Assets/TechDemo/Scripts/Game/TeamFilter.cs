@@ -14,7 +14,7 @@ namespace TechDemo
         public bool Accept(int index, Vector2 position)
         {
             var unit = Units[index];
-            if (unit == null || !unit.Alive || unit.Team != Team)
+            if (unit == null || !unit.Alive || unit.Asleep || unit.Team != Team)
             {
                 return false;
             }

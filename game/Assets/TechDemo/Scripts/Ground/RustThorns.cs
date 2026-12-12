@@ -8,12 +8,13 @@ namespace TechDemo
     {
         private const int MaxPerGroup = 500;
         private const int Variants = 3;
-        private const float ChunkSize = 24f;
+        private const float ChunkSize = 32f;
         private const float GrowSeconds = 2.6f;
         private const float BurnSeconds = 0.3f;
-        private const byte GrowLimit = 225;
+        private const byte GrowLimit = 205;
         private const byte KeepLimit = 120;
         private const float Hidden = 0.0005f;
+        private const float CampMargin = 2f;
 
         private readonly Mesh[] _meshes;
         private readonly Matrix4x4[] _matrices;
@@ -32,7 +33,7 @@ namespace TechDemo
         private readonly int _count;
         private readonly int _groups;
 
-        public RustThorns(RustGrid grid, Bounds area, Material material, Mesh[] meshes, float spacing, float minSize, float maxSize, int seed)
+        public RustThorns(RustGrid grid, Bounds area, Material material, Mesh[] meshes, float spacing, float minSize, float maxSize, int seed, float nearReach, float farDensity)
         {
             _meshes = meshes;
             spacing = Mathf.Max(0.6f, spacing);
@@ -50,6 +51,7 @@ namespace TechDemo
             var candidateGroup = new int[capacity];
             var slotCounts = new int[groupSlots];
             int accepted = 0;
+            float campReach = WorldLayout.CampRadius + CampMargin;
             for (int row = 0; row < rows; row++)
             {
                 for (int column = 0; column < columns; column++)
@@ -57,7 +59,11 @@ namespace TechDemo
                     float x = area.min.x + 0.5f + (column + random.Range(0.1f, 0.9f)) * spacing;
                     float z = area.min.z + 0.5f + (row + random.Range(0.1f, 0.9f)) * spacing;
                     float clump = Mathf.PerlinNoise(x * 0.085f + clumpX, z * 0.085f + clumpZ);
-                    if (random.Value() > Mathf.Clamp01((clump - 0.46f) * 3.2f))
+                    float near = Nearness(x, z, nearReach, out bool insideMouth);
+                    float campX = x - WorldLayout.Camp.x;
+                    float campZ = z - WorldLayout.Camp.z;
+                    float chance = Mathf.Clamp01((clump - 0.46f) * 3.2f + near * 0.35f) * Mathf.Lerp(farDensity, 1f, near);
+                    if (insideMouth || campX * campX + campZ * campZ < campReach * campReach || random.Value() > chance)
                     {
                         continue;
                     }
@@ -70,7 +76,7 @@ namespace TechDemo
                         continue;
                     }
                     candidatePosition[accepted] = new Vector3(x, 0f, z);
-                    candidateSize[accepted] = Mathf.Lerp(minSize, maxSize, random.Value() * 0.6f + clump * 0.4f);
+                    candidateSize[accepted] = Mathf.Lerp(minSize, maxSize, random.Value() * 0.6f + clump * 0.4f) * (0.8f + 0.5f * near);
                     candidateGroup[accepted] = slot;
                     slotCounts[slot]++;
                     accepted++;
@@ -161,6 +167,29 @@ namespace TechDemo
         }
 
         public int Count => _count;
+
+        private static float Nearness(float x, float z, float reach, out bool insideMouth)
+        {
+            float near = 0f;
+            insideMouth = false;
+            for (int i = 0; i < WorldLayout.RegionCount; i++)
+            {
+                Vector3 mouth = WorldLayout.MouthPosition(i);
+                float dx = x - mouth.x;
+                float dz = z - mouth.z;
+                float distance = Mathf.Sqrt(dx * dx + dz * dz) - WorldLayout.MouthRadius(i);
+                if (distance < 0.6f)
+                {
+                    insideMouth = true;
+                }
+                float closeness = 1f - Mathf.Clamp01(distance / Mathf.Max(1f, reach));
+                if (closeness > near)
+                {
+                    near = closeness;
+                }
+            }
+            return near * near;
+        }
 
         public void UpdateTargets(RustGrid grid)
         {

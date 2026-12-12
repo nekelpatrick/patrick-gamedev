@@ -6,38 +6,44 @@ namespace TechDemo
 {
     internal static class GroundMeshes
     {
-        public static Mesh Ground(Vector3 center, float size, int cells)
+        public static Mesh Ground(Vector3 center, float sizeX, float sizeZ, float quad)
         {
-            cells = Mathf.Clamp(cells, 1, 64);
-            int side = cells + 1;
-            var vertices = new Vector3[side * side];
-            var normals = new Vector3[side * side];
-            var tangents = new Vector4[side * side];
-            var uvs = new Vector2[side * side];
-            float half = size * 0.5f;
-            float step = size / cells;
-            for (int z = 0; z < side; z++)
+            quad = Mathf.Max(1f, quad);
+            int cellsX = Mathf.Clamp(Mathf.CeilToInt(sizeX / quad), 1, 96);
+            int cellsZ = Mathf.Clamp(Mathf.CeilToInt(sizeZ / quad), 1, 96);
+            int sideX = cellsX + 1;
+            int sideZ = cellsZ + 1;
+            int count = sideX * sideZ;
+            var vertices = new Vector3[count];
+            var normals = new Vector3[count];
+            var tangents = new Vector4[count];
+            var uvs = new Vector2[count];
+            float stepX = sizeX / cellsX;
+            float stepZ = sizeZ / cellsZ;
+            float startX = center.x - sizeX * 0.5f;
+            float startZ = center.z - sizeZ * 0.5f;
+            for (int z = 0; z < sideZ; z++)
             {
-                for (int x = 0; x < side; x++)
+                for (int x = 0; x < sideX; x++)
                 {
-                    int index = z * side + x;
-                    float wx = center.x - half + x * step;
-                    float wz = center.z - half + z * step;
+                    int index = z * sideX + x;
+                    float wx = startX + x * stepX;
+                    float wz = startZ + z * stepZ;
                     vertices[index] = new Vector3(wx, 0f, wz);
                     normals[index] = Vector3.up;
                     tangents[index] = new Vector4(1f, 0f, 0f, -1f);
                     uvs[index] = new Vector2(wx, wz);
                 }
             }
-            var triangles = new int[cells * cells * 6];
+            var triangles = new int[cellsX * cellsZ * 6];
             int t = 0;
-            for (int z = 0; z < cells; z++)
+            for (int z = 0; z < cellsZ; z++)
             {
-                for (int x = 0; x < cells; x++)
+                for (int x = 0; x < cellsX; x++)
                 {
-                    int v00 = z * side + x;
+                    int v00 = z * sideX + x;
                     int v10 = v00 + 1;
-                    int v01 = v00 + side;
+                    int v01 = v00 + sideX;
                     int v11 = v01 + 1;
                     triangles[t++] = v00;
                     triangles[t++] = v01;
@@ -49,7 +55,7 @@ namespace TechDemo
             }
             var mesh = new Mesh();
             mesh.name = "RustGround";
-            mesh.indexFormat = side * side > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            mesh.indexFormat = count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16;
             mesh.vertices = vertices;
             mesh.normals = normals;
             mesh.tangents = tangents;

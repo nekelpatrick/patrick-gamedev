@@ -5,52 +5,52 @@ namespace TechDemo
 {
     public static class EdgeBuilder
     {
-        private const float SideX = 31.6f;
-        private const float StakeX = 30.95f;
+        private const float SideX = 31.4f;
+        private const float StakeX = 30.6f;
 
-        private static readonly Vector2[] _westWalls = { new Vector2(-27f, -19f), new Vector2(-15f, -6f), new Vector2(-1f, 6f), new Vector2(10f, 19f) };
-        private static readonly Vector2[] _eastWalls = { new Vector2(-24f, -14f), new Vector2(-9f, 0f), new Vector2(12f, 18f), new Vector2(21f, 26f) };
-        private static readonly Vector2[] _westStakes = { new Vector2(-19f, -15f), new Vector2(6f, 10f), new Vector2(19f, 22f) };
-        private static readonly Vector2[] _eastStakes = { new Vector2(-30f, -24f), new Vector2(0f, 4.5f), new Vector2(18f, 21f) };
+        private static readonly Vector2[] _westWalls = { new Vector2(-29f, -21f), new Vector2(-12f, -3f), new Vector2(14f, 25f), new Vector2(31f, 42f), new Vector2(55f, 64f), new Vector2(70f, 80f) };
+        private static readonly Vector2[] _eastWalls = { new Vector2(-25f, -16f), new Vector2(-2f, 5f), new Vector2(17f, 27f), new Vector2(36f, 45f), new Vector2(57f, 67f), new Vector2(74f, 82f) };
+        private static readonly Vector2[] _westStakes = { new Vector2(-19f, -14f), new Vector2(26f, 30f), new Vector2(65f, 69f) };
+        private static readonly Vector2[] _eastStakes = { new Vector2(-30f, -26f), new Vector2(10.5f, 15f), new Vector2(50f, 55f) };
 
         public static void Build(ArenaKit kit)
         {
             var materials = kit.Materials;
+            var random = new SeededRandom(kit.Seed * 11 + 5);
             var mesh = kit.Mesh;
             mesh.Begin(1);
             mesh.Tile(2f);
-            BuildSideWalls(kit, mesh);
-            BuildMiddleStones(kit, mesh);
-            kit.Piece("Edge Stones", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Edge Stones"), ArenaMaterials.Set(materials.Stone), true, true);
+            BuildSideWalls(kit, mesh, random);
+            kit.Piece("Edge Walls", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Edge Walls"), ArenaMaterials.Set(materials.Stone), true, true);
             mesh.Begin(1);
-            mesh.Tile(1.4f);
-            BuildSouthRocks(kit, mesh);
-            kit.Piece("South Rocks", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("South Rocks"), ArenaMaterials.Set(materials.StoneDark), true, true);
+            mesh.Tile(1.6f);
+            BuildFootRocks(kit, mesh, random);
+            BuildSouthRocks(kit, mesh, random);
+            kit.Piece("Edge Rocks", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Edge Rocks"), ArenaMaterials.Set(materials.StoneDark), true, true);
             mesh.Begin(2);
             mesh.Tile(1f);
-            BuildPalisades(kit, mesh);
-            BuildSouthWood(kit, mesh);
+            BuildPalisades(kit, mesh, random);
             kit.Piece("Edge Wood", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Edge Wood"), ArenaMaterials.Set(materials.WoodDark, materials.Iron), true, false);
             mesh.Begin(1);
             mesh.Tile(1.2f);
-            BuildTrees(kit, mesh);
+            BuildTrees(kit, mesh, random);
             kit.Piece("Edge Trees", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Edge Trees"), ArenaMaterials.Set(materials.WoodBlack), true, false);
         }
 
-        private static void BuildSideWalls(ArenaKit kit, MeshBuilder mesh)
+        private static void BuildSideWalls(ArenaKit kit, MeshBuilder mesh, SeededRandom random)
         {
-            var random = kit.Random;
             for (var i = 0; i < _westWalls.Length; i++)
             {
-                SideWall(mesh, random.Range(1.1f, 2.4f), random.Range(-0.9f, 0.9f), -SideX, _westWalls[i], Quaternion.Euler(0f, -90f, 0f), kit.Seed + 70 + i);
+                SideWall(kit, mesh, random.Range(1.2f, 3.4f), random.Range(-1.2f, 1.2f), -SideX, _westWalls[i], Quaternion.Euler(0f, -90f, 0f), kit.Seed + 70 + i);
             }
             for (var i = 0; i < _eastWalls.Length; i++)
             {
-                SideWall(mesh, random.Range(1.1f, 2.4f), random.Range(-0.9f, 0.9f), SideX, _eastWalls[i], Quaternion.Euler(0f, 90f, 0f), kit.Seed + 80 + i);
+                SideWall(kit, mesh, random.Range(1.2f, 3.4f), random.Range(-1.2f, 1.2f), SideX, _eastWalls[i], Quaternion.Euler(0f, 90f, 0f), kit.Seed + 80 + i);
             }
+            mesh.Place(Vector3.zero);
         }
 
-        private static void SideWall(MeshBuilder mesh, float height, float slope, float x, Vector2 span, Quaternion rotation, int seed)
+        private static void SideWall(ArenaKit kit, MeshBuilder mesh, float height, float slope, float x, Vector2 span, Quaternion rotation, int seed)
         {
             var width = span.y - span.x;
             var shape = RuinWallShape.Plain(width, 0.9f, height, 0.55f, seed);
@@ -65,69 +65,77 @@ namespace TechDemo
             RuinWall.Build(mesh, shape);
         }
 
-        private static void BuildMiddleStones(ArenaKit kit, MeshBuilder mesh)
+        private static void BuildFootRocks(ArenaKit kit, MeshBuilder mesh, SeededRandom random)
         {
             mesh.Place(Vector3.zero);
-            mesh.Rock(new Vector3(7.5f, 0.3f, 2.5f), new Vector3(1.4f, 1f, 1.2f), kit.Seed + 91, 0.3f, 0.3f);
-            mesh.Rock(new Vector3(8.9f, 0.2f, 3.9f), new Vector3(0.9f, 0.75f, 1f), kit.Seed + 92, 0.3f, 0.3f);
-            kit.Obstacles.Add(new Vector3(7.5f, 0f, 2.5f), 1.3f);
-            kit.Obstacles.Add(new Vector3(8.9f, 0f, 3.9f), 0.9f);
-            SetDressing.Drum(mesh, new Vector3(-7.5f, 0.45f, 6.5f), new Vector3(1f, 0f, 0.4f), 0.5f, 1.2f, 0.2f);
-            mesh.Shaft(new Vector3(-8.7f, 0f, 7.5f), 0.52f, 1.1f, 8, 0.3f, 0.25f, kit.Seed + 93, Mathf.PI / 8f);
-            kit.Obstacles.Add(new Vector3(-7.5f, 0f, 6.5f), 0.8f);
-            kit.Obstacles.Add(new Vector3(-8.7f, 0f, 7.5f), 0.65f);
-            var fragment = RuinWallShape.Plain(5f, 0.8f, 1.6f, 0.5f, kit.Seed + 94);
-            fragment.Slope = -0.8f;
-            var rotation = Quaternion.Euler(0f, 15f, 0f);
-            var center = new Vector3(3.5f, 0f, 16.5f);
-            mesh.Place(center, rotation);
-            RuinWall.Build(mesh, fragment);
-            mesh.Place(Vector3.zero);
-            var along = rotation * Vector3.right * 2.3f;
-            kit.Obstacles.AddLine(center - along, center + along, 0.6f);
+            for (var side = -1; side <= 1; side += 2)
+            {
+                var z = WorldLayout.SouthZ + random.Range(0.5f, 3f);
+                var index = 0;
+                while (z < WorldLayout.NorthZ - 2f)
+                {
+                    if (!NearWall(z, 2.5f))
+                    {
+                        var size = random.Range(1.1f, 2.4f);
+                        var foot = new Vector3(side * random.Range(30.4f, 31.8f), 0f, z);
+                        var radii = new Vector3(size * random.Range(0.8f, 1.1f), size * random.Range(0.7f, 1.05f), size * random.Range(0.9f, 1.3f));
+                        mesh.Offset(new Vector2(random.Value(), random.Value()));
+                        mesh.Rock(foot + Vector3.up * (radii.y * 0.2f), radii, kit.Seed + 400 + index * 3 + side, 0.34f, 0.45f);
+                        kit.Obstacles.Add(foot, Mathf.Max(radii.x, radii.z) * 0.9f);
+                        index++;
+                    }
+                    z += random.Range(5f, 9f);
+                }
+            }
         }
 
-        private static void BuildSouthRocks(ArenaKit kit, MeshBuilder mesh)
+        private static void BuildSouthRocks(ArenaKit kit, MeshBuilder mesh, SeededRandom random)
         {
             mesh.Place(Vector3.zero);
-            Rock(kit, mesh, new Vector3(6.5f, 0f, -27.5f), new Vector3(0.9f, 0.5f, 0.7f), 1);
-            Rock(kit, mesh, new Vector3(15.5f, 0f, -24.5f), new Vector3(0.6f, 0.45f, 0.8f), 2);
-            Rock(kit, mesh, new Vector3(-18.5f, 0f, -28.4f), new Vector3(1.1f, 0.6f, 0.9f), 3);
-            Rock(kit, mesh, new Vector3(-3.5f, 0f, -29.2f), new Vector3(0.5f, 0.35f, 0.6f), 4);
-            Rock(kit, mesh, new Vector3(24f, 0f, -26f), new Vector3(0.8f, 0.5f, 0.7f), 5);
-            Rock(kit, mesh, new Vector3(-8.2f, 0f, -26.9f), new Vector3(0.45f, 0.3f, 0.5f), 6);
-            Rock(kit, mesh, new Vector3(-26f, 0f, -24f), new Vector3(0.9f, 0.6f, 1f), 7);
+            var x = -29f;
+            var index = 0;
+            while (x < 29f)
+            {
+                var foot = new Vector3(x, 0f, WorldLayout.SouthZ + random.Range(0.3f, 1.4f));
+                var dx = foot.x - WorldLayout.Camp.x;
+                var dz = foot.z - WorldLayout.Camp.z;
+                if (dx * dx + dz * dz > (WorldLayout.CampRadius + 1.5f) * (WorldLayout.CampRadius + 1.5f))
+                {
+                    var radii = new Vector3(random.Range(0.6f, 1.3f), random.Range(0.4f, 0.8f), random.Range(0.5f, 1f));
+                    mesh.Offset(new Vector2(random.Value(), random.Value()));
+                    mesh.Rock(foot + Vector3.up * (radii.y * 0.3f), radii, kit.Seed + 500 + index, 0.32f, 0.4f);
+                    kit.Obstacles.Add(foot, Mathf.Max(radii.x, radii.z) * 0.9f);
+                    index++;
+                }
+                x += random.Range(3.5f, 6.5f);
+            }
         }
 
-        private static void Rock(ArenaKit kit, MeshBuilder mesh, Vector3 foot, Vector3 radii, int index)
-        {
-            mesh.Offset(kit.UvJitter());
-            mesh.Rock(foot + Vector3.up * (radii.y * 0.35f), radii, kit.Seed + 100 + index, 0.32f, 0.35f);
-            kit.Obstacles.Add(foot, Mathf.Max(radii.x, radii.z) * 0.95f);
-        }
-
-        private static void BuildPalisades(ArenaKit kit, MeshBuilder mesh)
+        private static void BuildPalisades(ArenaKit kit, MeshBuilder mesh, SeededRandom random)
         {
             for (var i = 0; i < _westStakes.Length; i++)
             {
-                Palisade(kit, mesh, -StakeX, _westStakes[i], -1f);
+                Palisade(kit, mesh, random, -StakeX, _westStakes[i], -1f);
             }
             for (var i = 0; i < _eastStakes.Length; i++)
             {
-                Palisade(kit, mesh, StakeX, _eastStakes[i], 1f);
+                Palisade(kit, mesh, random, StakeX, _eastStakes[i], 1f);
             }
+            mesh.Place(Vector3.zero);
         }
 
-        private static void Palisade(ArenaKit kit, MeshBuilder mesh, float x, Vector2 span, float outward)
+        private static void Palisade(ArenaKit kit, MeshBuilder mesh, SeededRandom random, float x, Vector2 span, float outward)
         {
-            var random = kit.Random;
             mesh.Submesh(0);
             var z = span.x;
             while (z <= span.y)
             {
-                var lean = new Vector3(outward * random.Range(0.18f, 0.42f), 1f, random.Range(-0.08f, 0.08f));
-                var foot = new Vector3(x + random.Range(-0.06f, 0.06f), 0f, z);
-                SetDressing.Stake(mesh, foot, lean, random.Range(1.9f, 2.7f), random.Range(0.1f, 0.14f), random.Range(0f, 1f));
+                if (random.Value() > 0.2f)
+                {
+                    var lean = new Vector3(outward * random.Range(0.18f, 0.42f), 1f, random.Range(-0.08f, 0.08f));
+                    var foot = new Vector3(x + random.Range(-0.06f, 0.06f), 0f, z);
+                    SetDressing.Stake(mesh, foot, lean, random.Range(1.6f, 2.7f), random.Range(0.1f, 0.14f), random.Range(0f, 1f));
+                }
                 z += random.Range(0.27f, 0.36f);
             }
             mesh.Place(Vector3.zero);
@@ -138,58 +146,40 @@ namespace TechDemo
             mesh.Submesh(0);
         }
 
-        private static void BuildSouthWood(ArenaKit kit, MeshBuilder mesh)
+        private static void BuildTrees(ArenaKit kit, MeshBuilder mesh, SeededRandom random)
         {
-            var random = kit.Random;
-            mesh.Submesh(0);
-            StakeRow(mesh, random, new Vector3(-20.5f, 0f, -27.6f), new Vector3(-15.5f, 0f, -28.4f));
-            StakeRow(mesh, random, new Vector3(13.8f, 0f, -27.8f), new Vector3(18.6f, 0f, -26.8f));
-            kit.Obstacles.AddLine(new Vector3(-20.5f, 0f, -27.6f), new Vector3(-15.5f, 0f, -28.4f), 0.4f);
-            kit.Obstacles.AddLine(new Vector3(13.8f, 0f, -27.8f), new Vector3(18.6f, 0f, -26.8f), 0.4f);
-            SetDressing.Wheel(mesh, new Vector3(-9f, 0.26f, -26.4f), Quaternion.Euler(-70f, 25f, 0f), 0.62f, 0.12f, 10, 0x25, 0, 1);
-            kit.Obstacles.Add(new Vector3(-9f, 0f, -26.4f), 0.65f);
-            mesh.Submesh(0);
-            mesh.Place(Vector3.zero);
-            var log = new Vector3(10.4f, 0.24f, -25.9f);
-            var axis = new Vector3(1f, 0.02f, 0.18f).normalized;
-            mesh.Spike(log, axis, 3.3f, 0.28f, 0.22f, 8, 0.3f, true);
-            mesh.Spike(log + axis * 1.2f + Vector3.up * 0.15f, new Vector3(0.3f, 0.8f, -0.4f), 0.7f, 0.07f, 0.01f, 5, 0f, false);
-            mesh.Spike(log + axis * 2.4f, new Vector3(-0.2f, 0.4f, 0.9f), 0.9f, 0.06f, 0.01f, 5, 0f, false);
-            kit.Obstacles.AddLine(log, log + axis * 3.3f, 0.35f);
-        }
-
-        private static void StakeRow(MeshBuilder mesh, SeededRandom random, Vector3 from, Vector3 to)
-        {
-            var count = Mathf.Max(2, Mathf.RoundToInt(Vector3.Distance(from, to) / 0.55f));
-            for (var i = 0; i <= count; i++)
+            var count = 0;
+            var z = WorldLayout.SouthZ + 4f;
+            while (z < WorldLayout.NorthZ - 6f)
             {
-                if (random.Value() < 0.18f)
+                if (!NearWall(z, 3f))
                 {
-                    continue;
+                    var side = (count & 1) == 0 ? -1f : 1f;
+                    var root = new Vector3(side * random.Range(28.6f, 30f), 0f, z);
+                    var dx = root.x - WorldLayout.Camp.x;
+                    var dz = root.z - WorldLayout.Camp.z;
+                    if (dx * dx + dz * dz > 14f * 14f)
+                    {
+                        SetDressing.DeadTree(mesh, root, random.Range(6f, 9.5f), kit.Seed * 3 + count * 17);
+                        kit.Obstacles.Add(root, 0.5f);
+                    }
+                    count++;
                 }
-                var foot = Vector3.Lerp(from, to, (float)i / count) + new Vector3(random.Range(-0.1f, 0.1f), 0f, random.Range(-0.12f, 0.12f));
-                var lean = new Vector3(random.Range(-0.15f, 0.15f), 1f, -random.Range(0.25f, 0.5f));
-                SetDressing.Stake(mesh, foot, lean, random.Range(0.8f, 1.35f), random.Range(0.08f, 0.11f), random.Range(0f, 1f));
+                z += random.Range(6f, 11f);
             }
             mesh.Place(Vector3.zero);
         }
 
-        private static void BuildTrees(ArenaKit kit, MeshBuilder mesh)
+        private static bool NearWall(float z, float margin)
         {
-            Tree(kit, mesh, new Vector3(-29.4f, 0f, -11.5f), 7.2f, 1);
-            Tree(kit, mesh, new Vector3(-29.8f, 0f, 8.4f), 8.4f, 2);
-            Tree(kit, mesh, new Vector3(-29.6f, 0f, 17f), 6.2f, 3);
-            Tree(kit, mesh, new Vector3(29.3f, 0f, -18.5f), 7.8f, 4);
-            Tree(kit, mesh, new Vector3(29.9f, 0f, 3.2f), 6.6f, 5);
-            Tree(kit, mesh, new Vector3(28.9f, 0f, 9.8f), 8.8f, 6);
-            Tree(kit, mesh, new Vector3(-11.5f, 0f, -0.5f), 6.4f, 7);
-        }
-
-        private static void Tree(ArenaKit kit, MeshBuilder mesh, Vector3 root, float height, int index)
-        {
-            SetDressing.DeadTree(mesh, root, height, kit.Seed * 3 + index * 17);
-            mesh.Place(Vector3.zero);
-            kit.Obstacles.Add(root, 0.5f);
+            for (var w = 0; w < WorldLayout.RegionCount - 1; w++)
+            {
+                if (Mathf.Abs(z - WorldLayout.WallZ(w)) < margin)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 }

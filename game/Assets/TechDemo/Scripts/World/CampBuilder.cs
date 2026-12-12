@@ -40,20 +40,15 @@ namespace TechDemo
         {
             var link = HangingLantern.BuildLinkMesh(kit.Mesh);
             var lamp = HangingLantern.BuildLampMesh(kit.Mesh);
-            BuildCobble(kit, camp + new Vector3(0f, 0f, -0.6f), new Vector2(7.6f, 5.4f));
-            BuildPath(kit, new[]
-            {
-                camp + new Vector3(0.8f, 0f, -5.2f), camp + new Vector3(1.6f, 0f, -9f), camp + new Vector3(1.9f, 0f, -14f),
-                camp + new Vector3(0.3f, 0f, -19f), camp + new Vector3(-0.9f, 0f, -24f), camp + new Vector3(-1.3f, 0f, -27f)
-            }, 1.25f);
-            BuildCarroccio(kit, yard, camp + new Vector3(-3.4f, 0f, -3.2f), link, lamp);
-            BuildBrazier(kit, camp + new Vector3(-5f, 0f, 2.2f), 10f);
-            BuildBrazier(kit, camp + new Vector3(4.4f, 0f, 1.6f), 70f);
-            BuildLanternPost(kit, camp + new Vector3(-7.6f, 0f, -0.6f), 0f, link, lamp);
-            BuildLanternPost(kit, camp + new Vector3(7.2f, 0f, -1.6f), 180f, link, lamp);
-            BuildLanternPost(kit, camp + new Vector3(2.8f, 0f, -5.8f), 180f, link, lamp);
-            BuildTents(kit, camp + new Vector3(-10.8f, 0f, 0.8f), 12f, camp + new Vector3(11f, 0f, -0.8f), -10f);
-            BuildTower(kit, new Vector3(24.5f, 0f, 19f));
+            BuildCobble(kit, camp + new Vector3(0f, 0f, 0.4f), new Vector2(6.9f, 5.9f));
+            BuildCarroccio(kit, yard, camp + new Vector3(-2.6f, 0f, 1.4f), link, lamp);
+            BuildBrazier(kit, camp + new Vector3(-6.3f, 0f, 3.6f), 10f, true);
+            BuildBrazier(kit, camp + new Vector3(5.5f, 0f, 3.1f), 70f, false);
+            BuildLanternPost(kit, camp + new Vector3(-6.8f, 0f, -2.2f), 0f, link, lamp);
+            BuildLanternPost(kit, camp + new Vector3(6.6f, 0f, -2.4f), 180f, link, lamp);
+            BuildLanternPost(kit, camp + new Vector3(1.8f, 0f, -5.6f), 180f, link, lamp);
+            BuildTents(kit, camp + new Vector3(-4.4f, 0f, -5.2f), 14f, camp + new Vector3(4.6f, 0f, -5.6f), -12f);
+            BuildTower(kit, camp + new Vector3(12.5f, 0f, -8.5f), true);
         }
 
         private static void BuildCobble(ArenaKit kit, Vector3 center, Vector2 radii)
@@ -93,50 +88,6 @@ namespace TechDemo
                 mesh.Rock(edge, new Vector3(random.Range(0.1f, 0.2f), random.Range(0.06f, 0.1f), random.Range(0.1f, 0.2f)), kit.Seed + 200 + i, 0.35f, 0.5f);
             }
             kit.Piece("Cobble Stones", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Cobble Stones"), ArenaMaterials.Set(kit.Materials.StoneDark), false, false);
-        }
-
-        private static void BuildPath(ArenaKit kit, Vector3[] points, float width)
-        {
-            var samples = new List<Vector3>(64);
-            for (var i = 0; i < points.Length - 1; i++)
-            {
-                var a = points[i];
-                var b = points[i + 1];
-                var steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(a, b) / 0.7f));
-                for (var s = 0; s < steps; s++)
-                {
-                    samples.Add(Vector3.Lerp(a, b, (float)s / steps));
-                }
-            }
-            samples.Add(points[points.Length - 1]);
-            var count = samples.Count;
-            var left = new Vector3[count];
-            var right = new Vector3[count];
-            for (var i = 0; i < count; i++)
-            {
-                var previous = samples[Mathf.Max(0, i - 1)];
-                var next = samples[Mathf.Min(count - 1, i + 1)];
-                var forward = next - previous;
-                forward.y = 0f;
-                forward.Normalize();
-                var side = new Vector3(forward.z, 0f, -forward.x);
-                var taper = Mathf.Min(WorldNoise.Smoothstep(0f, 4f, i), WorldNoise.Smoothstep(0f, 5f, count - 1 - i));
-                var w = width * (0.25f + 0.75f * taper);
-                var lw = w * (0.7f + 0.6f * WorldNoise.Smooth(i * 0.45f, kit.Seed + 11));
-                var rw = w * (0.7f + 0.6f * WorldNoise.Smooth(i * 0.45f, kit.Seed + 12));
-                var p = samples[i];
-                p.y = 0.012f;
-                left[i] = p - side * lw;
-                right[i] = p + side * rw;
-            }
-            var mesh = kit.Mesh;
-            mesh.Begin(1);
-            mesh.Tile(2f);
-            for (var i = 0; i < count - 1; i++)
-            {
-                mesh.Quad(left[i], left[i + 1], right[i + 1], right[i]);
-            }
-            kit.Piece("Path", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Path"), ArenaMaterials.Set(kit.Materials.Dirt), false, false);
         }
 
         private static void BuildCarroccio(ArenaKit kit, PropYard yard, Vector3 origin, Mesh link, Mesh lamp)
@@ -252,7 +203,7 @@ namespace TechDemo
             box.size = size;
         }
 
-        private static void BuildBrazier(ArenaKit kit, Vector3 foot, float yaw)
+        private static void BuildBrazier(ArenaKit kit, Vector3 foot, float yaw, bool shadows)
         {
             var mesh = kit.Mesh;
             mesh.Begin(2);
@@ -281,7 +232,7 @@ namespace TechDemo
             capsule.radius = 0.5f;
             capsule.height = 1.25f;
             kit.Obstacles.Add(foot, 0.7f);
-            kit.Fires.Add(FireSpot.Create(kit, kit.DynamicRoot, foot + Vector3.up, 1f, kit.BrazierIntensity, kit.BrazierRange, true, 0.8f));
+            kit.Fires.Add(FireSpot.Create(kit, kit.DynamicRoot, foot + Vector3.up, 1f, kit.BrazierIntensity, kit.BrazierRange, shadows, 0.8f));
         }
 
         private static void BuildLanternPost(ArenaKit kit, Vector3 foot, float yaw, Mesh link, Mesh lamp)
@@ -318,7 +269,7 @@ namespace TechDemo
             var triangles = new List<int>(48);
             AddTent(vertices, uvs, triangles, a, yawA);
             AddTent(vertices, uvs, triangles, b, yawB);
-            var canvas = new Mesh();
+            var canvas = kit.Own(new Mesh());
             canvas.name = "Tents";
             canvas.SetVertices(vertices);
             canvas.SetUVs(0, uvs);
@@ -395,7 +346,7 @@ namespace TechDemo
             AddBox(host, new Vector3(0f, 0.7f, 0f), new Vector3(2.1f, 1.4f, 3f));
         }
 
-        private static void BuildTower(ArenaKit kit, Vector3 foot)
+        private static void BuildTower(ArenaKit kit, Vector3 foot, bool shadows)
         {
             var mesh = kit.Mesh;
             mesh.Begin(4);
@@ -440,7 +391,7 @@ namespace TechDemo
             }
             kit.Piece("Watchtower", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Watchtower"), ArenaMaterials.Set(kit.Materials.Stone, kit.Materials.StoneDark, kit.Materials.StoneBlack, kit.Materials.Iron), true, true);
             kit.Obstacles.Add(foot, 2.9f);
-            kit.Fires.Add(FireSpot.Create(kit, kit.DynamicRoot, foot + Vector3.up * 9.85f, 2f, kit.TowerIntensity, kit.TowerRange, false, 1.4f));
+            kit.Fires.Add(FireSpot.Create(kit, kit.DynamicRoot, foot + Vector3.up * 9.85f, 2f, kit.TowerIntensity, kit.TowerRange, shadows, 1.4f));
         }
 
         private static void StringCourse(MeshBuilder mesh, float y)
