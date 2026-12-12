@@ -33,8 +33,98 @@ $lastCommitFile = Join-Path $base 'last-commit.txt'
 $commitTriesFile = Join-Path $base 'commit-tries.txt'
 $rotationFile = Join-Path $PSScriptRoot 'codex-rotation.txt'
 $rotationIndexFile = Join-Path $base 'rotation-index.txt'
+$rotationTriesFile = Join-Path $base 'rotation-tries.txt'
 $ask = Join-Path $PSScriptRoot 'codex-ask.ps1'
 $script:GitExit = 0
+
+$workerJobSource = @'
+using System;
+using System.Runtime.InteropServices;
+
+namespace CodexDaemon
+{
+    public static class WorkerJob
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct BasicLimit
+        {
+            public long PerProcessUserTimeLimit;
+            public long PerJobUserTimeLimit;
+            public uint LimitFlags;
+            public UIntPtr MinimumWorkingSetSize;
+            public UIntPtr MaximumWorkingSetSize;
+            public uint ActiveProcessLimit;
+            public UIntPtr Affinity;
+            public uint PriorityClass;
+            public uint SchedulingClass;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct IoCounters
+        {
+            public ulong ReadOperationCount;
+            public ulong WriteOperationCount;
+            public ulong OtherOperationCount;
+            public ulong ReadTransferCount;
+            public ulong WriteTransferCount;
+            public ulong OtherTransferCount;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ExtendedLimit
+        {
+            public BasicLimit Basic;
+            public IoCounters Io;
+            public UIntPtr ProcessMemoryLimit;
+            public UIntPtr JobMemoryLimit;
+            public UIntPtr PeakProcessMemoryUsed;
+            public UIntPtr PeakJobMemoryUsed;
+        }
+
+        private const uint KillOnJobClose = 0x2000;
+        private const uint BreakawayOk = 0x800;
+        private const int ExtendedLimitInformation = 9;
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern IntPtr CreateJobObject(IntPtr attributes, string name);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetInformationJobObject(IntPtr job, int infoClass, ref ExtendedLimit info, int length);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr handle);
+
+        private static IntPtr _job;
+
+        public static bool Hold(IntPtr process)
+        {
+            if (_job == IntPtr.Zero)
+            {
+                IntPtr job = CreateJobObject(IntPtr.Zero, null);
+                if (job == IntPtr.Zero)
+                {
+                    return false;
+                }
+                ExtendedLimit limit = new ExtendedLimit();
+                limit.Basic.LimitFlags = KillOnJobClose | BreakawayOk;
+                if (!SetInformationJobObject(job, ExtendedLimitInformation, ref limit, Marshal.SizeOf(typeof(ExtendedLimit))))
+                {
+                    CloseHandle(job);
+                    return false;
+                }
+                _job = job;
+            }
+            return AssignProcessToJobObject(_job, process);
+        }
+    }
+}
+'@
+if (-not ('CodexDaemon.WorkerJob' -as [type])) {
+    Add-Type -TypeDefinition $workerJobSource -Language CSharp
+}
 
 function Write-DaemonLog([string]$Text) {
     $line = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + '  ' + $Text
@@ -118,6 +208,9 @@ function Invoke-CodexJob([string]$Name, [string]$PromptText, [string[]]$Images) 
         return $false
     }
     $null = $proc.Handle
+    if (-not [CodexDaemon.WorkerJob]::Hold($proc.Handle)) {
+        Write-DaemonLog ('warning: the worker for ' + $Name + ' is not tied to the daemon and can outlive a kill')
+    }
     $finished = $proc.WaitForExit($TimeoutMinutes * 60000)
     $seconds = [int]((Get-Date) - $started).TotalSeconds
     if (-not $finished) {
@@ -134,20 +227,27 @@ function Invoke-CodexJob([string]$Name, [string]$PromptText, [string[]]$Images) 
 }
 
 function Move-QueueItem([string]$Stem, [string]$From, [string]$To) {
-    foreach ($ext in @('.md', '.images')) {
+    $target = $Stem
+    $n = 1
+    while (Test-Path -LiteralPath (Join-Path $To ($target + '.md'))) {
+        $target = $Stem + '-' + (Get-Stamp) + '-' + $n
+        $n++
+    }
+    foreach ($ext in @('.images', '.tries', '.md')) {
         $source = Join-Path $From ($Stem + $ext)
         if (Test-Path -LiteralPath $source) {
-            Move-Item -LiteralPath $source -Destination (Join-Path $To ($Stem + $ext)) -Force
+            Move-Item -LiteralPath $source -Destination (Join-Path $To ($target + $ext)) -Force -ErrorAction Stop
         }
     }
+    return $target
 }
 
 function Restore-Inflight {
     $left = @(Get-ChildItem -LiteralPath $inflight -Filter '*.md' -File -ErrorAction SilentlyContinue)
     foreach ($item in $left) {
         $stem = [System.IO.Path]::GetFileNameWithoutExtension($item.Name)
-        Move-QueueItem $stem $inflight $queue
-        Write-DaemonLog ('back in the queue after a stop: ' + $item.Name)
+        $back = Move-QueueItem $stem $inflight $queue
+        Write-DaemonLog ('back in the queue after a stop: ' + $back + '.md')
     }
 }
 
@@ -156,9 +256,8 @@ function Invoke-QueuedJob {
     if (-not $next) {
         return 'idle'
     }
-    $stem = [System.IO.Path]::GetFileNameWithoutExtension($next.Name)
     try {
-        Move-QueueItem $stem $queue $inflight
+        $stem = Move-QueueItem ([System.IO.Path]::GetFileNameWithoutExtension($next.Name)) $queue $inflight
     }
     catch {
         Write-DaemonLog ('cannot take ' + $next.Name + ': ' + $_.Exception.Message)
@@ -182,14 +281,14 @@ function Invoke-QueuedJob {
         $tries = [int]$saved + 1
     }
     if ($tries -ge $MaxTries) {
-        Move-QueueItem $stem $inflight $failedDir
         Remove-Item -LiteralPath $triesFile -Force -ErrorAction SilentlyContinue
-        Write-DaemonLog ('gave up on ' + $next.Name + ' after ' + $tries + ' tries, moved to queue\failed')
+        $gone = Move-QueueItem $stem $inflight $failedDir
+        Write-DaemonLog ('gave up on ' + $stem + '.md after ' + $tries + ' tries, moved to queue\failed as ' + $gone + '.md')
     }
     else {
         Write-TextFile $triesFile ([string]$tries)
-        Move-QueueItem $stem $inflight $queue
-        Write-DaemonLog ($next.Name + ' back in the queue, try ' + $tries + ' of ' + $MaxTries + ' failed')
+        $back = Move-QueueItem $stem $inflight $queue
+        Write-DaemonLog ($back + '.md back in the queue, try ' + $tries + ' of ' + $MaxTries + ' failed')
     }
     return 'failed'
 }
@@ -239,7 +338,19 @@ function Invoke-CommitReview {
             $from = $last
         }
         else {
-            Write-DaemonLog ('checkpoint ' + $last.Substring(0, 7) + ' is not behind HEAD, reviewing HEAD alone')
+            $mb = (Invoke-Git @('merge-base', $last, $head)).Trim()
+            if ($script:GitExit -eq 0 -and $mb -eq $head) {
+                Write-TextFile $lastCommitFile $head
+                Write-DaemonLog ('HEAD moved back to ' + $head.Substring(0, 7) + ', nothing new to review')
+                return 'idle'
+            }
+            if ($script:GitExit -eq 0 -and $mb -match '^[0-9a-f]{40}$') {
+                $from = $mb
+                Write-DaemonLog ('checkpoint ' + $last.Substring(0, 7) + ' is not behind HEAD, reviewing from their merge base ' + $mb.Substring(0, 7))
+            }
+            else {
+                Write-DaemonLog ('checkpoint ' + $last.Substring(0, 7) + ' shares no history with HEAD, reviewing HEAD alone')
+            }
         }
     }
     elseif ($last -ne '') {
@@ -261,9 +372,11 @@ function Invoke-CommitReview {
         $tries = [int]$Matches[2] + 1
     }
     if ($tries -ge $MaxTries) {
+        $kept = Join-Path $failedDir ('commit-' + $head.Substring(0, 7) + '-' + (Get-Stamp) + '.md')
+        [System.IO.File]::WriteAllText($kept, $prompt, $utf8)
         Write-TextFile $lastCommitFile $head
         Remove-Item -LiteralPath $commitTriesFile -Force -ErrorAction SilentlyContinue
-        Write-DaemonLog ('gave up on the review of ' + $head.Substring(0, 7) + ' after ' + $tries + ' tries')
+        Write-DaemonLog ('gave up on the review of ' + $head.Substring(0, 7) + ' after ' + $tries + ' tries; its prompt is in queue\failed, move it into the queue to run it again')
     }
     else {
         Write-TextFile $commitTriesFile ($head + '|' + $tries)
@@ -295,10 +408,24 @@ function Invoke-RotationReview {
     if ($earlier.Count -gt 0) {
         $text += "Skip anything these earlier answers already reported: " + ($earlier -join ', ') + ".`n"
     }
-    $ok = Invoke-CodexJob ('rotation-' + $slug + '-' + (Get-Stamp)) $text @()
-    Write-TextFile $rotationIndexFile ([string](($index + 1) % $lines.Count))
-    if ($ok) {
+    $next = [string](($index + 1) % $lines.Count)
+    if (Invoke-CodexJob ('rotation-' + $slug + '-' + (Get-Stamp)) $text @()) {
+        Write-TextFile $rotationIndexFile $next
+        Remove-Item -LiteralPath $rotationTriesFile -Force -ErrorAction SilentlyContinue
         return 'ok'
+    }
+    $tries = 1
+    $saved = Read-TextFile $rotationTriesFile
+    if ($saved -match '^(\d+)\|(\d+)$' -and [int]$Matches[1] -eq $index) {
+        $tries = [int]$Matches[2] + 1
+    }
+    if ($tries -ge $MaxTries) {
+        Write-TextFile $rotationIndexFile $next
+        Remove-Item -LiteralPath $rotationTriesFile -Force -ErrorAction SilentlyContinue
+        Write-DaemonLog ('gave up on the rotation review of ' + $target + ' after ' + $tries + ' tries, moving on')
+    }
+    else {
+        Write-TextFile $rotationTriesFile ([string]$index + '|' + $tries)
     }
     return 'failed'
 }
