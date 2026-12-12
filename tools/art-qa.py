@@ -15,9 +15,9 @@ def hsv(path):
     return a[..., 0] * 360.0 / 255.0, a[..., 1] / 255.0, a[..., 2] / 255.0
 
 
-def share(path, lo, hi):
+def share(path, lo, hi, min_s=0.12, min_v=0.15):
     h, s, v = hsv(path)
-    m = (h >= lo) & (h <= hi) & (s > 0.12) & (v > 0.15)
+    m = (h >= lo) & (h <= hi) & (s > min_s) & (v > min_v)
     return float(m.mean() * 100.0)
 
 
@@ -44,10 +44,12 @@ def files(args):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Fail images whose share of a banned hue range (default purple, 250 to 335 degrees) passes --max percent. --fix writes recolored copies toward --to degrees into a new folder and never overwrites. Exit 0 when all pass, 1 when one fails. Needs Pillow and numpy.")
+    ap = argparse.ArgumentParser(description="Fail images whose share of a banned hue range (default purple, 250 to 335 degrees) passes --max percent, or whose share of pale tints of it (--pale-hue, saturation over 4 percent, value over 30 percent, as in a lilac sky) passes --pale-max percent. --fix writes recolored copies toward --to degrees into a new folder and never overwrites. Exit 0 when all pass, 1 when one fails. Needs Pillow and numpy.")
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--hue", nargs=2, type=float, default=[250.0, 335.0])
     ap.add_argument("--max", type=float, default=0.5)
+    ap.add_argument("--pale-hue", nargs=2, type=float, default=[270.0, 345.0])
+    ap.add_argument("--pale-max", type=float, default=0.3)
     ap.add_argument("--fix")
     ap.add_argument("--to", type=float, default=32.0)
     a = ap.parse_args()
@@ -55,9 +57,10 @@ def main():
     failed = 0
     for f in files(a.paths):
         pct = share(f, lo, hi)
-        bad = pct > a.max
+        pale = share(f, a.pale_hue[0], a.pale_hue[1], 0.04, 0.30)
+        bad = pct > a.max or pale > a.pale_max
         failed += bad
-        print("%s %6.2f%%  %s" % ("FAIL" if bad else "ok  ", pct, f))
+        print("%s %6.2f%% pale %5.2f%%  %s" % ("FAIL" if bad else "ok  ", pct, pale, f))
         if bad and a.fix:
             os.makedirs(a.fix, exist_ok=True)
             dest = os.path.join(a.fix, os.path.basename(f))
