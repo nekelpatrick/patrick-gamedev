@@ -1,0 +1,513 @@
+using System;
+using PatrickGamedev.Core;
+using UnityEngine;
+
+namespace TechDemo
+{
+    internal sealed class SfxBank
+    {
+        private const int KindCount = (int)SfxKind.Hurt + 1;
+        private static readonly float[] BellRatios = { 0.5f, 1f, 1.19f, 1.5f, 2f, 2.5f, 3f, 4.2f };
+        private static readonly float[] BellGains = { 0.55f, 1f, 0.65f, 0.3f, 0.75f, 0.22f, 0.28f, 0.15f };
+        private static readonly float[] PlateRatios = { 1f, 2.76f, 5.4f, 8.93f, 13.34f };
+        private static readonly float[] PlateGains = { 1f, 0.75f, 0.5f, 0.32f, 0.18f };
+        private static readonly float[] RiseNotes = { 392f, 523.25f, 784f };
+
+        private readonly AudioClip[][] _clips = new AudioClip[KindCount][];
+
+        public SfxBank()
+        {
+            for (var k = 0; k < KindCount; k++)
+            {
+                var kind = (SfxKind)k;
+                var variants = VariantCount(kind);
+                var set = new AudioClip[variants];
+                for (var v = 0; v < variants; v++)
+                {
+                    try
+                    {
+                        set[v] = Clip(kind + "_" + v, Synth(kind, v));
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.LogException(exception);
+                    }
+                }
+
+                _clips[k] = set;
+            }
+
+            Wind = Safe("Ambience_Wind", WindLoop);
+            Fire = Safe("Ambience_Fire", FireLoop);
+            Drone = Safe("Ambience_Drone", DroneLoop);
+        }
+
+        public AudioClip Wind { get; }
+
+        public AudioClip Fire { get; }
+
+        public AudioClip Drone { get; }
+
+        public AudioClip Pick(SfxKind kind, SeededRandom random)
+        {
+            var index = (int)kind;
+            if (index < 0 || index >= KindCount)
+            {
+                return null;
+            }
+
+            var set = _clips[index];
+            if (set == null || set.Length == 0)
+            {
+                return null;
+            }
+
+            var clip = set[random.Range(0, set.Length)];
+            return clip != null ? clip : set[0];
+        }
+
+        public void Release()
+        {
+            for (var k = 0; k < _clips.Length; k++)
+            {
+                var set = _clips[k];
+                if (set == null)
+                {
+                    continue;
+                }
+
+                for (var v = 0; v < set.Length; v++)
+                {
+                    Destroy(set[v]);
+                }
+            }
+
+            Destroy(Wind);
+            Destroy(Fire);
+            Destroy(Drone);
+        }
+
+        private static void Destroy(AudioClip clip)
+        {
+            if (clip != null)
+            {
+                UnityEngine.Object.Destroy(clip);
+            }
+        }
+
+        private static AudioClip Safe(string name, Func<float[]> synth)
+        {
+            try
+            {
+                return Clip(name, synth());
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                return null;
+            }
+        }
+
+        private static AudioClip Clip(string name, float[] samples)
+        {
+            return SfxSynth.ToClip(name, samples, SfxDsp.Rate);
+        }
+
+        private static int VariantCount(SfxKind kind)
+        {
+            switch (kind)
+            {
+                case SfxKind.Swing:
+                case SfxKind.HitFlesh:
+                case SfxKind.HitMetal:
+                case SfxKind.HitRust:
+                case SfxKind.Kill:
+                    return 3;
+                case SfxKind.Step:
+                    return 4;
+                case SfxKind.Bolt:
+                case SfxKind.Dash:
+                case SfxKind.Groan:
+                case SfxKind.Break:
+                case SfxKind.Slag:
+                case SfxKind.Hurt:
+                    return 2;
+                default:
+                    return 1;
+            }
+        }
+
+        private static float[] Synth(SfxKind kind, int v)
+        {
+            switch (kind)
+            {
+                case SfxKind.Swing:
+                    return Swing(v);
+                case SfxKind.HitFlesh:
+                    return HitFlesh(v);
+                case SfxKind.HitMetal:
+                    return HitMetal(v);
+                case SfxKind.HitRust:
+                    return HitRust(v);
+                case SfxKind.Kill:
+                    return Kill(v);
+                case SfxKind.Bolt:
+                    return Bolt(v);
+                case SfxKind.Step:
+                    return Step(v);
+                case SfxKind.Dash:
+                    return Dash(v);
+                case SfxKind.Howl:
+                    return Howl();
+                case SfxKind.Bell:
+                    return Bell();
+                case SfxKind.LevelUp:
+                    return LevelUp();
+                case SfxKind.Cleanse:
+                    return Cleanse();
+                case SfxKind.Transform:
+                    return WolfTurn();
+                case SfxKind.Groan:
+                    return Groan(v);
+                case SfxKind.Break:
+                    return Break(v);
+                case SfxKind.Slag:
+                    return Slag(v);
+                case SfxKind.Hurt:
+                    return Hurt(v);
+                default:
+                    return SfxDsp.Silence(0.05f);
+            }
+        }
+
+        private static float[] Tone(float startHz, float endHz, float seconds, float decay)
+        {
+            return SfxSynth.Tone(startHz, endHz, seconds, decay, SfxDsp.Rate);
+        }
+
+        private static float[] Noise(float seconds, float decay, float smoothing, int seed)
+        {
+            return SfxSynth.Noise(seconds, decay, smoothing, seed, SfxDsp.Rate);
+        }
+
+        private static float[] Plate(float hz, float seconds, float decay)
+        {
+            return SfxSynth.Partials(hz, PlateRatios, PlateGains, seconds, decay, SfxDsp.Rate);
+        }
+
+        private static float[] Grit(float seconds, int grains, float minSeconds, float maxSeconds, int seed)
+        {
+            var grit = SfxDsp.Silence(seconds);
+            SfxDsp.Crackle(grit, grains, 1f, minSeconds, maxSeconds, seed, false);
+            return grit;
+        }
+
+        private static float[] Finish(float[] samples, float drive, float peak)
+        {
+            if (drive > 0f)
+            {
+                SfxDsp.Saturate(samples, drive);
+            }
+
+            return SfxSynth.Normalize(samples, peak);
+        }
+
+        private static float[] Swing(int v)
+        {
+            var whoosh = SfxDsp.Whoosh(0.2f + 0.03f * v, 260f + 40f * v, 2400f + 300f * v, 0.42f, 101 + v);
+            return SfxSynth.Normalize(whoosh, 0.9f);
+        }
+
+        private static float[] HitFlesh(int v)
+        {
+            var s = SfxDsp.Silence(0.2f);
+            var slap = Noise(0.14f, 34f, 0.5f, 211 + v);
+            SfxDsp.LowPass(slap, 2200f);
+            var crunch = Grit(0.08f, 14, 0.001f, 0.004f, 223 + v);
+            SfxDsp.Shape(crunch, 0.001f, 30f);
+            SfxDsp.Add(s, Tone(150f - 12f * v, 48f, 0.2f, 18f), 0f, 1f);
+            SfxDsp.Add(s, slap, 0f, 0.55f);
+            SfxDsp.Add(s, crunch, 0.004f, 0.35f);
+            return Finish(s, 2f, 0.95f);
+        }
+
+        private static float[] HitMetal(int v)
+        {
+            var hz = 380f + 70f * v;
+            var s = SfxDsp.Silence(0.55f);
+            var click = Noise(0.03f, 120f, 0.1f, 307 + v);
+            SfxDsp.HighPass(click, 1800f);
+            SfxDsp.Add(s, Plate(hz, 0.55f, 7f), 0f, 0.6f);
+            SfxDsp.Add(s, Plate(hz * 1.013f, 0.4f, 9f), 0f, 0.35f);
+            SfxDsp.Add(s, click, 0f, 0.8f);
+            SfxDsp.Add(s, Tone(220f, 120f, 0.08f, 40f), 0f, 0.5f);
+            return Finish(s, 1.5f, 0.9f);
+        }
+
+        private static float[] HitRust(int v)
+        {
+            var s = SfxDsp.Silence(0.24f);
+            var grit = Grit(0.22f, 70, 0.0015f, 0.006f, 401 + v);
+            SfxDsp.HighPass(grit, 500f);
+            SfxDsp.Shape(grit, 0.002f, 16f);
+            SfxDsp.Add(s, grit, 0f, 1f);
+            SfxDsp.Add(s, Tone(130f - 10f * v, 60f, 0.12f, 26f), 0f, 0.7f);
+            SfxDsp.Add(s, Plate(900f + 120f * v, 0.12f, 30f), 0.002f, 0.18f);
+            return Finish(s, 1.8f, 0.92f);
+        }
+
+        private static float[] Kill(int v)
+        {
+            var s = SfxDsp.Silence(0.5f);
+            var crumble = Grit(0.45f, 110, 0.002f, 0.012f, 503 + v);
+            SfxDsp.LowPass(crumble, 3500f);
+            SfxDsp.HighPass(crumble, 180f);
+            SfxDsp.Shape(crumble, 0.004f, 7f);
+            SfxDsp.Add(s, crumble, 0f, 1f);
+            SfxDsp.Add(s, Tone(110f, 45f, 0.25f, 12f), 0f, 0.6f);
+            SfxDsp.Add(s, Plate(1250f + 160f * v, 0.2f, 14f), 0.01f, 0.22f);
+            return Finish(s, 1.4f, 0.9f);
+        }
+
+        private static float[] Bolt(int v)
+        {
+            var s = SfxDsp.Silence(0.4f);
+            SfxDsp.Add(s, Tone(210f, 80f, 0.09f, 34f), 0f, 0.8f);
+            SfxDsp.Add(s, Noise(0.02f, 150f, 0.2f, 601 + v), 0f, 0.6f);
+            SfxDsp.Add(s, Tone(196f + 12f * v, 182f + 12f * v, 0.32f, 11f), 0.004f, 0.35f);
+            SfxDsp.Add(s, Tone(392f + 24f * v, 366f + 24f * v, 0.25f, 16f), 0.004f, 0.15f);
+            SfxDsp.Add(s, SfxDsp.Whoosh(0.16f, 900f, 5000f, 0.35f, 611 + v), 0.03f, 0.45f);
+            return Finish(s, 0f, 0.9f);
+        }
+
+        private static float[] Step(int v)
+        {
+            var s = SfxDsp.Silence(0.12f);
+            var scuff = Noise(0.1f, 40f, 0.75f, 701 + v);
+            SfxDsp.LowPass(scuff, 1400f);
+            SfxDsp.Add(s, scuff, 0f, 0.8f);
+            SfxDsp.Add(s, Tone(95f + 8f * v, 60f, 0.07f, 40f), 0f, 0.6f);
+            SfxDsp.Add(s, Plate(1800f + 150f * v, 0.06f, 50f), 0.01f, 0.08f);
+            return Finish(s, 0f, 0.85f);
+        }
+
+        private static float[] Dash(int v)
+        {
+            var s = SfxDsp.Silence(0.38f);
+            var rumble = Noise(0.3f, 9f, 0.93f, 811 + v);
+            SfxDsp.LowPass(rumble, 220f);
+            SfxDsp.Add(s, SfxDsp.Whoosh(0.34f, 180f, 1500f + 200f * v, 0.3f, 801 + v), 0f, 1f);
+            SfxDsp.Add(s, SfxSynth.Normalize(rumble, 1f), 0f, 0.5f);
+            return Finish(s, 0f, 0.9f);
+        }
+
+        private static float[] Howl()
+        {
+            const float seconds = 2.8f;
+            var dry = SfxDsp.Silence(seconds);
+            SfxDsp.Add(dry, SfxDsp.Voice(seconds, 290f, 440f, 370f, 5.2f, 0.018f, 0.4f, 0.15f, 0.12f, 901), 0f, 0.7f);
+            SfxDsp.Add(dry, SfxDsp.Voice(seconds, 145f, 221f, 184f, 5.2f, 0.022f, 0.6f, 0.3f, 0.2f, 911), 0f, 0.4f);
+            SfxDsp.Fade(dry, 0.3f, 1.1f);
+            SfxDsp.Saturate(dry, 1.8f);
+            SfxDsp.LowPass(dry, 3800f);
+            var wet = SfxDsp.Silence(seconds + 1.2f);
+            SfxDsp.Add(wet, dry, 0f, 1f);
+            SfxDsp.Add(wet, dry, 0.19f, 0.32f);
+            SfxDsp.Add(wet, dry, 0.41f, 0.18f);
+            SfxDsp.Add(wet, dry, 0.67f, 0.09f);
+            SfxDsp.Fade(wet, 0.01f, 0.6f);
+            return Finish(wet, 0f, 0.95f);
+        }
+
+        private static float[] Bell()
+        {
+            const float seconds = 6.5f;
+            var s = SfxDsp.Silence(seconds);
+            var clapper = Noise(0.04f, 90f, 0.3f, 1001);
+            SfxDsp.HighPass(clapper, 900f);
+            SfxDsp.Add(s, SfxDsp.Bell(98f, BellRatios, BellGains, seconds, 0.42f, 0.35f), 0f, 1f);
+            SfxDsp.Add(s, clapper, 0f, 0.35f);
+            SfxDsp.Add(s, Plate(820f, 0.25f, 18f), 0f, 0.12f);
+            SfxDsp.Fade(s, 0.001f, 1.5f);
+            return Finish(s, 0f, 0.95f);
+        }
+
+        private static float[] LevelUp()
+        {
+            var s = SfxDsp.Silence(2.2f);
+            for (var i = 0; i < RiseNotes.Length; i++)
+            {
+                SfxDsp.Add(s, SfxDsp.Bell(RiseNotes[i], BellRatios, BellGains, 1.8f, 2.2f, 0.6f), i * 0.11f, 0.55f);
+            }
+
+            var shimmer = Noise(1.4f, 2.5f, 0.2f, 1101);
+            SfxDsp.HighPass(shimmer, 4000f);
+            SfxDsp.Swell(shimmer, 0.3f);
+            SfxDsp.Add(s, shimmer, 0.05f, 0.08f);
+            SfxDsp.Fade(s, 0.001f, 0.4f);
+            return Finish(s, 0f, 0.9f);
+        }
+
+        private static float[] Cleanse()
+        {
+            const float seconds = 1.8f;
+            var s = SfxDsp.Silence(seconds);
+            var roar = Noise(seconds, 0f, 0.9f, 1201);
+            SfxDsp.LowPass(roar, 900f);
+            SfxDsp.HighPass(roar, 60f);
+            SfxDsp.Swell(roar, 0.18f);
+            var crackle = Grit(seconds, 90, 0.001f, 0.005f, 1211);
+            SfxDsp.HighPass(crackle, 1200f);
+            SfxDsp.Swell(crackle, 0.25f);
+            SfxDsp.Add(s, SfxSynth.Normalize(roar, 1f), 0f, 0.9f);
+            SfxDsp.Add(s, crackle, 0f, 0.35f);
+            SfxDsp.Add(s, SfxDsp.Bell(196f, BellRatios, BellGains, seconds, 1.4f, 0.4f), 0.02f, 0.5f);
+            SfxDsp.Fade(s, 0.005f, 0.5f);
+            return Finish(s, 1.3f, 0.92f);
+        }
+
+        private static float[] WolfTurn()
+        {
+            var s = SfxDsp.Silence(2.4f);
+            var growl = SfxDsp.Voice(1.5f, 85f, 130f, 105f, 9f, 0.06f, 0.7f, 0.45f, 0.5f, 1301);
+            SfxDsp.Saturate(growl, 3f);
+            SfxDsp.LowPass(growl, 1800f);
+            SfxDsp.Fade(growl, 0.15f, 0.4f);
+            var cracks = Grit(1.2f, 9, 0.006f, 0.02f, 1311);
+            SfxDsp.HighPass(cracks, 600f);
+            var roar = SfxDsp.Voice(1.3f, 180f, 320f, 230f, 6f, 0.03f, 0.55f, 0.35f, 0.35f, 1321);
+            SfxDsp.Saturate(roar, 2.5f);
+            SfxDsp.LowPass(roar, 3200f);
+            SfxDsp.Fade(roar, 0.08f, 0.5f);
+            SfxDsp.Add(s, growl, 0f, 0.7f);
+            SfxDsp.Add(s, cracks, 0.15f, 0.6f);
+            SfxDsp.Add(s, roar, 1f, 0.75f);
+            SfxDsp.Add(s, Tone(80f, 40f, 0.4f, 6f), 0.95f, 0.5f);
+            SfxDsp.Fade(s, 0.01f, 0.3f);
+            return Finish(s, 0f, 0.95f);
+        }
+
+        private static float[] Groan(int v)
+        {
+            var seconds = 1.9f + 0.3f * v;
+            var s = SfxDsp.Silence(seconds);
+            var voice = SfxDsp.Voice(seconds, 56f + 4f * v, 63f + 4f * v, 42f, 2.4f, 0.05f, 0.75f, 0.55f, 0.35f, 1401 + v);
+            SfxDsp.Saturate(voice, 2.2f);
+            SfxDsp.LowPass(voice, 700f);
+            var rumble = Noise(seconds, 0f, 0.97f, 1411 + v);
+            SfxDsp.LowPass(rumble, 160f);
+            SfxDsp.Add(s, SfxSynth.Normalize(voice, 1f), 0f, 0.8f);
+            SfxDsp.Add(s, SfxSynth.Normalize(rumble, 1f), 0f, 0.5f);
+            SfxDsp.Fade(s, 0.4f, 0.8f);
+            return Finish(s, 0f, 0.9f);
+        }
+
+        private static float[] Break(int v)
+        {
+            var s = SfxDsp.Silence(0.7f);
+            var crash = Noise(0.7f, 8f, 0.35f, 1501 + v);
+            SfxDsp.HighPass(crash, 250f);
+            var grit = Grit(0.5f, 80, 0.002f, 0.01f, 1511 + v);
+            SfxDsp.Shape(grit, 0.002f, 6f);
+            SfxDsp.Add(s, crash, 0f, 0.6f);
+            SfxDsp.Add(s, grit, 0f, 0.6f);
+            SfxDsp.Add(s, Tone(90f - 10f * v, 38f, 0.3f, 10f), 0f, 0.9f);
+            SfxDsp.Add(s, Plate(520f + 90f * v, 0.4f, 9f), 0.005f, 0.2f);
+            return Finish(s, 1.8f, 0.95f);
+        }
+
+        private static float[] Slag(int v)
+        {
+            var s = SfxDsp.Silence(1f);
+            var sizzle = Noise(0.9f, 3.5f, 0f, 1601 + v);
+            SfxDsp.HighPass(sizzle, 2800f);
+            SfxDsp.Swell(sizzle, 0.08f);
+            var crackle = Grit(0.9f, 60, 0.001f, 0.004f, 1611 + v);
+            SfxDsp.Shape(crackle, 0.002f, 4f);
+            SfxDsp.Add(s, Tone(240f - 20f * v, 85f, 0.14f, 22f), 0f, 0.9f);
+            SfxDsp.Add(s, sizzle, 0.02f, 0.25f);
+            SfxDsp.Add(s, crackle, 0.02f, 0.4f);
+            return Finish(s, 1.5f, 0.9f);
+        }
+
+        private static float[] Hurt(int v)
+        {
+            var s = SfxDsp.Silence(0.3f);
+            var grunt = SfxDsp.Voice(0.24f, 165f + 15f * v, 205f + 15f * v, 120f, 0f, 0f, 0.6f, 0.4f, 0.45f, 1701 + v);
+            SfxDsp.Saturate(grunt, 2.5f);
+            SfxDsp.LowPass(grunt, 2400f);
+            SfxDsp.Fade(grunt, 0.01f, 0.12f);
+            SfxDsp.Add(s, grunt, 0f, 0.7f);
+            SfxDsp.Add(s, Tone(140f, 60f, 0.12f, 25f), 0f, 0.6f);
+            return Finish(s, 0f, 0.9f);
+        }
+
+        private static float[] WindLoop()
+        {
+            const float seconds = 15.5f;
+            var low = SfxDsp.Noise(seconds, 2001);
+            SfxDsp.LowPass(low, 380f);
+            SfxDsp.LowPass(low, 380f);
+            SfxDsp.HighPass(low, 50f);
+            SfxSynth.Normalize(low, 1f);
+            SfxDsp.Modulate(low, 0.75f, 0.3f, 2011);
+            var high = SfxDsp.Noise(seconds, 2021);
+            SfxDsp.LowPass(high, 1400f);
+            SfxDsp.HighPass(high, 700f);
+            SfxDsp.HighPass(high, 700f);
+            SfxSynth.Normalize(high, 1f);
+            SfxDsp.Modulate(high, 0.9f, 0.45f, 2031);
+            var s = SfxDsp.Silence(seconds);
+            SfxDsp.Add(s, low, 0f, 1f);
+            SfxDsp.Add(s, high, 0f, 0.3f);
+            return SfxSynth.Normalize(SfxDsp.Loop(s, 1.5f), 0.85f);
+        }
+
+        private static float[] FireLoop()
+        {
+            const float seconds = 8.5f;
+            var bed = SfxDsp.Noise(seconds, 2101);
+            SfxDsp.LowPass(bed, 260f);
+            SfxDsp.LowPass(bed, 260f);
+            SfxDsp.HighPass(bed, 40f);
+            SfxSynth.Normalize(bed, 1f);
+            SfxDsp.Modulate(bed, 0.45f, 1.6f, 2111);
+            var crackle = SfxDsp.Silence(seconds);
+            SfxDsp.Crackle(crackle, 260, 1f, 0.0008f, 0.005f, 2121, true);
+            SfxDsp.HighPass(crackle, 900f);
+            SfxSynth.Normalize(crackle, 1f);
+            var pops = SfxDsp.Silence(seconds);
+            SfxDsp.Crackle(pops, 24, 1f, 0.004f, 0.012f, 2131, true);
+            SfxDsp.LowPass(pops, 2500f);
+            SfxSynth.Normalize(pops, 1f);
+            var s = SfxDsp.Silence(seconds);
+            SfxDsp.Add(s, bed, 0f, 0.6f);
+            SfxDsp.Add(s, crackle, 0f, 0.35f);
+            SfxDsp.Add(s, pops, 0f, 0.3f);
+            return SfxSynth.Normalize(SfxDsp.Loop(s, 0.5f), 0.85f);
+        }
+
+        private static float[] DroneLoop()
+        {
+            const float seconds = 12.8f;
+            var rumble = SfxDsp.Noise(seconds, 2201);
+            SfxDsp.LowPass(rumble, 120f);
+            SfxDsp.LowPass(rumble, 120f);
+            SfxSynth.Normalize(rumble, 1f);
+            SfxDsp.Modulate(rumble, 0.5f, 0.2f, 2211);
+            var s = SfxDsp.Silence(seconds);
+            SfxDsp.Add(s, rumble, 0f, 0.7f);
+            SfxDsp.Add(s, Tone(41f, 41f, seconds, 0f), 0f, 0.2f);
+            SfxDsp.Add(s, Tone(41.6f, 41.6f, seconds, 0f), 0f, 0.14f);
+            for (var k = 0; k < 3; k++)
+            {
+                var clank = Plate(140f + 30f * k, 2.2f, 2.2f);
+                SfxDsp.LowPass(clank, 500f);
+                SfxDsp.Add(s, clank, 2f + 3.7f * k, 0.18f);
+                SfxDsp.Add(s, clank, 2.31f + 3.7f * k, 0.07f);
+            }
+
+            return SfxSynth.Normalize(SfxDsp.Loop(s, 0.8f), 0.8f);
+        }
+    }
+}

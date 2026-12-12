@@ -1,0 +1,289 @@
+using PatrickGamedev.Core;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+
+namespace TechDemo
+{
+    public sealed class CameraRig : MonoBehaviour
+    {
+        private const float MaxStep = 0.1f;
+
+        [SerializeField] private float _fieldOfView = 28f;
+        [SerializeField] private float _nearClip = 0.5f;
+        [SerializeField] private float _farClip = 250f;
+        [SerializeField] private float _pitch = 40f;
+        [SerializeField] private float _distance = 27f;
+        [SerializeField] private float _zoomedOutDistance = 37f;
+        [SerializeField] private float _targetHeight = 0.9f;
+        [SerializeField] private float _followFrequency = 6f;
+        [SerializeField] private float _zoomFrequency = 1.6f;
+        [SerializeField] private float _lookAheadDistance = 1.6f;
+        [SerializeField] private float _lookAheadTime = 0.3f;
+        [SerializeField] private float _lookAheadSharpness = 3f;
+        [SerializeField] private float _kickFrequency = 16f;
+        [SerializeField] private float _maxKick = 1.2f;
+        [SerializeField] private float _shakeOffset = 0.5f;
+        [SerializeField] private float _shakeAngle = 1.6f;
+        [SerializeField] private float _shakeFrequency = 17f;
+        [SerializeField] private float _shakeDecay = 1.6f;
+        [SerializeField] private float _snapDistance = 25f;
+        [SerializeField] private bool _clampToPlayArea = true;
+        [SerializeField] private float _sideMargin = 8f;
+        [SerializeField] private float _southMargin = 5f;
+        [SerializeField] private float _northMargin = 9f;
+        [SerializeField] private bool _autoZoom = true;
+        [SerializeField] private float _autoZoomFromAllies = 3f;
+        [SerializeField] private float _autoZoomAllySpan = 13f;
+
+        private DemoContext _context;
+        private Transform _cameraTransform;
+        private Transform _target;
+        private TraumaShake _shake;
+        private Vector3 _focus;
+        private Vector3 _focusVelocity;
+        private Vector3 _lookAhead;
+        private Vector3 _lastTargetPosition;
+        private Vector3 _kick;
+        private Vector3 _kickVelocity;
+        private float _currentDistance;
+        private float _distanceVelocity;
+        private float _zoom;
+        private bool _zoomSet;
+        private bool _explicitTarget;
+        private bool _built;
+
+        public Camera Camera { get; private set; }
+
+        public Vector3 FocusPoint => _focus;
+
+        public void Build(DemoContext context)
+        {
+            if (_built)
+            {
+                return;
+            }
+
+            _context = context;
+            var camera = UnityEngine.Camera.main;
+            if (camera == null)
+            {
+                var host = new GameObject("Main Camera");
+                host.tag = "MainCamera";
+                camera = host.AddComponent<Camera>();
+            }
+
+            Camera = camera;
+            _cameraTransform = camera.transform;
+            _cameraTransform.SetParent(transform, false);
+            camera.orthographic = false;
+            camera.fieldOfView = _fieldOfView;
+            camera.nearClipPlane = _nearClip;
+            camera.farClipPlane = _farClip;
+            camera.allowHDR = true;
+            camera.allowMSAA = false;
+            var data = camera.GetUniversalAdditionalCameraData();
+            if (data != null)
+            {
+                data.SetRenderer(DemoPaths.Renderer3DIndex);
+                data.renderPostProcessing = true;
+                data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                data.antialiasingQuality = AntialiasingQuality.High;
+                data.requiresDepthTexture = true;
+                data.renderShadows = true;
+                data.dithering = true;
+            }
+
+            if (FindAnyObjectByType<AudioListener>() == null)
+            {
+                camera.gameObject.AddComponent<AudioListener>();
+            }
+
+            _shake = new TraumaShake(7.3f, _shakeOffset, _shakeAngle, _shakeFrequency, _shakeDecay);
+            _currentDistance = _distance;
+            _focus = new Vector3(0f, _targetHeight, 0f);
+            _built = true;
+            Pose(0f, false);
+        }
+
+        public void Follow(Transform target)
+        {
+            _explicitTarget = target != null;
+            Track(target);
+        }
+
+        public void AddTrauma(float amount)
+        {
+            if (_shake != null && amount > 0f)
+            {
+                _shake.Add(amount);
+            }
+        }
+
+        public void Kick(Vector3 direction, float amount)
+        {
+            direction.y = 0f;
+            if (amount <= 0f || direction.sqrMagnitude < 0.0001f)
+            {
+                return;
+            }
+
+            var peak = Mathf.Min(amount, _maxKick);
+            _kickVelocity += direction.normalized * FxSpring.ImpulseForPeak(peak, _kickFrequency);
+            var limit = FxSpring.ImpulseForPeak(_maxKick, _kickFrequency);
+            if (_kickVelocity.sqrMagnitude > limit * limit)
+            {
+                _kickVelocity = _kickVelocity.normalized * limit;
+            }
+        }
+
+        public void SetZoom(float t)
+        {
+            _zoomSet = true;
+            _zoom = Mathf.Clamp01(t);
+        }
+
+        private void LateUpdate()
+        {
+            if (!_built)
+            {
+                return;
+            }
+
+            var game = _context != null ? _context.Game : null;
+            if (!_explicitTarget && game != null)
+            {
+                var commander = game.Commander;
+                if (commander != _target)
+                {
+                    Track(commander);
+                }
+            }
+
+            if (_autoZoom && !_zoomSet && game != null)
+            {
+                _zoom = Mathf.Clamp01((game.AliveAllies - _autoZoomFromAllies) / Mathf.Max(1f, _autoZoomAllySpan));
+            }
+
+            var step = Mathf.Min(Time.unscaledDeltaTime, MaxStep);
+            if (_target != null)
+            {
+                var position = _target.position;
+                var gameStep = Time.deltaTime;
+                var desired = Vector3.zero;
+                if (gameStep > 0.00001f)
+                {
+                    var velocity = (position - _lastTargetPosition) / gameStep;
+                    velocity.y = 0f;
+                    desired = Vector3.ClampMagnitude(velocity * _lookAheadTime, _lookAheadDistance);
+                    _lookAhead = Vector3.Lerp(_lookAhead, desired, 1f - Mathf.Exp(-_lookAheadSharpness * step));
+                }
+
+                _lastTargetPosition = position;
+                var goal = Goal();
+                if ((goal - _focus).sqrMagnitude > _snapDistance * _snapDistance)
+                {
+                    Snap();
+                }
+                else
+                {
+                    FxSpring.Step(ref _focus, ref _focusVelocity, goal, _followFrequency, step);
+                }
+            }
+
+            var distanceGoal = Mathf.Lerp(_distance, _zoomedOutDistance, _zoom);
+            FxSpring.Step(ref _currentDistance, ref _distanceVelocity, distanceGoal, _zoomFrequency, step);
+            FxSpring.Step(ref _kick, ref _kickVelocity, Vector3.zero, _kickFrequency, step);
+            _shake.Tick(step);
+            Pose(Time.unscaledTime, true);
+        }
+
+        private void Track(Transform target)
+        {
+            var first = _target == null;
+            _target = target;
+            if (target == null)
+            {
+                return;
+            }
+
+            _lastTargetPosition = target.position;
+            if (first || (Goal() - _focus).sqrMagnitude > _snapDistance * _snapDistance)
+            {
+                Snap();
+            }
+        }
+
+        private void Snap()
+        {
+            _lookAhead = Vector3.zero;
+            _focus = Goal();
+            _focusVelocity = Vector3.zero;
+            _kick = Vector3.zero;
+            _kickVelocity = Vector3.zero;
+            if (_built)
+            {
+                Pose(Time.unscaledTime, true);
+            }
+        }
+
+        private Vector3 Goal()
+        {
+            if (_target == null)
+            {
+                return _focus;
+            }
+
+            return Clamp(_target.position + Vector3.up * _targetHeight + _lookAhead);
+        }
+
+        private Vector3 Clamp(Vector3 point)
+        {
+            if (!_clampToPlayArea || _context == null)
+            {
+                return point;
+            }
+
+            var area = _context.PlayArea;
+            var min = area.min;
+            var max = area.max;
+            var minX = min.x + _sideMargin;
+            var maxX = max.x - _sideMargin;
+            var minZ = min.z + _southMargin;
+            var maxZ = max.z - _northMargin;
+            if (minX > maxX)
+            {
+                minX = area.center.x;
+                maxX = minX;
+            }
+
+            if (minZ > maxZ)
+            {
+                minZ = area.center.z;
+                maxZ = minZ;
+            }
+
+            point.x = Mathf.Clamp(point.x, minX, maxX);
+            point.z = Mathf.Clamp(point.z, minZ, maxZ);
+            return point;
+        }
+
+        private void Pose(float time, bool focus)
+        {
+            var rotation = Quaternion.Euler(_pitch, 0f, 0f);
+            var forward = rotation * Vector3.forward;
+            var shake = _shake != null ? _shake.Offset(time) : Vector2.zero;
+            var roll = _shake != null ? _shake.Angle(time) : 0f;
+            var center = _focus + _kick;
+            var position = center - forward * _currentDistance + rotation * new Vector3(shake.x, shake.y, 0f);
+            _cameraTransform.SetPositionAndRotation(position, rotation * Quaternion.Euler(0f, 0f, roll));
+            if (focus && _context != null && _context.Lighting != null)
+            {
+                _context.Lighting.SetFocusDistance(Vector3.Distance(position, center));
+            }
+        }
+
+        public void Reveal(UnityEngine.Vector3 point, float seconds)
+        {
+        }
+    }
+}

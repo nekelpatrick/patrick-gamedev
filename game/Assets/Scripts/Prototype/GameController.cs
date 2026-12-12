@@ -2,12 +2,14 @@ using System.Collections.Generic;
 using PatrickGamedev.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace Prototype
 {
     [DefaultExecutionOrder(-100)]
     public class GameController : MonoBehaviour
     {
+        private const string TechDemoScene = "TechDemo";
         private const string WorldName = "World";
         private const float RecruitScale = 0.7f;
         private const float EnemyScale = 0.8f;
@@ -270,6 +272,10 @@ namespace Prototype
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
         {
+            if (SceneManager.GetActiveScene().name == TechDemoScene)
+            {
+                return;
+            }
             if (CommandLine.Has("-night"))
             {
                 NightController.Begin();

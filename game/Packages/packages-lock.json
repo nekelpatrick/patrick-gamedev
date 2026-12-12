@@ -1,5 +1,11 @@
 {
   "dependencies": {
+    "com.patrickgamedev.core": {
+      "version": "file:com.patrickgamedev.core",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
     "com.unity.2d.animation": {
       "version": "15.1.0",
       "depth": 0,
