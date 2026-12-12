@@ -16,7 +16,7 @@ namespace Prototype
         private const float TendrilHalfWidth = 0.6f;
         private const float BurstSeconds = 0.35f;
         private const int HordeSpawnPerFrame = 200;
-        private const int MaxCachedRecruits = 256;
+        private const int RecruitCacheStart = 256;
         private const float AutopilotRadius = 7f;
         private const float AutopilotTurnSpeed = 0.35f;
         private const int SparkCapacity = 768;
@@ -113,6 +113,7 @@ namespace Prototype
 
         [Header("Horde test")]
         [SerializeField] private int _hordeSize;
+        [SerializeField] private int _armySize;
         [SerializeField] private bool _autopilot;
 
         private readonly List<Enemy> _enemies = new List<Enemy>(1024);
@@ -123,7 +124,7 @@ namespace Prototype
         private readonly SpatialHash2D _hash = new SpatialHash2D(1f, 12, 4096);
         private readonly int[] _neighbors = new int[64];
         private readonly int[] _queryBuffer = new int[1024];
-        private readonly Vector2[] _recruitPositions = new Vector2[MaxCachedRecruits];
+        private Vector2[] _recruitPositions = new Vector2[RecruitCacheStart];
         private readonly TraumaShake _shake = new TraumaShake(7f);
         private readonly PitchLadder _pickupLadder = new PitchLadder(0.6f, 12);
         private readonly string[] _hudText = new string[5];
@@ -132,6 +133,7 @@ namespace Prototype
         private readonly string[] _cardTitles = new string[CardCount];
         private readonly string[] _cardBodies = new string[CardCount];
         private readonly Hud _hud = new Hud();
+        private readonly Stack<Bolt> _boltPool = new Stack<Bolt>(64);
         private readonly List<Enemy> _takenEnemies = new List<Enemy>(32);
         private readonly List<int> _takenGenerations = new List<int>(32);
 
@@ -216,6 +218,7 @@ namespace Prototype
         public bool MenuClosedThisFrame => _menuFrame == Time.frameCount;
         public int FieldBodies => CountBodies(false);
         public int RestingBodies => CountBodies(true);
+        public int PooledBolts => _boltPool.Count;
         public int MouthsToCome => Mathf.Max(0, _regionMouths - _mouthsSpawned);
         public float DeliverChance
         {
@@ -239,6 +242,8 @@ namespace Prototype
         private void Awake()
         {
             _hordeSize = CommandLine.Int("-horde", _hordeSize);
+            _armySize = CommandLine.Int("-army", _armySize);
+            useGUILayout = false;
             _autopilot = _autopilot || CommandLine.Has("-autopilot");
             TimeControl.Ensure();
             _eventsPath = CommandLine.Value("-events");
@@ -433,8 +438,24 @@ namespace Prototype
 
         public void FireBolt(Vector2 from, Hostile target, float damage)
         {
-            var bolt = CreateBody<Bolt>("Bolt", Shapes.Circle, Theme.BoltColor, from, 0.25f, 6);
-            bolt.Init(target, damage);
+            Bolt bolt;
+            if (_boltPool.Count > 0)
+            {
+                bolt = _boltPool.Pop();
+                bolt.transform.position = from;
+                bolt.gameObject.SetActive(true);
+            }
+            else
+            {
+                bolt = CreateBody<Bolt>("Bolt", Shapes.Circle, Theme.BoltColor, from, 0.25f, 6);
+            }
+            bolt.Init(this, target, damage);
+        }
+
+        public void ReleaseBolt(Bolt bolt)
+        {
+            bolt.gameObject.SetActive(false);
+            _boltPool.Push(bolt);
         }
 
         public void Consecrate(Vector2 position)
@@ -788,6 +809,7 @@ namespace Prototype
             _world = new GameObject(WorldName).transform;
             _enemies.Clear();
             _enemyPool.Clear();
+            _boltPool.Clear();
             _nodes.Clear();
             _recruits.Clear();
             _hash.Clear();
@@ -855,6 +877,10 @@ namespace Prototype
             SpawnRecruit(RecruitKind.Melee, Vector2.zero);
             SpawnRecruit(RecruitKind.Ranged, Vector2.zero);
             SpawnRecruit(RecruitKind.Aura, Vector2.zero);
+            for (var i = 0; i < _armySize; i++)
+            {
+                SpawnRecruit((RecruitKind)(i % 3), Random.insideUnitCircle * 4f);
+            }
         }
 
         private void EnsureCamera()
@@ -882,7 +908,7 @@ namespace Prototype
         private void CacheUnits()
         {
             _leaderPosition = _leader.transform.position;
-            _cachedRecruits = Mathf.Min(_recruits.Count, MaxCachedRecruits);
+            _cachedRecruits = _recruits.Count;
             for (var i = 0; i < _cachedRecruits; i++)
             {
                 _recruitPositions[i] = _recruits[i].transform.position;
@@ -1620,6 +1646,10 @@ namespace Prototype
             var recruit = CreateBody<Recruit>(Theme.RecruitName(kind), Shapes.Circle, Theme.RecruitColor(kind), position, RecruitScale, 5);
             recruit.Init(this, kind, _recruits.Count);
             _recruits.Add(recruit);
+            if (_recruits.Count > _recruitPositions.Length)
+            {
+                System.Array.Resize(ref _recruitPositions, _recruitPositions.Length * 2);
+            }
             _armyCounts[(int)kind]++;
             if (kind != RecruitKind.Aura)
             {

@@ -8,6 +8,9 @@ namespace PatrickGamedev.Core
         private readonly float[] _sorted;
         private int _count;
         private int _next;
+        private long _total;
+        private double _totalSeconds;
+        private float _totalMax;
 
         public FrameTimeStats(int capacity = 4096)
         {
@@ -21,11 +24,15 @@ namespace PatrickGamedev.Core
 
         public int Count => _count;
         public int Capacity => _samples.Length;
+        public long Total => _total;
 
         public void Clear()
         {
             _count = 0;
             _next = 0;
+            _total = 0;
+            _totalSeconds = 0.0;
+            _totalMax = 0f;
         }
 
         public void Add(float seconds)
@@ -35,6 +42,12 @@ namespace PatrickGamedev.Core
             if (_count < _samples.Length)
             {
                 _count++;
+            }
+            _total++;
+            _totalSeconds += seconds;
+            if (seconds > _totalMax)
+            {
+                _totalMax = seconds;
             }
         }
 
@@ -52,6 +65,11 @@ namespace PatrickGamedev.Core
             return (float)(sum / _count * 1000.0);
         }
 
+        public float TotalAverageMs()
+        {
+            return _total == 0 ? 0f : (float)(_totalSeconds / _total * 1000.0);
+        }
+
         public float MaxMs()
         {
             var max = 0f;
@@ -60,6 +78,11 @@ namespace PatrickGamedev.Core
                 max = Math.Max(max, _samples[i]);
             }
             return max * 1000f;
+        }
+
+        public float TotalMaxMs()
+        {
+            return _totalMax * 1000f;
         }
 
         public int CountOverMs(float budgetMs)

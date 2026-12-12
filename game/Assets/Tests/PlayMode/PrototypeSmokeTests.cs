@@ -159,6 +159,35 @@ namespace Prototype.Tests
             Assert.AreEqual(1, game.FieldBodies, "the body on open field stays on the field");
         }
 
+        [UnityTest]
+        public IEnumerator Bolts_AfterTheyLand_GoBackToThePoolAndFlyAgain()
+        {
+            yield return FreshRun();
+            var game = _game;
+            foreach (var recruit in GameObject.Find("World").GetComponentsInChildren<Recruit>())
+            {
+                recruit.TakeDamage(999f);
+            }
+            yield return null;
+            Vector2 from = game.Leader.transform.position;
+            var target = game.SpawnNode(from + Vector2.right * 3f, null);
+            for (var shot = 0; shot < 2; shot++)
+            {
+                game.FireBolt(from, target, 0.01f);
+                Assert.AreEqual(0, game.PooledBolts, "the fired bolt is still counted in the pool");
+                Assert.IsNotNull(GameObject.Find("World").GetComponentInChildren<Bolt>(), "the fired bolt is not active");
+                var flight = 0f;
+                while (game.PooledBolts == 0 && flight < 3f)
+                {
+                    yield return null;
+                    flight += Time.deltaTime;
+                }
+                Assert.AreEqual(1, game.PooledBolts, "the bolt did not go back to the pool");
+                Assert.Less(flight, 1.5f, "the bolt ran out its lifetime instead of landing");
+            }
+            Assert.AreEqual(1, GameObject.Find("World").GetComponentsInChildren<Bolt>(true).Length, "a second bolt object was created");
+        }
+
         [Test]
         public void Sparks_DroppedBeyondTheMagnet_WaitUntilTheCommanderComesNear()
         {

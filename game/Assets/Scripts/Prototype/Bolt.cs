@@ -5,17 +5,21 @@ namespace Prototype
     public class Bolt : MonoBehaviour
     {
         private const float Speed = 14f;
+        private const float Lifetime = 1.5f;
 
+        private GameController _game;
         private Hostile _target;
         private int _generation;
         private float _damage;
-        private float _life = 1.5f;
+        private float _life;
 
-        public void Init(Hostile target, float damage)
+        public void Init(GameController game, Hostile target, float damage)
         {
+            _game = game;
             _target = target;
             _generation = target.Generation;
             _damage = damage;
+            _life = Lifetime;
         }
 
         private void Update()
@@ -23,7 +27,7 @@ namespace Prototype
             _life -= Time.deltaTime;
             if (_target == null || _target.IsDead || _target.Generation != _generation || _life <= 0f)
             {
-                Destroy(gameObject);
+                _game.ReleaseBolt(this);
                 return;
             }
             Vector2 position = transform.position;
@@ -35,7 +39,7 @@ namespace Prototype
                 return;
             }
             _target.TakeDamage(_damage);
-            Destroy(gameObject);
+            _game.ReleaseBolt(this);
         }
     }
 }

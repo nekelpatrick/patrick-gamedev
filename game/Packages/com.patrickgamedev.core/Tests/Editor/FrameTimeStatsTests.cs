@@ -66,6 +66,44 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void Total_PastCapacity_CountsEverySample()
+        {
+            var stats = new FrameTimeStats(4);
+            for (var i = 0; i < 10; i++)
+            {
+                stats.Add(0.010f);
+            }
+            Assert.AreEqual(4, stats.Count);
+            Assert.AreEqual(10L, stats.Total);
+        }
+
+        [Test]
+        public void TotalAverageAndMax_SlowFrameLeftTheWindow_StillCountIt()
+        {
+            var stats = new FrameTimeStats(2);
+            stats.Add(0.100f);
+            stats.Add(0.010f);
+            stats.Add(0.010f);
+            stats.Add(0.010f);
+            Assert.AreEqual(10f, stats.MaxMs(), 0.001f);
+            Assert.AreEqual(100f, stats.TotalMaxMs(), 0.001f);
+            Assert.AreEqual(32.5f, stats.TotalAverageMs(), 0.001f);
+        }
+
+        [Test]
+        public void Clear_AfterSamples_ResetsTheTotals()
+        {
+            var stats = new FrameTimeStats(2);
+            stats.Add(0.5f);
+            stats.Add(0.5f);
+            stats.Add(0.5f);
+            stats.Clear();
+            Assert.AreEqual(0L, stats.Total);
+            Assert.AreEqual(0f, stats.TotalAverageMs());
+            Assert.AreEqual(0f, stats.TotalMaxMs());
+        }
+
+        [Test]
         public void Constructor_ZeroCapacity_Throws()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new FrameTimeStats(0));

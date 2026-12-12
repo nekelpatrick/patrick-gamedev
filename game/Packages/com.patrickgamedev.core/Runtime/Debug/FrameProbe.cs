@@ -6,6 +6,7 @@ namespace PatrickGamedev.Core
     public sealed class FrameProbe : MonoBehaviour
     {
         private const int MaxHitches = 24;
+        private const float PacedShare = 0.9f;
 
         private readonly FrameTimeStats _stats = new FrameTimeStats(1 << 16);
         private readonly float[] _hitchTimes = new float[MaxHitches];
@@ -16,6 +17,7 @@ namespace PatrickGamedev.Core
         private float _start;
         private float _end;
         private float _hitchBudgetMs;
+        private long _overBudget;
         private int _hitches;
         private int _gcAtStart = -1;
         private int _gcLast;
@@ -31,7 +33,7 @@ namespace PatrickGamedev.Core
             {
                 return;
             }
-            QualitySettings.vSyncCount = 0;
+            QualitySettings.vSyncCount = CommandLine.Has("-perfVsync") ? 1 : 0;
             Application.targetFrameRate = -1;
             Application.runInBackground = true;
             var host = new GameObject(nameof(FrameProbe));
@@ -64,12 +66,16 @@ namespace PatrickGamedev.Core
             _gcLastFrame = gcThisFrame;
             var frameMs = Time.unscaledDeltaTime * 1000f;
             _stats.Add(Time.unscaledDeltaTime);
-            if (frameMs > _hitchBudgetMs && _hitches < MaxHitches)
+            if (frameMs > _hitchBudgetMs)
             {
-                _hitchTimes[_hitches] = now;
-                _hitchMs[_hitches] = frameMs;
-                _hitchGc[_hitches] = gcNear;
-                _hitches++;
+                _overBudget++;
+                if (_hitches < MaxHitches)
+                {
+                    _hitchTimes[_hitches] = now;
+                    _hitchMs[_hitches] = frameMs;
+                    _hitchGc[_hitches] = gcNear;
+                    _hitches++;
+                }
             }
             if (now < _end)
             {
@@ -94,20 +100,35 @@ namespace PatrickGamedev.Core
                 return;
             }
             _written = true;
-            var log = new RunLog(8 + MaxHitches);
+            var log = new RunLog(12 + MaxHitches);
             log.Begin(_label);
             var now = Time.unscaledTime;
-            log.Mark("frames", now, _stats.Count);
-            log.Mark("avg_ms", now, _stats.AverageMs());
+            log.Mark("frames", now, _stats.Total);
+            log.Mark("avg_ms", now, _stats.TotalAverageMs());
             log.Mark("p99_ms", now, _stats.PercentileMs(99f));
-            log.Mark("max_ms", now, _stats.MaxMs());
-            log.Mark("over_budget", now, _stats.CountOverMs(_hitchBudgetMs));
+            log.Mark("p99_frames", now, _stats.Count);
+            log.Mark("max_ms", now, _stats.TotalMaxMs());
+            log.Mark("over_budget", now, _overBudget);
+            var refreshHz = Screen.currentResolution.refreshRateRatio.value;
+            var averageMs = _stats.TotalAverageMs();
+            log.Mark("vsync", now, QualitySettings.vSyncCount);
+            log.Mark("refresh_hz", now, (float)refreshHz);
+            log.Mark("vsync_held", now, QualitySettings.vSyncCount > 0 && PacedToRefresh(averageMs, refreshHz) ? 1f : 0f);
             log.Mark("gc_collections", now, _gcAtStart < 0 ? 0 : _gcLast - _gcAtStart);
             for (var i = 0; i < _hitches; i++)
             {
                 log.Mark(_hitchGc[i] ? "hitch_gc_ms" : "hitch_ms", _hitchTimes[i], _hitchMs[i]);
             }
             log.AppendTo(_path);
+        }
+
+        public static bool PacedToRefresh(float averageMs, double refreshHz)
+        {
+            if (refreshHz <= 0d)
+            {
+                return false;
+            }
+            return averageMs >= PacedShare * 1000d / refreshHz;
         }
     }
 }
