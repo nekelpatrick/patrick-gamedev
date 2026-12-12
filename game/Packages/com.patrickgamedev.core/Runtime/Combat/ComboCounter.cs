@@ -45,6 +45,12 @@ namespace PatrickGamedev.Core
             return _count;
         }
 
+        public void Break()
+        {
+            _count = 0;
+            _lastHitAt = float.NegativeInfinity;
+        }
+
         public void Reset()
         {
             _count = 0;

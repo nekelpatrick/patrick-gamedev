@@ -12,7 +12,8 @@ namespace Prototype
             Blow,
             Dash,
             Launch,
-            Howl
+            Howl,
+            Thrown
         }
 
         private const float LungeDistance = 0.35f;
@@ -30,6 +31,8 @@ namespace Prototype
         private Vector2 _facing = Vector2.right;
         private Vector2 _dashDirection;
         private Vector2 _dashStart;
+        private Vector2 _throwStart;
+        private Vector2 _throwOffset;
         private float _health;
         private float _maxHealth;
         private float _stateTime;
@@ -156,6 +159,23 @@ namespace Prototype
             _night.OnWolfHit(damage);
         }
 
+        public void Throw(Vector2 offset)
+        {
+            if (IsDead || IsInvulnerable || _night.IsOver)
+            {
+                return;
+            }
+            _throwStart = transform.position;
+            _throwOffset = offset;
+            _state = WolfState.Thrown;
+            _stateTime = 0f;
+            _chain = 0;
+            _attackQueued = false;
+            _dashQueued = false;
+            _launchQueued = false;
+            _howlQueued = false;
+        }
+
         private void Update()
         {
             if (_flash > 0f)
@@ -202,6 +222,15 @@ namespace Prototype
                     {
                         _state = WolfState.Free;
                         _chain = 0;
+                        StartQueued(0);
+                    }
+                    break;
+                case WolfState.Thrown:
+                    var flight = Mathf.Clamp01(_stateTime / _night.ThrowSeconds);
+                    transform.position = _throwStart + _throwOffset * (1f - (1f - flight) * (1f - flight));
+                    if (_stateTime >= _night.ThrowSeconds)
+                    {
+                        _state = WolfState.Free;
                         StartQueued(0);
                     }
                     break;

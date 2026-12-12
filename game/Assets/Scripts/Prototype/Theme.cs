@@ -127,6 +127,7 @@ namespace Prototype
         public static readonly Color StaggerColor = new Color(0.55f, 0.53f, 0.5f);
         public static readonly Color BoneColor = new Color(0.9f, 0.87f, 0.8f);
         public static readonly Color HowlColor = new Color(0.86f, 0.81f, 0.7f, 0.75f);
+        public static readonly Color MouthBurstColor = new Color(1f, 0.5f, 0.16f, 0.8f);
         public static readonly Color CampLightColor = new Color(1f, 0.86f, 0.5f, 0.08f);
 
         private static readonly NumberFormatInfo Decimals = new NumberFormatInfo { NumberDecimalSeparator = "," };

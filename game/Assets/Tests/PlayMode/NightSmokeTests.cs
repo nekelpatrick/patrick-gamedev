@@ -255,6 +255,27 @@ namespace Prototype.Tests
             Assert.IsTrue(_night.Wolf != null, "the night has no wolf");
         }
 
+        [UnityTest]
+        public IEnumerator DayAndNight_SwappedThreeTimes_MakeNoNewClips()
+        {
+            var clips = 0;
+            for (var cycle = 0; cycle < 3; cycle++)
+            {
+                NightController.ReturnToDay();
+                yield return null;
+                yield return null;
+                _night = NightController.Begin();
+                yield return null;
+                yield return null;
+                if (cycle == 0)
+                {
+                    clips = Resources.FindObjectsOfTypeAll<AudioClip>().Length;
+                }
+            }
+            Assert.Greater(clips, 0, "the day and the night made no clips at all");
+            Assert.AreEqual(clips, Resources.FindObjectsOfTypeAll<AudioClip>().Length, "swapping day and night made new clips");
+        }
+
         private static IEnumerator UntilFree(Wolf wolf)
         {
             var deadline = Time.realtimeSinceStartup + 2f;

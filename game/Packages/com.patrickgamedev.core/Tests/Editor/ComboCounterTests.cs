@@ -50,6 +50,29 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void Break_InsideTheWindow_EndsTheChainAndKeepsTheBest()
+        {
+            var combo = new ComboCounter(1f);
+            combo.Hit(0f);
+            combo.Hit(0.1f);
+            combo.Break();
+            Assert.AreEqual(0, combo.Count(0.2f));
+            Assert.AreEqual(0f, combo.WindowLeft(0.2f));
+            Assert.AreEqual(2, combo.Best);
+        }
+
+        [Test]
+        public void Hit_AfterABreak_StartsAtOne()
+        {
+            var combo = new ComboCounter(1f);
+            combo.Hit(0f);
+            combo.Hit(0.1f);
+            combo.Break();
+            Assert.AreEqual(1, combo.Hit(0.2f));
+            Assert.AreEqual(2, combo.Best);
+        }
+
+        [Test]
         public void Constructor_WindowNotPositive_Throws()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new ComboCounter(0f));
