@@ -9,38 +9,28 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 
-def read_frames(path):
-    container = av.open(path)
-    stream = container.streams.video[0]
-    rate = stream.average_rate
-    fps = float(rate) if rate else 24.0
-    frames = [frame.to_ndarray(format="rgb24") for frame in container.decode(stream)]
-    container.close()
-    return frames, fps
-
-
 def parse_key(text):
     text = text.strip().lstrip("\x23")
-    return tuple(int(text[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+    if len(text) != 6:
+        raise ValueError("--key needs six hex digits, like 00b140")
+    try:
+        rgb = [int(text[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    except ValueError:
+        raise ValueError("--key needs six hex digits, like 00b140")
+    order = sorted(range(3), key=lambda c: rgb[c], reverse=True)
+    if rgb[order[0]] - rgb[order[1]] < 0.15:
+        raise ValueError("--key needs one channel well above the other two, because the keyer works on that channel")
+    return order[0]
 
 
-def key_frame(rgb, key, low, high, erode):
+def key_frame(rgb, channel, low, high, erode):
     f = rgb.astype(np.float32) / 255.0
-    r, g, b = f[..., 0], f[..., 1], f[..., 2]
-    if key[1] >= max(key[0], key[2]):
-        spill = g - np.maximum(r, b)
-    elif key[2] >= max(key[0], key[1]):
-        spill = b - np.maximum(r, g)
-    else:
-        spill = r - np.maximum(g, b)
+    others = [c for c in range(3) if c != channel]
+    rest = np.maximum(f[..., others[0]], f[..., others[1]])
+    spill = f[..., channel] - rest
     alpha = 1.0 - np.clip((spill - low) / max(high - low, 1e-4), 0.0, 1.0)
-    if key[1] >= max(key[0], key[2]):
-        g = np.minimum(g, np.maximum(r, b) + 0.02)
-    elif key[2] >= max(key[0], key[1]):
-        b = np.minimum(b, np.maximum(r, g) + 0.02)
-    else:
-        r = np.minimum(r, np.maximum(g, b) + 0.02)
-    out = np.stack([r, g, b, alpha], axis=-1)
+    f[..., channel] = np.minimum(f[..., channel], rest + 0.02)
+    out = np.concatenate([f, alpha[..., None]], axis=-1)
     image = Image.fromarray((out * 255.0 + 0.5).astype(np.uint8), "RGBA")
     if erode > 0:
         a = image.getchannel("A").filter(ImageFilter.MinFilter(erode * 2 + 1))
@@ -74,19 +64,75 @@ def thumb(image, size=64):
     return np.concatenate([lum.ravel(), arr[..., 3].ravel()])
 
 
+def scan(path, channel, args):
+    container = av.open(path)
+    try:
+        stream = container.streams.video[0]
+        rate = stream.average_rate
+        fps = float(rate) if rate else 24.0
+        base = None
+        size = None
+        drift = 0.0
+        offsets = []
+        thumbs = []
+        heights = []
+        for frame in container.decode(stream):
+            keyed = key_frame(frame.to_ndarray(format="rgb24"), channel, args.low, args.high, args.erode)
+            if size is None:
+                size = keyed.size
+            anchor = anchor_of(keyed)
+            if base is None and anchor is not None:
+                base = anchor
+            dx = dy = 0.0
+            if anchor is not None:
+                dx, dy = base[0] - anchor[0], base[1] - anchor[1]
+                drift = max(drift, math.hypot(dx, dy))
+                heights.append(anchor[2])
+            offsets.append((dx, dy))
+            if not args.no_stabilize:
+                keyed = shift(keyed, dx, dy)
+            thumbs.append(thumb(keyed))
+    finally:
+        container.close()
+    return fps, size, base, drift, offsets, thumbs, heights
+
+
+def collect(path, wanted, offsets, channel, args):
+    images = {}
+    last = max(wanted)
+    container = av.open(path)
+    try:
+        stream = container.streams.video[0]
+        for index, frame in enumerate(container.decode(stream)):
+            if index in wanted:
+                keyed = key_frame(frame.to_ndarray(format="rgb24"), channel, args.low, args.high, args.erode)
+                if not args.no_stabilize:
+                    dx, dy = offsets[index]
+                    keyed = shift(keyed, dx, dy)
+                images[index] = keyed
+            if index >= last:
+                break
+    finally:
+        container.close()
+    return images
+
+
 def find_loop(thumbs, fps, min_s, max_s):
     n = len(thumbs)
     lo = max(2, int(round(min_s * fps)))
-    hi = max(lo + 1, int(round(max_s * fps)))
+    hi = max(lo, int(round(max_s * fps)))
+    table = np.stack(thumbs)
     best = None
-    for i in range(0, max(1, n // 2)):
-        for j in range(i + lo, min(n, i + hi + 1)):
-            err = float(np.mean((thumbs[i] - thumbs[j]) ** 2))
-            score = err - 0.00002 * (j - i)
-            if best is None or score < best[0]:
-                best = (score, i, j, err)
+    for i in range(n - lo):
+        first = i + lo
+        stop = min(n, i + hi + 1)
+        errs = np.mean((table[first:stop] - table[i]) ** 2, axis=1)
+        for k in np.nonzero(errs <= errs.min() + 1e-9)[0]:
+            rank = (round(float(errs[k]), 9), -(int(k) + lo))
+            if best is None or rank < best[0]:
+                best = (rank, i, first + int(k), float(errs[k]))
     if best is None:
-        return 0, n - 1, float("nan")
+        return None
     return best[1], best[2], best[3]
 
 
@@ -106,6 +152,31 @@ def find_oneshot(thumbs, fps, lead_s, tail_s, onset_share):
     return start, end, diffs[end], peak
 
 
+def check(args):
+    problems = []
+    if args.frames < 2:
+        problems.append("--frames must be 2 or more")
+    if args.cols < 0:
+        problems.append("--cols must be 0 (automatic) or more")
+    if args.cell < 8:
+        problems.append("--cell must be 8 pixels or more")
+    if not 0.0 <= args.low < args.high <= 1.0:
+        problems.append("--low and --high need 0 <= low < high <= 1")
+    if args.erode < 0:
+        problems.append("--erode must be 0 or more")
+    if args.min_loop <= 0.0 or args.max_loop < args.min_loop:
+        problems.append("--min-loop must be above 0 and at most --max-loop")
+    if args.loop_error <= 0.0:
+        problems.append("--loop-error must be above 0")
+    if args.lead < 0.0 or args.tail < 0.0:
+        problems.append("--lead and --tail must be 0 or more")
+    if not 0.0 < args.onset < 1.0:
+        problems.append("--onset must be between 0 and 1")
+    if args.speed <= 0.0:
+        problems.append("--speed must be above 0")
+    return problems
+
+
 def main():
     parser = argparse.ArgumentParser(description="Turn a chroma-keyed character clip into a sprite atlas, metadata and previews.")
     parser.add_argument("video")
@@ -121,50 +192,60 @@ def main():
     parser.add_argument("--erode", type=int, default=1)
     parser.add_argument("--min-loop", type=float, default=0.6)
     parser.add_argument("--max-loop", type=float, default=2.4)
+    parser.add_argument("--loop-error", type=float, default=0.004)
+    parser.add_argument("--speed", type=float, default=1.0)
     parser.add_argument("--lead", type=float, default=0.15)
     parser.add_argument("--tail", type=float, default=0.1)
     parser.add_argument("--onset", type=float, default=0.18)
     parser.add_argument("--no-stabilize", action="store_true")
     args = parser.parse_args()
 
-    frames, fps = read_frames(args.video)
-    if not frames:
+    problems = check(args)
+    try:
+        channel = parse_key(args.key)
+    except ValueError as error:
+        problems.append(str(error))
+    if problems:
+        print("anim-sheet: " + "; ".join(problems))
+        return 2
+
+    try:
+        fps, size, base, drift, offsets, thumbs, heights = scan(args.video, channel, args)
+    except (av.error.FFmpegError, IndexError) as error:
+        print("anim-sheet: could not read " + args.video + ": " + str(error))
+        return 2
+    if not thumbs:
         print("anim-sheet: no frames in " + args.video)
         return 2
-    key = parse_key(args.key)
-    keyed = [key_frame(f, key, args.low, args.high, args.erode) for f in frames]
-
-    anchors = [anchor_of(k) for k in keyed]
-    base = next((a for a in anchors if a is not None), None)
     if base is None:
         print("anim-sheet: keying left nothing opaque; check --key, --low and --high")
         return 3
-    drift = 0.0
-    heights = [a[2] for a in anchors if a is not None]
-    if not args.no_stabilize:
-        fixed = []
-        for k, a in zip(keyed, anchors):
-            if a is None:
-                fixed.append(k)
-                continue
-            dx, dy = base[0] - a[0], base[1] - a[1]
-            drift = max(drift, math.hypot(dx, dy))
-            fixed.append(shift(k, dx, dy))
-        keyed = fixed
 
-    thumbs = [thumb(k) for k in keyed]
+    within = None
     if args.mode == "loop":
-        start, end, err = find_loop(thumbs, fps, args.min_loop, args.max_loop)
+        found = find_loop(thumbs, fps, args.min_loop, args.max_loop)
+        if found is None:
+            print("anim-sheet: the clip has {0} frames, fewer than --min-loop needs at {1:.3f} fps".format(len(thumbs), fps))
+            return 4
+        start, end, err = found
+        within = err <= args.loop_error
         picks = [start + (end - start) * i / args.frames for i in range(args.frames)]
         peak = None
     else:
         start, end, err, peak = find_oneshot(thumbs, fps, args.lead, args.tail, args.onset)
         picks = [start + (end - start) * i / max(1, args.frames - 1) for i in range(args.frames)]
-    chosen = [keyed[int(round(p))] for p in picks]
+    indices = [int(round(p)) for p in picks]
+
+    images = collect(args.video, set(indices), offsets, channel, args)
+    missing = sorted(set(indices) - set(images))
+    if missing:
+        print("anim-sheet: the second read of " + args.video + " lacked frames " + ", ".join(str(m) for m in missing[:5]))
+        return 2
+    chosen = [images[i] for i in indices]
 
     cols = args.cols if args.cols > 0 else int(math.ceil(math.sqrt(args.frames)))
     rows = int(math.ceil(args.frames / cols))
-    w, h = chosen[0].size
+    w, h = size
     cell_w = args.cell
     cell_h = int(round(args.cell * h / w))
     atlas = Image.new("RGBA", (cols * cell_w, rows * cell_h), (0, 0, 0, 0))
@@ -176,7 +257,7 @@ def main():
     atlas_path = os.path.join(args.out_dir, args.name + ".png")
     atlas.save(atlas_path, optimize=True)
 
-    span_s = (end - start) / fps
+    span_s = (end - start) / fps / args.speed
     play_fps = args.frames / span_s if span_s > 0 else 12.0
     if args.mode == "oneshot":
         play_fps = (args.frames - 1) / span_s if span_s > 0 else 12.0
@@ -191,17 +272,20 @@ def main():
         "cellHeight": cell_h,
         "fps": round(play_fps, 3),
         "sourceFps": round(fps, 3),
-        "sourceFrames": len(frames),
+        "sourceFrames": len(thumbs),
         "startSeconds": round(start / fps, 3),
         "endSeconds": round(end / fps, 3),
         "matchError": round(err, 6),
+        "withinLoopError": within,
+        "speed": args.speed,
         "peakSeconds": None if peak is None else round(peak / fps, 3),
         "anchorDriftPixels": round(drift, 2),
+        "stabilized": not args.no_stabilize,
         "heightRange": [round(min(heights), 1), round(max(heights), 1)] if heights else None,
         "pivot": [round(base[0] / w, 4), round(1.0 - base[1] / h, 4)],
     }
     with open(os.path.join(args.out_dir, args.name + ".json"), "w", encoding="utf-8") as handle:
-        json.dump(meta, handle, indent=2)
+        json.dump(meta, handle, indent=2, allow_nan=False)
 
     strip_h = 256
     strip_w = int(round(strip_h * w / h))
@@ -217,7 +301,9 @@ def main():
     duration = int(round(1000.0 / max(play_fps, 1.0)))
     gif_frames[0].save(os.path.join(args.out_dir, args.name + ".gif"), save_all=True, append_images=gif_frames[1:], duration=duration, loop=0, disposal=2)
 
-    print(json.dumps(meta))
+    if within is False:
+        sys.stderr.write("anim-sheet: no loop between --min-loop and --max-loop stays under --loop-error {0}; the best seam is {1:.6f} and will jump\n".format(args.loop_error, err))
+    print(json.dumps(meta, allow_nan=False))
     return 0
 
 
