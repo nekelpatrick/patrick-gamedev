@@ -11,6 +11,7 @@ namespace Prototype
 
         public bool IsDead => _health <= 0f;
         public float Radius => _radius;
+        public int Generation { get; private set; }
 
         public void TakeDamage(float amount)
         {
@@ -30,6 +31,7 @@ namespace Prototype
             _game = game;
             _health = health;
             _radius = radius;
+            Generation++;
         }
 
         protected abstract void OnKilled();

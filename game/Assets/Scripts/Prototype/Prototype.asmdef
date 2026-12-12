@@ -2,7 +2,8 @@
     "name": "Prototype",
     "rootNamespace": "Prototype",
     "references": [
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "PatrickGamedev.Core"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

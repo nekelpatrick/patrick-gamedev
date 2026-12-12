@@ -49,9 +49,10 @@ namespace Prototype
             {
                 return;
             }
-            transform.position += (Vector3)(ReadMove() * _game.LeaderSpeed * Time.deltaTime);
+            var move = _game.Autopilot ? _game.AutopilotMove(transform.position) : ReadMove();
+            transform.position += (Vector3)(move * _game.LeaderSpeed * Time.deltaTime);
             Vector2 position = transform.position;
-            if (PowerPressed())
+            if (_game.Autopilot ? _game.PowerReady : PowerPressed())
             {
                 _game.Consecrate(position);
             }

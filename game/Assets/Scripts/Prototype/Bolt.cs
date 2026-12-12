@@ -7,19 +7,21 @@ namespace Prototype
         private const float Speed = 14f;
 
         private Hostile _target;
+        private int _generation;
         private float _damage;
         private float _life = 1.5f;
 
         public void Init(Hostile target, float damage)
         {
             _target = target;
+            _generation = target.Generation;
             _damage = damage;
         }
 
         private void Update()
         {
             _life -= Time.deltaTime;
-            if (_target == null || _target.IsDead || _life <= 0f)
+            if (_target == null || _target.IsDead || _target.Generation != _generation || _life <= 0f)
             {
                 Destroy(gameObject);
                 return;

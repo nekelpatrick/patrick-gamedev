@@ -80,5 +80,31 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(0, hash.Count);
             Assert.AreEqual(-1, hash.Nearest(Vector2.zero, 5f));
         }
+
+        [Test]
+        public void Disable_InsertedPoint_SkippedByQueryAndNearest()
+        {
+            var hash = new SpatialHash2D(1f);
+            var near = hash.Insert(new Vector2(0.2f, 0f));
+            var far = hash.Insert(new Vector2(1.5f, 0f));
+            hash.Disable(near);
+            var results = new int[4];
+            Assert.AreEqual(1, hash.Query(Vector2.zero, 2f, results));
+            Assert.AreEqual(far, results[0]);
+            Assert.AreEqual(far, hash.Nearest(Vector2.zero, 2f));
+            Assert.IsTrue(hash.IsDisabled(near));
+            Assert.IsFalse(hash.IsDisabled(far));
+        }
+
+        [Test]
+        public void Insert_AfterClear_ReenablesReusedIndex()
+        {
+            var hash = new SpatialHash2D(1f);
+            hash.Disable(hash.Insert(Vector2.zero));
+            hash.Clear();
+            var index = hash.Insert(Vector2.zero);
+            Assert.IsFalse(hash.IsDisabled(index));
+            Assert.AreEqual(index, hash.Nearest(Vector2.zero, 1f));
+        }
     }
 }

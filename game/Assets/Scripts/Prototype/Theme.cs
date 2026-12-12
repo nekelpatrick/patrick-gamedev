@@ -16,7 +16,8 @@ namespace Prototype
         public const string PowerCooldownFormat = "Fogo grego em {0}s";
         public const string PowerReady = "Fogo grego pronto (Espaço)";
         public const string HudFormat = "Vida {0}/{1:0}    Nível {2}    XP {3}/{4}    Abatidos {5}    Tempo {6:00}:{7:00}";
-        public const string Controls = "WASD ou setas para andar. Espaço lança o fogo grego. A ordem luta sozinha. Feche as bocas antes que a ferrugem tome o chão.";
+        public const string Controls = "WASD ou setas para andar. Espaço lança o fogo grego. A ordem luta sozinha. Feche as bocas antes que a ferrugem tome o chão. F3 mostra o desempenho.";
+        public const string StatsFormat = "Desempenho: {0:0} fps, {1:0.0} ms por quadro, {2} enferrujados em campo";
         public const string CorruptedGround = "Chão enferrujado. Quem cai aqui se levanta contra a ordem.";
         public const string GameOverFormat = "O comendador caiu aos {0:00}:{1:00}.\n{2} enferrujados abatidos, {3} bocas fechadas.\nR para recomeçar.";
 

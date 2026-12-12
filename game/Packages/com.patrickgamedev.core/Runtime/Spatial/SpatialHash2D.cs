@@ -13,6 +13,7 @@ namespace PatrickGamedev.Core
         private int[] _next;
         private Vector2[] _positions;
         private Vector2Int[] _cells;
+        private bool[] _disabled;
         private int _count;
 
         public SpatialHash2D(float cellSize, int bucketBits = 12, int capacity = 1024)
@@ -29,6 +30,7 @@ namespace PatrickGamedev.Core
             _next = new int[capacity];
             _positions = new Vector2[capacity];
             _cells = new Vector2Int[capacity];
+            _disabled = new bool[capacity];
             Clear();
         }
 
@@ -54,9 +56,23 @@ namespace PatrickGamedev.Core
             var bucket = Bucket(cell.x, cell.y);
             _positions[index] = position;
             _cells[index] = cell;
+            _disabled[index] = false;
             _next[index] = _heads[bucket];
             _heads[bucket] = index;
             return index;
+        }
+
+        public void Disable(int index)
+        {
+            if (index >= 0 && index < _count)
+            {
+                _disabled[index] = true;
+            }
+        }
+
+        public bool IsDisabled(int index)
+        {
+            return index < 0 || index >= _count || _disabled[index];
         }
 
         public Vector2 PositionOf(int index)
@@ -76,7 +92,7 @@ namespace PatrickGamedev.Core
                 {
                     for (var i = _heads[Bucket(x, y)]; i != Empty; i = _next[i])
                     {
-                        if (_cells[i].x != x || _cells[i].y != y)
+                        if (_disabled[i] || _cells[i].x != x || _cells[i].y != y)
                         {
                             continue;
                         }
@@ -107,7 +123,7 @@ namespace PatrickGamedev.Core
                 {
                     for (var i = _heads[Bucket(x, y)]; i != Empty; i = _next[i])
                     {
-                        if (_cells[i].x != x || _cells[i].y != y)
+                        if (_disabled[i] || _cells[i].x != x || _cells[i].y != y)
                         {
                             continue;
                         }
@@ -140,6 +156,7 @@ namespace PatrickGamedev.Core
             Array.Resize(ref _next, size);
             Array.Resize(ref _positions, size);
             Array.Resize(ref _cells, size);
+            Array.Resize(ref _disabled, size);
         }
     }
 }

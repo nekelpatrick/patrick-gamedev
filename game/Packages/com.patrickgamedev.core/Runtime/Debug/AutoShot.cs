@@ -1,6 +1,4 @@
-using System;
 using System.Collections;
-using System.Globalization;
 using System.IO;
 using UnityEngine;
 
@@ -12,23 +10,25 @@ namespace PatrickGamedev.Core
         private float _delay;
         private float _interval;
         private int _count;
+        private bool _keep;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
         {
-            var args = Environment.GetCommandLineArgs();
-            var folder = Arg(args, "-autoshot");
+            var folder = CommandLine.Value("-autoshot");
             if (string.IsNullOrEmpty(folder))
             {
                 return;
             }
+            Application.runInBackground = true;
             var host = new GameObject(nameof(AutoShot));
             DontDestroyOnLoad(host);
             var shot = host.AddComponent<AutoShot>();
             shot._folder = folder;
-            shot._delay = ParseFloat(Arg(args, "-autoshotDelay"), 5f);
-            shot._interval = ParseFloat(Arg(args, "-autoshotInterval"), 10f);
-            shot._count = Mathf.Max(1, Mathf.RoundToInt(ParseFloat(Arg(args, "-autoshotCount"), 3f)));
+            shot._delay = CommandLine.Float("-autoshotDelay", 5f);
+            shot._interval = CommandLine.Float("-autoshotInterval", 10f);
+            shot._count = Mathf.Max(1, CommandLine.Int("-autoshotCount", 3));
+            shot._keep = CommandLine.Has("-autoshotKeep");
         }
 
         private IEnumerator Start()
@@ -44,25 +44,12 @@ namespace PatrickGamedev.Core
                     yield return new WaitForSecondsRealtime(_interval);
                 }
             }
+            if (_keep)
+            {
+                yield break;
+            }
             yield return new WaitForSecondsRealtime(1f);
             Application.Quit();
-        }
-
-        private static string Arg(string[] args, string name)
-        {
-            for (var i = 0; i < args.Length - 1; i++)
-            {
-                if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return args[i + 1].Trim('"');
-                }
-            }
-            return null;
-        }
-
-        private static float ParseFloat(string text, float fallback)
-        {
-            return float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : fallback;
         }
     }
 }
