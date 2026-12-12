@@ -10,7 +10,8 @@ param(
     [int]$Shots = 3,
     [int]$TimeoutSeconds = 180,
     [switch]$Visible,
-    [switch]$Sound
+    [switch]$Sound,
+    [switch]$ClearMute
 )
 
 function ConvertTo-ArgText([string]$Value) {
@@ -51,6 +52,37 @@ function Get-PngSize([string]$Path) {
     } finally {
         $stream.Dispose()
     }
+}
+
+function New-HiddenTwin([string]$ExePath) {
+    $dir = Split-Path -Parent $ExePath
+    $twin = $dir + '-hidden'
+    if (Test-Path -LiteralPath $twin) {
+        foreach ($item in @(Get-ChildItem -LiteralPath $twin -Force)) {
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                [IO.Directory]::Delete($item.FullName)
+            }
+            elseif ($item.PSIsContainer) {
+                throw ($item.FullName + ' is a real folder, not a link')
+            }
+            else {
+                Remove-Item -LiteralPath $item.FullName -Force -ErrorAction Stop
+            }
+        }
+    }
+    else {
+        New-Item -ItemType Directory -Path $twin -ErrorAction Stop | Out-Null
+    }
+    foreach ($item in @(Get-ChildItem -LiteralPath $dir -Force)) {
+        $target = Join-Path $twin $item.Name
+        if ($item.PSIsContainer) {
+            New-Item -ItemType Junction -Path $target -Target $item.FullName -ErrorAction Stop | Out-Null
+        }
+        else {
+            New-Item -ItemType HardLink -Path $target -Target $item.FullName -ErrorAction Stop | Out-Null
+        }
+    }
+    return (Join-Path $twin (Split-Path -Leaf $ExePath))
 }
 
 $repo = Split-Path -Parent $PSScriptRoot
@@ -170,6 +202,18 @@ namespace PlayRunner
     {
         public static int MuteProcess(uint pid, out int found, out int alreadyMuted)
         {
+            return Visit(pid, 1, out found, out alreadyMuted);
+        }
+
+        public static int UnmuteProcess(uint pid, out int found)
+        {
+            int alreadyMuted;
+            int stillMuted = Visit(pid, 0, out found, out alreadyMuted);
+            return found - stillMuted;
+        }
+
+        private static int Visit(uint pid, int mute, out int found, out int alreadyMuted)
+        {
             found = 0;
             alreadyMuted = 0;
             int muted = 0;
@@ -239,14 +283,15 @@ namespace PlayRunner
                                 }
                                 found++;
                                 int before;
-                                if (volume.GetMute(out before) >= 0 && before != 0)
+                                bool known = volume.GetMute(out before) >= 0;
+                                if (known && before != 0)
                                 {
                                     alreadyMuted++;
                                 }
-                                else
+                                if (!known || (before != 0) != (mute != 0))
                                 {
                                     Guid context = Guid.Empty;
-                                    volume.SetMute(1, ref context);
+                                    volume.SetMute(mute, ref context);
                                 }
                                 int after;
                                 if (volume.GetMute(out after) >= 0 && after != 0)
@@ -406,6 +451,9 @@ namespace PlayRunner
         [DllImport("kernel32.dll")]
         private static extern uint SetErrorMode(uint mode);
 
+        [DllImport("ntdll.dll")]
+        private static extern int NtSuspendProcess(IntPtr process);
+
         private IntPtr _desktop;
         private IntPtr _job;
         private IntPtr _process;
@@ -465,6 +513,11 @@ namespace PlayRunner
             return WaitForSingleObject(_process, (uint)milliseconds) == 0;
         }
 
+        public bool Suspend()
+        {
+            return _process != IntPtr.Zero && NtSuspendProcess(_process) == 0;
+        }
+
         public void Kill()
         {
             if (InJob)
@@ -511,6 +564,57 @@ namespace PlayRunner
 '@
 if (-not ('PlayRunner.Player' -as [type])) { Add-Type -TypeDefinition $helper -Language CSharp }
 
+if ($ClearMute) {
+    $clearLine = (@($Exe, '-screen-width', '640', '-screen-height', '360', '-screen-fullscreen', '0', '-logFile', $log) | ForEach-Object { ConvertTo-ArgText $_ }) -join ' '
+    $clearer = New-Object PlayRunner.Player
+    $seen = 0
+    $wasMuted = 0
+    $cleared = 0
+    $frozen = $false
+    try {
+        if (-not $clearer.Start($Exe, $clearLine, ('pgd-clear-' + [guid]::NewGuid().ToString('N')), (Split-Path -Parent $Exe))) {
+            Write-Output ($clearer.Error + '.')
+            exit 5
+        }
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        while (-not $clearer.WaitExit(5)) {
+            $found = 0
+            $already = 0
+            $null = [PlayRunner.Quiet]::MuteProcess([uint32]$clearer.ProcessId, [ref]$found, [ref]$already)
+            if ($found -gt 0) {
+                $seen = $found
+                $wasMuted = $already
+                break
+            }
+            if ($clock.Elapsed.TotalSeconds -gt $TimeoutSeconds) { break }
+        }
+        if ($seen -gt 0) {
+            $frozen = $clearer.Suspend()
+            if ($frozen) {
+                Start-Sleep -Milliseconds 600
+                $found = 0
+                $cleared = [PlayRunner.Quiet]::UnmuteProcess([uint32]$clearer.ProcessId, [ref]$found)
+            }
+        }
+        $clearer.Kill()
+    } finally {
+        $clearer.Dispose()
+    }
+    if ($seen -eq 0) {
+        Write-Output ('No audio session appeared for ' + $Exe + ' within ' + $TimeoutSeconds + ' s, so nothing changed.')
+        exit 3
+    }
+    if (-not $frozen) {
+        Write-Output 'The player could not be frozen, so its mute was left in place to keep it silent.'
+        exit 1
+    }
+    $before = 'no'
+    if ($wasMuted -gt 0) { $before = 'yes' }
+    Write-Output ('Windows had a mute remembered for ' + $Exe + ': ' + $before + '. Sessions unmuted while the player was frozen: ' + $cleared + ' of ' + $seen + '.')
+    if ($cleared -lt $seen) { exit 1 }
+    exit 0
+}
+
 $inv = [Globalization.CultureInfo]::InvariantCulture
 $argList = New-Object System.Collections.Generic.List[string]
 $argList.AddRange([string[]]@(
@@ -528,7 +632,18 @@ if ($Shots -gt 0) {
 foreach ($m in [regex]::Matches($GameArgs, '"([^"]*)"|(\S+)')) {
     if ($m.Groups[1].Success) { $argList.Add($m.Groups[1].Value) } else { $argList.Add($m.Groups[2].Value) }
 }
-$commandLine = ((@($Exe) + $argList.ToArray()) | ForEach-Object { ConvertTo-ArgText $_ }) -join ' '
+$runExe = $Exe
+$twinNote = ''
+if (-not $Sound) {
+    try {
+        $runExe = New-HiddenTwin $Exe
+        $twinNote = 'Started from ' + $runExe + ', a linked twin, so the mute Windows remembers stays off ' + $Exe + '.'
+    } catch {
+        $runExe = $Exe
+        $twinNote = 'Warning: no linked twin (' + $_.Exception.Message + '), so Windows will remember the mute for ' + $Exe + '. Clear it with -ClearMute.'
+    }
+}
+$commandLine = ((@($runExe) + $argList.ToArray()) | ForEach-Object { ConvertTo-ArgText $_ }) -join ' '
 
 $desktopName = ''
 if (-not $Visible) { $desktopName = 'pgd-play-' + [guid]::NewGuid().ToString('N') }
@@ -538,7 +653,7 @@ $muted = 0
 $firstSight = ''
 $exitCode = -1
 try {
-    if (-not $player.Start($Exe, $commandLine, $desktopName, (Split-Path -Parent $Exe))) {
+    if (-not $player.Start($runExe, $commandLine, $desktopName, (Split-Path -Parent $runExe))) {
         Write-Output ($player.Error + '.')
         exit 5
     }
@@ -584,6 +699,7 @@ if (-not $Sound) {
     if ($firstSight) { $audio += ' (' + $firstSight + ')' }
 }
 Write-Output ('Player ran on a ' + $mode + ', ' + $audio + ', exit code ' + $exitCode + '.')
+if ($twinNote) { Write-Output $twinNote }
 Write-Output "Run folder: $Out"
 if ($timedOut) { Write-Output "Timed out after $TimeoutSeconds s; the player was stopped." }
 
