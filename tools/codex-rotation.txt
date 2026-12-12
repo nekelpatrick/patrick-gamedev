@@ -1,0 +1,12 @@
+game/Packages/com.patrickgamedev.core/Runtime | bugs, allocations in per-frame paths, and whether each API would serve a different game without changes
+game/Assets/TechDemo/Scripts/Game | how the fight feels: hit feedback, readability of the army and the horde, the difficulty curve, and plain bugs
+docs/GDD.md | contradictions, holes, scope risk, and rules the tech demo already breaks
+game/Assets/TechDemo/Scripts/World | cost with 160 enemies and 12 allies on screen, pooling, physics queries, and spawn fairness
+game/Packages/com.patrickgamedev.core/Editor | editor tooling bugs, asset and GUID safety, and behavior in a batch-mode editor
+game/Assets/TechDemo/Scripts/Fx | particle and light cost, visual clarity in a crowd, and anything purple, slimy or wet against the art rules in docs/GDD.md
+game/Assets/TechDemo/Shaders | shader correctness on URP 17, cost per pixel, banding, and shadow artifacts
+docs/deck/slides | claims the build or the docs do not back up, and numbers that went stale
+tools | Windows PowerShell 5.1 compatibility, exit codes, and failure paths that still report success
+game/Assets/TechDemo/Scripts/Visual | how readable the painted cards are against the ground, their facing, and their shadows
+docs/TECH.md | claims the code does not back up and missing numbers in the performance budget
+game/Assets/TechDemo/Editor | the setup scripts: idempotence, GUID stability across runs, and silent failures

@@ -6,7 +6,8 @@ param(
     [string]$Model = 'gpt-5.6-sol',
     [string]$Effort = 'ultra',
     [string]$Root = '',
-    [string[]]$Image = @()
+    [string[]]$Image = @(),
+    [string]$ImageList = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,6 +17,13 @@ if ($Root -eq '') {
 if (-not (Test-Path -LiteralPath $PromptFile)) {
     Write-Host "codex-ask: prompt file not found: $PromptFile"
     exit 2
+}
+if ($ImageList -ne '') {
+    if (-not (Test-Path -LiteralPath $ImageList)) {
+        Write-Host "codex-ask: image list not found: $ImageList"
+        exit 2
+    }
+    $Image = @($Image) + @(Get-Content -LiteralPath $ImageList -Encoding UTF8 | Where-Object { $_.Trim() -ne '' })
 }
 if (-not (Get-Command codex -ErrorAction SilentlyContinue)) {
     Write-Host 'codex-ask: the codex CLI is not on PATH'
