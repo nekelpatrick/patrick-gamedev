@@ -14,6 +14,7 @@ namespace Prototype
         private float _maxHealth;
         private float _smiteTimer;
         private float _flash;
+        private float _graceUntil;
 
         public float Health => _health;
         public bool IsDead => _health <= 0f;
@@ -30,6 +31,7 @@ namespace Prototype
             _game = game;
             _maxHealth = maxHealth;
             _health = maxHealth;
+            _graceUntil = 0f;
         }
 
         public void Heal(float amount)
@@ -41,9 +43,18 @@ namespace Prototype
             _health = Mathf.Min(_maxHealth, _health + amount);
         }
 
+        public void Revive(float health, float graceSeconds)
+        {
+            _health = Mathf.Clamp(health, 1f, _maxHealth);
+            _graceUntil = Time.time + graceSeconds;
+            _flash = 0f;
+            _smiteTimer = 0f;
+            _renderer.color = _color;
+        }
+
         public void TakeDamage(float amount)
         {
-            if (IsDead)
+            if (IsDead || Time.time < _graceUntil)
             {
                 return;
             }
@@ -64,7 +75,7 @@ namespace Prototype
                 _flash -= Time.deltaTime;
                 if (_flash <= 0f)
                 {
-                    _renderer.color = _color;
+                    _renderer.color = IsDead ? Theme.LeaderDownColor : _color;
                 }
             }
             if (IsDead || _game.IsPaused)

@@ -48,6 +48,165 @@ namespace Prototype.Tests
             Assert.IsTrue(game.IsPaused, "no level-up within 60 seconds of real time");
             Assert.IsFalse(game.Leader.IsDead, "the leader died before the first level-up");
             Assert.IsFalse(game.DayOver, "the day ended before the first level-up");
+            Assert.IsFalse(game.GameOver, "the Carroccio fell before the first level-up");
+        }
+
+        [UnityTest]
+        public IEnumerator Commander_Falls_IsCarriedToTheCarroccioAndGetsUpWounded()
+        {
+            yield return FreshRun();
+            var game = _game;
+            var cart = game.Carroccio;
+            Assert.IsTrue(cart != null, "the run has a Carroccio");
+            game.Leader.transform.position = (Vector2)cart.transform.position + new Vector2(6f, 0f);
+            yield return null;
+            game.Leader.TakeDamage(1e6f);
+            Assert.IsTrue(game.CommanderDown, "the commander did not go down");
+            Assert.IsFalse(game.GameOver, "the commander falling ended the run");
+            var rest = (Vector2)cart.transform.position + new Vector2(0f, -1.3f);
+            TimeControl.Arbiter.BaseScale = 4f;
+            var deadline = Time.realtimeSinceStartup + 20f;
+            var restingFor = 0f;
+            while (game.CommanderDown && Time.realtimeSinceStartup < deadline)
+            {
+                Pump();
+                yield return null;
+                if (Vector2.Distance(game.Leader.transform.position, rest) <= 0.05f)
+                {
+                    restingFor += Time.deltaTime;
+                }
+            }
+            Assert.IsFalse(game.CommanderDown, "the commander did not get up");
+            Assert.IsFalse(game.GameOver, "the run ended while the commander was down");
+            Assert.GreaterOrEqual(restingFor, 9.95f, "the count of ten did not start when he reached the Carroccio");
+            Assert.Less(Vector2.Distance(game.Leader.transform.position, cart.transform.position), 2f, "the commander got up away from the Carroccio");
+            Assert.That(game.Leader.Health, Is.GreaterThan(0f).And.LessThanOrEqualTo(16f), "the commander did not get up wounded");
+            game.Leader.TakeDamage(1e6f);
+            Assert.IsFalse(game.Leader.IsDead, "the commander could be struck down the moment he got up");
+        }
+
+        [UnityTest]
+        public IEnumerator Commander_DownBesideTheAtalaia_CannotRelightIt()
+        {
+            yield return FreshRun();
+            var game = _game;
+            var atalaia = game.Atalaia;
+            game.Carroccio.transform.position = atalaia.Position + new Vector2(0f, 1.3f);
+            game.Leader.transform.position = atalaia.Position + new Vector2(2f, 0f);
+            yield return null;
+            game.Leader.TakeDamage(1e6f);
+            TimeControl.Arbiter.BaseScale = 4f;
+            var elapsed = 0f;
+            while (elapsed < 6f)
+            {
+                Pump();
+                yield return null;
+                elapsed += Time.deltaTime;
+            }
+            Assert.IsTrue(game.CommanderDown, "the commander got up before six seconds");
+            Assert.Less(Vector2.Distance(game.Leader.transform.position, atalaia.Position), 0.1f, "the commander was not carried to the Atalaia's side");
+            Assert.IsFalse(atalaia.IsLit, "a fallen commander relit the Atalaia");
+            Assert.AreEqual(0f, atalaia.Progress, "a fallen commander filled the Atalaia's relight");
+        }
+
+        [UnityTest]
+        public IEnumerator Carroccio_InsideTheLitCircle_IsMended()
+        {
+            yield return FreshRun();
+            var game = _game;
+            yield return LightAtalaia();
+            var cart = game.Carroccio;
+            cart.transform.position = game.Atalaia.Position + new Vector2(0f, 1.5f);
+            cart.TakeDamage(40f);
+            var hurt = cart.Health;
+            var elapsed = 0f;
+            while (elapsed < 2f)
+            {
+                game.Leader.transform.position = game.Atalaia.Position;
+                Pump();
+                yield return null;
+                elapsed += Time.deltaTime;
+            }
+            Assert.Greater(cart.Health, hurt, "the lit circle did not mend the Carroccio");
+        }
+
+        [UnityTest]
+        public IEnumerator Horde_ChasesTheNearerOfTheCommanderAndTheCarroccio()
+        {
+            yield return FreshRun();
+            var game = _game;
+            foreach (var recruit in GameObject.Find("World").GetComponentsInChildren<Recruit>())
+            {
+                recruit.TakeDamage(999f);
+            }
+            Vector2 cart = game.Carroccio.transform.position;
+            game.Leader.transform.position = cart + new Vector2(20f, 0f);
+            var spot = cart + new Vector2(-6f, 0f);
+            game.EmitFromNode(game.SpawnNode(spot, null));
+            yield return null;
+            var enemy = NearestEnemy(spot);
+            Assert.IsTrue(ChasesTheCart(enemy), "an enemy nearer the Carroccio chased the commander");
+            game.Leader.transform.position = enemy.Position + Vector2.up;
+            yield return null;
+            Assert.IsFalse(ChasesTheCart(enemy), "an enemy beside the commander chased the Carroccio");
+            game.Leader.TakeDamage(1e6f);
+            yield return null;
+            Assert.IsTrue(ChasesTheCart(enemy), "an enemy went for the fallen commander");
+        }
+
+        [UnityTest]
+        public IEnumerator Carroccio_Falls_LosesTheDay()
+        {
+            yield return FreshRun();
+            var game = _game;
+            game.Carroccio.TakeDamage(1e6f);
+            Assert.IsTrue(game.Carroccio.IsDead, "the Carroccio did not fall");
+            Assert.IsTrue(game.GameOver, "losing the Carroccio did not end the run");
+            yield return null;
+            Assert.AreEqual(0f, Time.timeScale, "the run kept playing after the Carroccio fell");
+        }
+
+        [UnityTest]
+        public IEnumerator Carroccio_HitTwiceInsideAQuarterSecond_TakesOnlyTheFirstHit()
+        {
+            yield return FreshRun();
+            var cart = _game.Carroccio;
+            cart.TakeDamage(1f);
+            cart.TakeDamage(1e6f);
+            Assert.IsFalse(cart.IsDead, "a second hit inside a quarter second landed");
+            Assert.AreEqual(cart.MaxHealth - 1f, cart.Health, 0.001f, "the first hit did not land");
+            yield return new WaitForSeconds(0.3f);
+            cart.TakeDamage(1e6f);
+            Assert.IsTrue(cart.IsDead, "a hit after a quarter second did not land");
+        }
+
+        [UnityTest]
+        public IEnumerator Carroccio_CommanderWalksAway_FollowsAtHalfHisSpeedAndStopsShortOfHim()
+        {
+            yield return FreshRun();
+            var game = _game;
+            var cart = game.Carroccio.transform;
+            game.Leader.transform.position = new Vector3(30f, 0f, 0f);
+            yield return null;
+            Vector2 start = cart.position;
+            var elapsed = 0f;
+            while (elapsed < 2f)
+            {
+                Pump();
+                yield return null;
+                elapsed += Time.deltaTime;
+            }
+            var speed = Vector2.Distance(cart.position, start) / elapsed;
+            Assert.AreEqual(game.LeaderSpeed * 0.5f, speed, 0.25f, "the Carroccio did not follow at half the commander's speed");
+            TimeControl.Arbiter.BaseScale = 8f;
+            var deadline = Time.realtimeSinceStartup + 20f;
+            while (Vector2.Distance(cart.position, game.Leader.transform.position) > 2.6f && Time.realtimeSinceStartup < deadline)
+            {
+                Pump();
+                yield return null;
+            }
+            yield return null;
+            Assert.AreEqual(2.5f, Vector2.Distance(cart.position, game.Leader.transform.position), 0.1f, "the Carroccio did not stop short of the commander");
         }
 
         [UnityTest]
@@ -56,7 +215,7 @@ namespace Prototype.Tests
             yield return FreshRun();
             var game = _game;
             var atalaia = game.Atalaia;
-            Assert.IsNotNull(atalaia, "the region has an Atalaia");
+            Assert.IsTrue(atalaia != null, "the region has an Atalaia");
             Assert.IsFalse(atalaia.IsLit, "the Atalaia starts dark");
 
             yield return LightAtalaia();
@@ -249,10 +408,34 @@ namespace Prototype.Tests
                     _game = gameObject.GetComponent<GameController>();
                 }
             }
-            Assert.IsNotNull(_game, "the Game object was not created on load");
-            Assert.IsNotNull(_game.Leader, "the leader was not spawned");
+            Assert.IsTrue(_game != null, "the Game object was not created on load");
+            Assert.IsTrue(_game.Leader != null, "the leader was not spawned");
             _game.Restart();
             yield return null;
+        }
+
+        private bool ChasesTheCart(Enemy enemy)
+        {
+            var toCart = Vector2.Distance(enemy.Target, _game.Carroccio.transform.position);
+            var toCommander = Vector2.Distance(enemy.Target, _game.Leader.transform.position);
+            return toCart < toCommander;
+        }
+
+        private static Enemy NearestEnemy(Vector2 position)
+        {
+            Enemy best = null;
+            var bestSqr = float.MaxValue;
+            foreach (var enemy in GameObject.Find("World").GetComponentsInChildren<Enemy>())
+            {
+                var sqr = (enemy.Position - position).sqrMagnitude;
+                if (!enemy.IsDead && sqr < bestSqr)
+                {
+                    best = enemy;
+                    bestSqr = sqr;
+                }
+            }
+            Assert.IsTrue(best != null, "no enemy came out of the mouth");
+            return best;
         }
 
         private static int CountInWorld<T>() where T : Component

@@ -6,6 +6,7 @@ namespace Prototype
     public static class Theme
     {
         public const string LeaderName = "Comendador";
+        public const string CarroccioName = "Carroccio";
         public const string ArmyLabel = "Ordem";
         public const string EnemyName = "Enferrujado";
         public const string EnemiesLabel = "Enferrujados";
@@ -19,12 +20,13 @@ namespace Prototype
         public const string AtalaiaName = "Atalaia";
         public const string MarkerName = "Rumo";
         public const string MouthMarkerName = "Rumo da boca";
+        public const string CarroccioMarkerName = "Rumo do Carroccio";
         public const string BodyName = "Corpo";
-        public const string HudFormat = "Vida {0}/{1:0}    Nível {2}    XP {3}/{4}    Abatidos {5}    {6} {7}:{8:00}";
+        public const string HudFormat = "Vida {0}/{1:0}    Nível {2}    XP {3}/{4}    Abatidos {5}    {6} {7}:{8:00}    Carroccio {9}/{10:0}";
         public const string Controls = "WASD, setas ou analógico andam. Espaço ou A lança o fogo grego. Passe perto das faíscas para recolhê-las. Fique junto da Atalaia para reacendê-la. F3 desempenho, F4 avança a hora.";
         public const string StatsFormat = "Desempenho: {0:0} fps, {1:0.0} ms por quadro, {2} enferrujados em campo";
         public const string CorruptedGround = "Chão enferrujado. Quem cai aqui se levanta contra a ordem.";
-        public const string ObjectiveFormat = "Reacenda a Atalaia. Feche as bocas. Antes das Vésperas.    {0}    Bocas abertas {1}, por vir {2}";
+        public const string ObjectiveFormat = "Reacenda a Atalaia. Feche as bocas. Guarde o Carroccio. Antes das Vésperas.    {0}    Bocas abertas {1}, por vir {2}";
         public const string AtalaiaDark = "Atalaia apagada";
         public const string AtalaiaLit = "Atalaia acesa";
         public const string AtalaiaProgressFormat = "Atalaia {0}%";
@@ -37,7 +39,10 @@ namespace Prototype
         public const string CardsHint = "1, 2, 3 ou clique. Setas ou direcional escolhem, Enter ou A confirmam.";
         public const string WonFormat = "A região está limpa.\n{0} enferrujados abatidos, {1} bocas fechadas.\n{2} homens perdidos, {3} trazidos de volta.\n{4} mortos no campo, {5} na luz.\nOs do campo se levantam nas Matinas se ninguém os levar à luz.\n\nR ou Start para recomeçar.";
         public const string LostFormat = "Vésperas. A ferrugem fica com a região.\n{0} enferrujados abatidos, {1} bocas fechadas.\n{2} homens perdidos, {3} trazidos de volta.\n{4} mortos no campo, {5} na luz.\nOs do campo se levantam nas Matinas se ninguém os levar à luz.\n\nR ou Start para recomeçar.";
-        public const string GameOverFormat = "O comendador caiu {0}.\n{1} enferrujados abatidos, {2} bocas fechadas.\n\nR ou Start para recomeçar.";
+        public const string CarroccioFellFormat = "O Carroccio tombou {0}. O sino ficou na lama.\n{1} enferrujados abatidos, {2} bocas fechadas.\n\nR ou Start para recomeçar.";
+        public const string CommanderFell = "O comendador caiu. Os homens o levam ao Carroccio.";
+        public const string CommanderUp = "O comendador se levanta, ferido.";
+        public const string CommanderDownFormat = "O comendador se levanta em {0}";
         private const string CardBodyFormat = "{0}\n\nVida {1:0.#}\n{2} {3:0.#} por segundo\n{4} {5:0.#}\n\nNa ordem: {6}";
 
         public static readonly string[] HourNames = { "Laudes", "Prima", "Terça", "Sexta", "Noa", "Vésperas" };
@@ -58,6 +63,11 @@ namespace Prototype
         public static readonly Color LeaderColor = new Color(0.96f, 0.86f, 0.55f);
         public static readonly Color OutlineColor = new Color(0.07f, 0.06f, 0.05f);
         public static readonly Color CrossColor = new Color(0.72f, 0.09f, 0.07f);
+        public static readonly Color LeaderDownColor = new Color(0.46f, 0.41f, 0.29f);
+        public static readonly Color CarroccioColor = new Color(0.36f, 0.25f, 0.16f);
+        public static readonly Color MastColor = new Color(0.22f, 0.15f, 0.09f);
+        public static readonly Color BannerColor = new Color(0.86f, 0.81f, 0.7f);
+        public static readonly Color BellColor = new Color(0.66f, 0.47f, 0.2f);
         public static readonly Color EnemyColor = new Color(0.72f, 0.33f, 0.13f);
         public static readonly Color BruteColor = new Color(0.42f, 0.2f, 0.1f);
         public static readonly Color NodeColor = new Color(1f, 0.5f, 0.15f);

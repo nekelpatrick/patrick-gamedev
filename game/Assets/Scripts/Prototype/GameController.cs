@@ -52,12 +52,26 @@ namespace Prototype
         private const float CardInputDelay = 0.4f;
         private const float AutopilotPickSeconds = 1.2f;
         private const float CommanderOutlineScale = 1.24f;
+        private const float CarroccioScale = 1.3f;
+        private const float CarroccioRadius = 0.65f;
+        private const float CarroccioSpeedShare = 0.5f;
+        private const float CarrySpeed = 6f;
+        private const float CarryArrival = 0.05f;
+        private const float ReviveRadius = 3f;
+        private const int CarroccioOrder = 9;
+        private static readonly Vector2 CarroccioStart = new Vector2(0f, -2.5f);
+        private static readonly Vector2 CarryOffset = new Vector2(0f, -1.3f);
         private static readonly float[] BellRatios = { 0.5f, 1f, 2f, 2.4f, 3f, 4f };
         private static readonly float[] BellGains = { 0.45f, 1f, 0.7f, 0.5f, 0.35f, 0.25f };
 
         [Header("Leader")]
         [SerializeField] private float _leaderSpeed = 5f;
         [SerializeField] private float _leaderMaxHealth = 30f;
+        [SerializeField] private float _reviveSeconds = 10f;
+        [SerializeField] private float _reviveFraction = 0.5f;
+        [SerializeField] private float _reviveGrace = 2f;
+        [SerializeField] private float _carroccioMaxHealth = 120f;
+        [SerializeField] private float _carroccioKeep = 2.5f;
         [SerializeField] private float _smiteDamage = 3f;
         [SerializeField] private float _smiteRange = 1.6f;
         [SerializeField] private float _smiteCooldown = 0.5f;
@@ -139,6 +153,7 @@ namespace Prototype
 
         [System.NonSerialized] private bool _running;
         private Leader _leader;
+        private Carroccio _carroccio;
         private Camera _camera;
         private Transform _world;
         private SpriteRenderer _burst;
@@ -147,6 +162,7 @@ namespace Prototype
         private PhaseClock _day;
         private Atalaia _atalaia;
         private SpriteRenderer _marker;
+        private SpriteRenderer _cartMarker;
         private SpriteRenderer _wave;
         private AudioClip _bellClip;
         private AudioClip _pealClip;
@@ -166,6 +182,7 @@ namespace Prototype
         private RunLog _events;
         private string _eventsPath;
         private Vector2 _leaderPosition;
+        private Vector2 _carroccioPosition;
         private int _cachedRecruits;
         private float _elapsed;
         private float _spawnTimer;
@@ -204,9 +221,15 @@ namespace Prototype
         private float _cardsOpenedAt;
         private int _menuFrame = -1;
         private bool _gameOver;
+        private bool _commanderDown;
+        private float _downTimer;
+        private float _lastCartHit = -1f;
         private bool _showStats;
 
         public Leader Leader => _leader;
+        public Carroccio Carroccio => _carroccio;
+        public bool CommanderDown => _commanderDown;
+        public bool GameOver => _gameOver;
         public bool IsPaused => _pendingLevelUps > 0 || _gameOver || _dayOver;
         public Atalaia Atalaia => _atalaia;
         public int Hour => _hour;
@@ -404,12 +427,25 @@ namespace Prototype
 
         public bool TryHitUnitAt(Vector2 position, float range, float damage)
         {
+            if (_won)
+            {
+                return false;
+            }
             var rangeSqr = range * range;
             if (!_leader.IsDead && (_leaderPosition - position).sqrMagnitude <= rangeSqr)
             {
                 if (_hordeSize <= 0)
                 {
                     _leader.TakeDamage(damage);
+                }
+                return true;
+            }
+            var cartReach = range + CarroccioRadius;
+            if (!_carroccio.IsDead && (_carroccioPosition - position).sqrMagnitude <= cartReach * cartReach)
+            {
+                if (_hordeSize <= 0)
+                {
+                    _carroccio.TakeDamage(damage);
                 }
                 return true;
             }
@@ -609,9 +645,34 @@ namespace Prototype
 
         public void OnLeaderDied()
         {
+            _commanderDown = true;
+            _downTimer = _reviveSeconds;
+            _shake.Add(0.6f);
+            _sfx.Play(_bellClip, 0.8f, 0.6f);
+            ShowBanner(Theme.CommanderFell);
+            Mark("commander_down");
+        }
+
+        public void OnCarroccioHit(float amount)
+        {
+            Mark("carroccio_hit", amount);
+            var now = Time.unscaledTime;
+            if (now - _lastCartHit < LeaderHitGap)
+            {
+                return;
+            }
+            _lastCartHit = now;
+            _shake.Add(0.12f);
+            _sfx.Play(_hurtClip, 0.45f, Random.Range(0.6f, 0.7f));
+        }
+
+        public void OnCarroccioFell()
+        {
             _gameOver = true;
-            _endText = string.Format(Theme.GameOverFormat, Theme.HourPhrases[Mathf.Min(_hour, Vesperas)], _kills, _purged);
+            _endText = string.Format(Theme.CarroccioFellFormat, Theme.HourPhrases[Mathf.Min(_hour, Vesperas)], _kills, _purged);
             _shake.Add(0.8f);
+            _sfx.Play(_bellClip, 0.9f, 0.5f);
+            Mark("carroccio_fell");
             SyncPause();
         }
 
@@ -656,6 +717,7 @@ namespace Prototype
                 return;
             }
             _consecrateTimer -= deltaTime;
+            TickCarroccio(deltaTime);
             TickBurst();
             StepHorde(deltaTime);
             TickDeliverance();
@@ -723,9 +785,9 @@ namespace Prototype
             _hudRefreshAt = now + HudRefreshSeconds;
             var hour = Mathf.Min(_hour, Vesperas);
             var left = Mathf.CeilToInt(_day.RemainingInPhase);
-            _hudText[0] = string.Format(Theme.HudFormat, Mathf.Max(0, Mathf.CeilToInt(_leader.Health)), _leaderMaxHealth, _level, _xp, _xpToNext, _kills, Theme.HourNames[hour], left / 60, left % 60);
+            _hudText[0] = string.Format(Theme.HudFormat, Mathf.Max(0, Mathf.CeilToInt(_leader.Health)), _leaderMaxHealth, _level, _xp, _xpToNext, _kills, Theme.HourNames[hour], left / 60, left % 60, Mathf.Max(0, Mathf.CeilToInt(_carroccio.Health)), _carroccio.MaxHealth);
             _hudText[1] = $"{Theme.ArmyLabel}: {Theme.RecruitName(RecruitKind.Melee)} {_armyCounts[0]}   {Theme.RecruitName(RecruitKind.Ranged)} {_armyCounts[1]}   {Theme.RecruitName(RecruitKind.Aura)} {_armyCounts[2]}    {Theme.EnemiesLabel} {_enemies.Count}    {Theme.NodesLabel} {_nodes.Count} ({Theme.NodesClosedLabel} {_purged})";
-            _hudText[2] = PowerText();
+            _hudText[2] = _gameOver || _dayOver ? null : _commanderDown ? string.Format(Theme.CommanderDownFormat, Mathf.CeilToInt(_downTimer)) : PowerText();
             _hudText[3] = _hordeSize > 0 ? null : string.Format(Theme.ObjectiveFormat, AtalaiaText(), OpenMouths(), Mathf.Max(0, _regionMouths - _mouthsSpawned));
             _hudText[4] = _showStats || _hordeSize > 0 ? string.Format(Theme.StatsFormat, 1f / Mathf.Max(0.0001f, _smoothedDelta), _smoothedDelta * 1000f, _enemies.Count) : null;
         }
@@ -749,7 +811,11 @@ namespace Prototype
             _hud.DrawNumbers(_numbers, _camera);
             if (!_gameOver && !_dayOver)
             {
-                _hud.DrawHealthBar(_camera, _leader.transform.position, _leader.Health / _leaderMaxHealth);
+                if (!_commanderDown)
+                {
+                    _hud.DrawHealthBar(_camera, _leader.transform.position, _leader.Health / _leaderMaxHealth);
+                }
+                _hud.DrawHealthBar(_camera, _carroccio.transform.position, _carroccio.Health / _carroccio.MaxHealth);
             }
             _hud.DrawXpBar(_won ? 1f : (float)_xp / Mathf.Max(1, _xpToNext));
             _hud.DrawLines(_hudText);
@@ -851,6 +917,8 @@ namespace Prototype
             _emissions = 0;
             _pendingLevelUps = 0;
             _gameOver = false;
+            _commanderDown = false;
+            _downTimer = 0f;
             SyncPause();
             _shake.Clear();
             _pickupLadder.Reset();
@@ -866,6 +934,7 @@ namespace Prototype
             _wave.enabled = false;
             _atalaia = CreateAtalaia(_atalaiaOffset);
             _marker = CreateMarker(Theme.MarkerName, Theme.MarkerColor);
+            _cartMarker = CreateMarker(Theme.CarroccioMarkerName, Theme.BannerColor);
             for (var i = 0; i < _mouthMarkers.Length; i++)
             {
                 _mouthMarkers[i] = CreateMarker(Theme.MouthMarkerName, Theme.NodeColor);
@@ -874,6 +943,10 @@ namespace Prototype
             _leader = CreateBody<Leader>(Theme.LeaderName, Shapes.Circle, Theme.LeaderColor, Vector2.zero, 1f, 10);
             _leader.Init(this, _leaderMaxHealth);
             DressCommander(_leader.transform);
+            _carroccio = CreateBody<Carroccio>(Theme.CarroccioName, Shapes.Square, Theme.CarroccioColor, CarroccioStart, CarroccioScale, CarroccioOrder);
+            _carroccio.Init(this, _carroccioMaxHealth);
+            _carroccioPosition = CarroccioStart;
+            DressCarroccio(_carroccio.transform);
             SpawnRecruit(RecruitKind.Melee, Vector2.zero);
             SpawnRecruit(RecruitKind.Ranged, Vector2.zero);
             SpawnRecruit(RecruitKind.Aura, Vector2.zero);
@@ -908,6 +981,7 @@ namespace Prototype
         private void CacheUnits()
         {
             _leaderPosition = _leader.transform.position;
+            _carroccioPosition = _carroccio.transform.position;
             _cachedRecruits = _recruits.Count;
             for (var i = 0; i < _cachedRecruits; i++)
             {
@@ -941,7 +1015,7 @@ namespace Prototype
                 }
                 var position = enemy.Position;
                 var correction = Steering2D.Separation(_hash, i, position, enemy.Spacing * _spacingScale, _neighbors);
-                enemy.Step(deltaTime, _leaderPosition, correction, IsCorrupted(position));
+                enemy.Step(deltaTime, ChaseTarget(position), correction, IsCorrupted(position));
             }
         }
 
@@ -983,6 +1057,46 @@ namespace Prototype
                 _sfx.Play(_levelClip, 0.7f);
                 SyncPause();
             }
+        }
+
+        private void TickCarroccio(float deltaTime)
+        {
+            _carroccio.Step(deltaTime, _commanderDown ? _carroccioPosition : _leaderPosition, _leaderSpeed * CarroccioSpeedShare, _carroccioKeep);
+            if (!_commanderDown)
+            {
+                return;
+            }
+            var rest = _carroccioPosition + CarryOffset;
+            var carried = Vector2.MoveTowards(_leaderPosition, rest, CarrySpeed * deltaTime);
+            _leader.transform.position = carried;
+            if ((carried - rest).sqrMagnitude > CarryArrival * CarryArrival)
+            {
+                return;
+            }
+            _downTimer -= deltaTime;
+            if (_downTimer > 0f)
+            {
+                return;
+            }
+            _commanderDown = false;
+            _leader.Revive(_leaderMaxHealth * _reviveFraction, _reviveGrace);
+            PushEnemies(rest, ReviveRadius, PurgeKnock);
+            ShowBanner(Theme.CommanderUp);
+            Mark("commander_up");
+        }
+
+        private Vector2 ChaseTarget(Vector2 position)
+        {
+            if (_carroccio.IsDead)
+            {
+                return _leaderPosition;
+            }
+            if (_commanderDown)
+            {
+                return _carroccioPosition;
+            }
+            var toLeader = (_leaderPosition - position).sqrMagnitude;
+            return toLeader <= (_carroccioPosition - position).sqrMagnitude ? _leaderPosition : _carroccioPosition;
         }
 
         private void TickBurst()
@@ -1117,7 +1231,7 @@ namespace Prototype
             {
                 _bannerTimer -= deltaTime;
             }
-            if (_atalaia.Tick(deltaTime, _leaderPosition))
+            if (_atalaia.Tick(deltaTime, _leaderPosition, !_commanderDown))
             {
                 OnAtalaiaRelit();
             }
@@ -1128,6 +1242,10 @@ namespace Prototype
                 {
                     _healTimer = AtalaiaHealInterval;
                     HealAlliesInRadius(_atalaia.Position, _atalaia.CleanRadius, _atalaiaHeal);
+                    if (InsideLight(_carroccioPosition, 0f))
+                    {
+                        _carroccio.Mend(_atalaiaHeal);
+                    }
                 }
             }
             if (_won || _hordeSize > 0 || !_atalaia.IsLit || _hour < Terca || HasMouthsLeft() || OpenMouths() > 0)
@@ -1326,12 +1444,13 @@ namespace Prototype
 
         private void UpdateMarkers()
         {
-            if (_atalaia == null || _marker == null)
+            if (_atalaia == null || _marker == null || _carroccio == null)
             {
                 return;
             }
             var show = !_dayOver && !_gameOver;
             PlaceMarker(_marker, _atalaia.Position, show, _atalaia.IsLit ? Theme.FlameLitColor : Theme.MarkerColor);
+            PlaceMarker(_cartMarker, _carroccio.transform.position, show && !_carroccio.IsDead, Theme.BannerColor);
             var used = 0;
             for (var i = 0; i < _nodes.Count && used < _mouthMarkers.Length; i++)
             {
@@ -1381,6 +1500,24 @@ namespace Prototype
             var arms = CreateSprite(commander, "Cruz", Shapes.Square, Theme.CrossColor, 11);
             arms.transform.localPosition = new Vector3(0f, 0.1f, 0f);
             arms.transform.localScale = new Vector3(0.46f, 0.15f, 1f);
+        }
+
+        private static void DressCarroccio(Transform cart)
+        {
+            Dress(cart, "Roda", Shapes.Circle, Theme.OutlineColor, CarroccioOrder - 1, -0.42f, -0.5f, 0.34f, 0.34f);
+            Dress(cart, "Roda", Shapes.Circle, Theme.OutlineColor, CarroccioOrder - 1, 0.42f, -0.5f, 0.34f, 0.34f);
+            Dress(cart, "Mastro", Shapes.Square, Theme.MastColor, CarroccioOrder + 1, 0f, 0.55f, 0.07f, 0.9f);
+            Dress(cart, "Estandarte", Shapes.Square, Theme.BannerColor, CarroccioOrder + 2, 0.21f, 0.82f, 0.36f, 0.26f);
+            Dress(cart, "Cruz", Shapes.Square, Theme.CrossColor, CarroccioOrder + 3, 0.21f, 0.81f, 0.05f, 0.2f);
+            Dress(cart, "Cruz", Shapes.Square, Theme.CrossColor, CarroccioOrder + 3, 0.21f, 0.85f, 0.16f, 0.05f);
+            Dress(cart, "Sino", Shapes.Circle, Theme.BellColor, CarroccioOrder + 1, -0.2f, 0.05f, 0.3f, 0.3f);
+        }
+
+        private static void Dress(Transform parent, string partName, Sprite sprite, Color color, int order, float x, float y, float width, float height)
+        {
+            var part = CreateSprite(parent, partName, sprite, color, order);
+            part.transform.localPosition = new Vector3(x, y, 0f);
+            part.transform.localScale = new Vector3(width, height, 1f);
         }
 
         private void LeaveBody(Vector2 position, RecruitKind kind)

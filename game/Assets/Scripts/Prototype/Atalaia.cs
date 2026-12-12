@@ -45,14 +45,14 @@ namespace Prototype
             return _lit && (position - _position).sqrMagnitude <= _cleanRadius * _cleanRadius;
         }
 
-        public bool Tick(float deltaTime, Vector2 commander)
+        public bool Tick(float deltaTime, Vector2 commander, bool commanderUp)
         {
             if (_lit)
             {
                 _flame.color = Color.Lerp(Theme.FlameLitColor, Theme.SparkColor, 0.5f + 0.5f * Mathf.Sin(Time.time * FlickerSpeed));
                 return false;
             }
-            var near = (commander - _position).sqrMagnitude <= _relightRange * _relightRange;
+            var near = commanderUp && (commander - _position).sqrMagnitude <= _relightRange * _relightRange;
             _progress = Mathf.Clamp01(_progress + deltaTime / _relightSeconds * (near ? 1f : -DecayRate));
             SetRangeAlpha(RangeAlpha + (1f - RangeAlpha) * _progress);
             _flame.color = Color.Lerp(Theme.FlameDarkColor, Theme.FlameLitColor, _progress * 0.6f);

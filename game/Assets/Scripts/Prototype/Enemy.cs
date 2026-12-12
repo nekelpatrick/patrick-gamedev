@@ -19,7 +19,7 @@ namespace Prototype
         private Color _color;
         private Vector2 _position;
         private Vector2 _knock;
-        private Vector2 _lastLeader;
+        private Vector2 _lastTarget;
         private float _speed;
         private float _damage;
         private float _reach;
@@ -33,6 +33,7 @@ namespace Prototype
         private bool _verdictDue;
 
         public Vector2 Position => _position;
+        public Vector2 Target => _lastTarget;
         public float Spacing => _spacing;
         public int HashIndex { get; set; } = -1;
         public bool IsTaken => _takenKind >= 0;
@@ -54,7 +55,7 @@ namespace Prototype
             var radius = scale * 0.5f;
             InitHostile(game, health, radius);
             _position = position;
-            _lastLeader = position;
+            _lastTarget = position;
             _knock = Vector2.zero;
             transform.position = position;
             transform.localScale = new Vector3(scale, scale, 1f);
@@ -89,9 +90,9 @@ namespace Prototype
             _renderer.color = Theme.HurtColor;
         }
 
-        public void Step(float deltaTime, Vector2 leader, Vector2 correction, bool corrupted)
+        public void Step(float deltaTime, Vector2 target, Vector2 correction, bool corrupted)
         {
-            _lastLeader = leader;
+            _lastTarget = target;
             if (_refuseTimer > 0f)
             {
                 _refuseTimer -= deltaTime;
@@ -102,11 +103,11 @@ namespace Prototype
                 return;
             }
             var speed = corrupted ? _speed * _game.CorruptedSpeedMultiplier : _speed;
-            var toLeader = leader - _position;
-            var distanceSqr = toLeader.sqrMagnitude;
+            var toTarget = target - _position;
+            var distanceSqr = toTarget.sqrMagnitude;
             if (distanceSqr > _reach * _reach)
             {
-                _position += toLeader * (speed * deltaTime / Mathf.Sqrt(distanceSqr));
+                _position += toTarget * (speed * deltaTime / Mathf.Sqrt(distanceSqr));
             }
             if (_knock.sqrMagnitude > 0.0001f)
             {
@@ -155,7 +156,7 @@ namespace Prototype
         {
             _flash = FlashSeconds;
             _renderer.color = Color.white;
-            var away = _position - _lastLeader;
+            var away = _position - _lastTarget;
             var distance = away.magnitude;
             if (distance > 0.0001f)
             {
