@@ -1,0 +1,101 @@
+# Unity project (game/), aligned with github/gitignore Unity.gitignore
+/game/.utmp/
+/game/[Ll]ibrary/
+/game/[Tt]emp/
+/game/[Oo]bj/
+/game/[Bb]uild/
+/game/[Bb]uilds/
+/game/[Ll]ogs/
+/game/[Uu]ser[Ss]ettings/
+/game/[Mm]emory[Cc]aptures/
+/game/[Rr]ecordings/
+/game/ExportedObj/
+/game/.consulo/
+/game/.vsconfig
+/game/*.csproj
+/game/*.unityproj
+/game/*.sln
+/game/*.slnx
+/game/UIElementsSchema/
+/game/ServerData/
+
+/game/[Aa]ssets/Plugins/Editor/JetBrains*
+/game/[Aa]ssets/_Recovery/
+/game/[Aa]ssets/_Recovery.meta
+/game/[Aa]ssets/[Ss]ceneDependencyCache*
+/game/[Aa]ssets/AddressableAssetsData/*/addressables_content_state.bin
+/game/[Aa]ssets/AddressableAssetsData/*/addressables_content_state.bin.meta
+/game/[Aa]ssets/AddressableAssetsData/link.xml
+/game/[Aa]ssets/AddressableAssetsData/link.xml.meta
+/game/[Aa]ssets/Addressables_Temp/
+/game/[Aa]ssets/Addressables_Temp.meta
+/game/[Aa]ssets/StreamingAssets/aa/
+/game/[Aa]ssets/StreamingAssets/aa.meta
+/game/[Aa]ssets/GeneratedLocalRepo/
+/game/[Aa]ssets/GeneratedLocalRepo.meta
+/game/[Aa]ssets/Plugins/Android/**/*.gradle.backup*
+/game/[Aa]ssets/Plugins/Android/**/local.properties
+/game/[Aa]ssets/Resources/PerformanceTestRunInfo.json
+/game/[Aa]ssets/Resources/PerformanceTestRunInfo.json.meta
+/game/[Aa]ssets/Resources/PerformanceTestRunSettings.json
+/game/[Aa]ssets/Resources/PerformanceTestRunSettings.json.meta
+/game/[Aa]ssets/InitTestScene*.unity
+/game/[Aa]ssets/InitTestScene*.unity.meta
+/game/[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Core/Property Providers/
+/game/[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Core/Property Providers.meta
+/game/[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Flow/UnitOptions.db
+/game/[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Flow/UnitOptions.db.meta
+
+# Generated anywhere (IDE caches, Mono, crash dumps, player builds, Blender backups)
+*.log
+*.tmp
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.DotSettings.user
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-build.properties
+.dirstamp
+mono_crash.*
+tmpinst-dir.stamp
+*_BackUpThisFolder_ButDontShipItWithYourGame/
+*_BurstDebugInformation_DoNotShip/
+*.apk
+*.aab
+*.obb
+*.app
+*.unitypackage
+*.unitypackage.meta
+*.blend1
+*.blend1.meta
+
+# Tool output (logs, results.xml, builds)
+/Artifacts/
+# unity CLI default test report when --output is omitted
+test-results.xml
+
+# IDE
+.vs/
+.idea/
+.vscode/
+.gradle/
+*.swp
+
+# OS
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# Agent-local settings
+.claude/settings.local.json
