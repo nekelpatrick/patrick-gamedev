@@ -1,5 +1,6 @@
 using System.Collections;
 using NUnit.Framework;
+using PatrickGamedev.Core;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -10,6 +11,7 @@ namespace Prototype.Tests
         [TearDown]
         public void RestoreTimeScale()
         {
+            TimeControl.Arbiter.Reset();
             Time.timeScale = 1f;
         }
 
@@ -44,7 +46,7 @@ namespace Prototype.Tests
             yield return null;
             Assert.AreEqual(1, CountInWorld<Recruit>(), "both fallen recruits left the army");
 
-            Time.timeScale = 8f;
+            TimeControl.Arbiter.BaseScale = 8f;
             var deadline = Time.realtimeSinceStartup + 60f;
             while (!game.IsPaused && Time.realtimeSinceStartup < deadline)
             {

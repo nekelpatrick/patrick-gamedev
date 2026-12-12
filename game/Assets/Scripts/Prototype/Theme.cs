@@ -32,6 +32,10 @@ namespace Prototype
         public static readonly Color BoltColor = new Color(0.85f, 0.85f, 0.8f);
         public static readonly Color AuraColor = new Color(1f, 0.85f, 0.4f, 0.12f);
         public static readonly Color BurstColor = new Color(1f, 0.92f, 0.6f, 0.55f);
+        public static readonly Color SparkColor = new Color(1f, 0.84f, 0.38f);
+        public static readonly Color RingColor = new Color(1f, 0.86f, 0.45f, 0.85f);
+        public static readonly Color HurtColor = new Color(1f, 0.3f, 0.22f);
+        public static readonly Color BigNumberColor = new Color(1f, 0.85f, 0.4f);
 
         public static readonly string LevelUpText =
             "Subiu de nível. Escolha um recruta:\n" +

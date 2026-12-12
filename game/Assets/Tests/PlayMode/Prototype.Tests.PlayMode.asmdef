@@ -3,6 +3,7 @@
     "rootNamespace": "Prototype.Tests",
     "references": [
         "Prototype",
+        "PatrickGamedev.Core",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

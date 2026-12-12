@@ -5,14 +5,25 @@ namespace Prototype
 {
     public class Leader : MonoBehaviour
     {
+        private const float HurtFlashSeconds = 0.12f;
+
         private GameController _game;
+        private SpriteRenderer _renderer;
+        private Color _color;
         private float _health;
         private float _maxHealth;
         private float _smiteTimer;
+        private float _flash;
 
         public float Health => _health;
         public bool IsDead => _health <= 0f;
         public bool IsHurt => !IsDead && _health < _maxHealth;
+
+        private void Awake()
+        {
+            _renderer = GetComponent<SpriteRenderer>();
+            _color = _renderer.color;
+        }
 
         public void Init(GameController game, float maxHealth)
         {
@@ -37,6 +48,9 @@ namespace Prototype
                 return;
             }
             _health -= amount;
+            _flash = HurtFlashSeconds;
+            _renderer.color = Theme.HurtColor;
+            _game.OnLeaderHit(amount);
             if (_health <= 0f)
             {
                 _game.OnLeaderDied();
@@ -45,6 +59,14 @@ namespace Prototype
 
         private void Update()
         {
+            if (_flash > 0f)
+            {
+                _flash -= Time.deltaTime;
+                if (_flash <= 0f)
+                {
+                    _renderer.color = _color;
+                }
+            }
             if (IsDead || _game.IsPaused)
             {
                 return;

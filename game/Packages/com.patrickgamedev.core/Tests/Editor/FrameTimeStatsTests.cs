@@ -42,6 +42,19 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void CountOverMs_MixedSamples_CountsOnlySlowerFrames()
+        {
+            var stats = new FrameTimeStats(8);
+            stats.Add(0.010f);
+            stats.Add(0.016f);
+            stats.Add(0.020f);
+            stats.Add(0.040f);
+            Assert.AreEqual(2, stats.CountOverMs(16.7f));
+            Assert.AreEqual(1, stats.CountOverMs(33.3f));
+            Assert.AreEqual(0, stats.CountOverMs(50f));
+        }
+
+        [Test]
         public void Clear_AfterSamples_ReportsZero()
         {
             var stats = new FrameTimeStats(4);

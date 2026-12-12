@@ -1,0 +1,33 @@
+using NUnit.Framework;
+using UnityEngine;
+
+namespace PatrickGamedev.Core.Tests
+{
+    public class SfxPlayerTests
+    {
+        [Test]
+        public void Play_MoreClipsThanVoices_ReusesOldestVoice()
+        {
+            var root = new GameObject("SfxPlayerTestRoot");
+            try
+            {
+                var player = SfxPlayer.Create(root.transform, 2);
+                var first = SfxSynth.ToClip("First", new float[64], 8000);
+                var second = SfxSynth.ToClip("Second", new float[64], 8000);
+                var third = SfxSynth.ToClip("Third", new float[64], 8000);
+                player.Play(first);
+                player.Play(second);
+                player.Play(third, 0.5f, 1.5f);
+                var voices = player.GetComponents<AudioSource>();
+                Assert.AreEqual(2, voices.Length);
+                Assert.AreSame(third, voices[0].clip);
+                Assert.AreSame(second, voices[1].clip);
+                Assert.AreEqual(1.5f, voices[0].pitch, 0.0001f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+    }
+}

@@ -19,6 +19,18 @@ namespace Prototype
         private const int MaxCachedRecruits = 256;
         private const float AutopilotRadius = 7f;
         private const float AutopilotTurnSpeed = 0.35f;
+        private const int SparkCapacity = 768;
+        private const float SparkScale = 0.16f;
+        private const int NumberCapacity = 48;
+        private const float RingSeconds = 0.45f;
+        private const float PurgeRadius = 7f;
+        private const float PurgeKnock = 18f;
+        private const float FireKnock = 14f;
+        private const float HitSoundGap = 0.045f;
+        private const float PickupSoundGap = 0.035f;
+        private const float LeaderHitGap = 0.35f;
+        private const int SfxVoices = 16;
+        private const float HudRefreshSeconds = 0.1f;
 
         [Header("Leader")]
         [SerializeField] private float _leaderSpeed = 5f;
@@ -40,7 +52,7 @@ namespace Prototype
         [SerializeField] private float _spawnRampSeconds = 300f;
         [SerializeField] private float _spawnRadius = 14f;
         [SerializeField] private int _bruteEvery = 6;
-        [SerializeField] private float _spacingScale = 1f;
+        [SerializeField] private float _spacingScale = 1.1f;
 
         [Header("Corruption")]
         [SerializeField] private float _firstNodeDelay = 6f;
@@ -72,6 +84,9 @@ namespace Prototype
         private readonly int[] _neighbors = new int[64];
         private readonly int[] _queryBuffer = new int[1024];
         private readonly Vector2[] _recruitPositions = new Vector2[MaxCachedRecruits];
+        private readonly TraumaShake _shake = new TraumaShake(7f);
+        private readonly PitchLadder _pickupLadder = new PitchLadder(0.6f, 12);
+        private readonly string[] _hudText = new string[5];
 
         [System.NonSerialized] private bool _running;
         private Leader _leader;
@@ -80,6 +95,21 @@ namespace Prototype
         private SpriteRenderer _burst;
         private GUIStyle _style;
         private GUIStyle _bigStyle;
+        private GUIStyle _numberStyle;
+        private GUIStyle _bigNumberStyle;
+        private SparkField _sparks;
+        private FloatingNumbers _numbers;
+        private SpriteRenderer _ring;
+        private SfxPlayer _sfx;
+        private AudioClip _hitClip;
+        private AudioClip _pickupClip;
+        private AudioClip _fireClip;
+        private AudioClip _boomClip;
+        private AudioClip _hurtClip;
+        private AudioClip _levelClip;
+        private Vector3 _cameraFollow;
+        private RunLog _events;
+        private string _eventsPath;
         private Vector2 _leaderPosition;
         private int _cachedRecruits;
         private float _elapsed;
@@ -87,6 +117,11 @@ namespace Prototype
         private float _nodeTimer;
         private float _consecrateTimer;
         private float _burstTimer;
+        private float _ringTimer;
+        private float _lastHitSound = -1f;
+        private float _lastPickupSound = -1f;
+        private float _lastLeaderHit = -1f;
+        private float _hudRefreshAt;
         private float _smoothedDelta = 1f / 60f;
         private float _autopilotAngle;
         private int _level;
@@ -119,6 +154,37 @@ namespace Prototype
         {
             _hordeSize = CommandLine.Int("-horde", _hordeSize);
             _autopilot = _autopilot || CommandLine.Has("-autopilot");
+            TimeControl.Ensure();
+            _eventsPath = CommandLine.Value("-events");
+            if (!string.IsNullOrEmpty(_eventsPath))
+            {
+                _events = new RunLog();
+                _events.Begin("events");
+            }
+            _numbers = new FloatingNumbers(NumberCapacity);
+            BuildSounds();
+        }
+
+        private void OnDestroy()
+        {
+            TimeControl.Arbiter.SetPaused(this, false);
+        }
+
+        private void OnApplicationQuit()
+        {
+            if (_events != null)
+            {
+                _events.AppendTo(_eventsPath);
+                _events = null;
+            }
+        }
+
+        private void Mark(string eventName, float value = 0f)
+        {
+            if (_events != null)
+            {
+                _events.Mark(eventName, Time.unscaledTime, value);
+            }
         }
 
         public Hostile FindNearestHostile(Vector2 position, float maxRange)
@@ -273,7 +339,15 @@ namespace Prototype
             _burst.transform.position = position;
             _burst.enabled = true;
             _burstTimer = BurstSeconds;
-            DamageHostilesInRadius(position, _consecrateRadius, _consecrateDamage);
+            var hits = DamageHostilesInRadius(position, _consecrateRadius, _consecrateDamage);
+            Mark("fire", hits);
+            PushEnemies(position, _consecrateRadius, FireKnock);
+            _shake.Add(0.35f);
+            _sfx.Play(_fireClip, 0.8f);
+            if (hits > 0)
+            {
+                TimeControl.Hitstop(0.05f);
+            }
         }
 
         public CorruptionNode SpawnNode(Vector2 position, CorruptionNode parent)
@@ -297,6 +371,7 @@ namespace Prototype
             var health = _nodeHealth + _nodeHealthPerMinute * (_elapsed / 60f);
             node.Init(this, health, NodeCoreSize * 0.5f, patch.transform, core, tendril, parent, _nodeMaxRadius, _nodeGrowthPerSecond, _nodeEmitInterval, _nodeSeedInterval);
             _nodes.Add(node);
+            Mark("node", _nodes.Count);
             return node;
         }
 
@@ -320,13 +395,60 @@ namespace Prototype
         {
             _hash.Disable(enemy.HashIndex);
             _kills++;
-            GainXp(1);
+            var brute = enemy.Spacing >= BruteScale;
+            if (brute)
+            {
+                _shake.Add(0.1f);
+            }
+            var unpaid = _sparks.Burst(enemy.Position, 1, brute ? 6 : 3);
+            if (unpaid > 0)
+            {
+                GainXp(unpaid);
+            }
         }
 
-        public void OnNodeKilled()
+        public void OnNodeKilled(CorruptionNode node)
         {
             _purged++;
-            GainXp(_nodeXp);
+            Mark("node_killed", _purged);
+            var unpaid = _sparks.Burst(node.Position, _nodeXp, 12);
+            if (unpaid > 0)
+            {
+                GainXp(unpaid);
+            }
+            _ring.transform.position = node.Position;
+            _ring.enabled = true;
+            _ringTimer = RingSeconds;
+            PushEnemies(node.Position, PurgeRadius, PurgeKnock);
+            _shake.Add(0.6f);
+            TimeControl.Hitstop(0.09f);
+            _sfx.Play(_boomClip);
+        }
+
+        public void ReportHit(Vector2 position, float amount)
+        {
+            _numbers.Add(position, amount);
+            var now = Time.unscaledTime;
+            if (now - _lastHitSound < HitSoundGap)
+            {
+                return;
+            }
+            _lastHitSound = now;
+            _sfx.Play(_hitClip, 0.35f, Random.Range(0.85f, 1.15f));
+        }
+
+        public void OnLeaderHit(float amount)
+        {
+            Mark("leader_hit", amount);
+            var now = Time.unscaledTime;
+            if (now - _lastLeaderHit < LeaderHitGap)
+            {
+                return;
+            }
+            _lastLeaderHit = now;
+            _shake.Add(Mathf.Min(0.4f, 0.15f + amount * 0.05f));
+            TimeControl.Hitstop(0.05f);
+            _sfx.Play(_hurtClip, 0.6f, Random.Range(0.95f, 1.05f));
         }
 
         public void OnRecruitKilled(Recruit recruit)
@@ -343,7 +465,8 @@ namespace Prototype
         public void OnLeaderDied()
         {
             _gameOver = true;
-            Time.timeScale = 0f;
+            _shake.Add(0.8f);
+            SyncPause();
         }
 
         private void Update()
@@ -385,6 +508,14 @@ namespace Prototype
             _consecrateTimer -= deltaTime;
             TickBurst();
             StepHorde(deltaTime);
+            var gained = _sparks.Step(deltaTime, _leaderPosition);
+            if (gained > 0)
+            {
+                PlayPickup();
+                GainXp(gained);
+            }
+            _numbers.Step(deltaTime);
+            TickRing(deltaTime);
             _nodeTimer -= deltaTime;
             if (_nodeTimer <= 0f)
             {
@@ -414,8 +545,28 @@ namespace Prototype
             Sweep();
             var target = _leader.transform.position;
             target.z = -10f;
-            var cameraTransform = _camera.transform;
-            cameraTransform.position = Vector3.Lerp(cameraTransform.position, target, 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime));
+            var unscaled = Time.unscaledDeltaTime;
+            _cameraFollow = Vector3.Lerp(_cameraFollow, target, 1f - Mathf.Exp(-8f * unscaled));
+            _shake.Tick(unscaled);
+            var now = Time.unscaledTime;
+            _camera.transform.SetPositionAndRotation(_cameraFollow + (Vector3)_shake.Offset(now), Quaternion.Euler(0f, 0f, _shake.Angle(now)));
+            RefreshHud();
+        }
+
+        private void RefreshHud()
+        {
+            var now = Time.unscaledTime;
+            if (now < _hudRefreshAt)
+            {
+                return;
+            }
+            _hudRefreshAt = now + HudRefreshSeconds;
+            var seconds = Mathf.FloorToInt(_elapsed);
+            _hudText[0] = string.Format(Theme.HudFormat, Mathf.Max(0, Mathf.CeilToInt(_leader.Health)), _leaderMaxHealth, _level, _xp, _xpToNext, _kills, seconds / 60, seconds % 60);
+            _hudText[1] = $"{Theme.ArmyLabel}: {Theme.RecruitName(RecruitKind.Melee)} {_armyCounts[0]}   {Theme.RecruitName(RecruitKind.Ranged)} {_armyCounts[1]}   {Theme.RecruitName(RecruitKind.Aura)} {_armyCounts[2]}    {Theme.EnemiesLabel} {_enemies.Count}    {Theme.NodesLabel} {_nodes.Count} ({Theme.NodesClosedLabel} {_purged})";
+            _hudText[2] = PowerText();
+            _hudText[3] = _showStats || _hordeSize > 0 ? string.Format(Theme.StatsFormat, 1f / Mathf.Max(0.0001f, _smoothedDelta), _smoothedDelta * 1000f, _enemies.Count) : null;
+            _hudText[4] = _gameOver ? string.Format(Theme.GameOverFormat, seconds / 60, seconds % 60, _kills, _purged) : null;
         }
 
         private void OnGUI()
@@ -429,19 +580,25 @@ namespace Prototype
                 _style = new GUIStyle(GUI.skin.label) { fontSize = 18 };
                 _style.normal.textColor = Color.white;
                 _bigStyle = new GUIStyle(_style) { fontSize = 28, alignment = TextAnchor.MiddleCenter };
+                _numberStyle = new GUIStyle(_style) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+                _bigNumberStyle = new GUIStyle(_numberStyle) { fontSize = 24 };
+                _bigNumberStyle.normal.textColor = Theme.BigNumberColor;
             }
-            var seconds = Mathf.FloorToInt(_elapsed);
-            GUI.Label(new Rect(16, 12, 1400, 28), string.Format(Theme.HudFormat, Mathf.Max(0, Mathf.CeilToInt(_leader.Health)), _leaderMaxHealth, _level, _xp, _xpToNext, _kills, seconds / 60, seconds % 60), _style);
-            GUI.Label(new Rect(16, 40, 1400, 28), $"{Theme.ArmyLabel}: {Theme.RecruitName(RecruitKind.Melee)} {_armyCounts[0]}   {Theme.RecruitName(RecruitKind.Ranged)} {_armyCounts[1]}   {Theme.RecruitName(RecruitKind.Aura)} {_armyCounts[2]}    {Theme.EnemiesLabel} {_enemies.Count}    {Theme.NodesLabel} {_nodes.Count} ({Theme.NodesClosedLabel} {_purged})", _style);
-            GUI.Label(new Rect(16, 68, 1400, 28), PowerText(), _style);
-            if (_showStats || _hordeSize > 0)
+            _numbers.Draw(_camera, _numberStyle, _bigNumberStyle);
+            for (var i = 0; i < 4; i++)
             {
-                GUI.Label(new Rect(16, 96, 1400, 28), string.Format(Theme.StatsFormat, 1f / Mathf.Max(0.0001f, _smoothedDelta), _smoothedDelta * 1000f, _enemies.Count), _style);
+                if (_hudText[i] != null)
+                {
+                    GUI.Label(new Rect(16, 12 + 28 * i, 1400, 28), _hudText[i], _style);
+                }
             }
             GUI.Label(new Rect(16, Screen.height - 40, 1600, 28), Theme.Controls, _style);
             if (_gameOver)
             {
-                GUI.Label(new Rect(0, 0, Screen.width, Screen.height), string.Format(Theme.GameOverFormat, seconds / 60, seconds % 60, _kills, _purged), _bigStyle);
+                if (_hudText[4] != null)
+                {
+                    GUI.Label(new Rect(0, 0, Screen.width, Screen.height), _hudText[4], _bigStyle);
+                }
             }
             else if (_pendingLevelUps > 0)
             {
@@ -495,6 +652,8 @@ namespace Prototype
             _nodeTimer = _firstNodeDelay;
             _consecrateTimer = 0f;
             _burstTimer = 0f;
+            _ringTimer = 0f;
+            _hudRefreshAt = 0f;
             _autopilotAngle = 0f;
             _level = 1;
             _xp = 0;
@@ -504,10 +663,17 @@ namespace Prototype
             _emissions = 0;
             _pendingLevelUps = 0;
             _gameOver = false;
-            Time.timeScale = 1f;
+            SyncPause();
+            _shake.Clear();
+            _pickupLadder.Reset();
+            _numbers.Clear();
+            _cameraFollow = new Vector3(0f, 0f, -10f);
             ScatterDecor();
             _burst = CreateSprite(_world, "Burst", Shapes.Circle, Theme.BurstColor, 8);
             _burst.enabled = false;
+            _ring = CreateSprite(_world, "Ring", Shapes.Ring, Theme.RingColor, 8);
+            _ring.enabled = false;
+            _sparks = new SparkField(CreateSparks());
             _leader = CreateBody<Leader>(Theme.LeaderName, Shapes.Circle, Theme.LeaderColor, Vector2.zero, 1f, 10);
             _leader.Init(this, _leaderMaxHealth);
             SpawnRecruit(RecruitKind.Melee, Vector2.zero);
@@ -531,6 +697,10 @@ namespace Prototype
             _camera.orthographicSize = 9f;
             _camera.clearFlags = CameraClearFlags.SolidColor;
             _camera.backgroundColor = Theme.GroundColor;
+            if (_camera.GetComponent<AudioListener>() == null)
+            {
+                _camera.gameObject.AddComponent<AudioListener>();
+            }
         }
 
         private void CacheUnits()
@@ -588,17 +758,20 @@ namespace Prototype
 
         private void GainXp(int amount)
         {
+            var before = _pendingLevelUps;
             _xp += amount;
             while (_xp >= _xpToNext)
             {
                 _xp -= _xpToNext;
                 _level++;
+                Mark("level", _level);
                 _xpToNext += _xpPerLevelStep;
                 _pendingLevelUps++;
             }
-            if (_pendingLevelUps > 0)
+            if (_pendingLevelUps > before)
             {
-                Time.timeScale = 0f;
+                _sfx.Play(_levelClip, 0.7f);
+                SyncPause();
             }
         }
 
@@ -619,6 +792,89 @@ namespace Prototype
             {
                 _burst.enabled = false;
             }
+        }
+
+        private void TickRing(float deltaTime)
+        {
+            if (_ringTimer <= 0f)
+            {
+                return;
+            }
+            _ringTimer -= deltaTime;
+            var progress = 1f - Mathf.Clamp01(_ringTimer / RingSeconds);
+            var eased = 1f - (1f - progress) * (1f - progress);
+            var diameter = Mathf.Lerp(1f, PurgeRadius * 2f, eased);
+            _ring.transform.localScale = new Vector3(diameter, diameter, 1f);
+            var color = Theme.RingColor;
+            color.a *= 1f - progress;
+            _ring.color = color;
+            if (_ringTimer <= 0f)
+            {
+                _ring.enabled = false;
+            }
+        }
+
+        private void PushEnemies(Vector2 center, float radius, float speed)
+        {
+            var found = _hash.Query(center, radius, _queryBuffer);
+            for (var i = 0; i < found; i++)
+            {
+                var index = _queryBuffer[i];
+                if (index >= _enemies.Count)
+                {
+                    continue;
+                }
+                var enemy = _enemies[index];
+                if (enemy.IsDead)
+                {
+                    continue;
+                }
+                var away = enemy.Position - center;
+                var distance = away.magnitude;
+                var direction = distance > 0.0001f ? away / distance : Vector2.up;
+                enemy.Knock(direction, speed * (1f - 0.5f * Mathf.Clamp01(distance / radius)));
+            }
+        }
+
+        private void PlayPickup()
+        {
+            var now = Time.unscaledTime;
+            if (now - _lastPickupSound < PickupSoundGap)
+            {
+                return;
+            }
+            _lastPickupSound = now;
+            _sfx.Play(_pickupClip, 0.3f, _pickupLadder.Next(now));
+        }
+
+        private void SyncPause()
+        {
+            TimeControl.Arbiter.SetPaused(this, _pendingLevelUps > 0 || _gameOver);
+        }
+
+        private SpriteRenderer[] CreateSparks()
+        {
+            var root = new GameObject("Sparks").transform;
+            root.SetParent(_world, false);
+            var renderers = new SpriteRenderer[SparkCapacity];
+            for (var i = 0; i < renderers.Length; i++)
+            {
+                renderers[i] = CreateSprite(root, "Spark", Shapes.Circle, Theme.SparkColor, 9);
+                renderers[i].transform.localScale = new Vector3(SparkScale, SparkScale, 1f);
+            }
+            return renderers;
+        }
+
+        private void BuildSounds()
+        {
+            _sfx = SfxPlayer.Create(transform, SfxVoices);
+            _sfx.Volume = 0.55f;
+            _hitClip = SfxSynth.ToClip("Hit", SfxSynth.Mix(SfxSynth.Noise(0.06f, 55f, 0.55f, 11), 0.6f, SfxSynth.Tone(220f, 120f, 0.06f, 50f), 0.4f));
+            _pickupClip = SfxSynth.ToClip("Pickup", SfxSynth.Tone(880f, 1175f, 0.08f, 38f));
+            _fireClip = SfxSynth.ToClip("Fire", SfxSynth.Mix(SfxSynth.Noise(0.45f, 7f, 0.85f, 23), 0.6f, SfxSynth.Tone(160f, 60f, 0.45f, 6f), 0.4f));
+            _boomClip = SfxSynth.ToClip("Boom", SfxSynth.Mix(SfxSynth.Tone(90f, 38f, 0.7f, 5f), 0.7f, SfxSynth.Noise(0.7f, 6f, 0.92f, 37), 0.3f));
+            _hurtClip = SfxSynth.ToClip("Hurt", SfxSynth.Mix(SfxSynth.Tone(300f, 140f, 0.14f, 18f), 0.6f, SfxSynth.Noise(0.14f, 20f, 0.6f, 51), 0.4f));
+            _levelClip = SfxSynth.ToClip("Level", SfxSynth.Mix(SfxSynth.Tone(523f, 523f, 0.6f, 4f), 0.5f, SfxSynth.Tone(784f, 784f, 0.6f, 4f), 0.5f));
         }
 
         private void ReadRecruitChoice(Keyboard keyboard)
@@ -643,12 +899,10 @@ namespace Prototype
 
         private void ChooseRecruit(RecruitKind kind)
         {
+            Mark("recruit", (int)kind);
             SpawnRecruit(kind, _leader.transform.position);
             _pendingLevelUps--;
-            if (_pendingLevelUps == 0)
-            {
-                Time.timeScale = 1f;
-            }
+            SyncPause();
         }
 
         private void EruptNode()
@@ -687,7 +941,8 @@ namespace Prototype
             }
             else
             {
-                enemy = CreateBody<Enemy>(Theme.EnemyName, Shapes.Square, color, position, 1f, 4);
+                enemy = CreateBody<Enemy>(Theme.EnemyName, Shapes.FramedSquare, color, position, 1f, 4);
+                Mark("enemy_new", _enemies.Count);
             }
             if (brute)
             {

@@ -20,6 +20,8 @@ namespace Prototype
                 return;
             }
             _health -= amount;
+            _game.ReportHit(transform.position, amount);
+            OnDamaged(amount);
             if (_health <= 0f)
             {
                 OnKilled();
@@ -32,6 +34,10 @@ namespace Prototype
             _health = health;
             _radius = radius;
             Generation++;
+        }
+
+        protected virtual void OnDamaged(float amount)
+        {
         }
 
         protected abstract void OnKilled();

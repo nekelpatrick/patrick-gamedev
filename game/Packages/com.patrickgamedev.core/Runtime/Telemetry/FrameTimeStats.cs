@@ -62,6 +62,20 @@ namespace PatrickGamedev.Core
             return max * 1000f;
         }
 
+        public int CountOverMs(float budgetMs)
+        {
+            var limit = budgetMs / 1000f;
+            var over = 0;
+            for (var i = 0; i < _count; i++)
+            {
+                if (_samples[i] > limit)
+                {
+                    over++;
+                }
+            }
+            return over;
+        }
+
         public float PercentileMs(float percentile)
         {
             if (_count == 0)

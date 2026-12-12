@@ -48,7 +48,7 @@ namespace Prototype
 
         protected override void OnKilled()
         {
-            _game.OnNodeKilled();
+            _game.OnNodeKilled(this);
         }
 
         private void Update()
