@@ -17,7 +17,8 @@ namespace Prototype
         private const float ComboWidth = 220f;
         private const float ComboTop = 96f;
         private const float ComboHeight = 64f;
-        private const int ComboCache = 256;
+        private const int ComboCache = 10000;
+        private const string ComboOverflow = "9999+";
         private const int AirCache = 16;
         private const float ComboShadow = 3f;
 
@@ -35,7 +36,7 @@ namespace Prototype
         private GUIStyle _comboShadow;
         private GUIStyle _comboAir;
         private readonly string[] _airTexts = new string[AirCache];
-        private readonly string[] _comboTexts = new string[ComboCache];
+        private static readonly string[] ComboTexts = new string[ComboCache];
 
         public void EnsureStyles()
         {
@@ -180,17 +181,18 @@ namespace Prototype
             return _airTexts[hits];
         }
 
-        private string ComboText(int count)
+        private static string ComboText(int count)
         {
-            if (count < 0 || count >= _comboTexts.Length)
+            if (count >= ComboCache)
             {
-                return count.ToString();
+                return ComboOverflow;
             }
-            if (_comboTexts[count] == null)
+            count = Mathf.Max(0, count);
+            if (ComboTexts[count] == null)
             {
-                _comboTexts[count] = count.ToString();
+                ComboTexts[count] = count.ToString();
             }
-            return _comboTexts[count];
+            return ComboTexts[count];
         }
 
         private static void Fill(Rect rect, Color color)

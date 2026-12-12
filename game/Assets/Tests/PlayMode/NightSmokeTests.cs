@@ -8,11 +8,16 @@ namespace Prototype.Tests
 {
     public class NightSmokeTests
     {
+        private const float FrameCap = 0.05f;
+
         private NightController _night;
+        private float _maxDeltaTime;
 
         [UnitySetUp]
         public IEnumerator BeginTheNight()
         {
+            _maxDeltaTime = Time.maximumDeltaTime;
+            Time.maximumDeltaTime = FrameCap;
             yield return null;
             _night = NightController.Begin();
             _night.SetSpitting(false);
@@ -26,6 +31,7 @@ namespace Prototype.Tests
             NightController.ReturnToDay();
             TimeControl.Arbiter.Reset();
             Time.timeScale = 1f;
+            Time.maximumDeltaTime = _maxDeltaTime;
             yield return null;
         }
 
@@ -67,6 +73,32 @@ namespace Prototype.Tests
                 yield return null;
             }
             Assert.IsTrue(wolf.Dash(Vector2.right), "no charge came back after the refill");
+        }
+
+        [UnityTest]
+        public IEnumerator Dash_HitMidDash_TakesNoDamage()
+        {
+            var wolf = _night.Wolf;
+            Assert.IsTrue(wolf.Dash(Vector2.right), "the dash did not go");
+            wolf.TakeHit(_night.EnemyDamage);
+            Assert.AreEqual(wolf.MaxHealth, wolf.Health, 0.001f, "a hit landed on a dashing wolf");
+            Assert.AreEqual(0f, _night.DamageTaken, "the night counted a hit on a dashing wolf");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Attack_PressedDuringADash_GoesWhenTheDashEnds()
+        {
+            var wolf = _night.Wolf;
+            Assert.IsTrue(wolf.Dash(Vector2.right), "the dash did not go");
+            wolf.Attack();
+            Assert.AreEqual(Wolf.WolfState.Dash, wolf.State, "the attack cut the dash");
+            var deadline = Time.realtimeSinceStartup + 1f;
+            while (wolf.State == Wolf.WolfState.Dash && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            Assert.AreEqual(Wolf.WolfState.Blow, wolf.State, "the held attack did not go when the dash ended");
         }
 
         [UnityTest]
@@ -112,12 +144,19 @@ namespace Prototype.Tests
             {
                 yield return null;
             }
-            Assert.AreEqual(_night.EnemyDamage, _night.DamageTaken, 0.001f, "the strike did not land once");
+            Assert.AreEqual(_night.EnemyDamage, _night.DamageTaken, 0.001f, "the strike did not land");
+            var until = Time.time + 1f;
+            deadline = Time.realtimeSinceStartup + 3f;
+            while (Time.time < until && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            Assert.AreEqual(_night.EnemyDamage, _night.DamageTaken, 0.001f, "the enemy struck again inside its cooldown");
             Assert.AreEqual(wolf.MaxHealth - _night.EnemyDamage, wolf.Health, 0.001f, "the strike took the wrong amount");
         }
 
         [UnityTest]
-        public IEnumerator Enemy_HitDuringItsWindup_NeverLandsItsStrike()
+        public IEnumerator Enemy_HitDuringItsWindup_LosesTheWindup()
         {
             var wolf = _night.Wolf;
             var enemy = _night.SpawnEnemyAt((Vector2)wolf.transform.position + Vector2.right * 0.9f, 1000f);
@@ -128,12 +167,35 @@ namespace Prototype.Tests
             }
             Assert.IsTrue(enemy.IsWindingUp, "the enemy never wound up beside the wolf");
             wolf.Attack();
-            var until = Time.realtimeSinceStartup + 0.5f;
-            while (Time.realtimeSinceStartup < until)
+            deadline = Time.realtimeSinceStartup + 1f;
+            while (_night.ComboCount == 0 && Time.realtimeSinceStartup < deadline)
             {
                 yield return null;
             }
+            Assert.AreEqual(1, _night.ComboCount, "the blow never landed");
+            Assert.IsFalse(enemy.IsWindingUp, "the blow did not cancel the windup");
             Assert.AreEqual(0f, _night.DamageTaken, "the strike landed through the blow");
+        }
+
+        [UnityTest]
+        public IEnumerator Enemy_WolfLeavesTheReachDuringTheWindup_Misses()
+        {
+            var wolf = _night.Wolf;
+            var enemy = _night.SpawnEnemyAt((Vector2)wolf.transform.position + Vector2.right * 0.9f, 1000f);
+            var deadline = Time.realtimeSinceStartup + 3f;
+            while (!enemy.IsWindingUp && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            Assert.IsTrue(enemy.IsWindingUp, "the enemy never wound up beside the wolf");
+            wolf.transform.position += Vector3.left * 2f;
+            deadline = Time.realtimeSinceStartup + 2f;
+            while (enemy.IsWindingUp && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            Assert.IsFalse(enemy.IsWindingUp, "the windup never ended");
+            Assert.AreEqual(0f, _night.DamageTaken, "the strike reached a wolf that had left");
         }
 
         [UnityTest]
@@ -152,7 +214,7 @@ namespace Prototype.Tests
             yield return null;
             Assert.IsTrue(_night.IsOver, "the night did not end at Matinas");
             Assert.AreEqual(string.Format(Theme.MatinasFormat, 1, _night.BestChain, Mathf.RoundToInt(_night.DamageTaken)), _night.EndText);
-            Assert.AreEqual(0f, Time.timeScale, "the night kept running after Matinas");
+            Assert.IsTrue(TimeControl.Arbiter.IsPaused, "the night kept running after Matinas");
         }
 
         [UnityTest]
@@ -170,20 +232,23 @@ namespace Prototype.Tests
         [UnityTest]
         public IEnumerator Night_FromTheDayAndBack_SwapsTheWorlds()
         {
+            var oldNight = _night.gameObject;
             NightController.ReturnToDay();
+            yield return null;
             var deadline = Time.realtimeSinceStartup + 3f;
             while (GameObject.Find("World") == null && Time.realtimeSinceStartup < deadline)
             {
                 yield return null;
             }
+            Assert.IsTrue(oldNight == null, "the night stayed after the day came back");
             var day = GameObject.Find("Game");
+            var dayWorld = GameObject.Find("World");
             Assert.IsTrue(day != null, "the day did not come back");
-            Assert.IsTrue(GameObject.Find(NightController.ObjectName) == null, "the night stayed after the day came back");
-            Assert.IsTrue(GameObject.Find("World") != null, "the day built no world");
+            Assert.IsTrue(dayWorld != null, "the day built no world");
             day.GetComponent<GameController>().GoToNight();
             yield return null;
-            Assert.IsTrue(GameObject.Find("Game") == null, "the day stayed after the night began");
-            Assert.IsTrue(GameObject.Find("World") == null, "the day's world stayed after the night began");
+            Assert.IsTrue(day == null, "the day stayed after the night began");
+            Assert.IsTrue(dayWorld == null, "the day's world stayed after the night began");
             var night = GameObject.Find(NightController.ObjectName);
             Assert.IsTrue(night != null, "no night began");
             _night = night.GetComponent<NightController>();

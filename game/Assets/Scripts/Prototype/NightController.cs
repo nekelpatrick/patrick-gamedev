@@ -97,13 +97,13 @@ namespace Prototype
         private Wolf _wolf;
         private SpriteRenderer _slash;
         private SfxPlayer _sfx;
-        private AudioClip _hitClip;
-        private AudioClip _finisherClip;
-        private AudioClip _swingClip;
-        private AudioClip _dashClip;
-        private AudioClip _hurtClip;
-        private AudioClip _killClip;
-        private AudioClip _bellClip;
+        private static AudioClip _hitClip;
+        private static AudioClip _finisherClip;
+        private static AudioClip _swingClip;
+        private static AudioClip _dashClip;
+        private static AudioClip _hurtClip;
+        private static AudioClip _killClip;
+        private static AudioClip _bellClip;
         private Vector3 _cameraFollow;
         private string _banner;
         private string _endText;
@@ -698,6 +698,10 @@ namespace Prototype
         {
             _sfx = SfxPlayer.Create(transform, SfxVoices);
             _sfx.Volume = 0.55f;
+            if (_bellClip != null)
+            {
+                return;
+            }
             _hitClip = SfxSynth.ToClip("Bite", SfxSynth.Mix(SfxSynth.Noise(0.07f, 45f, 0.5f, 13), 0.6f, SfxSynth.Tone(200f, 90f, 0.07f, 40f), 0.4f));
             _finisherClip = SfxSynth.ToClip("Maul", SfxSynth.Mix(SfxSynth.Noise(0.13f, 24f, 0.62f, 17), 0.5f, SfxSynth.Tone(150f, 55f, 0.14f, 20f), 0.5f));
             _swingClip = SfxSynth.ToClip("Swing", SfxSynth.Noise(0.09f, 30f, 0.9f, 19));

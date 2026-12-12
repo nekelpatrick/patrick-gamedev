@@ -8,11 +8,16 @@ namespace Prototype.Tests
 {
     public class JuggleSmokeTests
     {
+        private const float FrameCap = 0.05f;
+
         private NightController _night;
+        private float _maxDeltaTime;
 
         [UnitySetUp]
         public IEnumerator BeginTheNight()
         {
+            _maxDeltaTime = Time.maximumDeltaTime;
+            Time.maximumDeltaTime = FrameCap;
             yield return null;
             _night = NightController.Begin();
             _night.SetSpitting(false);
@@ -26,6 +31,7 @@ namespace Prototype.Tests
             NightController.ReturnToDay();
             TimeControl.Arbiter.Reset();
             Time.timeScale = 1f;
+            Time.maximumDeltaTime = _maxDeltaTime;
             yield return null;
         }
 

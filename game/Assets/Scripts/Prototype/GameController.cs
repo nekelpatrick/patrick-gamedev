@@ -174,20 +174,20 @@ namespace Prototype
         private LightFilter _light;
         private float _armyLightRadius;
         private SpriteRenderer _wave;
-        private AudioClip _bellClip;
-        private AudioClip _pealClip;
-        private AudioClip _tollClip;
+        private static AudioClip _bellClip;
+        private static AudioClip _pealClip;
+        private static AudioClip _tollClip;
         private string _banner;
         private SparkField _sparks;
         private FloatingNumbers _numbers;
         private SpriteRenderer _ring;
         private SfxPlayer _sfx;
-        private AudioClip _hitClip;
-        private AudioClip _pickupClip;
-        private AudioClip _fireClip;
-        private AudioClip _boomClip;
-        private AudioClip _hurtClip;
-        private AudioClip _levelClip;
+        private static AudioClip _hitClip;
+        private static AudioClip _pickupClip;
+        private static AudioClip _fireClip;
+        private static AudioClip _boomClip;
+        private static AudioClip _hurtClip;
+        private static AudioClip _levelClip;
         private Vector3 _cameraFollow;
         private RunLog _events;
         private string _eventsPath;
@@ -303,10 +303,6 @@ namespace Prototype
         private void OnDestroy()
         {
             TimeControl.Arbiter.SetPaused(this, false);
-        }
-
-        private void OnApplicationQuit()
-        {
             if (_events != null)
             {
                 _events.AppendTo(_eventsPath);
@@ -1634,6 +1630,10 @@ namespace Prototype
         {
             _sfx = SfxPlayer.Create(transform, SfxVoices);
             _sfx.Volume = 0.55f;
+            if (_pealClip != null)
+            {
+                return;
+            }
             _hitClip = SfxSynth.ToClip("Hit", SfxSynth.Mix(SfxSynth.Noise(0.06f, 55f, 0.55f, 11), 0.6f, SfxSynth.Tone(220f, 120f, 0.06f, 50f), 0.4f));
             _pickupClip = SfxSynth.ToClip("Pickup", SfxSynth.Tone(880f, 1175f, 0.08f, 38f));
             _fireClip = SfxSynth.ToClip("Fire", SfxSynth.Mix(SfxSynth.Noise(0.45f, 7f, 0.85f, 23), 0.6f, SfxSynth.Tone(160f, 60f, 0.45f, 6f), 0.4f));
