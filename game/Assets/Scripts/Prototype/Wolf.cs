@@ -10,7 +10,8 @@ namespace Prototype
         {
             Free,
             Blow,
-            Dash
+            Dash,
+            Launch
         }
 
         private const float LungeDistance = 0.35f;
@@ -37,6 +38,7 @@ namespace Prototype
         private bool _landed;
         private bool _attackQueued;
         private bool _dashQueued;
+        private bool _launchQueued;
 
         public WolfState State => _state;
         public int ChainIndex => _chain;
@@ -79,13 +81,27 @@ namespace Prototype
             StartBlow(Time.time <= _graceUntil ? _nextChain : 0);
         }
 
+        public void Launch()
+        {
+            if (IsDead || _night.IsOver)
+            {
+                return;
+            }
+            if (_state != WolfState.Free)
+            {
+                _launchQueued = true;
+                return;
+            }
+            StartLaunch();
+        }
+
         public bool Dash(Vector2 direction)
         {
             if (IsDead || _night.IsOver || _state == WolfState.Dash)
             {
                 return false;
             }
-            if (_state == WolfState.Blow && !_landed)
+            if ((_state == WolfState.Blow || _state == WolfState.Launch) && !_landed)
             {
                 _dashQueued = true;
                 _dashDirection = direction;
@@ -102,6 +118,7 @@ namespace Prototype
             _stateTime = 0f;
             _attackQueued = false;
             _dashQueued = false;
+            _launchQueued = false;
             _night.OnWolfDashed();
             return true;
         }
@@ -151,6 +168,9 @@ namespace Prototype
                 case WolfState.Blow:
                     StepBlow(deltaTime);
                     break;
+                case WolfState.Launch:
+                    StepLaunch();
+                    break;
                 case WolfState.Dash:
                     var progress = Mathf.Clamp01(_stateTime / _night.DashSeconds);
                     transform.position = _dashStart + _dashDirection * (_night.DashDistance * progress);
@@ -158,7 +178,11 @@ namespace Prototype
                     {
                         _state = WolfState.Free;
                         _chain = 0;
-                        if (_attackQueued)
+                        if (_launchQueued)
+                        {
+                            StartLaunch();
+                        }
+                        else if (_attackQueued)
                         {
                             StartBlow(0);
                         }
@@ -175,18 +199,34 @@ namespace Prototype
             _landed = false;
             _attackQueued = false;
             _dashQueued = false;
+            _launchQueued = false;
+            Aim();
+        }
+
+        private void StartLaunch()
+        {
+            _state = WolfState.Launch;
+            _chain = 0;
+            _stateTime = 0f;
+            _landed = false;
+            _attackQueued = false;
+            _dashQueued = false;
+            _launchQueued = false;
+            Aim();
+        }
+
+        private void Aim()
+        {
             var move = _night.Autopilot ? Vector2.zero : ReadMove();
             if (move.sqrMagnitude > 0.01f)
             {
                 Face(move);
+                return;
             }
-            else
+            var target = _night.NearestEnemy(transform.position, FaceTurnRadius);
+            if (target != null)
             {
-                var target = _night.NearestEnemy(transform.position, FaceTurnRadius);
-                if (target != null)
-                {
-                    Face(target.Position - (Vector2)transform.position);
-                }
+                Face(target.Position - (Vector2)transform.position);
             }
         }
 
@@ -209,6 +249,11 @@ namespace Prototype
                 return;
             }
             var last = _chain >= _night.ChainLength - 1;
+            if (_launchQueued)
+            {
+                StartLaunch();
+                return;
+            }
             if (_attackQueued)
             {
                 StartBlow(last ? 0 : _chain + 1);
@@ -217,6 +262,38 @@ namespace Prototype
             _state = WolfState.Free;
             _nextChain = last ? 0 : _chain + 1;
             _graceUntil = last ? 0f : Time.time + ChainGrace;
+            _chain = 0;
+        }
+
+        private void StepLaunch()
+        {
+            if (!_landed && _stateTime >= _night.LaunchLandsAt)
+            {
+                _landed = true;
+                _night.ResolveLaunch(transform.position, _facing);
+                if (_dashQueued)
+                {
+                    Dash(_dashDirection);
+                    return;
+                }
+            }
+            if (_stateTime < _night.LaunchSeconds)
+            {
+                return;
+            }
+            if (_launchQueued)
+            {
+                StartLaunch();
+                return;
+            }
+            if (_attackQueued)
+            {
+                StartBlow(0);
+                return;
+            }
+            _state = WolfState.Free;
+            _nextChain = 0;
+            _graceUntil = 0f;
             _chain = 0;
         }
 
@@ -241,9 +318,16 @@ namespace Prototype
                 || (gamepad != null && gamepad.buttonWest.wasPressedThisFrame);
             var dash = (keyboard != null && (keyboard.spaceKey.wasPressedThisFrame || keyboard.kKey.wasPressedThisFrame))
                 || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
+            var launch = (keyboard != null && keyboard.lKey.wasPressedThisFrame)
+                || (mouse != null && mouse.rightButton.wasPressedThisFrame)
+                || (gamepad != null && gamepad.buttonNorth.wasPressedThisFrame);
             if (dash)
             {
                 Dash(move);
+            }
+            else if (launch)
+            {
+                Launch();
             }
             else if (attack)
             {

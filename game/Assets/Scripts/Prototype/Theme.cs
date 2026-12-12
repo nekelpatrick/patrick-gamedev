@@ -47,10 +47,11 @@ namespace Prototype
         public const string CommanderDownFormat = "O comendador se levanta em {0}";
         public const string WolfName = "Lobo";
         public const string NightBanner = "Completas. Ninguém vê o comendador sair.";
-        public const string NightControls = "WASD, setas ou analógico andam. J, clique ou X golpeiam, e o terceiro golpe atordoa. Espaço, K ou A investem. F4 avança às Matinas.";
+        public const string NightControls = "WASD, setas ou analógico andam. J, clique ou X golpeiam, e o terceiro golpe atordoa. L, botão direito ou Y lançam ao ar. Espaço, K ou A investem. F4 avança às Matinas.";
         public const string NightHudFormat = "Vida {0}/{1:0}    Investidas {2}/{3}    Matinas em {4}:{5:00}    Abatidos {6}";
         public const string BestChainFormat = "Maior corrente {0}";
         public const string ComboLabel = "golpes";
+        public const string AirHitsFormat = "{0} no ar";
         public const string MatinasFormat = "Matinas. O lobo volta antes do sino.\n{0} enferrujados abatidos.\nMaior corrente: {1} golpes.\nDano sofrido: {2}.\n\nR ou Start para um novo dia.";
         public const string WolfFellFormat = "O lobo caiu antes das Matinas. O comendador acorda na lama, longe do acampamento.\n{0} enferrujados abatidos.\nMaior corrente: {1} golpes.\nDano sofrido: {2}.\n\nR ou Start para um novo dia.";
         private const string CardBodyFormat = "{0}\n\nVida {1:0.#}\n{2} {3:0.#} por segundo\n{4} {5:0.#}\n\nNa ordem: {6}";

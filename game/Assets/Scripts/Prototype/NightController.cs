@@ -27,6 +27,8 @@ namespace Prototype
         private const float SlashSeconds = 0.1f;
         private const float AutopilotReach = 1.2f;
         private const float AutopilotDashRange = 5f;
+        private const float AutopilotLaunchEvery = 2.5f;
+        private const float BlowInnerRadius = 0.3f;
         private const int DecorCount = 70;
         private const float DecorRadius = 32f;
         private const int OpeningPerMouth = 2;
@@ -53,6 +55,16 @@ namespace Prototype
         [SerializeField] private int _dashCharges = 2;
         [SerializeField] private float _dashRefillSeconds = 1.2f;
         [SerializeField] private float _comboWindow = 1.2f;
+        [SerializeField] private float _launchDamage = 4f;
+        [SerializeField] private float _launchSeconds = 0.35f;
+        [SerializeField] private float _launchLandsAt = 0.1f;
+        [SerializeField] private float _launchAirSeconds = 0.8f;
+        [SerializeField] private float _launchPeak = 1.2f;
+        [SerializeField] private float _juggleHoldSeconds = 0.3f;
+        [SerializeField] private float _juggleStep = 0.1f;
+        [SerializeField] private int _maxJuggleHits = 9;
+        [SerializeField] private float _airPushScale = 0.25f;
+        [SerializeField] private float _landingStunSeconds = 0.25f;
 
         [Header("Horde")]
         [SerializeField] private float _enemyHealth = 14f;
@@ -102,6 +114,8 @@ namespace Prototype
         private float _spitTimer;
         private float _damageTaken;
         private int _kills;
+        private int _lastAirHits;
+        private float _autoLaunchAt;
         private bool _spitting = true;
         private bool _over;
 
@@ -127,6 +141,15 @@ namespace Prototype
         public float EnemyWindupSeconds => _enemyWindupSeconds;
         public float EnemyStrikeCooldown => _enemyStrikeCooldown;
         public float EnemyDamage => _enemyDamage;
+        public float LaunchSeconds => _launchSeconds;
+        public float LaunchLandsAt => _launchLandsAt;
+        public float LaunchAirSeconds => _launchAirSeconds;
+        public float LaunchGravity => 8f * _launchPeak / (_launchAirSeconds * _launchAirSeconds);
+        public float LaunchLift => LaunchGravity * _launchAirSeconds * 0.5f;
+        public float JuggleLift => LaunchGravity * _juggleHoldSeconds * 0.5f;
+        public float AirPushScale => _airPushScale;
+        public float LandingStunSeconds => _landingStunSeconds;
+        public int LastAirHits => _lastAirHits;
 
         public static NightController Begin()
         {
@@ -237,12 +260,17 @@ namespace Prototype
             return best;
         }
 
+        public float ChainDamage(int index)
+        {
+            return _chainDamage[Mathf.Clamp(index, 0, _chainDamage.Length - 1)];
+        }
+
         public void ResolveBlow(int chain, Vector2 origin, Vector2 facing)
         {
+            _lastAirHits = 0;
             var finisher = chain >= ChainLength - 1;
-            var damage = _chainDamage[Mathf.Clamp(chain, 0, _chainDamage.Length - 1)];
-            var cosHalf = Mathf.Cos(_blowArcDegrees * 0.5f * Mathf.Deg2Rad);
-            var reachSqr = _blowReach * _blowReach;
+            var damage = ChainDamage(chain);
+            var arc = new Arc2D(origin, facing, _blowReach, _blowArcDegrees, BlowInnerRadius);
             var push = finisher ? _finisherPush : _blowPush;
             var stun = finisher ? _staggerSeconds : _hitstunSeconds;
             var now = Time.time;
@@ -254,21 +282,17 @@ namespace Prototype
                 {
                     continue;
                 }
-                var offset = enemy.Position - origin;
-                var sqr = offset.sqrMagnitude;
-                if (sqr > reachSqr)
+                if (!arc.Contains(enemy.Position, out var sqr))
                 {
                     continue;
                 }
                 var distance = Mathf.Sqrt(sqr);
-                var away = distance > 0.0001f ? offset / distance : facing;
-                if (distance > 0.3f && Vector2.Dot(away, facing) < cosHalf)
-                {
-                    continue;
-                }
-                enemy.TakeBlow(damage, away * push, stun, finisher);
-                _numbers.Add(enemy.Position, damage);
+                var away = distance > 0.0001f ? (enemy.Position - origin) / distance : arc.Facing;
+                var dealt = damage * JuggleMultiplier(enemy);
+                enemy.TakeBlow(dealt, away * push, stun, finisher);
+                _numbers.Add(enemy.Position, dealt);
                 _combo.Hit(now);
+                _lastAirHits = Mathf.Max(_lastAirHits, enemy.AirHits);
                 hits++;
             }
             ShowSlash(origin, facing, finisher);
@@ -284,6 +308,43 @@ namespace Prototype
             {
                 _shake.Add(0.3f);
             }
+        }
+
+        public void ResolveLaunch(Vector2 origin, Vector2 facing)
+        {
+            _lastAirHits = 0;
+            var arc = new Arc2D(origin, facing, _blowReach, _blowArcDegrees, BlowInnerRadius);
+            NightEnemy best = null;
+            var bestSqr = float.MaxValue;
+            for (var i = 0; i < _enemies.Count; i++)
+            {
+                var enemy = _enemies[i];
+                if (enemy.IsDead || !arc.Contains(enemy.Position, out var sqr) || sqr >= bestSqr)
+                {
+                    continue;
+                }
+                best = enemy;
+                bestSqr = sqr;
+            }
+            ShowSlash(origin, facing, true);
+            if (best == null)
+            {
+                _sfx.Play(_swingClip, 0.45f, 0.8f);
+                return;
+            }
+            var dealt = _launchDamage * JuggleMultiplier(best);
+            best.Launch(dealt, LaunchLift);
+            _numbers.Add(best.Position, dealt);
+            _combo.Hit(Time.time);
+            _lastAirHits = best.AirHits;
+            TimeControl.Hitstop(_finisherHitstop);
+            _sfx.Play(_finisherClip, 0.8f, 1.25f);
+            _shake.Add(0.2f);
+        }
+
+        private float JuggleMultiplier(NightEnemy enemy)
+        {
+            return enemy.IsAirborne ? 1f + _juggleStep * Mathf.Min(enemy.AirHits + 1, _maxJuggleHits) : 1f;
         }
 
         public void OnEnemyStrike()
@@ -327,7 +388,15 @@ namespace Prototype
             var distance = toTarget.magnitude;
             if (distance <= AutopilotReach)
             {
-                _wolf.Attack();
+                if (!target.IsAirborne && Time.time >= _autoLaunchAt)
+                {
+                    _autoLaunchAt = Time.time + AutopilotLaunchEvery;
+                    _wolf.Launch();
+                }
+                else
+                {
+                    _wolf.Attack();
+                }
                 return Vector2.zero;
             }
             if (distance > AutopilotDashRange && _wolf.DashCharges > 1)
@@ -398,7 +467,7 @@ namespace Prototype
                 var count = _combo.Count(Time.time);
                 if (count >= 2)
                 {
-                    _hud.DrawCombo(count, _combo.WindowLeft(Time.time));
+                    _hud.DrawCombo(count, _combo.WindowLeft(Time.time), _lastAirHits);
                 }
             }
             _hud.DrawLines(_hudText);

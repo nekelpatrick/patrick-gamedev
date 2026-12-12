@@ -17,6 +17,9 @@ namespace Prototype
         private float _flash;
         private bool _staggered;
         private Vector2 _knock;
+        private float _height;
+        private float _lift;
+        private int _airHits;
 
         public bool IsDead => _health <= 0f;
         public bool IsStaggered => _staggered && _stun > 0f;
@@ -24,6 +27,9 @@ namespace Prototype
         public bool IsWindingUp => _windup > 0f;
         public float Health => _health;
         public Vector2 Position => transform.position;
+        public bool IsAirborne => _height > 0f || _lift > 0f;
+        public float Height => _height;
+        public int AirHits => _airHits;
 
         public void Build(NightController night, SpriteRenderer body)
         {
@@ -42,6 +48,9 @@ namespace Prototype
             _flash = 0f;
             _staggered = false;
             _knock = Vector2.zero;
+            _height = 0f;
+            _lift = 0f;
+            _airHits = 0;
             _body.color = Theme.EnemyColor;
             _bodyTransform.localPosition = Vector3.zero;
             gameObject.SetActive(true);
@@ -55,9 +64,18 @@ namespace Prototype
             }
             _health -= damage;
             _windup = 0f;
-            _stun = Mathf.Max(_stun, stunSeconds);
-            _staggered = stagger || (_staggered && _stun > 0f);
-            _knock += push;
+            if (IsAirborne)
+            {
+                _airHits++;
+                _lift = Mathf.Max(_lift, _night.JuggleLift);
+                _knock += push * _night.AirPushScale;
+            }
+            else
+            {
+                _stun = Mathf.Max(_stun, stunSeconds);
+                _staggered = stagger || (_staggered && _stun > 0f);
+                _knock += push;
+            }
             _flash = FlashSeconds;
             _body.color = Color.white;
             if (IsDead)
@@ -66,11 +84,39 @@ namespace Prototype
             }
         }
 
+        public void Launch(float damage, float lift)
+        {
+            if (IsDead)
+            {
+                return;
+            }
+            var airborne = IsAirborne;
+            TakeBlow(damage, Vector2.zero, 0f, false);
+            if (IsDead)
+            {
+                return;
+            }
+            if (!airborne)
+            {
+                _airHits = 0;
+            }
+            _lift = Mathf.Max(_lift, lift);
+            _stun = 0f;
+            _staggered = false;
+        }
+
         public void Step(float deltaTime, Vector2 wolf, Vector2 separation)
         {
             Vector2 position = transform.position;
             position += _knock * deltaTime;
             _knock = Vector2.Lerp(_knock, Vector2.zero, 1f - Mathf.Exp(-KnockDamping * deltaTime));
+            if (IsAirborne)
+            {
+                StepAir(deltaTime);
+                transform.position = position;
+                Recolor(deltaTime);
+                return;
+            }
             if (_stun > 0f)
             {
                 _stun -= deltaTime;
@@ -109,6 +155,21 @@ namespace Prototype
             }
             transform.position = position + separation * deltaTime;
             Recolor(deltaTime);
+        }
+
+        private void StepAir(float deltaTime)
+        {
+            _lift -= _night.LaunchGravity * deltaTime;
+            _height += _lift * deltaTime;
+            if (_height <= 0f && _lift <= 0f)
+            {
+                _height = 0f;
+                _lift = 0f;
+                _airHits = 0;
+                _stun = _night.LandingStunSeconds;
+                _staggered = false;
+            }
+            _bodyTransform.localPosition = new Vector3(0f, _height, 0f);
         }
 
         private void Recolor(float deltaTime)
