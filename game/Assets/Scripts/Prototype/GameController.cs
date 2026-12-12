@@ -47,6 +47,11 @@ namespace Prototype
         private const float WoundedFraction = 0.5f;
         private const float TollGap = 0.6f;
         private const int EruptAttempts = 6;
+        private const int MouthMarkerCount = 8;
+        private const int CardCount = 3;
+        private const float CardInputDelay = 0.4f;
+        private const float AutopilotPickSeconds = 1.2f;
+        private const float CommanderOutlineScale = 1.24f;
         private static readonly float[] BellRatios = { 0.5f, 1f, 2f, 2.4f, 3f, 4f };
         private static readonly float[] BellGains = { 0.45f, 1f, 0.7f, 0.5f, 0.35f, 0.25f };
 
@@ -103,6 +108,9 @@ namespace Prototype
         [SerializeField] private int _firstLevelXp = 5;
         [SerializeField] private int _xpPerLevelStep = 4;
 
+        [Header("Sparks")]
+        [SerializeField] private float _sparkMagnetRadius = 3f;
+
         [Header("Horde test")]
         [SerializeField] private int _hordeSize;
         [SerializeField] private bool _autopilot;
@@ -118,7 +126,12 @@ namespace Prototype
         private readonly Vector2[] _recruitPositions = new Vector2[MaxCachedRecruits];
         private readonly TraumaShake _shake = new TraumaShake(7f);
         private readonly PitchLadder _pickupLadder = new PitchLadder(0.6f, 12);
-        private readonly string[] _hudText = new string[6];
+        private readonly string[] _hudText = new string[5];
+        private readonly List<Vector2> _bodies = new List<Vector2>(64);
+        private readonly SpriteRenderer[] _mouthMarkers = new SpriteRenderer[MouthMarkerCount];
+        private readonly string[] _cardTitles = new string[CardCount];
+        private readonly string[] _cardBodies = new string[CardCount];
+        private readonly Hud _hud = new Hud();
         private readonly List<Enemy> _takenEnemies = new List<Enemy>(32);
         private readonly List<int> _takenGenerations = new List<int>(32);
 
@@ -127,11 +140,8 @@ namespace Prototype
         private Camera _camera;
         private Transform _world;
         private SpriteRenderer _burst;
-        private GUIStyle _style;
-        private GUIStyle _bigStyle;
-        private GUIStyle _numberStyle;
-        private GUIStyle _bigNumberStyle;
-        private GUIStyle _bannerStyle;
+        private string _cardHeader;
+        private string _endText;
         private PhaseClock _day;
         private Atalaia _atalaia;
         private SpriteRenderer _marker;
@@ -187,6 +197,10 @@ namespace Prototype
         private int _purged;
         private int _emissions;
         private int _pendingLevelUps;
+        private int _cardFocus = 1;
+        private int _cardHover = -1;
+        private float _cardsOpenedAt;
+        private int _menuFrame = -1;
         private bool _gameOver;
         private bool _showStats;
 
@@ -199,6 +213,9 @@ namespace Prototype
         public bool RegionWon => _won;
         public bool DayOver => _dayOver;
         public bool LevelUpPending => _pendingLevelUps > 0;
+        public bool MenuClosedThisFrame => _menuFrame == Time.frameCount;
+        public int FieldBodies => CountBodies(false);
+        public int RestingBodies => CountBodies(true);
         public int MouthsToCome => Mathf.Max(0, _regionMouths - _mouthsSpawned);
         public float DeliverChance
         {
@@ -448,7 +465,7 @@ namespace Prototype
             root.transform.SetParent(_world, false);
             root.transform.position = position;
             var patch = CreateSprite(root.transform, "Patch", Shapes.Circle, Theme.CorruptionColor, -6);
-            var core = CreateSprite(root.transform, "Core", Shapes.Circle, Theme.NodeColor, 3);
+            var core = CreateSprite(root.transform, "Core", Shapes.Circle, Theme.NodeColor, 12);
             core.transform.localScale = new Vector3(NodeCoreSize, NodeCoreSize, 1f);
             GameObject tendril = null;
             if (parent != null)
@@ -558,6 +575,7 @@ namespace Prototype
             Vector2 position = recruit.transform.position;
             if (!IsCorrupted(position))
             {
+                LeaveBody(position, recruit.Kind);
                 return;
             }
             var taken = SpawnEnemy(position, Color.Lerp(Theme.RecruitColor(recruit.Kind), Theme.EnemyColor, 0.45f), recruit.MaxHealth, false, (int)recruit.Kind);
@@ -571,6 +589,7 @@ namespace Prototype
         public void OnLeaderDied()
         {
             _gameOver = true;
+            _endText = string.Format(Theme.GameOverFormat, Theme.HourPhrases[Mathf.Min(_hour, Vesperas)], _kills, _purged);
             _shake.Add(0.8f);
             SyncPause();
         }
@@ -585,6 +604,7 @@ namespace Prototype
             CacheUnits();
             RebuildHash();
             var keyboard = Keyboard.current;
+            var gamepad = Gamepad.current;
             if (keyboard != null && keyboard.f3Key.wasPressedThisFrame)
             {
                 _showStats = !_showStats;
@@ -595,22 +615,16 @@ namespace Prototype
             }
             if (_gameOver || _dayOver)
             {
-                if (keyboard != null && keyboard.rKey.wasPressedThisFrame)
+                if (RestartPressed(keyboard, gamepad))
                 {
+                    _menuFrame = Time.frameCount;
                     ResetRun();
                 }
                 return;
             }
             if (_pendingLevelUps > 0)
             {
-                if (_autopilot)
-                {
-                    ChooseRecruit((RecruitKind)(_level % 3));
-                }
-                else
-                {
-                    ReadRecruitChoice(keyboard);
-                }
+                ReadCards(keyboard, gamepad);
                 return;
             }
             var deltaTime = Time.deltaTime;
@@ -674,7 +688,7 @@ namespace Prototype
             _shake.Tick(unscaled);
             var now = Time.unscaledTime;
             _camera.transform.SetPositionAndRotation(_cameraFollow + (Vector3)_shake.Offset(now), Quaternion.Euler(0f, 0f, _shake.Angle(now)));
-            UpdateMarker();
+            UpdateMarkers();
             RefreshHud();
         }
 
@@ -693,18 +707,6 @@ namespace Prototype
             _hudText[2] = PowerText();
             _hudText[3] = _hordeSize > 0 ? null : string.Format(Theme.ObjectiveFormat, AtalaiaText(), OpenMouths(), Mathf.Max(0, _regionMouths - _mouthsSpawned));
             _hudText[4] = _showStats || _hordeSize > 0 ? string.Format(Theme.StatsFormat, 1f / Mathf.Max(0.0001f, _smoothedDelta), _smoothedDelta * 1000f, _enemies.Count) : null;
-            if (_gameOver)
-            {
-                _hudText[5] = string.Format(Theme.GameOverFormat, Theme.HourPhrases[hour], _kills, _purged);
-            }
-            else if (_dayOver)
-            {
-                _hudText[5] = string.Format(_won ? Theme.WonFormat : Theme.LostFormat, _kills, _purged, _fallen, _delivered);
-            }
-            else
-            {
-                _hudText[5] = null;
-            }
         }
 
         private string AtalaiaText()
@@ -722,43 +724,35 @@ namespace Prototype
             {
                 return;
             }
-            if (_style == null)
+            _hud.EnsureStyles();
+            _hud.DrawNumbers(_numbers, _camera);
+            if (!_gameOver && !_dayOver)
             {
-                _style = new GUIStyle(GUI.skin.label) { fontSize = 18 };
-                _style.normal.textColor = Color.white;
-                _bigStyle = new GUIStyle(_style) { fontSize = 28, alignment = TextAnchor.MiddleCenter };
-                _numberStyle = new GUIStyle(_style) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-                _bigNumberStyle = new GUIStyle(_numberStyle) { fontSize = 24 };
-                _bigNumberStyle.normal.textColor = Theme.BigNumberColor;
-                _bannerStyle = new GUIStyle(_style) { fontSize = 26, alignment = TextAnchor.UpperCenter };
-                _bannerStyle.normal.textColor = Theme.BigNumberColor;
+                _hud.DrawHealthBar(_camera, _leader.transform.position, _leader.Health / _leaderMaxHealth);
             }
-            _numbers.Draw(_camera, _numberStyle, _bigNumberStyle);
-            for (var i = 0; i < 5; i++)
-            {
-                if (_hudText[i] != null)
-                {
-                    GUI.Label(new Rect(16, 12 + 28 * i, 1600, 28), _hudText[i], _style);
-                }
-            }
-            GUI.Label(new Rect(16, Screen.height - 40, 1600, 28), Theme.Controls, _style);
+            _hud.DrawXpBar(_won ? 1f : (float)_xp / Mathf.Max(1, _xpToNext));
+            _hud.DrawLines(_hudText);
+            _hud.DrawFooter(Theme.Controls);
             if (_bannerTimer > 0f && _banner != null && !_gameOver && !_dayOver)
             {
-                var previous = GUI.color;
-                GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(_bannerTimer));
-                GUI.Label(new Rect(0, 170, Screen.width, 40), _banner, _bannerStyle);
-                GUI.color = previous;
+                _hud.DrawBanner(_banner, Mathf.Clamp01(_bannerTimer));
             }
             if (_gameOver || _dayOver)
             {
-                if (_hudText[5] != null)
+                if (_endText != null)
                 {
-                    GUI.Label(new Rect(0, 0, Screen.width, Screen.height), _hudText[5], _bigStyle);
+                    _hud.DrawEnd(_endText);
                 }
+                return;
             }
-            else if (_pendingLevelUps > 0)
+            if (_pendingLevelUps <= 0)
             {
-                GUI.Label(new Rect(0, 0, Screen.width, Screen.height), Theme.LevelUpText, _bigStyle);
+                return;
+            }
+            var clicked = _hud.DrawCards(_cardHeader, _cardTitles, _cardBodies, _cardFocus, out _cardHover);
+            if (clicked >= 0 && Time.unscaledTime - _cardsOpenedAt >= CardInputDelay)
+            {
+                ChooseCard(clicked);
             }
         }
 
@@ -803,6 +797,8 @@ namespace Prototype
             }
             _takenEnemies.Clear();
             _takenGenerations.Clear();
+            _bodies.Clear();
+            _endText = null;
             _cachedRecruits = 0;
             _leaderPosition = Vector2.zero;
             _elapsed = 0f;
@@ -843,16 +839,19 @@ namespace Prototype
             _burst.enabled = false;
             _ring = CreateSprite(_world, "Ring", Shapes.Ring, Theme.RingColor, 8);
             _ring.enabled = false;
-            _sparks = new SparkField(CreateSparks());
+            _sparks = new SparkField(CreateSparks(), _sparkMagnetRadius);
             _wave = CreateSprite(_world, "Wave", Shapes.Ring, Theme.RingColor, 8);
             _wave.enabled = false;
             _atalaia = CreateAtalaia(_atalaiaOffset);
-            _marker = CreateSprite(_world, Theme.MarkerName, Shapes.Square, Theme.MarkerColor, 20);
-            _marker.transform.localScale = new Vector3(MarkerScale, MarkerScale, 1f);
-            _marker.enabled = false;
+            _marker = CreateMarker(Theme.MarkerName, Theme.MarkerColor);
+            for (var i = 0; i < _mouthMarkers.Length; i++)
+            {
+                _mouthMarkers[i] = CreateMarker(Theme.MouthMarkerName, Theme.NodeColor);
+            }
             ShowBanner(Theme.HourBanners[0]);
             _leader = CreateBody<Leader>(Theme.LeaderName, Shapes.Circle, Theme.LeaderColor, Vector2.zero, 1f, 10);
             _leader.Init(this, _leaderMaxHealth);
+            DressCommander(_leader.transform);
             SpawnRecruit(RecruitKind.Melee, Vector2.zero);
             SpawnRecruit(RecruitKind.Ranged, Vector2.zero);
             SpawnRecruit(RecruitKind.Aura, Vector2.zero);
@@ -951,6 +950,10 @@ namespace Prototype
             }
             if (_pendingLevelUps > before)
             {
+                if (before == 0)
+                {
+                    OpenCards();
+                }
                 _sfx.Play(_levelClip, 0.7f);
                 SyncPause();
             }
@@ -1226,6 +1229,7 @@ namespace Prototype
             }
             _dayOver = true;
             Mark("day_over", _won ? 1f : 0f);
+            _endText = string.Format(_won ? Theme.WonFormat : Theme.LostFormat, _kills, _purged, _fallen, _delivered, FieldBodies, RestingBodies);
             _sfx.Play(_bellClip, 0.9f, 0.8f);
             _hudRefreshAt = 0f;
             SyncPause();
@@ -1294,24 +1298,85 @@ namespace Prototype
             Mark("delivery_failed", (int)enemy.TakenKind);
         }
 
-        private void UpdateMarker()
+        private void UpdateMarkers()
         {
             if (_atalaia == null || _marker == null)
             {
                 return;
             }
+            var show = !_dayOver && !_gameOver;
+            PlaceMarker(_marker, _atalaia.Position, show, _atalaia.IsLit ? Theme.FlameLitColor : Theme.MarkerColor);
+            var used = 0;
+            for (var i = 0; i < _nodes.Count && used < _mouthMarkers.Length; i++)
+            {
+                var node = _nodes[i];
+                if (!node.IsDead && PlaceMarker(_mouthMarkers[used], node.Position, show, Theme.NodeColor))
+                {
+                    used++;
+                }
+            }
+            for (var i = used; i < _mouthMarkers.Length; i++)
+            {
+                _mouthMarkers[i].enabled = false;
+            }
+        }
+
+        private bool PlaceMarker(SpriteRenderer marker, Vector2 target, bool show, Color color)
+        {
             var halfHeight = _camera.orthographicSize - MarkerMargin;
             var halfWidth = _camera.orthographicSize * _camera.aspect - MarkerMargin;
-            var delta = _atalaia.Position - (Vector2)_cameraFollow;
-            var outside = Mathf.Abs(delta.x) > halfWidth || Mathf.Abs(delta.y) > halfHeight;
-            _marker.enabled = outside && !_dayOver && !_gameOver;
-            if (!_marker.enabled)
+            var delta = target - (Vector2)_cameraFollow;
+            marker.enabled = show && (Mathf.Abs(delta.x) > halfWidth || Mathf.Abs(delta.y) > halfHeight);
+            if (!marker.enabled)
             {
-                return;
+                return false;
             }
             var scale = Mathf.Min(halfWidth / Mathf.Max(0.001f, Mathf.Abs(delta.x)), halfHeight / Mathf.Max(0.001f, Mathf.Abs(delta.y)));
-            _marker.transform.SetPositionAndRotation((Vector2)_cameraFollow + delta * scale, Quaternion.Euler(0f, 0f, 45f));
-            _marker.color = _atalaia.IsLit ? Theme.FlameLitColor : Theme.MarkerColor;
+            marker.transform.SetPositionAndRotation((Vector2)_cameraFollow + delta * scale, Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg));
+            marker.color = color;
+            return true;
+        }
+
+        private SpriteRenderer CreateMarker(string markerName, Color color)
+        {
+            var marker = CreateSprite(_world, markerName, Shapes.Arrow, color, 20);
+            marker.transform.localScale = new Vector3(MarkerScale, MarkerScale, 1f);
+            marker.enabled = false;
+            return marker;
+        }
+
+        private static void DressCommander(Transform commander)
+        {
+            var outline = CreateSprite(commander, "Contorno", Shapes.Circle, Theme.OutlineColor, 9);
+            outline.transform.localScale = new Vector3(CommanderOutlineScale, CommanderOutlineScale, 1f);
+            var upright = CreateSprite(commander, "Cruz", Shapes.Square, Theme.CrossColor, 11);
+            upright.transform.localPosition = new Vector3(0f, -0.02f, 0f);
+            upright.transform.localScale = new Vector3(0.15f, 0.66f, 1f);
+            var arms = CreateSprite(commander, "Cruz", Shapes.Square, Theme.CrossColor, 11);
+            arms.transform.localPosition = new Vector3(0f, 0.1f, 0f);
+            arms.transform.localScale = new Vector3(0.46f, 0.15f, 1f);
+        }
+
+        private void LeaveBody(Vector2 position, RecruitKind kind)
+        {
+            _bodies.Add(position);
+            var body = CreateSprite(_world, Theme.BodyName, Shapes.Square, Theme.BodyColor(kind), -2);
+            body.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, 0f, Random.Range(0f, 180f)));
+            body.transform.localScale = new Vector3(0.62f, 0.24f, 1f);
+            Mark("body", (int)kind);
+        }
+
+        private int CountBodies(bool inLight)
+        {
+            var count = 0;
+            for (var i = 0; i < _bodies.Count; i++)
+            {
+                if (InsideLight(_bodies[i], 0f) == inLight)
+                {
+                    count++;
+                }
+            }
+            return count;
         }
 
         private Atalaia CreateAtalaia(Vector2 position)
@@ -1360,23 +1425,96 @@ namespace Prototype
             _pealClip = SfxSynth.ToClip("Peal", SfxSynth.Normalize(peal, 0.9f));
         }
 
-        private void ReadRecruitChoice(Keyboard keyboard)
+        private void ReadCards(Keyboard keyboard, Gamepad gamepad)
         {
-            if (keyboard == null)
+            var waited = Time.unscaledTime - _cardsOpenedAt;
+            if (_autopilot)
+            {
+                if (_hordeSize > 0 || waited >= AutopilotPickSeconds)
+                {
+                    ChooseCard(_level % CardCount);
+                }
+                return;
+            }
+            var mouse = Mouse.current;
+            if (mouse != null && _cardHover >= 0 && mouse.delta.ReadValue().sqrMagnitude > 0.01f)
+            {
+                _cardFocus = _cardHover;
+            }
+            if (waited < CardInputDelay)
             {
                 return;
             }
-            if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame)
+            if (keyboard != null)
             {
-                ChooseRecruit(RecruitKind.Melee);
+                if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame)
+                {
+                    ChooseCard(0);
+                    return;
+                }
+                if (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame)
+                {
+                    ChooseCard(1);
+                    return;
+                }
+                if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame)
+                {
+                    ChooseCard(2);
+                    return;
+                }
+                if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame)
+                {
+                    MoveCardFocus(-1);
+                }
+                if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame)
+                {
+                    MoveCardFocus(1);
+                }
+                if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame)
+                {
+                    ChooseCard(_cardFocus);
+                    return;
+                }
             }
-            else if (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame)
+            if (gamepad == null)
             {
-                ChooseRecruit(RecruitKind.Ranged);
+                return;
             }
-            else if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame)
+            if (gamepad.dpad.left.wasPressedThisFrame || gamepad.leftStick.left.wasPressedThisFrame)
             {
-                ChooseRecruit(RecruitKind.Aura);
+                MoveCardFocus(-1);
+            }
+            if (gamepad.dpad.right.wasPressedThisFrame || gamepad.leftStick.right.wasPressedThisFrame)
+            {
+                MoveCardFocus(1);
+            }
+            if (gamepad.buttonSouth.wasPressedThisFrame)
+            {
+                ChooseCard(_cardFocus);
+            }
+        }
+
+        private void MoveCardFocus(int step)
+        {
+            _cardFocus = Mathf.Clamp(_cardFocus + step, 0, CardCount - 1);
+        }
+
+        private static bool RestartPressed(Keyboard keyboard, Gamepad gamepad)
+        {
+            return (keyboard != null && keyboard.rKey.wasPressedThisFrame) || (gamepad != null && gamepad.startButton.wasPressedThisFrame);
+        }
+
+        private void OpenCards()
+        {
+            _cardsOpenedAt = Time.unscaledTime;
+            _cardFocus = 1;
+            _cardHover = -1;
+            _cardHeader = string.Format(Theme.LevelUpFormat, _level);
+            for (var i = 0; i < CardCount; i++)
+            {
+                var kind = (RecruitKind)i;
+                _cardTitles[i] = Theme.RecruitName(kind);
+                _cardBodies[i] = Theme.CardBody(kind, _armyCounts[i]);
             }
         }
 
@@ -1401,7 +1539,17 @@ namespace Prototype
             Mark("recruit", (int)kind);
             SpawnRecruit(kind, _leader.transform.position);
             _pendingLevelUps--;
+            _menuFrame = Time.frameCount;
+            if (_pendingLevelUps > 0)
+            {
+                OpenCards();
+            }
             SyncPause();
+        }
+
+        public void ChooseCard(int index)
+        {
+            ChooseRecruit((RecruitKind)Mathf.Clamp(index, 0, CardCount - 1));
         }
 
         private void EruptNode()
@@ -1477,7 +1625,7 @@ namespace Prototype
             {
                 return recruit;
             }
-            var aura = CreateSprite(recruit.transform, "Aura", Shapes.Circle, Theme.AuraColor, 1);
+            var aura = CreateSprite(recruit.transform, "Aura", Shapes.Ring, Theme.AuraColor, 1);
             var diameter = recruit.Range * 2f / RecruitScale;
             aura.transform.localScale = new Vector3(diameter, diameter, 1f);
             return recruit;

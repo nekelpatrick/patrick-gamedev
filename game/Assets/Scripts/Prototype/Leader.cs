@@ -74,7 +74,8 @@ namespace Prototype
             var move = _game.Autopilot ? _game.AutopilotMove(transform.position) : ReadMove();
             transform.position += (Vector3)(move * _game.LeaderSpeed * Time.deltaTime);
             Vector2 position = transform.position;
-            if (_game.Autopilot ? _game.PowerReady : PowerPressed())
+            var fire = _game.Autopilot ? _game.PowerReady : !_game.MenuClosedThisFrame && PowerPressed();
+            if (fire)
             {
                 _game.Consecrate(position);
             }

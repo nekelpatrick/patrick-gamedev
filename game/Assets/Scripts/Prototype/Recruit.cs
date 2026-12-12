@@ -7,6 +7,7 @@ namespace Prototype
         private const float AggroRange = 6f;
         private const float LeashRange = 7f;
         private const float GoldenAngle = 2.39996f;
+        private const float HitCooldown = 0.5f;
 
         private GameController _game;
         private RecruitKind _kind;
@@ -18,6 +19,7 @@ namespace Prototype
         private float _range;
         private float _cooldown;
         private float _attackTimer;
+        private float _hitReadyAt;
 
         public RecruitKind Kind => _kind;
         public float MaxHealth => _maxHealth;
@@ -39,31 +41,14 @@ namespace Prototype
             _game = game;
             _kind = kind;
             _slot = slot;
-            switch (kind)
-            {
-                case RecruitKind.Melee:
-                    _maxHealth = 14f;
-                    _speed = 6.5f;
-                    _damage = 2.5f;
-                    _range = 0.9f;
-                    _cooldown = 0.45f;
-                    break;
-                case RecruitKind.Ranged:
-                    _maxHealth = 6f;
-                    _speed = 5.5f;
-                    _damage = 3f;
-                    _range = 5.5f;
-                    _cooldown = 0.9f;
-                    break;
-                default:
-                    _maxHealth = 12f;
-                    _speed = 5.2f;
-                    _damage = 0.8f;
-                    _range = 2.6f;
-                    _cooldown = 0.6f;
-                    break;
-            }
+            var stats = RecruitStats.For(kind);
+            _maxHealth = stats.MaxHealth;
+            _speed = stats.Speed;
+            _damage = stats.Damage;
+            _range = stats.Range;
+            _cooldown = stats.Cooldown;
             _health = _maxHealth;
+            _hitReadyAt = 0f;
         }
 
         public void Wound(float fraction)
@@ -78,10 +63,11 @@ namespace Prototype
 
         public void TakeDamage(float amount)
         {
-            if (IsDead)
+            if (IsDead || Time.time < _hitReadyAt)
             {
                 return;
             }
+            _hitReadyAt = Time.time + HitCooldown;
             _health -= amount;
             if (_health <= 0f)
             {

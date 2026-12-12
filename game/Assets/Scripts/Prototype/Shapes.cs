@@ -14,6 +14,7 @@ namespace Prototype
         private static Sprite _framedSquare;
         private static Sprite _circle;
         private static Sprite _ring;
+        private static Sprite _arrow;
         private static Material _spriteMaterial;
 
         public static Sprite Square
@@ -64,6 +65,18 @@ namespace Prototype
             }
         }
 
+        public static Sprite Arrow
+        {
+            get
+            {
+                if (_arrow == null)
+                {
+                    _arrow = BuildArrow(Size);
+                }
+                return _arrow;
+            }
+        }
+
         public static Material SpriteMaterial
         {
             get
@@ -103,6 +116,31 @@ namespace Prototype
                     var inside = !round || (distanceSqr <= radiusSqr && distanceSqr >= holeSqr);
                     var edge = framed && (x < FrameWidth || y < FrameWidth || x >= size - FrameWidth || y >= size - FrameWidth);
                     pixels[y * size + x] = !inside ? clear : edge ? frame : white;
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
+        }
+
+        private static Sprite BuildArrow(int size)
+        {
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.filterMode = FilterMode.Bilinear;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            var pixels = new Color32[size * size];
+            var center = (size - 1) * 0.5f;
+            var baseX = size * 0.15f;
+            var tipX = size - 1f;
+            var halfBase = size * 0.42f;
+            var clear = new Color32(0, 0, 0, 0);
+            var white = new Color32(255, 255, 255, 255);
+            for (var y = 0; y < size; y++)
+            {
+                for (var x = 0; x < size; x++)
+                {
+                    var reach = (tipX - x) / (tipX - baseX) * halfBase;
+                    pixels[y * size + x] = x >= baseX && Mathf.Abs(y - center) <= reach ? white : clear;
                 }
             }
             texture.SetPixels32(pixels);

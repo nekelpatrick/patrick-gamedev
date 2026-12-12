@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 
 namespace Prototype
@@ -14,11 +15,13 @@ namespace Prototype
         public const string NodesClosedLabel = "fechadas";
         public const string PowerName = "Fogo grego";
         public const string PowerCooldownFormat = "Fogo grego em {0}s";
-        public const string PowerReady = "Fogo grego pronto (Espaço)";
+        public const string PowerReady = "Fogo grego pronto (Espaço ou A)";
         public const string AtalaiaName = "Atalaia";
         public const string MarkerName = "Rumo";
+        public const string MouthMarkerName = "Rumo da boca";
+        public const string BodyName = "Corpo";
         public const string HudFormat = "Vida {0}/{1:0}    Nível {2}    XP {3}/{4}    Abatidos {5}    {6} {7}:{8:00}";
-        public const string Controls = "WASD ou setas para andar. Espaço lança o fogo grego. Fique junto da Atalaia para reacendê-la. A ordem luta sozinha. F3 mostra o desempenho, F4 avança a hora.";
+        public const string Controls = "WASD, setas ou analógico andam. Espaço ou A lança o fogo grego. Passe perto das faíscas para recolhê-las. Fique junto da Atalaia para reacendê-la. F3 desempenho, F4 avança a hora.";
         public const string StatsFormat = "Desempenho: {0:0} fps, {1:0.0} ms por quadro, {2} enferrujados em campo";
         public const string CorruptedGround = "Chão enferrujado. Quem cai aqui se levanta contra a ordem.";
         public const string ObjectiveFormat = "Reacenda a Atalaia. Feche as bocas. Antes das Vésperas.    {0}    Bocas abertas {1}, por vir {2}";
@@ -30,9 +33,12 @@ namespace Prototype
         public const string DeliveredFormat = "Um {0} voltou.";
         public const string DeliveryFailed = "A libertação falhou.";
         public const string RegionClean = "A ferrugem se desfaz. A região está limpa.";
-        public const string WonFormat = "A região está limpa.\n{0} enferrujados abatidos, {1} bocas fechadas, {2} homens perdidos, {3} trazidos de volta.\nR para recomeçar.";
-        public const string LostFormat = "Vésperas. A ferrugem fica com a região.\n{0} enferrujados abatidos, {1} bocas fechadas, {2} homens perdidos, {3} trazidos de volta.\nR para recomeçar.";
-        public const string GameOverFormat = "O comendador caiu {0}.\n{1} enferrujados abatidos, {2} bocas fechadas.\nR para recomeçar.";
+        public const string LevelUpFormat = "Nível {0}. Quem entra na ordem?";
+        public const string CardsHint = "1, 2, 3 ou clique. Setas ou direcional escolhem, Enter ou A confirmam.";
+        public const string WonFormat = "A região está limpa.\n{0} enferrujados abatidos, {1} bocas fechadas.\n{2} homens perdidos, {3} trazidos de volta.\n{4} mortos no campo, {5} na luz.\nOs do campo se levantam nas Matinas se ninguém os levar à luz.\n\nR ou Start para recomeçar.";
+        public const string LostFormat = "Vésperas. A ferrugem fica com a região.\n{0} enferrujados abatidos, {1} bocas fechadas.\n{2} homens perdidos, {3} trazidos de volta.\n{4} mortos no campo, {5} na luz.\nOs do campo se levantam nas Matinas se ninguém os levar à luz.\n\nR ou Start para recomeçar.";
+        public const string GameOverFormat = "O comendador caiu {0}.\n{1} enferrujados abatidos, {2} bocas fechadas.\n\nR ou Start para recomeçar.";
+        private const string CardBodyFormat = "{0}\n\nVida {1:0.#}\n{2} {3:0.#} por segundo\n{4} {5:0.#}\n\nNa ordem: {6}";
 
         public static readonly string[] HourNames = { "Laudes", "Prima", "Terça", "Sexta", "Noa", "Vésperas" };
         public static readonly string[] HourPhrases = { "nas Laudes", "na Prima", "na Terça", "na Sexta", "na Noa", "nas Vésperas" };
@@ -45,17 +51,20 @@ namespace Prototype
             "Noa. A ferrugem ganha força.",
             "Vésperas.",
         };
+        public static readonly string[] CardKeys = { "1", "2", "3" };
 
         public static readonly Color GroundColor = new Color(0.12f, 0.12f, 0.1f);
         public static readonly Color DecorColor = new Color(0.17f, 0.17f, 0.14f);
         public static readonly Color LeaderColor = new Color(0.96f, 0.86f, 0.55f);
+        public static readonly Color OutlineColor = new Color(0.07f, 0.06f, 0.05f);
+        public static readonly Color CrossColor = new Color(0.72f, 0.09f, 0.07f);
         public static readonly Color EnemyColor = new Color(0.72f, 0.33f, 0.13f);
         public static readonly Color BruteColor = new Color(0.42f, 0.2f, 0.1f);
         public static readonly Color NodeColor = new Color(1f, 0.5f, 0.15f);
         public static readonly Color NodeDimColor = new Color(0.45f, 0.12f, 0.04f);
         public static readonly Color CorruptionColor = new Color(0.24f, 0.1f, 0.05f, 0.7f);
         public static readonly Color BoltColor = new Color(0.85f, 0.85f, 0.8f);
-        public static readonly Color AuraColor = new Color(1f, 0.85f, 0.4f, 0.12f);
+        public static readonly Color AuraColor = new Color(1f, 0.85f, 0.4f, 0.3f);
         public static readonly Color BurstColor = new Color(1f, 0.92f, 0.6f, 0.55f);
         public static readonly Color SparkColor = new Color(1f, 0.84f, 0.38f);
         public static readonly Color RingColor = new Color(1f, 0.86f, 0.45f, 0.85f);
@@ -68,12 +77,17 @@ namespace Prototype
         public static readonly Color LightColor = new Color(1f, 0.86f, 0.5f, 0.09f);
         public static readonly Color GrassColor = new Color(0.1f, 0.15f, 0.08f);
         public static readonly Color MarkerColor = new Color(1f, 0.86f, 0.45f, 0.9f);
+        public static readonly Color DimColor = new Color(0f, 0f, 0f, 0.55f);
+        public static readonly Color CardColor = new Color(0.1f, 0.09f, 0.08f, 0.95f);
+        public static readonly Color CardEdgeColor = new Color(0.3f, 0.26f, 0.2f);
+        public static readonly Color CardFocusColor = new Color(1f, 0.82f, 0.38f);
+        public static readonly Color CardKeyColor = new Color(0.75f, 0.7f, 0.6f);
+        public static readonly Color XpBackColor = new Color(0f, 0f, 0f, 0.6f);
+        public static readonly Color XpFillColor = new Color(1f, 0.78f, 0.3f);
+        public static readonly Color HealthBackColor = new Color(0.1f, 0.04f, 0.03f, 0.85f);
+        public static readonly Color HealthFillColor = new Color(0.78f, 0.16f, 0.1f);
 
-        public static readonly string LevelUpText =
-            "Subiu de nível. Escolha um recruta:\n" +
-            $"[1] {RecruitName(RecruitKind.Melee)}, {RecruitRole(RecruitKind.Melee)}\n" +
-            $"[2] {RecruitName(RecruitKind.Ranged)}, {RecruitRole(RecruitKind.Ranged)}\n" +
-            $"[3] {RecruitName(RecruitKind.Aura)}, {RecruitRole(RecruitKind.Aura)}";
+        private static readonly NumberFormatInfo Decimals = new NumberFormatInfo { NumberDecimalSeparator = "," };
 
         public static string RecruitName(RecruitKind kind)
         {
@@ -101,6 +115,13 @@ namespace Prototype
             }
         }
 
+        public static string CardBody(RecruitKind kind, int inOrder)
+        {
+            var stats = RecruitStats.For(kind);
+            var heals = kind == RecruitKind.Aura;
+            return string.Format(Decimals, CardBodyFormat, RecruitRole(kind), stats.MaxHealth, heals ? "Cura" : "Dano", stats.PerSecond, heals ? "Raio" : "Alcance", stats.Range, inOrder);
+        }
+
         public static Color RecruitColor(RecruitKind kind)
         {
             switch (kind)
@@ -112,6 +133,11 @@ namespace Prototype
                 default:
                     return new Color(0.9f, 0.74f, 0.32f);
             }
+        }
+
+        public static Color BodyColor(RecruitKind kind)
+        {
+            return Color.Lerp(RecruitColor(kind), GroundColor, 0.55f);
         }
     }
 }
