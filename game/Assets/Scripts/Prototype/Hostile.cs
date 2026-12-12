@@ -28,6 +28,21 @@ namespace Prototype
             }
         }
 
+        public void Purge()
+        {
+            if (IsDead)
+            {
+                return;
+            }
+            _health = 0f;
+            OnKilled();
+        }
+
+        public void Vanish()
+        {
+            _health = 0f;
+        }
+
         protected void InitHostile(GameController game, float health, float radius)
         {
             _game = game;

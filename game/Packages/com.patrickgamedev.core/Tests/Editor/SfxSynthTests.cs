@@ -56,6 +56,45 @@ namespace PatrickGamedev.Core.Tests
             CollectionAssert.AreEqual(new[] { 0.5f, -1f }, SfxSynth.Normalize(new[] { 0.25f, -0.5f }, 1f));
         }
 
+        [Test]
+        public void Partials_AnyRatios_PeakNormalizedToOne()
+        {
+            var samples = SfxSynth.Partials(220f, new[] { 0.5f, 1f, 2.4f }, new[] { 0.5f, 1f, 0.4f }, 0.25f, 2f, Rate);
+            Assert.AreEqual(2000, samples.Length);
+            Assert.AreEqual(1f, Peak(samples, 0, samples.Length), 0.0001f);
+        }
+
+        [Test]
+        public void Partials_HigherRatio_FadesFaster()
+        {
+            var low = SfxSynth.Partials(200f, new[] { 1f }, new[] { 1f }, 0.5f, 4f, Rate);
+            var high = SfxSynth.Partials(200f, new[] { 4f }, new[] { 1f }, 0.5f, 4f, Rate);
+            var tail = low.Length * 3 / 4;
+            Assert.Greater(Peak(low, tail, low.Length), Peak(high, tail, high.Length) * 4f);
+        }
+
+        [Test]
+        public void Partials_MismatchedArrays_Throw()
+        {
+            Assert.Throws<System.ArgumentException>(() => SfxSynth.Partials(220f, new[] { 1f, 2f }, new[] { 1f }, 0.1f, 1f, Rate));
+        }
+
+        [Test]
+        public void Overlay_SourceAfterOffset_AddsAndExtends()
+        {
+            var mixed = SfxSynth.Overlay(new[] { 0.1f, 0.1f }, new[] { 0.5f, 0.5f }, 1f / Rate, 1f, Rate);
+            Assert.AreEqual(3, mixed.Length);
+            Assert.AreEqual(0.1f, mixed[0], 0.0001f);
+            Assert.AreEqual(0.6f, mixed[1], 0.0001f);
+            Assert.AreEqual(0.5f, mixed[2], 0.0001f);
+        }
+
+        [Test]
+        public void Overlay_SumAboveFullScale_Clamped()
+        {
+            CollectionAssert.AreEqual(new[] { 1f }, SfxSynth.Overlay(new[] { 0.9f }, new[] { 0.9f }, 0f, 1f, Rate));
+        }
+
         private static float Peak(float[] samples, int from, int to)
         {
             var peak = 0f;

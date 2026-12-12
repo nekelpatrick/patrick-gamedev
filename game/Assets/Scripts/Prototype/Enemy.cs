@@ -12,6 +12,8 @@ namespace Prototype
         private const float FlashSeconds = 0.07f;
         private const float HitKnockSpeed = 4f;
         private const float KnockDecay = 10f;
+        private const float HoldShimmer = 30f;
+        private const float RefuseFlashSeconds = 0.25f;
 
         private SpriteRenderer _renderer;
         private Color _color;
@@ -25,18 +27,30 @@ namespace Prototype
         private float _spacing;
         private float _mass;
         private float _flash;
+        private float _hold;
+        private float _refuseTimer;
+        private int _takenKind = -1;
+        private bool _verdictDue;
 
         public Vector2 Position => _position;
         public float Spacing => _spacing;
         public int HashIndex { get; set; } = -1;
+        public bool IsTaken => _takenKind >= 0;
+        public RecruitKind TakenKind => (RecruitKind)Mathf.Max(0, _takenKind);
+        public bool VerdictDue => _verdictDue;
+        public bool CanStartDelivery => IsTaken && !IsDead && _hold <= 0f && !_verdictDue && _refuseTimer <= 0f;
 
         private void Awake()
         {
             _renderer = GetComponent<SpriteRenderer>();
         }
 
-        public void Spawn(GameController game, Vector2 position, Color color, float scale, float health, float speed, float damage)
+        public void Spawn(GameController game, Vector2 position, Color color, float scale, float health, float speed, float damage, int takenKind = -1)
         {
+            _takenKind = takenKind;
+            _hold = 0f;
+            _refuseTimer = 0f;
+            _verdictDue = false;
             var radius = scale * 0.5f;
             InitHostile(game, health, radius);
             _position = position;
@@ -61,9 +75,32 @@ namespace Prototype
             _knock += direction * (speed / _mass);
         }
 
+        public void Hold(float seconds)
+        {
+            _hold = seconds;
+            _knock = Vector2.zero;
+        }
+
+        public void Refuse(float seconds)
+        {
+            _verdictDue = false;
+            _refuseTimer = seconds;
+            _flash = RefuseFlashSeconds;
+            _renderer.color = Theme.HurtColor;
+        }
+
         public void Step(float deltaTime, Vector2 leader, Vector2 correction, bool corrupted)
         {
             _lastLeader = leader;
+            if (_refuseTimer > 0f)
+            {
+                _refuseTimer -= deltaTime;
+            }
+            if (_hold > 0f || _verdictDue)
+            {
+                TickHold(deltaTime);
+                return;
+            }
             var speed = corrupted ? _speed * _game.CorruptedSpeedMultiplier : _speed;
             var toLeader = leader - _position;
             var distanceSqr = toLeader.sqrMagnitude;
@@ -95,6 +132,23 @@ namespace Prototype
             {
                 _hitTimer = HitCooldown;
             }
+        }
+
+        private void TickHold(float deltaTime)
+        {
+            if (_verdictDue)
+            {
+                return;
+            }
+            _hold -= deltaTime;
+            _renderer.color = Color.Lerp(_color, Theme.SparkColor, 0.5f + 0.5f * Mathf.Sin(_hold * HoldShimmer));
+            if (_hold > 0f)
+            {
+                return;
+            }
+            _hold = 0f;
+            _verdictDue = true;
+            _renderer.color = _color;
         }
 
         protected override void OnDamaged(float amount)

@@ -15,11 +15,36 @@ namespace Prototype
         public const string PowerName = "Fogo grego";
         public const string PowerCooldownFormat = "Fogo grego em {0}s";
         public const string PowerReady = "Fogo grego pronto (Espaço)";
-        public const string HudFormat = "Vida {0}/{1:0}    Nível {2}    XP {3}/{4}    Abatidos {5}    Tempo {6:00}:{7:00}";
-        public const string Controls = "WASD ou setas para andar. Espaço lança o fogo grego. A ordem luta sozinha. Feche as bocas antes que a ferrugem tome o chão. F3 mostra o desempenho.";
+        public const string AtalaiaName = "Atalaia";
+        public const string MarkerName = "Rumo";
+        public const string HudFormat = "Vida {0}/{1:0}    Nível {2}    XP {3}/{4}    Abatidos {5}    {6} {7}:{8:00}";
+        public const string Controls = "WASD ou setas para andar. Espaço lança o fogo grego. Fique junto da Atalaia para reacendê-la. A ordem luta sozinha. F3 mostra o desempenho, F4 avança a hora.";
         public const string StatsFormat = "Desempenho: {0:0} fps, {1:0.0} ms por quadro, {2} enferrujados em campo";
         public const string CorruptedGround = "Chão enferrujado. Quem cai aqui se levanta contra a ordem.";
-        public const string GameOverFormat = "O comendador caiu aos {0:00}:{1:00}.\n{2} enferrujados abatidos, {3} bocas fechadas.\nR para recomeçar.";
+        public const string ObjectiveFormat = "Reacenda a Atalaia. Feche as bocas. Antes das Vésperas.    {0}    Bocas abertas {1}, por vir {2}";
+        public const string AtalaiaDark = "Atalaia apagada";
+        public const string AtalaiaLit = "Atalaia acesa";
+        public const string AtalaiaProgressFormat = "Atalaia {0}%";
+        public const string RelitText = "A Atalaia arde.";
+        public const string TakenFormat = "Um {0} foi tomado.";
+        public const string DeliveredFormat = "Um {0} voltou.";
+        public const string DeliveryFailed = "A libertação falhou.";
+        public const string RegionClean = "A ferrugem se desfaz. A região está limpa.";
+        public const string WonFormat = "A região está limpa.\n{0} enferrujados abatidos, {1} bocas fechadas, {2} homens perdidos, {3} trazidos de volta.\nR para recomeçar.";
+        public const string LostFormat = "Vésperas. A ferrugem fica com a região.\n{0} enferrujados abatidos, {1} bocas fechadas, {2} homens perdidos, {3} trazidos de volta.\nR para recomeçar.";
+        public const string GameOverFormat = "O comendador caiu {0}.\n{1} enferrujados abatidos, {2} bocas fechadas.\nR para recomeçar.";
+
+        public static readonly string[] HourNames = { "Laudes", "Prima", "Terça", "Sexta", "Noa", "Vésperas" };
+        public static readonly string[] HourPhrases = { "nas Laudes", "na Prima", "na Terça", "na Sexta", "na Noa", "nas Vésperas" };
+        public static readonly string[] HourBanners =
+        {
+            "Laudes. A Atalaia está apagada.",
+            "Prima. Quatro sinos até as Vésperas.",
+            "Terça. As bocas se abrem.",
+            "Sexta. A luz no alto. O fogo grego queima mais longe.",
+            "Noa. A ferrugem ganha força.",
+            "Vésperas.",
+        };
 
         public static readonly Color GroundColor = new Color(0.12f, 0.12f, 0.1f);
         public static readonly Color DecorColor = new Color(0.17f, 0.17f, 0.14f);
@@ -36,6 +61,13 @@ namespace Prototype
         public static readonly Color RingColor = new Color(1f, 0.86f, 0.45f, 0.85f);
         public static readonly Color HurtColor = new Color(1f, 0.3f, 0.22f);
         public static readonly Color BigNumberColor = new Color(1f, 0.85f, 0.4f);
+        public static readonly Color StoneColor = new Color(0.42f, 0.4f, 0.36f);
+        public static readonly Color FlameDarkColor = new Color(0.3f, 0.1f, 0.04f);
+        public static readonly Color FlameLitColor = new Color(1f, 0.78f, 0.32f);
+        public static readonly Color RangeColor = new Color(1f, 0.9f, 0.6f, 0.18f);
+        public static readonly Color LightColor = new Color(1f, 0.86f, 0.5f, 0.09f);
+        public static readonly Color GrassColor = new Color(0.1f, 0.15f, 0.08f);
+        public static readonly Color MarkerColor = new Color(1f, 0.86f, 0.45f, 0.9f);
 
         public static readonly string LevelUpText =
             "Subiu de nível. Escolha um recruta:\n" +

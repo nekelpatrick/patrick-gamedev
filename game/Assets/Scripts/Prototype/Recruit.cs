@@ -66,6 +66,11 @@ namespace Prototype
             _health = _maxHealth;
         }
 
+        public void Wound(float fraction)
+        {
+            _health = Mathf.Max(1f, _maxHealth * Mathf.Clamp01(fraction));
+        }
+
         public void SetSlot(int slot)
         {
             _slot = slot;

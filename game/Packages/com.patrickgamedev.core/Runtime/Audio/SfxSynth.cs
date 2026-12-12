@@ -36,6 +36,42 @@ namespace PatrickGamedev.Core
             return Normalize(samples, 1f);
         }
 
+        public static float[] Partials(float baseHz, float[] ratios, float[] gains, float seconds, float decayPerSecond, int sampleRate = DefaultSampleRate)
+        {
+            if (ratios == null || gains == null || ratios.Length == 0 || ratios.Length != gains.Length)
+            {
+                throw new ArgumentException("Partials need one gain per ratio.", nameof(gains));
+            }
+            var samples = new float[SampleCount(seconds, sampleRate)];
+            for (var p = 0; p < ratios.Length; p++)
+            {
+                var step = 2.0 * Math.PI * baseHz * ratios[p] / sampleRate;
+                var decay = decayPerSecond * ratios[p];
+                for (var i = 0; i < samples.Length; i++)
+                {
+                    samples[i] += gains[p] * (float)Math.Sin(step * i) * Envelope(i, samples.Length, decay, sampleRate);
+                }
+            }
+            return Normalize(samples, 1f);
+        }
+
+        public static float[] Overlay(float[] target, float[] source, float offsetSeconds, float gain, int sampleRate = DefaultSampleRate)
+        {
+            var offset = Mathf.Max(0, Mathf.RoundToInt(offsetSeconds * sampleRate));
+            var samples = new float[Mathf.Max(target.Length, offset + source.Length)];
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var value = i < target.Length ? target[i] : 0f;
+                var j = i - offset;
+                if (j >= 0 && j < source.Length)
+                {
+                    value += source[j] * gain;
+                }
+                samples[i] = Mathf.Clamp(value, -1f, 1f);
+            }
+            return samples;
+        }
+
         public static float[] Mix(float[] a, float gainA, float[] b, float gainB)
         {
             var samples = new float[Mathf.Max(a.Length, b.Length)];
