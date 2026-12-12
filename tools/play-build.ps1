@@ -57,10 +57,24 @@ function Get-PngSize([string]$Path) {
 function New-HiddenTwin([string]$ExePath) {
     $dir = Split-Path -Parent $ExePath
     $twin = $dir + '-hidden'
+    $mark = Join-Path $twin '.play-build-twin'
     if (Test-Path -LiteralPath $twin) {
+        $root = Get-Item -LiteralPath $twin -Force
+        if ($root.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw ($twin + ' is a link, so it was left alone')
+        }
+        if (-not $root.PSIsContainer) {
+            throw ($twin + ' is a file, so it was left alone')
+        }
+        $owner = ''
+        if (Test-Path -LiteralPath $mark -PathType Leaf) { $owner = ([IO.File]::ReadAllText($mark)).Trim() }
+        if ($owner -ne $dir) {
+            throw ($twin + ' has no marker naming ' + $dir + ', so this script did not make it and left it alone')
+        }
         foreach ($item in @(Get-ChildItem -LiteralPath $twin -Force)) {
+            if ($item.FullName -eq $mark) { continue }
             if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-                [IO.Directory]::Delete($item.FullName)
+                if ($item.PSIsContainer) { [IO.Directory]::Delete($item.FullName) } else { [IO.File]::Delete($item.FullName) }
             }
             elseif ($item.PSIsContainer) {
                 throw ($item.FullName + ' is a real folder, not a link')
@@ -72,8 +86,10 @@ function New-HiddenTwin([string]$ExePath) {
     }
     else {
         New-Item -ItemType Directory -Path $twin -ErrorAction Stop | Out-Null
+        [IO.File]::WriteAllText($mark, $dir)
     }
     foreach ($item in @(Get-ChildItem -LiteralPath $dir -Force)) {
+        if ($item.Name -eq '.play-build-twin') { continue }
         $target = Join-Path $twin $item.Name
         if ($item.PSIsContainer) {
             New-Item -ItemType Junction -Path $target -Target $item.FullName -ErrorAction Stop | Out-Null
@@ -83,6 +99,34 @@ function New-HiddenTwin([string]$ExePath) {
         }
     }
     return (Join-Path $twin (Split-Path -Leaf $ExePath))
+}
+
+function Enter-TwinLock([string]$TwinDir, [int]$Seconds) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $hash = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($TwinDir.ToLowerInvariant()))
+    } finally {
+        $sha.Dispose()
+    }
+    $lock = New-Object System.Threading.Mutex($false, ('Global\pgd-play-twin-' + ([BitConverter]::ToString($hash, 0, 8) -replace '-', '')))
+    $held = $false
+    try {
+        $held = $lock.WaitOne([TimeSpan]::FromSeconds($Seconds))
+    } catch [System.Threading.AbandonedMutexException] {
+        $held = $true
+    }
+    if (-not $held) {
+        $lock.Dispose()
+        return $null
+    }
+    return $lock
+}
+
+function Exit-TwinLock($Lock) {
+    if ($Lock) {
+        $Lock.ReleaseMutex()
+        $Lock.Dispose()
+    }
 }
 
 $repo = Split-Path -Parent $PSScriptRoot
@@ -97,7 +141,6 @@ $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $perf = Join-Path $Out 'perf.jsonl'
 $log = Join-Path $Out 'player.log'
-Get-ChildItem -LiteralPath $Out -File | Where-Object { $_.Name -eq 'perf.jsonl' -or $_.Name -eq 'player.log' -or $_.Name -like 'shot-*.png' } | Remove-Item -Force
 
 $helper = @'
 using System;
@@ -202,21 +245,30 @@ namespace PlayRunner
     {
         public static int MuteProcess(uint pid, out int found, out int alreadyMuted)
         {
-            return Visit(pid, 1, out found, out alreadyMuted);
+            int failed;
+            return Visit(pid, 1, out found, out alreadyMuted, out failed);
         }
 
-        public static int UnmuteProcess(uint pid, out int found)
+        public static int PeekProcess(uint pid, out int found, out int unreadable)
         {
-            int alreadyMuted;
-            int stillMuted = Visit(pid, 0, out found, out alreadyMuted);
-            return found - stillMuted;
+            int muted;
+            Visit(pid, -1, out found, out muted, out unreadable);
+            return muted;
         }
 
-        private static int Visit(uint pid, int mute, out int found, out int alreadyMuted)
+        public static int UnmuteProcess(uint pid, out int found, out int mutedBefore)
+        {
+            int failed;
+            Visit(pid, 0, out found, out mutedBefore, out failed);
+            return found - failed;
+        }
+
+        private static int Visit(uint pid, int action, out int found, out int mutedBefore, out int failed)
         {
             found = 0;
-            alreadyMuted = 0;
-            int muted = 0;
+            mutedBefore = 0;
+            failed = 0;
+            int mutedAfter = 0;
             if (pid == 0)
             {
                 return 0;
@@ -283,20 +335,46 @@ namespace PlayRunner
                                 }
                                 found++;
                                 int before;
-                                bool known = volume.GetMute(out before) >= 0;
-                                if (known && before != 0)
+                                bool readBefore = volume.GetMute(out before) >= 0;
+                                if (readBefore && before != 0)
                                 {
-                                    alreadyMuted++;
+                                    mutedBefore++;
                                 }
-                                if (!known || (before != 0) != (mute != 0))
+                                bool bad = false;
+                                if (action < 0)
                                 {
-                                    Guid context = Guid.Empty;
-                                    volume.SetMute(mute, ref context);
+                                    bad = !readBefore;
                                 }
-                                int after;
-                                if (volume.GetMute(out after) >= 0 && after != 0)
+                                else
                                 {
-                                    muted++;
+                                    if (!readBefore || (before != 0) != (action != 0))
+                                    {
+                                        Guid context = Guid.Empty;
+                                        if (volume.SetMute(action, ref context) < 0)
+                                        {
+                                            bad = true;
+                                        }
+                                    }
+                                    int after;
+                                    if (volume.GetMute(out after) < 0)
+                                    {
+                                        bad = true;
+                                    }
+                                    else
+                                    {
+                                        if (after != 0)
+                                        {
+                                            mutedAfter++;
+                                        }
+                                        if ((after != 0) != (action != 0))
+                                        {
+                                            bad = true;
+                                        }
+                                    }
+                                }
+                                if (bad)
+                                {
+                                    failed++;
                                 }
                             }
                             finally
@@ -318,7 +396,7 @@ namespace PlayRunner
                 Release(devices);
                 Release(enumerator);
             }
-            return muted;
+            return mutedAfter;
         }
 
         private static void Release(object item)
@@ -565,11 +643,13 @@ namespace PlayRunner
 if (-not ('PlayRunner.Player' -as [type])) { Add-Type -TypeDefinition $helper -Language CSharp }
 
 if ($ClearMute) {
-    $clearLine = (@($Exe, '-screen-width', '640', '-screen-height', '360', '-screen-fullscreen', '0', '-logFile', $log) | ForEach-Object { ConvertTo-ArgText $_ }) -join ' '
+    $clearLog = Join-Path $Out 'clear-mute.log'
+    $clearLine = (@($Exe, '-screen-width', '640', '-screen-height', '360', '-screen-fullscreen', '0', '-logFile', $clearLog) | ForEach-Object { ConvertTo-ArgText $_ }) -join ' '
     $clearer = New-Object PlayRunner.Player
     $seen = 0
-    $wasMuted = 0
-    $cleared = 0
+    $found = 0
+    $mutedBefore = 0
+    $verified = 0
     $frozen = $false
     try {
         if (-not $clearer.Start($Exe, $clearLine, ('pgd-clear-' + [guid]::NewGuid().ToString('N')), (Split-Path -Parent $Exe))) {
@@ -578,22 +658,16 @@ if ($ClearMute) {
         }
         $clock = [Diagnostics.Stopwatch]::StartNew()
         while (-not $clearer.WaitExit(5)) {
-            $found = 0
-            $already = 0
-            $null = [PlayRunner.Quiet]::MuteProcess([uint32]$clearer.ProcessId, [ref]$found, [ref]$already)
-            if ($found -gt 0) {
-                $seen = $found
-                $wasMuted = $already
-                break
-            }
+            $unreadable = 0
+            $null = [PlayRunner.Quiet]::PeekProcess([uint32]$clearer.ProcessId, [ref]$seen, [ref]$unreadable)
+            if ($seen -gt 0) { break }
             if ($clock.Elapsed.TotalSeconds -gt $TimeoutSeconds) { break }
         }
         if ($seen -gt 0) {
             $frozen = $clearer.Suspend()
             if ($frozen) {
                 Start-Sleep -Milliseconds 600
-                $found = 0
-                $cleared = [PlayRunner.Quiet]::UnmuteProcess([uint32]$clearer.ProcessId, [ref]$found)
+                $verified = [PlayRunner.Quiet]::UnmuteProcess([uint32]$clearer.ProcessId, [ref]$found, [ref]$mutedBefore)
             }
         }
         $clearer.Kill()
@@ -605,15 +679,21 @@ if ($ClearMute) {
         exit 3
     }
     if (-not $frozen) {
-        Write-Output 'The player could not be frozen, so its mute was left in place to keep it silent.'
+        Write-Output 'The player could not be frozen, so it was stopped with its mute state as it was.'
+        exit 1
+    }
+    if ($found -eq 0) {
+        Write-Output 'The audio session closed while the player was frozen, so nothing could be checked.'
         exit 1
     }
     $before = 'no'
-    if ($wasMuted -gt 0) { $before = 'yes' }
-    Write-Output ('Windows had a mute remembered for ' + $Exe + ': ' + $before + '. Sessions unmuted while the player was frozen: ' + $cleared + ' of ' + $seen + '.')
-    if ($cleared -lt $seen) { exit 1 }
+    if ($mutedBefore -gt 0) { $before = 'yes, on ' + $mutedBefore + ' of ' + $found + ' sessions' }
+    Write-Output ('Windows had a mute remembered for ' + $Exe + ': ' + $before + '. Sessions that read back unmuted: ' + $verified + ' of ' + $found + '.')
+    if ($verified -lt $found) { exit 1 }
     exit 0
 }
+
+Get-ChildItem -LiteralPath $Out -File | Where-Object { $_.Name -eq 'perf.jsonl' -or $_.Name -eq 'player.log' -or $_.Name -like 'shot-*.png' } | Remove-Item -Force
 
 $inv = [Globalization.CultureInfo]::InvariantCulture
 $argList = New-Object System.Collections.Generic.List[string]
@@ -634,14 +714,23 @@ foreach ($m in [regex]::Matches($GameArgs, '"([^"]*)"|(\S+)')) {
 }
 $runExe = $Exe
 $twinNote = ''
+$twinLock = $null
 if (-not $Sound) {
+    $twinDir = (Split-Path -Parent $Exe) + '-hidden'
+    $twinLock = Enter-TwinLock $twinDir $TimeoutSeconds
+    if (-not $twinLock) {
+        Write-Output ('Another run still held ' + $twinDir + ' after ' + $TimeoutSeconds + ' s, so the player was not started.')
+        exit 7
+    }
     try {
         $runExe = New-HiddenTwin $Exe
-        $twinNote = 'Started from ' + $runExe + ', a linked twin, so the mute Windows remembers stays off ' + $Exe + '.'
     } catch {
-        $runExe = $Exe
-        $twinNote = 'Warning: no linked twin (' + $_.Exception.Message + '), so Windows will remember the mute for ' + $Exe + '. Clear it with -ClearMute.'
+        $reason = $_.Exception.Message
+        Exit-TwinLock $twinLock
+        Write-Output ('No linked twin (' + $reason + '), so the player was not started and no mute lands on ' + $Exe + '.')
+        exit 7
     }
+    $twinNote = 'Started from ' + $runExe + ', a linked twin, so the mute Windows remembers stays off ' + $Exe + '.'
 }
 $commandLine = ((@($runExe) + $argList.ToArray()) | ForEach-Object { ConvertTo-ArgText $_ }) -join ' '
 
@@ -651,6 +740,8 @@ $player = New-Object PlayRunner.Player
 $timedOut = $false
 $muted = 0
 $firstSight = ''
+$soundSessions = 0
+$soundMuted = 0
 $exitCode = -1
 try {
     if (-not $player.Start($runExe, $commandLine, $desktopName, (Split-Path -Parent $runExe))) {
@@ -680,6 +771,14 @@ try {
                 }
             }
         }
+        elseif ($soundSessions -eq 0) {
+            $now = $clock.ElapsedMilliseconds
+            if ($now -ge $nextMute) {
+                $unreadable = 0
+                $soundMuted = [PlayRunner.Quiet]::PeekProcess([uint32]$player.ProcessId, [ref]$soundSessions, [ref]$unreadable)
+                $nextMute = $now + 250
+            }
+        }
         if ($clock.Elapsed.TotalSeconds -gt $TimeoutSeconds) {
             $player.Kill()
             $timedOut = $true
@@ -689,11 +788,15 @@ try {
     $exitCode = $player.ExitCode()
 } finally {
     $player.Dispose()
+    Exit-TwinLock $twinLock
 }
 
 $mode = 'hidden desktop'
 if ($Visible) { $mode = 'on screen' }
-$audio = 'sound on'
+$audio = 'muting off, no audio session seen'
+if ($soundSessions -gt 0) {
+    if ($soundMuted -gt 0) { $audio = 'muting off, but Windows remembers a mute for this exe, so it stayed silent (clear it with -ClearMute)' } else { $audio = 'muting off, sound on' }
+}
 if (-not $Sound) {
     $audio = 'muted audio sessions: ' + $muted
     if ($firstSight) { $audio += ' (' + $firstSight + ')' }
