@@ -1,6 +1,6 @@
 {
   "name": "crossbowman_attack",
-  "source": "crossbowman_attack-v1.mp4",
+  "source": "crossbowman_attack.mp4",
   "mode": "oneshot",
   "frames": 12,
   "cols": 4,

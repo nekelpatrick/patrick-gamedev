@@ -1,0 +1,35 @@
+{
+  "name": "aldeao_attack",
+  "source": "aldeao_attack.mp4",
+  "mode": "oneshot",
+  "frames": 12,
+  "cols": 4,
+  "rows": 3,
+  "cellWidth": 533,
+  "cellHeight": 533,
+  "fps": 4.552,
+  "sourceFps": 24.0,
+  "sourceFrames": 141,
+  "startSeconds": 0.0,
+  "endSeconds": 2.417,
+  "matchError": 0.026079,
+  "withinLoopError": null,
+  "speed": 1.0,
+  "peakSeconds": 1.5,
+  "anchorDriftPixels": 73.19,
+  "stabilized": false,
+  "heightRange": [
+    405.0,
+    655.0
+  ],
+  "pivot": [
+    0.4974,
+    0.0833
+  ],
+  "cardRect": [
+    0.1999,
+    0.0797,
+    0.6002,
+    0.6002
+  ]
+}

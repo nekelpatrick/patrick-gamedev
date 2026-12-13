@@ -1,6 +1,6 @@
 {
   "name": "wolf_attack",
-  "source": "wolf_attack-v2.mp4",
+  "source": "wolf_attack.mp4",
   "mode": "oneshot",
   "frames": 12,
   "cols": 4,

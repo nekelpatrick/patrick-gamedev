@@ -1,6 +1,6 @@
 {
   "name": "bigorna_walk",
-  "source": "bigorna_walk-v2.mp4",
+  "source": "bigorna_walk.mp4",
   "mode": "loop",
   "frames": 16,
   "cols": 4,

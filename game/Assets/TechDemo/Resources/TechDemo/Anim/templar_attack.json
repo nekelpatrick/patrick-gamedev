@@ -1,0 +1,50 @@
+{
+  "name": "templar_attack",
+  "source": "templar_attack.mp4",
+  "mode": "oneshot",
+  "frames": 12,
+  "cols": 4,
+  "rows": 3,
+  "cellWidth": 448,
+  "cellHeight": 448,
+  "fps": 6.769,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 0.917,
+  "endSeconds": 2.542,
+  "matchError": 0.0,
+  "pingPong": true,
+  "withinLoopError": null,
+  "speed": 1.0,
+  "peakSeconds": 2.098,
+  "anchorDriftPixels": 241.01,
+  "stabilized": false,
+  "heightRange": [
+    411.0,
+    603.0
+  ],
+  "pivot": [
+    0.5039,
+    0.1484
+  ],
+  "sourceFramesPicked": [
+    22,
+    25,
+    28,
+    30,
+    31,
+    36,
+    37,
+    42,
+    43,
+    37,
+    30,
+    25
+  ],
+  "cardRect": [
+    0.1444,
+    0.1444,
+    0.7111,
+    0.7111
+  ]
+}

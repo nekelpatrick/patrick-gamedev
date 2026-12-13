@@ -1,6 +1,6 @@
 {
   "name": "wolf_walk",
-  "source": "wolf_walk-v1.mp4",
+  "source": "wolf_walk.mp4",
   "mode": "loop",
   "frames": 16,
   "cols": 4,

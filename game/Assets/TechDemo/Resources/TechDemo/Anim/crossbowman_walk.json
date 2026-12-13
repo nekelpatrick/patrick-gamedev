@@ -1,6 +1,6 @@
 {
   "name": "crossbowman_walk",
-  "source": "crossbowman_walk-v2.mp4",
+  "source": "crossbowman_walk.mp4",
   "mode": "loop",
   "frames": 16,
   "cols": 4,

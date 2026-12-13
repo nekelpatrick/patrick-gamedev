@@ -1,30 +1,30 @@
 {
   "name": "templar_walk",
-  "source": "templar-walk-hailuofast.mp4",
+  "source": "templar_walk.mp4",
   "mode": "loop",
-  "frames": 16,
-  "cols": 4,
-  "rows": 4,
+  "frames": 24,
+  "cols": 8,
+  "rows": 3,
   "cellWidth": 320,
   "cellHeight": 320,
-  "fps": 6.621,
+  "fps": 24.0,
   "sourceFps": 24.0,
-  "sourceFrames": 142,
-  "startSeconds": 0.0,
-  "endSeconds": 2.417,
-  "matchError": 0.00109,
+  "sourceFrames": 97,
+  "startSeconds": 1.5,
+  "endSeconds": 2.5,
+  "matchError": 0.002141,
   "withinLoopError": true,
   "speed": 1.0,
   "peakSeconds": null,
-  "anchorDriftPixels": 47.23,
+  "anchorDriftPixels": 54.31,
   "stabilized": true,
   "heightRange": [
-    738.0,
-    762.0
+    900.0,
+    950.0
   ],
   "pivot": [
-    0.505,
-    0.0013
+    0.5035,
+    0.001
   ],
   "cardRect": [
     0.0,

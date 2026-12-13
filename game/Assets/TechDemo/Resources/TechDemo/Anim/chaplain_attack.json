@@ -1,0 +1,49 @@
+{
+  "name": "chaplain_attack",
+  "source": "chaplain_attack.mp4",
+  "mode": "oneshot",
+  "frames": 12,
+  "cols": 4,
+  "rows": 3,
+  "cellWidth": 500,
+  "cellHeight": 500,
+  "fps": 3.22,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 1.333,
+  "endSeconds": 4.75,
+  "matchError": 0.011231,
+  "withinLoopError": null,
+  "speed": 1.0,
+  "peakSeconds": 3.818,
+  "anchorDriftPixels": 10.78,
+  "stabilized": false,
+  "heightRange": [
+    467.0,
+    629.0
+  ],
+  "pivot": [
+    0.4894,
+    0.0833
+  ],
+  "sourceFramesPicked": [
+    32,
+    40,
+    46,
+    52,
+    60,
+    70,
+    80,
+    86,
+    91,
+    99,
+    107,
+    114
+  ],
+  "cardRect": [
+    0.18,
+    0.08,
+    0.64,
+    0.64
+  ]
+}

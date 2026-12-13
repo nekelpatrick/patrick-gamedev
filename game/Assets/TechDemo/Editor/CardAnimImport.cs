@@ -7,8 +7,8 @@ namespace TechDemo.Editor
     public sealed class CardAnimImport : AssetPostprocessor
     {
         public const string Folder = "Assets/TechDemo/Resources/" + DemoPaths.Anim;
-        public const int MaxSize = 2048;
-        private const uint ImportVersion = 1;
+        public const int MaxSize = 4096;
+        private const uint ImportVersion = 2;
 
         public override uint GetVersion()
         {
