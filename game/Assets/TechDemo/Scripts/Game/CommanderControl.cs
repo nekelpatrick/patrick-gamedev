@@ -46,6 +46,7 @@ namespace TechDemo
         [SerializeField] private float _clawBurn = 1.2f;
         [SerializeField] private float _clawHeavyBurn = 2.1f;
         [SerializeField] private float _burnReachShare = 0.6f;
+        [SerializeField] private float _heroFlashShare = 0.45f;
 
         private DemoGame _game;
         private DemoContext _context;
@@ -53,6 +54,7 @@ namespace TechDemo
         private Combat _combat;
         private CardActor _manCard;
         private CommanderMark _mark;
+        private float _dashLeft;
         private CardActor _wolfCard;
         private Unit _unit;
         private CommanderState _state;
@@ -98,6 +100,10 @@ namespace TechDemo
             _manCard = CardFactory.Create(UnitKind.Commander, world, anchor, context);
             _wolfCard = CardFactory.Create(UnitKind.Wolf, world, anchor, context);
             _wolfCard.gameObject.SetActive(false);
+            _manCard.WarmTint(GamePalette.DownTint);
+            _wolfCard.WarmTint(GamePalette.DownTint);
+            _manCard.SetFlashShare(_heroFlashShare);
+            _wolfCard.SetFlashShare(_heroFlashShare);
             _unit = roster.Adopt(_manCard, anchor, UnitKind.Commander, _knight, spawn);
             _unit.Facing = Vector2.right;
             _state = CommanderState.Free;
@@ -162,7 +168,7 @@ namespace TechDemo
                     TickAttack(input, move, deltaTime, now);
                     break;
                 case CommanderState.Dash:
-                    TickDash(input, now);
+                    TickDash(input, now, deltaTime);
                     break;
                 case CommanderState.Howl:
                     TickHowl(now);
@@ -473,17 +479,20 @@ namespace TechDemo
             _queued = false;
             unit.Invulnerable = true;
             unit.Ghost = true;
+            _dashLeft = _dashDistance;
             unit.Move = _dashDirection * (_dashDistance / _dashSeconds);
             _combat.Effect(VfxKind.Dust, unit.World, new Vector3(-_dashDirection.x, 0.2f, -_dashDirection.y), 1.1f);
             _combat.Sound(SfxKind.Dash, unit.World, 0.8f, 0.05f);
         }
 
-        private void TickDash(GameInput input, float now)
+        private void TickDash(GameInput input, float now, float deltaTime)
         {
             var unit = _unit;
-            unit.Move = _dashDirection * (_dashDistance / _dashSeconds);
-            if (_stateTime < _dashSeconds)
+            if (_dashLeft > 0.0001f)
             {
+                var step = DashMath.Step(_dashLeft, _dashDistance / _dashSeconds, deltaTime);
+                _dashLeft -= step;
+                unit.Move = _dashDirection * (step / deltaTime);
                 return;
             }
             EndDash();
@@ -495,6 +504,14 @@ namespace TechDemo
             if (_queued)
             {
                 StartAttack(0, input);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_mark != null)
+            {
+                _mark.Dispose();
             }
         }
 

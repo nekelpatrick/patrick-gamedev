@@ -22,8 +22,12 @@ namespace TechDemo
         public const int DecalBones = 2;
         public const int DecalKinds = 3;
 
+        public const string PropFadePath = DemoPaths.Materials + "PropFade";
+        public const string PropFadeShaderName = "TechDemo/PropFade";
+
         private const string DecalMaterialPath = DemoPaths.Materials + "Decal";
         private const string ThornMaterialPath = DemoPaths.Materials + "RustThorn";
+        private const string LitShaderName = "Universal Render Pipeline/Lit";
 
         private readonly List<Object> _created = new List<Object>(48);
         private Material _litTemplate;
@@ -31,6 +35,8 @@ namespace TechDemo
         private ArenaMaterials()
         {
         }
+
+        public int FadedCount { get; private set; }
 
         public Material Stone { get; private set; }
         public Material StoneDark { get; private set; }
@@ -53,6 +59,7 @@ namespace TechDemo
         public Material Daub { get; private set; }
         public Material Rag { get; private set; }
         public Material Earth { get; private set; }
+        public Material GraveEarth { get; private set; }
         public Material PitFloor { get; private set; }
         public Material Cliff { get; private set; }
         public Material CliffTop { get; private set; }
@@ -187,19 +194,53 @@ namespace TechDemo
             Daub = Keep(Tinted(Dirt, new Color(0.55f, 0.5f, 0.45f), "Daub"));
             Rag = Keep(Tinted(Banner, new Color(0.46f, 0.4f, 0.34f), "Rag"));
             Earth = Keep(Tinted(Dirt, new Color(0.78f, 0.7f, 0.62f), "Earth"));
+            GraveEarth = Surface(Keep(Tinted(Dirt, new Color(1.3f, 1.16f, 1.02f), "Grave Earth")), 0.04f, 1.5f);
             PitFloor = Keep(Tinted(Dirt, new Color(0.3f, 0.26f, 0.23f), "Pit Floor"));
             Cliff = Keep(Tinted(Stone, new Color(0.48f, 0.43f, 0.4f), "Cliff"));
             CliffTop = Keep(Tinted(Dirt, new Color(0.42f, 0.38f, 0.35f), "Cliff Top"));
             Tumor = Surface(Keep(Tinted(Dirt, new Color(0.94f, 0.82f, 0.8f), "Tumor")), 0.24f, 1.25f);
             StoneChar = Keep(Tinted(Stone, new Color(0.27f, 0.24f, 0.22f), "Stone Char"));
-            DaubCold = Keep(Tinted(Daub, AldeiaGloom.Shade(0.62f), "Daub Cold"));
+            DaubCold = Keep(Tinted(Daub, AldeiaGloom.Shade(0.8f), "Daub Cold"));
             WoodCold = Keep(Tinted(WoodCharred, AldeiaGloom.Shade(0.8f), "Wood Cold"));
-            ThatchCold = Keep(Tinted(Thatch, AldeiaGloom.Shade(0.7f), "Thatch Cold"));
-            StoneCold = Keep(Tinted(StoneDark, AldeiaGloom.Shade(0.66f), "Stone Cold"));
+            ThatchCold = Keep(Tinted(Thatch, AldeiaGloom.Shade(0.78f), "Thatch Cold"));
+            StoneCold = Keep(Tinted(StoneDark, AldeiaGloom.Shade(0.86f), "Stone Cold"));
             TumorBlack = Surface(Keep(Tinted(Dirt, new Color(0.42f, 0.38f, 0.38f), "Tumor Black")), 0.2f, 1.25f);
             TumorDead = Surface(Keep(Tinted(Stone, new Color(0.86f, 0.83f, 0.8f), "Tumor Dead")), 0.05f, 1f);
             LoadDecals();
             LoadEffects();
+            LoadFade();
+        }
+
+        private void LoadFade()
+        {
+            var template = Resources.Load<Material>(PropFadePath);
+            var shader = template != null ? template.shader : null;
+            if (shader == null || !shader.isSupported)
+            {
+                return;
+            }
+            Fade(WoodBlack, shader);
+            Fade(WoodCharred, shader);
+            Fade(WoodCold, shader);
+            Fade(WoodDark, shader);
+            Fade(Daub, shader);
+            Fade(DaubCold, shader);
+            Fade(Thatch, shader);
+            Fade(ThatchCold, shader);
+            Fade(StoneDark, shader);
+            Fade(StoneCold, shader);
+            Fade(StoneChar, shader);
+            Fade(Banner, shader);
+        }
+
+        private void Fade(Material material, Shader shader)
+        {
+            if (material == null || material.shader == null || material.shader.name != LitShaderName || !_created.Contains(material))
+            {
+                return;
+            }
+            material.shader = shader;
+            FadedCount++;
         }
 
         private T Keep<T>(T item) where T : Object

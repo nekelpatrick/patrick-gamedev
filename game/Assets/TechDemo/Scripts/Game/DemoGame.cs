@@ -116,6 +116,7 @@ namespace TechDemo
         private bool _started;
         private bool _burned;
         private bool _choosing;
+        private bool _autoRecruit;
         private bool _pendingTransform;
         private bool _usedMove;
         private bool _usedAttack;
@@ -160,6 +161,18 @@ namespace TechDemo
 
         internal bool Warmed { get; private set; }
 
+        internal bool Choosing => _choosing;
+
+        internal int Recruits { get; private set; }
+
+        internal void GrantXp(int amount)
+        {
+            if (amount > 0)
+            {
+                GainXp(amount);
+            }
+        }
+
         public void Build(DemoContext context)
         {
             _context = context;
@@ -185,6 +198,11 @@ namespace TechDemo
                 _pendingCleanse[r] = true;
             }
             var start = StartPoint(FirstPending());
+            var film = FilmFlags.Current;
+            if (film.StandIn)
+            {
+                start = FilmFlags.StandInPoint(film.FocusRegion);
+            }
             var anchor = new GameObject("Commander").transform;
             anchor.SetParent(transform, false);
             _hero = _commander.Setup(this, context, _roster, _combat, anchor, start);
@@ -232,6 +250,7 @@ namespace TechDemo
             _burnAt = CommandLine.Has("-burnat") ? Mathf.Max(0f, CommandLine.Float("-burnat", 0f)) : -1f;
             _onMote = OnMoteArrived;
             _input = new GameInput();
+            _autoRecruit = FilmFlags.Current.AutoRecruit;
             if (CommandLine.Has("-autopilot"))
             {
                 _autopilot = new Autopilot(_roster, this);
@@ -968,7 +987,14 @@ namespace TechDemo
             {
                 if (_pendingLevels > 0 && realNow >= _choiceAt && !_cleanse.Busy)
                 {
-                    OpenChoice(realNow);
+                    if (_autoRecruit)
+                    {
+                        AutoRecruit();
+                    }
+                    else
+                    {
+                        OpenChoice(realNow);
+                    }
                 }
                 return;
             }
@@ -1003,11 +1029,8 @@ namespace TechDemo
 
         private void OpenChoice(float realNow)
         {
-            if (AliveAllies >= _maxAllies)
+            if (ArmyFull())
             {
-                _pendingLevels--;
-                MendArmy();
-                _hud.Banner(GameText.ArmyFull);
                 return;
             }
             _choosing = true;
@@ -1017,18 +1040,44 @@ namespace TechDemo
             _hud.SetChoice(_choiceFocus, 1f);
         }
 
+        private void AutoRecruit()
+        {
+            if (!ArmyFull())
+            {
+                Recruit(Suggest());
+            }
+        }
+
+        private bool ArmyFull()
+        {
+            if (AliveAllies < _maxAllies)
+            {
+                return false;
+            }
+            _pendingLevels--;
+            MendArmy();
+            _hud.Banner(GameText.ArmyFull);
+            return true;
+        }
+
         private void Pick(int index)
         {
             if (!_choosing || Time.unscaledTime - _choiceOpenedAt < ChoiceDebounce)
             {
                 return;
             }
-            index = Mathf.Clamp(index, 0, RecruitKinds.Length - 1);
             _choosing = false;
-            _pendingLevels = Mathf.Max(0, _pendingLevels - 1);
             _choiceClosedFrame = Time.frameCount;
             _hud.HideChoice();
+            Recruit(index);
+        }
+
+        private void Recruit(int index)
+        {
+            index = Mathf.Clamp(index, 0, RecruitKinds.Length - 1);
+            _pendingLevels = Mathf.Max(0, _pendingLevels - 1);
             var unit = _army.Recruit(RecruitKinds[index], EdgeOfScreen(), true);
+            Recruits++;
             AliveAllies++;
             _hud.Banner(GameText.RecruitArrivals[index]);
             _combat.Effect(VfxKind.Dust, unit.World, Vector3.up, 1f);

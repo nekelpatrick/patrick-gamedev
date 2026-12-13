@@ -48,5 +48,19 @@ namespace TechDemo.Tests
             Assert.IsFalse(CardOutline.Marks(UnitKind.Aldeao));
             Assert.IsFalse(CardOutline.Marks(UnitKind.Enferrujado));
         }
+
+        [Test]
+        public void CardOutline_SeenThrough_FillsAFaintBoneSilhouetteWithASolidEdge()
+        {
+            var material = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(Editor.CardOutlineAssets.MaterialAssetPath);
+            Assert.IsNotNull(material, "the outline material is missing");
+            var fill = material.GetColor("_SeenFill");
+            var edge = material.GetColor("_SeenColor");
+            Assert.That(fill.a, Is.InRange(0.25f, 0.45f), "the hidden body fill is not a faint silhouette");
+            Assert.Greater(edge.a, fill.a + 0.3f, "the hidden edge does not read over its fill");
+            Assert.Less(Chroma(edge), 0.18f, "the hidden edge is a coloured line, not bone: " + edge);
+            Assert.Less(Chroma(fill), 0.18f, "the hidden fill is coloured, not bone: " + fill);
+            Assert.Greater(edge.grayscale, 0.7f, "the hidden edge is too dark to find the commander");
+        }
     }
 }

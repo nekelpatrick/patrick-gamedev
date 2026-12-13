@@ -7,7 +7,7 @@ namespace TechDemo
     {
         private const int TintSteps = 24;
         private const int WhiteKey = TintSteps | (TintSteps << 6) | (TintSteps << 12);
-        private const int ClipSlots = 3;
+        private const int ClipSlots = 4;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
         private static readonly int GridId = Shader.PropertyToID("_Grid");
@@ -126,11 +126,15 @@ namespace TechDemo
 
         public CardClip Attack { get; set; }
 
+        public CardClip Bound { get; set; }
+
         public Texture2D IdleMask { get; set; }
 
         public Texture2D WalkMask { get; set; }
 
         public Texture2D AttackMask { get; set; }
+
+        public Texture2D BoundMask { get; set; }
 
         public Mesh IdleMesh { get; set; }
 
@@ -138,11 +142,15 @@ namespace TechDemo
 
         public Mesh AttackMesh { get; set; }
 
+        public Mesh BoundMesh { get; set; }
+
         public Mesh[] IdleCells { get; set; }
 
         public Mesh[] WalkCells { get; set; }
 
         public Mesh[] AttackCells { get; set; }
+
+        public Mesh[] BoundCells { get; set; }
 
         public bool HasFrames => Idle != null || Walk != null || Attack != null;
 
@@ -157,6 +165,7 @@ namespace TechDemo
             Framed(source, Idle);
             Framed(source, Walk);
             Framed(source, Attack);
+            Framed(source, Bound);
         }
 
         public void WarmOutlines()
@@ -164,6 +173,7 @@ namespace TechDemo
             Outline(Idle);
             Outline(Walk);
             Outline(Attack);
+            Outline(Bound);
         }
 
         public Mesh Cell(CardClip clip, int index)
@@ -182,6 +192,10 @@ namespace TechDemo
                 else if (ReferenceEquals(clip, Attack))
                 {
                     cells = AttackCells;
+                }
+                else if (ReferenceEquals(clip, Bound))
+                {
+                    cells = BoundCells;
                 }
             }
             if (cells == null || cells.Length == 0)
@@ -288,6 +302,10 @@ namespace TechDemo
                 {
                     mesh = AttackMesh;
                 }
+                else if (ReferenceEquals(clip, Bound))
+                {
+                    mesh = BoundMesh;
+                }
             }
             return mesh != null ? mesh : CardMesh;
         }
@@ -306,7 +324,11 @@ namespace TechDemo
             {
                 return WalkMask;
             }
-            return ReferenceEquals(clip, Attack) ? AttackMask : null;
+            if (ReferenceEquals(clip, Attack))
+            {
+                return AttackMask;
+            }
+            return ReferenceEquals(clip, Bound) ? BoundMask : null;
         }
 
         public void SetBaseEmission(Color color)

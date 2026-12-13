@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PatrickGamedev.Core.Animation;
 using UnityEngine;
 
 namespace TechDemo
@@ -8,6 +9,7 @@ namespace TechDemo
         public const string IdleName = "idle";
         public const string WalkName = "walk";
         public const string AttackName = "attack";
+        public const string BoundName = "bound";
 
         private static readonly Dictionary<string, CardClip> Cache = new Dictionary<string, CardClip>(48);
 
@@ -36,12 +38,12 @@ namespace TechDemo
                 Debug.LogWarning("CardClipLibrary: " + path + " has an atlas but no json, the card stays still.");
                 return null;
             }
-            if (!CardClip.TryParse(meta.text, atlas, out var clip))
+            if (!AtlasClip.TryParse(meta.text, out var source, out var error))
             {
-                Debug.LogWarning("CardClipLibrary: could not read the json of " + path + ", the card stays still.");
+                Debug.LogWarning("CardClipLibrary: could not read the json of " + path + ", the card stays still. " + error);
                 return null;
             }
-            return clip;
+            return new CardClip(atlas, source);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

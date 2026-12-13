@@ -1,3 +1,4 @@
+using PatrickGamedev.Core.Animation;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -172,6 +173,7 @@ namespace TechDemo
         private float _hitSide = 1f;
         private float _flash;
         private float _flashTime = -1f;
+        private float _flashShare = 1f;
         private Vector3 _poseOffset;
         private Quaternion _poseRotation = Quaternion.identity;
         private float _poseMirror = 1f;
@@ -217,6 +219,8 @@ namespace TechDemo
         public float Height { get; private set; } = 1.8f;
 
         public bool IsDead => _dead;
+
+        public float FlashShare => _flashShare;
 
         public bool IsLying => _lying;
 
@@ -337,7 +341,7 @@ namespace TechDemo
             if (clip != null)
             {
                 _strikeLead = Mathf.Max(_strikeMinLead, impactSeconds);
-                _strikeRecoverSeconds = CardFrameMath.StrikeRecover(clip.Frames, clip.PeakFrame, _strikeLead, _strikeRecover.x, _strikeRecover.y);
+                _strikeRecoverSeconds = AtlasFrames.StrikeRecover(clip.Frames, clip.PeakFrame, _strikeLead, _strikeRecover.x, _strikeRecover.y);
             }
         }
 
@@ -448,6 +452,11 @@ namespace TechDemo
             }
         }
 
+        public void SetFlashShare(float share)
+        {
+            _flashShare = Mathf.Clamp01(share);
+        }
+
         public void SetGlow(Color color)
         {
             color = Unpurple(color);
@@ -555,6 +564,7 @@ namespace TechDemo
             _hitTime = -1f;
             _flash = 0f;
             _flashTime = -1f;
+            _flashShare = 1f;
             _clip = null;
             _loopClip = null;
             _loopFromStart = false;
@@ -766,12 +776,12 @@ namespace TechDemo
                 if (striking)
                 {
                     _loopFromStart = true;
-                    cell = CardFrameMath.StrikeFrame(_attackTime, clip.Frames, clip.PeakFrame, _strikeLead, _strikeRecoverSeconds);
+                    cell = AtlasFrames.StrikeFrame(_attackTime, clip.Frames, clip.PeakFrame, _strikeLead, _strikeRecoverSeconds);
                 }
             }
             else
             {
-                cell = AdvanceLoop(clip, _bound > 0.001f ? 0f : dt);
+                cell = AdvanceLoop(clip, _bound > 0.001f && !ReferenceEquals(clip, _assets.Bound) ? 0f : dt);
             }
             if (_hitTime >= 0f)
             {
@@ -1273,6 +1283,10 @@ namespace TechDemo
             {
                 return _assets.Attack;
             }
+            if (_bound > 0.001f && _assets.Bound != null)
+            {
+                return _assets.Bound;
+            }
             if (_walking && _assets.Walk != null)
             {
                 return _assets.Walk;
@@ -1291,10 +1305,10 @@ namespace TechDemo
             float rate = _clipRate;
             if (ReferenceEquals(clip, _assets.Walk))
             {
-                rate *= CardFrameMath.StrideRate(_speed, clip.Seconds, _walkCycleMeters * Height / ReferenceHeight, _walkRateMin, _walkRateMax);
+                rate *= AtlasFrames.StrideRate(_speed, clip.Seconds, _walkCycleMeters * Height / ReferenceHeight, _walkRateMin, _walkRateMax);
             }
             _clipClock = Mathf.Repeat(_clipClock + dt * rate, clip.Seconds);
-            return CardFrameMath.LoopFrame(_clipClock, clip.Fps, clip.Frames);
+            return AtlasFrames.LoopFrame(_clipClock, clip.Fps, clip.Frames);
         }
 
         private void ShowFrame(CardClip clip, int cell)
@@ -1379,7 +1393,7 @@ namespace TechDemo
                 emission.b += _glow.b;
                 if (flashing)
                 {
-                    float amount = _flashIntensity * _flash;
+                    float amount = _flashIntensity * _flash * _flashShare;
                     emission.r += amount * _flashTint.r;
                     emission.g += amount * _flashTint.g;
                     emission.b += amount * _flashTint.b;
@@ -1392,10 +1406,11 @@ namespace TechDemo
                 _block.SetColor(EmissionColorId, emission);
                 return;
             }
-            float boost = 1f + _flashBoost * _flash;
-            float r = Mathf.Lerp(1f, _flashTint.r, _flash) * boost;
-            float g = Mathf.Lerp(1f, _flashTint.g, _flash) * boost;
-            float b = Mathf.Lerp(1f, _flashTint.b, _flash) * boost;
+            float flash = _flash * _flashShare;
+            float boost = 1f + _flashBoost * flash;
+            float r = Mathf.Lerp(1f, _flashTint.r, flash) * boost;
+            float g = Mathf.Lerp(1f, _flashTint.g, flash) * boost;
+            float b = Mathf.Lerp(1f, _flashTint.b, flash) * boost;
             var color = new Color(_baseColor.r * r + _glow.r * 0.35f, _baseColor.g * g + _glow.g * 0.35f, _baseColor.b * b + _glow.b * 0.35f, _baseColor.a);
             _block.SetColor(BaseColorId, color);
         }

@@ -83,5 +83,22 @@ namespace TechDemo.Tests
             mark.Tick(0f, 1f, true);
             Assert.IsTrue(mark.Shown, "the mark does not come back when he rises");
         }
+
+        [Test]
+        public void CommanderMark_Dispose_DestroysTheRingMeshOnce()
+        {
+            var anchor = new GameObject("Mark Anchor");
+            _made.Add(anchor);
+            var material = new Material(Shader.Find("Sprites/Default"));
+            _made.Add(material);
+            var mark = new CommanderMark(anchor.transform, material, 0.7f, 0.2f);
+            var mesh = mark.Mesh;
+            Assert.IsTrue(mesh != null, "the mark built no ring mesh");
+            Assert.AreSame(mesh, anchor.transform.GetChild(0).GetComponent<MeshFilter>().sharedMesh);
+            mark.Dispose();
+            Assert.IsTrue(mesh == null, "the ring mesh outlives its mark");
+            Assert.IsTrue(mark.Mesh == null);
+            Assert.DoesNotThrow(() => mark.Dispose());
+        }
     }
 }

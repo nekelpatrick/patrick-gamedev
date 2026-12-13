@@ -19,6 +19,27 @@ namespace TechDemo.Tests
             Assert.LessOrEqual(material.GetFloat("_HeatReach"), TechDemo.Editor.BlightAssets.LivingHeatReach + 1e-4f, resourcePath + " carries the mouth's heat too far");
         }
 
+        [TestCase(BlightMaterials.FleshPath)]
+        [TestCase(BlightMaterials.BonePath)]
+        [TestCase(BlightMaterials.SinewPath)]
+        [TestCase(BlightMaterials.CrustPath)]
+        public void FleshPad_LivingMaterial_CoversItsHeartbeatSwell(string resourcePath)
+        {
+            var material = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Material>("Assets/TechDemo/Resources/" + resourcePath + ".mat");
+            Assert.IsNotNull(material, resourcePath + " is missing");
+            var swell = material.GetFloat("_SwellSize") * (material.GetFloat("_Breath") + (1f + BlightLife.DubStrength) * material.GetFloat("_HeartSwell"));
+            Assert.LessOrEqual(swell, BlightLife.SwellPad + 1e-4f, resourcePath + " swells past its padded bounds and pops out of view");
+        }
+
+        [Test]
+        public void HeartSwell_Crust_MovesFarEnoughToReadAtTheCamera()
+        {
+            var material = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Material>("Assets/TechDemo/Resources/" + BlightMaterials.CrustPath + ".mat");
+            Assert.IsNotNull(material, "the crust material is missing");
+            var beat = material.GetFloat("_SwellSize") * (1f + BlightLife.DubStrength) * material.GetFloat("_HeartSwell");
+            Assert.GreaterOrEqual(beat, 0.3f, "the crust's heartbeat moves it less than a third of a metre, so only its colour can show it is alive");
+        }
+
         [Test]
         public void FleshPad_MassWithoutTendrils_CoversHeaveAndSwell()
         {

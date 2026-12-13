@@ -119,6 +119,7 @@ namespace TechDemo.Tests
             yield return null;
             Assert.IsTrue(survivor.Man.Bound, "the held man stands loose in the cocoon");
             var assets = CardSystem.Ensure(_context).Assets(UnitKind.Aldeao);
+            Assert.IsNotNull(assets.Bound, "the villager has no bound loop, so the held man stands frozen");
             var tints = assets.TintCount;
             var framed = assets.FramedCount;
             var origin = center + Vector2.down * 1.6f;
@@ -130,6 +131,12 @@ namespace TechDemo.Tests
                 yield return null;
             }
             Assert.IsFalse(survivor.Held, "the strikes never opened the cocoon");
+            var rig = _context.CameraRig;
+            Assert.IsTrue(rig.Lingering, "the camera did not ease in on the freed man");
+            var lingerAt = rig.LingerPoint;
+            Assert.Less(Vector2.Distance(new Vector2(lingerAt.x, lingerAt.z), center), 0.5f, "the camera lingers away from the cocoon");
+            var ash = survivor.Cocoon.AshTint;
+            Assert.Less(ash.r + ash.g + ash.b, 0.4f, "the split cocoon turns pale instead of charcoal");
             Assert.AreEqual(0, game.StrikeSurvivor(origin, Vector2.up, 2.6f, 140f, 30f), "the open cocoon still took a blow");
             var knelt = false;
             var simulated = 0f;
@@ -180,6 +187,7 @@ namespace TechDemo.Tests
             }
             Assert.IsFalse(survivor.Held, "the region's cleanse left him in the cocoon");
             Assert.IsFalse(survivor.Burned, "the cleanse counted as the commander's fire");
+            Assert.IsFalse(_context.CameraRig.Lingering, "the cleanse's wide reveal was swapped for the close linger");
         }
 
         [UnityTest]
@@ -195,6 +203,35 @@ namespace TechDemo.Tests
             var mark = _context.Game.Commander.Find("Commander Mark");
             Assert.IsNotNull(mark, "the mark does not ride under the commander");
             Assert.Less(mark.position.y, 0.1f, "the mark floats above the ground");
+        }
+
+        [UnityTest]
+        public IEnumerator Abbey_MainWall_BlocksEveryStepAlongItsLength()
+        {
+            yield return null;
+            var arena = _context.Arena;
+            Assert.IsNotNull(arena);
+            var wallZ = WorldLayout.NorthZ - 1.7f;
+            for (var x = -27f; x <= 21f; x += 0.5f)
+            {
+                Assert.IsTrue(arena.Blocked(new Vector3(x, 0f, wallZ), 0.3f), "a unit can walk into the abbey's main wall at x " + x);
+            }
+            Assert.IsFalse(arena.Blocked(AbbeyBuilder.PortalPosition, 0.3f), "the wall blocks the ground in front of its portal");
+        }
+
+        [UnityTest]
+        public IEnumerator Commander_Down_GreysWithoutMakingAMaterialMidPlay()
+        {
+            yield return null;
+            yield return null;
+            var assets = CardSystem.Ensure(_context).Assets(UnitKind.Commander);
+            var tints = assets.TintCount;
+            var framed = assets.FramedCount;
+            _context.Game.CommanderDowned(Vector2.right);
+            yield return null;
+            Assert.IsTrue(_context.Game.GetComponent<CommanderControl>().IsDown, "the commander did not go down");
+            Assert.AreEqual(tints, assets.TintCount, "his down tint made a new material mid-play");
+            Assert.AreEqual(framed, assets.FramedCount, "his down tint made a new framed material mid-play");
         }
 
         [UnityTest]
@@ -222,8 +259,10 @@ namespace TechDemo.Tests
                 soldiers++;
                 var other = Outline(cards[i]);
                 Assert.IsTrue(other == null || !other.enabled, "a templar wears the commander's outline");
+                Assert.AreEqual(1f, cards[i].FlashShare, "a templar's hit flash was dimmed with the commander's");
             }
             Assert.Greater(soldiers, 0, "no templar to compare with");
+            Assert.That(card.FlashShare, Is.InRange(0.3f, 0.55f), "the commander's hit flash still blows his card out to white");
         }
 
         private static MeshRenderer Outline(CardActor card)

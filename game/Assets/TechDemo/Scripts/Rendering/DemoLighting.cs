@@ -12,12 +12,12 @@ namespace TechDemo
         private const float DegreesPerTurn = 360f;
         private const float SettledTintStep = 0.002f;
 
-        [Header("Sun, hidden over taken land, plain daylight over clean land")]
-        [SerializeField] private Color _gloomSunColor = LightingPalette.GloomSunColor;
+        [Header("Taken land, one mood per region blended across the walls by the camera focus")]
+        [SerializeField] private RegionMood[] _taken = LightingPalette.TakenMoods();
+
+        [Header("Sun, plain daylight over clean land")]
         [SerializeField] private Color _daySunColor = LightingPalette.DaySunColor;
-        [SerializeField] private float _gloomSunIntensity = 0.55f;
         [SerializeField] private float _daySunIntensity = 1.7f;
-        [SerializeField] private float _gloomShadowStrength = 0.35f;
         [SerializeField] private float _dayShadowStrength = 0.85f;
         [SerializeField] private float _sunElevation = 28f;
         [SerializeField] private float _sunHeading = 145f;
@@ -39,17 +39,14 @@ namespace TechDemo
 
         [Header("Card fill, lights only renderers on the card rendering layer")]
         [SerializeField] private bool _cardFill = true;
-        [SerializeField] private Color _gloomFillColor = LightingPalette.GloomFillColor;
         [SerializeField] private Color _dayFillColor = LightingPalette.DayFillColor;
         [SerializeField] private Color _nightFillColor = LightingPalette.NightFillColor;
-        [SerializeField] private float _gloomFillIntensity = 0.75f;
         [SerializeField] private float _dayFillIntensity = 0.28f;
         [SerializeField] private float _nightFillIntensity = 1.25f;
         [SerializeField] private float _fillElevation = 30f;
         [SerializeField] private float _fillHeading = 14f;
 
         [Header("Looks, fog distances are multiples of the focus distance")]
-        [SerializeField] private LightLook _gloom = LightingPalette.Gloom;
         [SerializeField] private LightLook _day = LightingPalette.Day;
         [SerializeField] private LightLook _nightTaken = LightingPalette.NightTaken;
         [SerializeField] private LightLook _nightClean = LightingPalette.Night;
@@ -156,8 +153,11 @@ namespace TechDemo
         private ChromaticAberration _chromatic;
         private DepthOfField _depthOfField;
         private LightLook _look;
+        private RegionMood _mood;
+        private Color _highlights = LightingPalette.SplitHighlights;
         private bool _built;
         private bool _fillAllowed;
+        private bool _depthOfFieldOn = true;
         private float _night;
         private float _lensCalm;
         private float _focus;
@@ -185,6 +185,12 @@ namespace TechDemo
 
         public float Night => _night;
 
+        public LightLook Look => _look;
+
+        public RegionMood Mood => _mood;
+
+        public bool DepthOfField => _depthOfField != null && _depthOfField.active;
+
         public void Build(DemoContext context)
         {
             if (_built)
@@ -205,9 +211,16 @@ namespace TechDemo
                 _regionProgress[r] = -_revealFeather;
             }
 
+            if (_taken == null || _taken.Length == 0)
+            {
+                _taken = LightingPalette.TakenMoods();
+            }
+
+            _mood = _taken[0];
+            _depthOfFieldOn = !FilmFlags.Current.NoDepthOfField;
             var sunRotation = Quaternion.Euler(_sunElevation, _sunHeading, 0f);
             var moonRotation = Quaternion.Euler(_moonElevation, _moonHeading, 0f);
-            _sun = CreateDirectional("Sun", sunRotation, _gloomSunColor, _gloomSunIntensity, _gloomShadowStrength, _sunDepthBias, _sunNormalBias);
+            _sun = CreateDirectional("Sun", sunRotation, _mood.Sun, _mood.SunIntensity, _mood.ShadowStrength, _sunDepthBias, _sunNormalBias);
             _moon = CreateDirectional("Moon", moonRotation, _moonColor, 0f, 0f, _moonDepthBias, _moonNormalBias);
             _sunCookie = new LightCookie("Sun Cookie", sunRotation, true, _cookieResolution, _cookieMargin, _takenVariation, _cookieEdge, _cookieRagged, _cloudScale, _gapScale, _gapReach, _revealJitter, _seed);
             AttachCookie(_sun, _sunCookie);
@@ -618,8 +631,8 @@ namespace TechDemo
             _fill = host.AddComponent<Light>();
             _fill.type = LightType.Directional;
             _fill.shadows = LightShadows.None;
-            _fill.color = _gloomFillColor;
-            _fill.intensity = _gloomFillIntensity;
+            _fill.color = _mood.Fill;
+            _fill.intensity = _mood.FillIntensity;
             var data = _fill.GetUniversalAdditionalLightData();
             data.renderingLayers = layerBit;
         }
@@ -665,8 +678,8 @@ namespace TechDemo
             _bloom.tint.value = _bloomTint;
 
             _colorAdjustments = _profile.Add<ColorAdjustments>(true);
-            _colorAdjustments.contrast.value = _gloom.Contrast;
-            _colorAdjustments.saturation.value = _gloom.Saturation;
+            _colorAdjustments.contrast.value = _mood.Look.Contrast;
+            _colorAdjustments.saturation.value = _mood.Look.Saturation;
             _colorAdjustments.postExposure.value = _exposure;
             _colorAdjustments.colorFilter.value = Color.white;
             _colorAdjustments.hueShift.value = 0f;
@@ -692,7 +705,7 @@ namespace TechDemo
             _vignette = _profile.Add<Vignette>(true);
             _vignette.color.value = Color.black;
             _vignette.center.value = new Vector2(0.5f, 0.5f);
-            _vignette.intensity.value = _gloom.Vignette;
+            _vignette.intensity.value = _mood.Look.Vignette;
             _vignette.smoothness.value = _vignetteSmoothness;
             _vignette.rounded.value = false;
 
@@ -705,6 +718,7 @@ namespace TechDemo
             _chromatic.intensity.value = _chromaticAberration;
 
             _depthOfField = _profile.Add<DepthOfField>(true);
+            _depthOfField.active = _depthOfFieldOn;
             _depthOfField.mode.value = DepthOfFieldMode.Bokeh;
             _depthOfField.focalLength.value = _focalLength;
             _depthOfField.bladeCount.value = _bladeCount;
@@ -770,12 +784,12 @@ namespace TechDemo
 
         private void ApplyAll()
         {
-            var local = LocalLight();
-            var day = Mathf.Clamp01(Mathf.Lerp(_daylight * _globalShare, _localFloor + (1f - _localFloor) * _daylight, local));
+            var z = FocusZ();
+            var local = LocalLight(z);
+            _mood = RegionTone.Blend(_taken, z, _localBorder);
+            var day = RegionTone.DayAmount(_daylight, _globalShare, _mood.Reach, _localFloor, local);
             var dark = Ramp(0f, 1f, _night);
-            var dusk = LightLook.Lerp(_gloom, _day, day);
-            var night = LightLook.Lerp(_nightTaken, _nightClean, day);
-            _look = LightLook.Lerp(dusk, night, dark);
+            _look = RegionTone.Look(_mood, _day, _nightTaken, _nightClean, day, dark);
             ApplyLights(day, dark, local);
             if (_shafts != null)
             {
@@ -791,33 +805,33 @@ namespace TechDemo
                 _camera.backgroundColor = _look.Fog;
             }
 
+            _highlights = Color.Lerp(Color.Lerp(_mood.Highlights, _splitHighlights, day), _splitHighlights, dark);
             ApplyFocus();
             ApplyGrade();
         }
 
-        private float LocalLight()
+        private float FocusZ()
         {
-            Vector3 focus;
             if (_context != null && _context.CameraRig != null)
             {
-                focus = _context.CameraRig.FocusPoint;
-            }
-            else if (_camera != null)
-            {
-                var view = _camera.transform;
-                focus = view.position + view.forward * _focus;
-            }
-            else
-            {
-                focus = WorldLayout.Camp;
+                return _context.CameraRig.FocusPoint.z;
             }
 
+            if (_camera != null)
+            {
+                var view = _camera.transform;
+                return view.position.z + view.forward.z * _focus;
+            }
+
+            return WorldLayout.Camp.z;
+        }
+
+        private float LocalLight(float z)
+        {
             var lit = RegionLight(0);
-            var border = Mathf.Max(0.5f, _localBorder);
             for (var wall = 0; wall < WorldLayout.WallCount; wall++)
             {
-                var t = Mathf.Clamp01((focus.z - WorldLayout.WallZ(wall)) / border + 0.5f);
-                lit = Mathf.Lerp(lit, RegionLight(wall + 1), t * t * (3f - 2f * t));
+                lit = Mathf.Lerp(lit, RegionLight(wall + 1), RegionTone.Border(z, wall, _localBorder));
             }
 
             return lit;
@@ -836,26 +850,27 @@ namespace TechDemo
 
         private void ApplyLights(float day, float dark, float local)
         {
-            var taken = 1f - _daylight;
-            var global = Mathf.Max(1f - taken * taken * taken, local);
+            var global = RegionTone.SunReach(_daylight, _mood.Reach, local);
             var sunFade = Ramp(0f, _sunFadeEnd, _night);
             var sunShadow = 1f - Ramp(_sunShadowFadeStart, MainLightSwitch, _night);
             var moonRise = Ramp(_moonRiseStart, 1f, _night);
             var moonShadow = Ramp(MainLightSwitch, _moonShadowFadeEnd, _night);
 
-            var sunColor = Color.Lerp(_gloomSunColor, _daySunColor, global);
-            var sunStrength = Mathf.Lerp(_gloomSunIntensity, _daySunIntensity, global);
-            var overcast = Mathf.Lerp(_gloomSunIntensity, _sunTaken * _daySunIntensity, global);
+            var takenSun = _mood.Sun;
+            var takenStrength = _mood.SunIntensity;
+            var sunColor = Color.Lerp(takenSun, _daySunColor, global);
+            var sunStrength = Mathf.Lerp(takenStrength, _daySunIntensity, global);
+            var overcast = Mathf.Lerp(takenStrength, _sunTaken * _daySunIntensity, global);
             _sunTint = new Color(
-                Share(_gloomSunColor.r * overcast, sunColor.r * sunStrength),
-                Share(_gloomSunColor.g * overcast, sunColor.g * sunStrength),
-                Share(_gloomSunColor.b * overcast, sunColor.b * sunStrength),
+                Share(takenSun.r * overcast, sunColor.r * sunStrength),
+                Share(takenSun.g * overcast, sunColor.g * sunStrength),
+                Share(takenSun.b * overcast, sunColor.b * sunStrength),
                 1f);
 
             var sunIntensity = sunStrength * (1f - sunFade);
             _sun.intensity = sunIntensity;
             _sun.enabled = sunIntensity > LightOffThreshold;
-            _sun.shadowStrength = Mathf.Lerp(_gloomShadowStrength, _dayShadowStrength, global) * sunShadow;
+            _sun.shadowStrength = Mathf.Lerp(_mood.ShadowStrength, _dayShadowStrength, global) * sunShadow;
             _sun.color = sunColor;
 
             var moonIntensity = _moonIntensity * moonRise;
@@ -867,8 +882,8 @@ namespace TechDemo
 
             if (_fill != null)
             {
-                _fill.color = Color.Lerp(Color.Lerp(_gloomFillColor, _dayFillColor, day), _nightFillColor, dark);
-                _fill.intensity = Mathf.Lerp(Mathf.Lerp(_gloomFillIntensity, _dayFillIntensity, day), _nightFillIntensity, dark);
+                _fill.color = Color.Lerp(Color.Lerp(_mood.Fill, _dayFillColor, day), _nightFillColor, dark);
+                _fill.intensity = Mathf.Lerp(Mathf.Lerp(_mood.FillIntensity, _dayFillIntensity, day), _nightFillIntensity, dark);
             }
         }
 
@@ -903,6 +918,7 @@ namespace TechDemo
             _colorAdjustments.contrast.value = _look.Contrast;
             _colorAdjustments.colorFilter.value = Color.Lerp(_look.Filter, tint, flashShare * _flashTint);
             _whiteBalance.temperature.value = _look.Temperature;
+            _splitToning.highlights.value = _highlights;
 
             _bloom.intensity.value = _bloomIntensity + flashBloom;
             _bloom.tint.value = Color.Lerp(_bloomTint, tint, flashShare * 0.6f);

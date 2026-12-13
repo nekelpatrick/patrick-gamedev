@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using PatrickGamedev.Core.Animation;
 using UnityEngine;
 
 namespace TechDemo.Tests
@@ -48,6 +49,27 @@ namespace TechDemo.Tests
             Assert.AreSame(attack, assets.Framed(baseMaterial, assets.Attack));
         }
 
+        [Test]
+        public void Framed_BoundLoop_WarmsWithTheOtherClipsAndOwnsItsCells()
+        {
+            var assets = MakeAssets(out var baseMaterial);
+            var atlas = new Texture2D(4, 4);
+            _made.Add(atlas);
+            assets.Bound = new CardClip(atlas, new AtlasClip(4, 2, 2, 5f, AtlasClipMode.Loop, 0f, 0f, float.NaN, AtlasClip.FullCell));
+            var cell = new Mesh();
+            var framed = new Mesh();
+            _made.Add(cell);
+            _made.Add(framed);
+            assets.BoundCells = new[] { cell, cell, cell, cell };
+            assets.BoundMesh = framed;
+            assets.WarmFrames(baseMaterial);
+            Assert.AreEqual(4, assets.FramedCount, "the base material did not build its bound material with the others");
+            assets.TintMaterial(new Color(0.5f, 0.6f, 0.7f));
+            Assert.AreEqual(8, assets.FramedCount, "a new tint did not build its bound material at once");
+            Assert.AreSame(cell, assets.Cell(assets.Bound, 2), "the bound loop does not pick its own cells");
+            Assert.AreSame(framed, assets.Framed(assets.Bound), "the bound loop does not pick its own framed mesh");
+        }
+
         private CardKindAssets MakeAssets(out Material baseMaterial)
         {
             var atlas = new Texture2D(4, 4);
@@ -56,9 +78,9 @@ namespace TechDemo.Tests
             _made.Add(baseMaterial);
             var assets = new CardKindAssets(UnitKind.Templar, CardKindStyle.For(UnitKind.Templar), 2, _owned);
             assets.BaseMaterial = baseMaterial;
-            assets.Idle = new CardClip(atlas, 4, 2, 2, 8f, 0);
-            assets.Walk = new CardClip(atlas, 4, 2, 2, 8f, 0);
-            assets.Attack = new CardClip(atlas, 4, 2, 2, 8f, 2);
+            assets.Idle = new CardClip(atlas, new AtlasClip(4, 2, 2, 8f, AtlasClipMode.Loop, 0f, 0f, float.NaN, AtlasClip.FullCell));
+            assets.Walk = new CardClip(atlas, new AtlasClip(4, 2, 2, 8f, AtlasClipMode.Loop, 0f, 0f, float.NaN, AtlasClip.FullCell));
+            assets.Attack = new CardClip(atlas, new AtlasClip(4, 2, 2, 8f, AtlasClipMode.OneShot, 0f, 1f, 0.6f, AtlasClip.FullCell));
             return assets;
         }
     }

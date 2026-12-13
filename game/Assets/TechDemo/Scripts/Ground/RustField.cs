@@ -10,8 +10,12 @@ namespace TechDemo
         public const string ThornMaterialPath = DemoPaths.Materials + "RustThorn";
         public const string AshSmokeMaterialPath = DemoPaths.Materials + "FxSmoke";
         public const string AshFleckMaterialPath = DemoPaths.Materials + "FxFlake";
+        public const string CreepFlag = "-creep";
+        public const int CreepPatches = 3;
         private const int ThornVariants = 3;
         private const int MouthSlots = 4;
+        private const float CreepGap = 2.7f;
+        private static readonly float[] CreepAngles = { 190f, 250f, 320f };
 
         private static readonly int RustMaskId = Shader.PropertyToID("_RustMask");
         private static readonly int RustMaskStId = Shader.PropertyToID("_RustMaskST");
@@ -76,6 +80,10 @@ namespace TechDemo
         [SerializeField] private float _flinchReach = 3f;
         [SerializeField] private int _ashPuffs = 4;
         [SerializeField] private int _ashFlecks = 14;
+        [SerializeField] private float _creepDelay = 0.6f;
+        [SerializeField] private float _creepRadius = 2.3f;
+
+        private float _creepAt = -1f;
 
         private DemoContext _context;
         private RustGrid _grid;
@@ -121,6 +129,14 @@ namespace TechDemo
             return RustGrid.FrontRadius(reach, seconds, elapsed);
         }
 
+        public static Vector3 CreepPatch(int region, int index)
+        {
+            region = Mathf.Clamp(region, 0, WorldLayout.RegionCount - 1);
+            var angle = CreepAngles[Mathf.Clamp(index, 0, CreepPatches - 1)] * Mathf.Deg2Rad;
+            var distance = WorldLayout.MouthRadius(region) + CreepGap;
+            return WorldLayout.MouthPosition(region) + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * distance;
+        }
+
         public void Build(DemoContext context)
         {
             _context = context;
@@ -152,6 +168,10 @@ namespace TechDemo
             }
             PushMouths();
             _sense.Push(Time.time);
+            if (PatrickGamedev.Core.CommandLine.Has(CreepFlag))
+            {
+                _creepAt = Time.time + Mathf.Max(0f, PatrickGamedev.Core.CommandLine.Float(CreepFlag, _creepDelay));
+            }
         }
 
         public float RustAt(Vector3 position)
@@ -262,6 +282,11 @@ namespace TechDemo
                 return;
             }
             float deltaTime = Time.deltaTime;
+            if (_creepAt >= 0f && Time.time >= _creepAt)
+            {
+                _creepAt = -1f;
+                Creep();
+            }
             _grid.AdvanceRings(deltaTime);
             _accumulator += deltaTime;
             if (_accumulator >= 1f / Mathf.Max(1f, _ticksPerSecond))
@@ -290,6 +315,21 @@ namespace TechDemo
             if (_rustShader)
             {
                 PushPulse();
+            }
+        }
+
+        private void Creep()
+        {
+            for (int r = 0; r < WorldLayout.RegionCount; r++)
+            {
+                if (_grid.IsRegionCleansed(r))
+                {
+                    continue;
+                }
+                for (int i = 0; i < CreepPatches; i++)
+                {
+                    BurnPatch(CreepPatch(r, i), _creepRadius);
+                }
             }
         }
 

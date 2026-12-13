@@ -24,6 +24,7 @@ namespace TechDemo
         [SerializeField] private float _flinchSeconds = 0.28f;
         [SerializeField] private float _flinchDegrees = 3.5f;
         [SerializeField] private float _woundAsh = 0.35f;
+        [SerializeField] private Color _charcoal = new Color(0.075f, 0.068f, 0.064f, 1f);
 
         private readonly Transform[] _pieces = new Transform[3];
         private readonly Vector3[] _homes = new Vector3[3];
@@ -40,6 +41,8 @@ namespace TechDemo
         public float Height => _height;
 
         public bool Open => _splitting;
+
+        public Color AshTint => _charcoal;
 
         public bool Done { get; private set; }
 
@@ -150,6 +153,7 @@ namespace TechDemo
                 _ashBlock = new MaterialPropertyBlock();
             }
             _ashBlock.SetFloat(BlightMaterials.AshId, Mathf.Clamp01(amount));
+            _ashBlock.SetColor(BlightMaterials.AshColorId, _charcoal);
             for (var i = 0; i < _renderers.Length; i++)
             {
                 if (_renderers[i] != null)

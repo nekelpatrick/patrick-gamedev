@@ -36,14 +36,14 @@ namespace TechDemo
         [SerializeField] private float _aldeaShy = 2.6f;
         [SerializeField] private float _healSparkEvery = 1.4f;
         [SerializeField] private float _lanternRange = 7f;
-        [SerializeField] private float _lanternIntensity = 2.4f;
+        [SerializeField] private float _lanternIntensity = 1.7f;
         [SerializeField] private float _lanternNightBoost = 0.9f;
-        [SerializeField] private float _lanternHeight = 1.75f;
+        [SerializeField] private float _lanternHeight = 0.95f;
         [SerializeField] private float _lanternBurnEvery = 0.5f;
         [SerializeField] private float _lanternBurnRadius = 3f;
         [SerializeField] private float _torchRange = 4f;
-        [SerializeField] private float _torchIntensity = 0.5f;
-        [SerializeField] private float _torchHeight = 2f;
+        [SerializeField] private float _torchIntensity = 0.4f;
+        [SerializeField] private float _torchHeight = 1.1f;
         [SerializeField] private float _torchForward = 0.9f;
         [SerializeField] private float _commanderLightRange = 6.5f;
         [SerializeField] private float _commanderLightIntensity = 1.6f;
@@ -481,9 +481,16 @@ namespace TechDemo
             if (unit.Skill == 1)
             {
                 unit.SkillCooldown = _bashCooldown;
-                _combat.Sweep(unit, unit.Position, unit.Facing, _bashReach, _meleeArc + 10f, _bashDamage, _bashKnock, 0f, _bashStun, Team.Rust, false);
+                var bashed = _combat.Sweep(unit, unit.Position, unit.Facing, _bashReach, _meleeArc + 10f, _bashDamage, _bashKnock, 0f, _bashStun, Team.Rust, false);
                 _combat.Effect(VfxKind.Dust, unit.World + facing3 * 0.8f, facing3, 0.9f);
-                _combat.Sound(SfxKind.HitMetal, unit.World, 0.5f, 0.08f);
+                if (bashed > 0)
+                {
+                    _combat.Sound(SfxKind.HitMetal, unit.World, 0.5f, 0.08f);
+                }
+                else
+                {
+                    _combat.Sound(SfxKind.Swing, unit.World, 0.25f, 0.07f);
+                }
                 return;
             }
             var peasant = unit.Kind == UnitKind.Aldeao;

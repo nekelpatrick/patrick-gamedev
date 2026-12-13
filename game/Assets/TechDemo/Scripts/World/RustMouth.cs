@@ -248,7 +248,7 @@ namespace TechDemo
             var beat = BlightLife.Wave(time, 0f);
             var flicker = Mathf.PerlinNoise(time * 4.3f, _seed);
             var tremor = danger * 0.24f * (0.5f + 0.5f * Mathf.Sin(time * 23f + _seed));
-            var level = (0.5f + 0.45f * beat + 0.12f * flicker + tremor) * (1f + 0.6f * danger) * Mathf.Lerp(1f, 1.3f, night);
+            var level = (0.62f + 0.12f * beat + 0.12f * flicker + tremor) * (1f + 0.6f * danger) * Mathf.Lerp(1f, 1.3f, night);
             Apply(level);
             ApplyRoots(time, Mathf.Lerp(1f, 1.25f, night) * (1f + 0.4f * danger));
             var rate = Mathf.Lerp(RestEmberRate, DangerEmberRate, danger) * _scale;
@@ -588,6 +588,7 @@ namespace TechDemo
                 BlightShapes.Nodule(mesh, lumpCenter, bulbRadii * random.Range(0.6f, 0.8f), random.Range(0, 100000), 0.36f, 0.6f, 0);
                 BlightShapes.Buds(mesh, random, bulbCenter, bulbRadii, random.Range(0, 100000), 1, 1, 0, 0f, 0f, 0, 1f);
                 mesh.Submesh(0);
+                var rooted = inner && (g & 1) == 1;
                 for (var j = 0; j < count; j++)
                 {
                     var local = new Vector3(random.Range(-0.4f, 0.4f), 0f, random.Range(-0.4f, 0.4f)) * _scale;
@@ -596,6 +597,13 @@ namespace TechDemo
                     var length = (inner ? random.Range(1.5f, 4.4f) : random.Range(3.2f, 5.6f)) * _scale * (fang ? 0.9f : 1f);
                     var radius = (inner ? random.Range(0.13f, 0.2f) : random.Range(0.18f, 0.26f)) * _scale;
                     var curl = fang ? random.Range(150f, 320f) : random.Range(40f, 260f);
+                    if (rooted)
+                    {
+                        BlightShapes.Cord(mesh, random, local - heading * (bulb * 0.9f) + Vector3.up * (bulb * 0.2f), local + heading * (bulb * 1.1f), radius * 0.3f, -bulb * 0.7f, 5);
+                        BlightShapes.Roots(mesh, random, local + heading * (bulb * 1.1f), heading, length * 0.8f, radius * 0.38f, 2);
+                        tallest = Mathf.Max(tallest, bulb);
+                        continue;
+                    }
                     var top = BlightShapes.Tendril(mesh, random, local, heading, length, radius, curl, 8);
                     tallest = Mathf.Max(tallest, top);
                 }

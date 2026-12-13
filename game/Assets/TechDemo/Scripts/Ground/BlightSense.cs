@@ -22,6 +22,7 @@ namespace TechDemo
         private static readonly int HeaveId = Shader.PropertyToID("_BlightHeave");
         private static readonly int GloomId = Shader.PropertyToID("_BlightGloom");
         private static readonly int GloomTintId = Shader.PropertyToID("_BlightGloomTint");
+        private static readonly int GloomFleshId = Shader.PropertyToID("_BlightGloomFlesh");
 
         private readonly Vector4[] _living = new Vector4[LivingSlots];
         private readonly Vector4[] _fire = new Vector4[FireSlots];
@@ -102,7 +103,8 @@ namespace TechDemo
             var tint = AldeiaGloom.Cold;
             Shader.SetGlobalVector(HeaveId, new Vector4(BlightLife.HeaveCap, BlightLife.HeaveReach, 0f, 0f));
             Shader.SetGlobalVector(GloomId, AldeiaGloom.Band(_gloom));
-            Shader.SetGlobalVector(GloomTintId, new Vector4(tint.r, tint.g, tint.b, AldeiaGloom.Darken));
+            Shader.SetGlobalVector(GloomTintId, new Vector4(tint.r, tint.g, tint.b, AldeiaGloom.GroundDarken));
+            Shader.SetGlobalVector(GloomFleshId, new Vector4(AldeiaGloom.FleshDarken, 0f, 0f, 0f));
             Shader.SetGlobalVector(ClockId, new Vector4(time, BlightLife.BeatPeriod, BlightLife.BeatWavelength, BlightLife.BreathPeriod));
             Shader.SetGlobalVector(TimingId, new Vector4(BlightLife.SnapSeconds, BlightLife.RecoverSeconds, BlightLife.FlashDecay, BlightLife.DubStrength));
             Shader.SetGlobalVector(BeatId, new Vector4(BlightLife.LubPhase, BlightLife.LubWidth, BlightLife.DubPhase, BlightLife.DubWidth));

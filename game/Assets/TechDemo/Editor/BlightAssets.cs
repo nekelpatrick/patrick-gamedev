@@ -11,6 +11,7 @@ namespace TechDemo.Editor
     public static class BlightAssets
     {
         public const string ShaderPath = "Assets/TechDemo/Shaders/BlightFlesh.shader";
+        public const string PropFadeShaderPath = "Assets/TechDemo/Shaders/PropFade.shader";
         public const float LivingCreaseGlow = 0.1f;
         public const float LivingHeatReach = 4f;
 
@@ -35,6 +36,7 @@ namespace TechDemo.Editor
             {
                 Ensure();
                 RustGroundAssets.Ensure();
+                EnsurePropFade();
             }
             catch (Exception exception)
             {
@@ -43,8 +45,9 @@ namespace TechDemo.Editor
             }
             bool flesh = CheckShader();
             bool ground = RustGroundAssets.CheckShader();
-            ok &= flesh && ground;
-            Debug.Log(Tag + "Run " + (ok ? "PASS" : "FAIL") + " (flesh shader " + (flesh ? "clean" : "problems") + ", ground shader " + (ground ? "clean" : "problems") + ")");
+            bool fade = CheckShaderAt(PropFadeShaderPath);
+            ok &= flesh && ground && fade;
+            Debug.Log(Tag + "Run " + (ok ? "PASS" : "FAIL") + " (flesh shader " + (flesh ? "clean" : "problems") + ", ground shader " + (ground ? "clean" : "problems") + ", prop fade shader " + (fade ? "clean" : "problems") + ")");
             if (Application.isBatchMode)
             {
                 EditorApplication.Exit(ok ? 0 : 1);
@@ -72,12 +75,34 @@ namespace TechDemo.Editor
             AssetDatabase.SaveAssets();
         }
 
-        public static bool CheckShader()
+        public static void EnsurePropFade()
         {
-            var shader = AssetDatabase.LoadAssetAtPath<Shader>(ShaderPath);
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(PropFadeShaderPath);
             if (shader == null)
             {
-                Debug.LogError(Tag + "shader not found at " + ShaderPath);
+                throw new InvalidOperationException(Tag + "shader not found at " + PropFadeShaderPath);
+            }
+            if (ShaderUtil.ShaderHasError(shader))
+            {
+                LogMessages(shader);
+                throw new InvalidOperationException(Tag + PropFadeShaderPath + " has compile errors");
+            }
+            EnsureFolder(MaterialsFolder);
+            EnsureMaterial(shader, ArenaMaterials.PropFadePath, ApplyPropFade);
+            AssetDatabase.SaveAssets();
+        }
+
+        public static bool CheckShader()
+        {
+            return CheckShaderAt(ShaderPath);
+        }
+
+        public static bool CheckShaderAt(string shaderPath)
+        {
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(shaderPath);
+            if (shader == null)
+            {
+                Debug.LogError(Tag + "shader not found at " + shaderPath);
                 return false;
             }
             int problems = (ShaderUtil.ShaderHasError(shader) ? 1 : 0) + LogMessages(shader);
@@ -173,6 +198,11 @@ namespace TechDemo.Editor
             }
         }
 
+        private static void ApplyPropFade(Material material)
+        {
+            material.SetFloat("_Smoothness", 0.1f);
+        }
+
         private static void ApplyFlesh(Material material)
         {
             material.SetFloat("_VeinAmount", 0f);
@@ -189,7 +219,7 @@ namespace TechDemo.Editor
             material.SetFloat("_CreaseGlow", LivingCreaseGlow);
             material.SetFloat("_WetSmoothness", 0.22f);
             material.SetFloat("_DrySmoothness", 0.12f);
-            material.SetColor("_BoneColor", new Color(0.55f, 0.52f, 0.47f, 1f));
+            material.SetColor("_BoneColor", new Color(0.38f, 0.36f, 0.33f, 1f));
         }
 
         private static void ApplySinew(Material material)
@@ -222,8 +252,8 @@ namespace TechDemo.Editor
             material.SetFloat("_VeinAmount", 0f);
             material.SetFloat("_HeatReach", LivingHeatReach);
             material.SetFloat("_CreaseGlow", LivingCreaseGlow);
-            material.SetFloat("_HeartSwell", 0.22f);
-            material.SetFloat("_HeartHeave", 0.1f);
+            material.SetFloat("_HeartSwell", 0.36f);
+            material.SetFloat("_HeartHeave", 0.16f);
         }
 
         private static void ApplyCinder(Material material)

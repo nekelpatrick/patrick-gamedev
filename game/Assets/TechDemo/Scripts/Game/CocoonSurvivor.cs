@@ -27,6 +27,7 @@ namespace TechDemo
         [SerializeField] private Color _freedTint = new Color(1.16f, 1.13f, 1.06f);
         [SerializeField] private float _scorchRadius = 1.3f;
         [SerializeField] private float _crumbleScale = 1.1f;
+        [SerializeField] private float _lingerSeconds = 3.6f;
         [SerializeField] private int _seed = 2311;
 
         private DemoContext _context;
@@ -80,6 +81,7 @@ namespace TechDemo
             _manTransform = _man.transform;
             _man.Face(Vector3.right);
             _man.WarmTint(_freedTint);
+            _man.SetBound(1f);
             _cocoon = SurvivorCocoon.Create(parent, foot, _man.Height, _seed);
         }
 
@@ -115,7 +117,7 @@ namespace TechDemo
             {
                 return false;
             }
-            Freed();
+            Freed(false);
             return true;
         }
 
@@ -187,13 +189,17 @@ namespace TechDemo
                 }
                 return;
             }
-            Freed();
+            Freed(true);
         }
 
-        private void Freed()
+        private void Freed(bool linger)
         {
             var center = _rescue.Center;
             var foot = World(center);
+            if (linger && _context.CameraRig != null)
+            {
+                _context.CameraRig.Linger(foot + Vector3.up * 0.6f, _lingerSeconds);
+            }
             if (_cocoon != null)
             {
                 _cocoon.Split(_splitSeconds);
@@ -286,8 +292,9 @@ namespace TechDemo
                     }
                 }
             }
-            spot = mouth + (_offsets.Length > 0 ? _offsets[0] : Vector2.down * 5f);
-            return true;
+            spot = mouth;
+            Debug.LogWarning("CocoonSurvivor: no clear spot near the mouth of region " + _region + ", so no villager is held there.");
+            return false;
         }
 
         private bool Clear(Vector2 spot, bool view)

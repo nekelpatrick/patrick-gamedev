@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using PatrickGamedev.Core;
+using PatrickGamedev.Core.Animation;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
@@ -693,15 +694,19 @@ namespace TechDemo
             assets.Idle = FrameClip(assets, kind, CardClipLibrary.IdleName, out var idleMask, out var idleMesh);
             assets.Walk = FrameClip(assets, kind, CardClipLibrary.WalkName, out var walkMask, out var walkMesh);
             assets.Attack = FrameClip(assets, kind, CardClipLibrary.AttackName, out var attackMask, out var attackMesh);
+            assets.Bound = FrameClip(assets, kind, CardClipLibrary.BoundName, out var boundMask, out var boundMesh);
             assets.IdleMask = idleMask;
             assets.WalkMask = walkMask;
             assets.AttackMask = attackMask;
+            assets.BoundMask = boundMask;
             assets.IdleMesh = idleMesh;
             assets.WalkMesh = walkMesh;
             assets.AttackMesh = attackMesh;
+            assets.BoundMesh = boundMesh;
             assets.IdleCells = Cells(assets.Idle, idleMesh);
             assets.WalkCells = Cells(assets.Walk, walkMesh);
             assets.AttackCells = Cells(assets.Attack, attackMesh);
+            assets.BoundCells = Cells(assets.Bound, boundMesh);
         }
 
         private Mesh[] Cells(CardClip clip, Mesh framed)
@@ -728,7 +733,7 @@ namespace TechDemo
                 return null;
             }
             var rect = clip.CardRect;
-            float framedAspect = CardFrameMath.FramedAspect(clip.Atlas.width, clip.Atlas.height, clip.Cols, clip.Rows, rect);
+            float framedAspect = AtlasFrames.FramedAspect(clip.Atlas.width, clip.Atlas.height, clip.Cols, clip.Rows, rect);
             if (Mathf.Abs(framedAspect - assets.Aspect) > assets.Aspect * 0.05f)
             {
                 Debug.LogWarning("CardSystem: the " + kind + " " + clipName + " card frame is " + framedAspect + " wide per unit of height, the card " + assets.Aspect + "; that clip stays off.");
@@ -761,9 +766,9 @@ namespace TechDemo
                 Debug.LogWarning("CardSystem: the " + kind + " " + clipName + " frames have no opaque pixels; that clip stays off.");
                 return null;
             }
-            float minU = Mathf.Min(assets.MinU, CardFrameMath.CellToCard(clipMin, rect.x, rect.z));
-            float maxU = Mathf.Max(assets.MaxU, CardFrameMath.CellToCard(clipMax, rect.x, rect.z));
-            float topV = Mathf.Max(1f, CardFrameMath.CellToCard(clipTop, rect.y, rect.w));
+            float minU = Mathf.Min(assets.MinU, AtlasFrames.CellToCard(clipMin, rect.x, rect.z));
+            float maxU = Mathf.Max(assets.MaxU, AtlasFrames.CellToCard(clipMax, rect.x, rect.z));
+            float topV = Mathf.Max(1f, AtlasFrames.CellToCard(clipTop, rect.y, rect.w));
             bool beyond = minU < assets.MinU - 0.001f || maxU > assets.MaxU + 0.001f || topV > 1.001f;
             mesh = beyond ? Own(CardMeshes.Framed(assets.PivotU, assets.Width, assets.Height, minU, assets.MinU, assets.MaxU, maxU, topV, _normalWrap, _normalUpBottom, _normalUpTop)) : assets.CardMesh;
             if (ember != null)

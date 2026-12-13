@@ -41,6 +41,10 @@ namespace TechDemo
         [SerializeField] private float _revealBack = 7f;
         [SerializeField] private float _revealIn = 0.8f;
         [SerializeField] private float _revealOut = 1.1f;
+        [SerializeField] private float _lingerPull = 0.85f;
+        [SerializeField] private float _lingerIn = 8f;
+        [SerializeField] private float _stillDistance = 19f;
+        [SerializeField] private float _stillHeight = 0.6f;
 
         private DemoContext _context;
         private Transform _cameraTransform;
@@ -59,13 +63,22 @@ namespace TechDemo
         private float _revealStart = -1f;
         private float _revealSeconds;
         private float _reveal;
+        private float _revealPullNow;
+        private float _revealBackNow;
         private bool _zoomSet;
         private bool _explicitTarget;
         private bool _built;
+        private bool _still;
 
         public Camera Camera { get; private set; }
 
         public Vector3 FocusPoint => _focus;
+
+        public bool Still => _still;
+
+        public bool Lingering => _revealStart >= 0f && _revealBackNow < 0f;
+
+        public Vector3 LingerPoint => _revealPoint;
 
         public void Build(DemoContext context)
         {
@@ -112,6 +125,14 @@ namespace TechDemo
             _shake = new TraumaShake(7.3f, _shakeOffset, _shakeAngle, _shakeFrequency, _shakeDecay);
             _currentDistance = _distance;
             _focus = new Vector3(0f, _targetHeight, 0f);
+            var flags = FilmFlags.Current;
+            if (flags.Still)
+            {
+                _still = true;
+                _focus = WorldLayout.MouthPosition(flags.FocusRegion) + Vector3.up * _stillHeight;
+                _currentDistance = _stillDistance;
+            }
+
             _built = true;
             Pose(0f, false);
         }
@@ -124,7 +145,7 @@ namespace TechDemo
 
         public void AddTrauma(float amount)
         {
-            if (_shake != null && amount > 0f)
+            if (_shake != null && amount > 0f && !_still)
             {
                 _shake.Add(amount);
             }
@@ -133,7 +154,7 @@ namespace TechDemo
         public void Kick(Vector3 direction, float amount)
         {
             direction.y = 0f;
-            if (amount <= 0f || direction.sqrMagnitude < 0.0001f)
+            if (_still || amount <= 0f || direction.sqrMagnitude < 0.0001f)
             {
                 return;
             }
@@ -157,6 +178,12 @@ namespace TechDemo
         {
             if (!_built)
             {
+                return;
+            }
+
+            if (_still)
+            {
+                Pose(Time.unscaledTime, true);
                 return;
             }
 
@@ -202,7 +229,7 @@ namespace TechDemo
                 }
             }
 
-            var distanceGoal = Mathf.Lerp(_distance, _zoomedOutDistance, _zoom) + _revealBack * _reveal;
+            var distanceGoal = Mathf.Lerp(_distance, _zoomedOutDistance, _zoom) + _revealBackNow * _reveal;
             FxSpring.Step(ref _currentDistance, ref _distanceVelocity, distanceGoal, _zoomFrequency, step);
             FxSpring.Step(ref _kick, ref _kickVelocity, Vector3.zero, _kickFrequency, step);
             _shake.Tick(step);
@@ -213,7 +240,7 @@ namespace TechDemo
         {
             var first = _target == null;
             _target = target;
-            if (target == null)
+            if (target == null || _still)
             {
                 return;
             }
@@ -250,7 +277,7 @@ namespace TechDemo
             {
                 var shift = _revealPoint - goal;
                 shift.y = 0f;
-                shift *= _revealPull;
+                shift *= _revealPullNow;
                 shift.x = Mathf.Clamp(shift.x, -_revealMaxSide, _revealMaxSide);
                 shift.z = Mathf.Clamp(shift.z, -_revealMaxSouth, _revealMaxNorth);
                 goal += shift * _reveal;
@@ -325,8 +352,9 @@ namespace TechDemo
         {
             var rotation = Quaternion.Euler(_pitch, 0f, 0f);
             var forward = rotation * Vector3.forward;
-            var shake = _shake != null ? _shake.Offset(time) : Vector2.zero;
-            var roll = _shake != null ? _shake.Angle(time) : 0f;
+            var shaking = _shake != null && !_still;
+            var shake = shaking ? _shake.Offset(time) : Vector2.zero;
+            var roll = shaking ? _shake.Angle(time) : 0f;
             var center = _focus + _kick;
             var position = center - forward * _currentDistance + rotation * new Vector3(shake.x, shake.y, 0f);
             _cameraTransform.SetPositionAndRotation(position, rotation * Quaternion.Euler(0f, 0f, roll));
@@ -338,12 +366,29 @@ namespace TechDemo
 
         public void Reveal(Vector3 point, float seconds)
         {
-            if (seconds <= 0f)
+            if (_still || seconds <= 0f)
             {
                 return;
             }
 
+            Hold(point, seconds, _revealPull, _revealBack);
+        }
+
+        public void Linger(Vector3 point, float seconds)
+        {
+            if (_still || seconds <= 0f)
+            {
+                return;
+            }
+
+            Hold(point, seconds, _lingerPull, -_lingerIn);
+        }
+
+        private void Hold(Vector3 point, float seconds, float pull, float back)
+        {
             _revealPoint = point;
+            _revealPullNow = pull;
+            _revealBackNow = back;
             _revealSeconds = Mathf.Max(0.5f, seconds);
             _revealStart = Time.unscaledTime;
         }

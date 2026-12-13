@@ -13,19 +13,18 @@ namespace TechDemo.Editor
 
         public static void Ensure()
         {
+            var shader = Shader.Find(FxMaterialSpecs.ParticleShader);
+            if (shader == null)
+            {
+                throw new System.InvalidOperationException(Prefix + "shader " + FxMaterialSpecs.ParticleShader + " not found, nothing written");
+            }
+
             EnsureFolder(FxFolder);
             EnsureFolder(MaterialsFolder);
             var textures = new Texture2D[FxTextures.Count];
             for (var i = 0; i < textures.Length; i++)
             {
                 textures[i] = WriteTexture((FxTexture)i);
-            }
-
-            var shader = Shader.Find(FxMaterialSpecs.ParticleShader);
-            if (shader == null)
-            {
-                Debug.LogWarning(Prefix + "shader " + FxMaterialSpecs.ParticleShader + " not found, materials skipped");
-                return;
             }
 
             for (var k = 0; k < FxMaterialSpecs.Count; k++)
@@ -61,7 +60,16 @@ namespace TechDemo.Editor
                 Debug.Log(Prefix + "reimported " + path);
             }
 
-            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (importer == null)
+            {
+                throw new System.InvalidOperationException(Prefix + "no texture importer for " + path + " after import");
+            }
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if (texture == null)
+            {
+                throw new System.InvalidOperationException(Prefix + "could not load " + path + " as a texture after import");
+            }
+            return texture;
         }
 
         private static byte[] Encode(FxTexture id)

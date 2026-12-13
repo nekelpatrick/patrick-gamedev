@@ -6,7 +6,7 @@ Shader "TechDemo/BlightFlesh"
         _FleshColor ("Flesh", Color) = (0.15, 0.118, 0.104, 1)
         _DarkColor ("Dark Flesh", Color) = (0.074, 0.062, 0.057, 1)
         _UmberColor ("Umber", Color) = (0.2, 0.158, 0.128, 1)
-        _BoneColor ("Bone", Color) = (0.66, 0.62, 0.55, 1)
+        _BoneColor ("Bone", Color) = (0.42, 0.4, 0.37, 1)
         _AshColor ("Ash", Color) = (0.34, 0.33, 0.32, 1)
         [HDR] _VeinColor ("Vein Ember", Color) = (0.62, 0.075, 0.03, 1)
         _Bone ("Calcified", Range(0, 1)) = 0
@@ -25,14 +25,14 @@ Shader "TechDemo/BlightFlesh"
         _HeatReach ("Heartbeat Reach", Float) = 10
         _SwellSize ("Swell Size", Float) = 0.7
         _Breath ("Breath", Float) = 0.2
-        _HeartSwell ("Heartbeat Swell", Float) = 0.16
+        _HeartSwell ("Heartbeat Swell", Float) = 0.3
         _Flinch ("Flinch", Float) = 0.25
         _TendrilLength ("Tendril Length", Float) = 6
         _Sway ("Sway", Float) = 0.06
         _ReachMax ("Reach", Float) = 0.75
         _RecoilPush ("Recoil", Float) = 0.35
         _Heave ("Mass Breath", Float) = 0.07
-        _HeartHeave ("Mass Heartbeat", Float) = 0.08
+        _HeartHeave ("Mass Heartbeat", Float) = 0.14
         _CreaseGlow ("Crease Heartbeat Glow", Float) = 0.45
     }
 

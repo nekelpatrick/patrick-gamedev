@@ -1,100 +1,99 @@
+using System;
 using NUnit.Framework;
+using PatrickGamedev.Core.Animation;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace TechDemo.Tests
 {
     public class CardClipTests
     {
-        private const string PilotWalk = "{\n  \"name\": \"templar-walk-hailuofast\",\n  \"source\": \"templar-walk-hailuofast.mp4\",\n  \"mode\": \"loop\",\n  \"frames\": 16,\n  \"cols\": 4,\n  \"rows\": 4,\n  \"cellWidth\": 256,\n  \"cellHeight\": 256,\n  \"fps\": 6.621,\n  \"sourceFps\": 24.0,\n  \"sourceFrames\": 142,\n  \"startSeconds\": 0.0,\n  \"endSeconds\": 2.417,\n  \"matchError\": 0.00109,\n  \"peakSeconds\": null,\n  \"anchorDriftPixels\": 47.23,\n  \"heightRange\": [\n    738.0,\n    762.0\n  ],\n  \"pivot\": [\n    0.505,\n    0.0013\n  ]\n}";
-        private const string PilotAttack = "{ \"name\": \"templar-attack-v2\", \"mode\": \"oneshot\", \"frames\": 12, \"cols\": 4, \"rows\": 3, \"cellWidth\": 256, \"cellHeight\": 256, \"fps\": 3.22, \"sourceFps\": 24.0, \"sourceFrames\": 141, \"startSeconds\": 1.5, \"endSeconds\": 4.917, \"peakSeconds\": 3.75 }";
-        private const string SourceFieldsFirst = "{ \"sourceFrames\": 141, \"sourceFps\": 24.0, \"frames\": 12, \"cols\": 4, \"rows\": 3, \"fps\": 3.22 }";
+        private const int AtlasWidth = 1792;
+        private const int AtlasHeight = 1344;
 
-        [Test]
-        public void Parse_PilotWalk_ReadsTheGridAndTheRate()
+        private static readonly Vector4 Padded = new Vector4(0.1444f, 0.1444f, 0.7111f, 0.7111f);
+
+        private Texture2D _atlas;
+
+        [SetUp]
+        public void SetUp()
         {
-            Assert.IsTrue(CardClip.TryParse(PilotWalk, null, out var clip));
-            Assert.AreEqual(16, clip.Frames);
-            Assert.AreEqual(4, clip.Cols);
-            Assert.AreEqual(4, clip.Rows);
-            Assert.AreEqual(6.621f, clip.Fps, 0.0001f);
-            Assert.AreEqual(16f / 6.621f, clip.Seconds, 0.0001f);
+            _atlas = new Texture2D(AtlasWidth, AtlasHeight, TextureFormat.Alpha8, false);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Object.DestroyImmediate(_atlas);
         }
 
         [Test]
-        public void Parse_PilotAttack_FindsThePeakFrame()
+        public void CardClip_BoundAtlas_InsetsEveryCellHalfATexelOfThatAtlas()
         {
-            Assert.IsTrue(CardClip.TryParse(PilotAttack, null, out var clip));
-            Assert.AreEqual(7, clip.PeakFrame);
+            var source = Strike();
+            var clip = new CardClip(_atlas, source);
+            for (var i = 0; i < source.Frames; i++)
+            {
+                Assert.AreEqual(source.Cell(i, AtlasWidth, AtlasHeight, AtlasFrames.HalfTexel), clip.Cell(i), "frame " + i);
+            }
         }
 
         [Test]
-        public void Parse_NullPeak_FallsBackToTheMiddleFrame()
+        public void CardClip_WholeCellOnTheMesh_KeepsEveryBilinearTapInsideItsOwnCell()
         {
-            Assert.IsTrue(CardClip.TryParse(PilotWalk, null, out var clip));
-            Assert.AreEqual(8, clip.PeakFrame);
+            var source = Strike();
+            var clip = new CardClip(_atlas, source);
+            var left = AtlasFrames.CellToCard(0f, Padded.x, Padded.z);
+            var right = AtlasFrames.CellToCard(1f, Padded.x, Padded.z);
+            var bottom = AtlasFrames.CellToCard(0f, Padded.y, Padded.w);
+            var top = AtlasFrames.CellToCard(1f, Padded.y, Padded.w);
+            for (var i = 0; i < source.Frames; i++)
+            {
+                var plain = AtlasFrames.CellScaleOffset(i, source.Cols, source.Rows);
+                var cell = clip.Cell(i);
+                Assert.AreEqual(plain.z * AtlasWidth + 0.5f, (left * cell.x + cell.z) * AtlasWidth, 0.01f, "left edge of frame " + i);
+                Assert.AreEqual((plain.z + plain.x) * AtlasWidth - 0.5f, (right * cell.x + cell.z) * AtlasWidth, 0.01f, "right edge of frame " + i);
+                Assert.AreEqual(plain.w * AtlasHeight + 0.5f, (bottom * cell.y + cell.w) * AtlasHeight, 0.01f, "bottom edge of frame " + i);
+                Assert.AreEqual((plain.w + plain.y) * AtlasHeight - 0.5f, (top * cell.y + cell.w) * AtlasHeight, 0.01f, "top edge of frame " + i);
+            }
         }
 
         [Test]
-        public void Parse_SourceFieldsFirst_ReadsThePlaybackFields()
+        public void CardClip_NoAtlas_PlaysThePlainCells()
         {
-            Assert.IsTrue(CardClip.TryParse(SourceFieldsFirst, null, out var clip));
-            Assert.AreEqual(12, clip.Frames);
-            Assert.AreEqual(3.22f, clip.Fps, 0.0001f);
+            var source = Strike();
+            var clip = new CardClip(null, source);
+            for (var i = 0; i < source.Frames; i++)
+            {
+                Assert.AreEqual(source.Cell(i), clip.Cell(i), "frame " + i);
+            }
         }
 
         [Test]
-        public void Parse_NoFrameCount_Fails()
+        public void CardClip_Timing_ReadsTheSourceClip()
         {
-            Assert.IsFalse(CardClip.TryParse("{ \"cols\": 4, \"rows\": 4, \"fps\": 12 }", null, out var clip));
-            Assert.IsNull(clip);
+            var source = Strike();
+            var clip = new CardClip(_atlas, source);
+            Assert.AreSame(_atlas, clip.Atlas);
+            Assert.AreSame(source, clip.Source);
+            Assert.AreEqual(source.Frames, clip.Frames);
+            Assert.AreEqual(source.Cols, clip.Cols);
+            Assert.AreEqual(source.Rows, clip.Rows);
+            Assert.AreEqual(source.Fps, clip.Fps);
+            Assert.AreEqual(source.PeakFrame, clip.PeakFrame);
+            Assert.AreEqual(source.Seconds, clip.Seconds);
+            Assert.AreEqual(source.CardRect, clip.CardRect);
         }
 
         [Test]
-        public void Parse_MoreFramesThanCells_Fails()
+        public void CardClip_NoSource_Throws()
         {
-            Assert.IsFalse(CardClip.TryParse("{ \"frames\": 17, \"cols\": 4, \"rows\": 4, \"fps\": 12 }", null, out _));
+            Assert.Throws<ArgumentNullException>(() => new CardClip(_atlas, null));
         }
 
-        [Test]
-        public void Parse_ZeroFps_Fails()
+        private static AtlasClip Strike()
         {
-            Assert.IsFalse(CardClip.TryParse("{ \"frames\": 16, \"cols\": 4, \"rows\": 4, \"fps\": 0 }", null, out _));
-        }
-
-        [Test]
-        public void Parse_NoCardRect_UsesTheFullCell()
-        {
-            Assert.IsTrue(CardClip.TryParse(PilotAttack, null, out var clip));
-            Assert.AreEqual(CardClip.FullCard, clip.CardRect);
-        }
-
-        [Test]
-        public void Parse_PaddedCardRect_FoldsTheCardIntoEveryCell()
-        {
-            const string Padded = "{ \"frames\": 12, \"cols\": 4, \"rows\": 3, \"fps\": 4.889, \"peakSeconds\": null, \"cardRect\": [\n    0.1444,\n    0.1444,\n    0.7111,\n    0.7111\n  ] }";
-            Assert.IsTrue(CardClip.TryParse(Padded, null, out var clip));
-            Assert.AreEqual(new Vector4(0.1444f, 0.1444f, 0.7111f, 0.7111f), clip.CardRect);
-            Assert.AreEqual(CardFrameMath.FitCell(CardFrameMath.CellScaleOffset(9, 4, 3), clip.CardRect), clip.Cell(9));
-        }
-
-        [Test]
-        public void Parse_BrokenCardRect_Fails()
-        {
-            Assert.IsFalse(CardClip.TryParse("{ \"frames\": 16, \"cols\": 4, \"rows\": 4, \"fps\": 6, \"cardRect\": [0.25, 0.0, 0.5] }", null, out _));
-            Assert.IsFalse(CardClip.TryParse("{ \"frames\": 16, \"cols\": 4, \"rows\": 4, \"fps\": 6, \"cardRect\": null }", null, out _));
-        }
-
-        [Test]
-        public void Parse_CardRectLeavingTheCell_Fails()
-        {
-            Assert.IsFalse(CardClip.TryParse("{ \"frames\": 16, \"cols\": 4, \"rows\": 4, \"fps\": 6, \"cardRect\": [0.5, 0.0, 0.75, 1.0] }", null, out _));
-        }
-
-        [Test]
-        public void Cell_ParsedClip_MatchesTheGridMath()
-        {
-            Assert.IsTrue(CardClip.TryParse(PilotAttack, null, out var clip));
-            Assert.AreEqual(CardFrameMath.CellScaleOffset(9, 4, 3), clip.Cell(9));
+            return new AtlasClip(12, 4, 3, 4.889f, AtlasClipMode.OneShot, 0.75f, 3f, 2.208f, Padded);
         }
     }
 }

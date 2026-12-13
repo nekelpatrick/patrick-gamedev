@@ -18,6 +18,11 @@ namespace TechDemo
                 var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
                 var root = outward * random.Range(0.1f, 0.6f) * size;
                 var length = random.Range(1.1f, 4f) * size;
+                if ((i & 1) == 1)
+                {
+                    BlightShapes.Roots(mesh, random, root + outward * (0.6f * size), outward, length, random.Range(0.04f, 0.07f) * size, 2);
+                    continue;
+                }
                 BlightShapes.Tendril(mesh, random, root, outward, length, random.Range(0.1f, 0.22f) * size, random.Range(40f, 290f), 8);
             }
             for (var i = 0; i < 2; i++)

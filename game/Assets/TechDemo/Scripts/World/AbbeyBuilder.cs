@@ -9,6 +9,8 @@ namespace TechDemo
         private const float FrontZ = WallZ - WallThickness * 0.5f;
         private const float ArcadeZ = 26f;
         private const float Shift = 54.5f;
+        private const float MainWallWestX = -27.6f;
+        private const float MainWallEastX = 21.6f;
 
         private static readonly Vector3 Offset = new Vector3(0f, 0f, Shift);
 
@@ -113,6 +115,7 @@ namespace TechDemo
             mesh.Place(Vector3.zero);
             mesh.Box(new Vector3(-21.25f, 0.25f, FrontZ - 0.12f), new Vector3(12.5f, 0.5f, 0.5f), false);
             mesh.Box(new Vector3(4.8f, 0.25f, FrontZ - 0.12f), new Vector3(33.4f, 0.5f, 0.5f), false);
+            BlockLine(kit, new Vector3(MainWallWestX, 0f, WallZ), new Vector3(MainWallEastX, 0f, WallZ), WallThickness * 0.5f + 0.2f);
         }
 
         private static void WindowBay(MeshBuilder mesh, float x, float sill, RuinWallShape upper)

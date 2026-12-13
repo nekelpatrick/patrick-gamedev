@@ -12,6 +12,9 @@ namespace TechDemo.Editor
         public const string ShaderPath = "Assets/TechDemo/Shaders/CardOutline.shader";
         public const string MaterialAssetPath = "Assets/TechDemo/Resources/" + CardOutline.MaterialPath + ".mat";
 
+        public static readonly Color SeenEdge = new Color(0.86f, 0.82f, 0.72f, 0.85f);
+        public static readonly Color SeenFill = new Color(0.86f, 0.82f, 0.72f, 0.35f);
+
         private const string Tag = "CardOutlineAssets: ";
 
         private static readonly string[][] KeywordSets =
@@ -73,6 +76,8 @@ namespace TechDemo.Editor
             material.SetFloat("_OutlinePixels", 1.6f);
             material.SetFloat("_Cutoff", 0.4f);
             material.SetVector("_Grid", new Vector4(1f, 1f, 0f, 0f));
+            material.SetColor("_SeenColor", SeenEdge);
+            material.SetColor("_SeenFill", SeenFill);
             material.enableInstancing = true;
             material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
             if (EditorJsonUtility.ToJson(material) != before)

@@ -38,8 +38,23 @@ namespace TechDemo
         private readonly List<Vector4> _items = new List<Vector4>(128);
         private readonly List<int> _kinds = new List<int>(128);
         private readonly List<float> _lifts = new List<float>(128);
+        private readonly List<Mesh> _meshes = new List<Mesh>(ArenaMaterials.DecalKinds * WorldLayout.RegionCount);
+        private readonly List<Vector3[]> _rest = new List<Vector3[]>(ArenaMaterials.DecalKinds * WorldLayout.RegionCount);
+        private readonly List<Vector3[]> _work = new List<Vector3[]>(ArenaMaterials.DecalKinds * WorldLayout.RegionCount);
+        private readonly List<bool> _dirty = new List<bool>(ArenaMaterials.DecalKinds * WorldLayout.RegionCount);
+        private int[] _meshOf = new int[0];
+        private int[] _first = new int[0];
+        private int[] _vertexCount = new int[0];
+        private float[] _buried = new float[0];
 
         public int Count => _items.Count;
+
+        public bool Built => _meshOf.Length == _items.Count && _items.Count > 0;
+
+        public float Buried(int index)
+        {
+            return index >= 0 && index < _buried.Length ? _buried[index] : 0f;
+        }
 
         public int CountOf(int kind)
         {
@@ -94,8 +109,17 @@ namespace TechDemo
         {
             var materials = kit.Materials.Decals;
             var mesh = kit.Mesh;
-            var group = kit.Group("Decals", kit.StaticRoot);
+            var group = kit.Group("Dead", kit.DynamicRoot);
             var random = new SeededRandom(kit.Seed + 7331);
+            var count = _items.Count;
+            _meshOf = new int[count];
+            _first = new int[count];
+            _vertexCount = new int[count];
+            _buried = new float[count];
+            for (var i = 0; i < count; i++)
+            {
+                _meshOf[i] = -1;
+            }
             for (var kind = 0; kind < ArenaMaterials.DecalKinds; kind++)
             {
                 if (materials[kind] == null)
@@ -105,8 +129,9 @@ namespace TechDemo
                 for (var region = 0; region < WorldLayout.RegionCount; region++)
                 {
                     mesh.Begin(1);
+                    var slot = _meshes.Count;
                     var any = false;
-                    for (var i = 0; i < _items.Count; i++)
+                    for (var i = 0; i < count; i++)
                     {
                         if (_kinds[i] != kind)
                         {
@@ -119,6 +144,7 @@ namespace TechDemo
                         }
                         any = true;
                         var center = new Vector3(item.x, BaseLift + (i % Layers) * LayerStep + _lifts[i], item.y);
+                        _first[i] = mesh.VertexCount;
                         if (kind == ArenaMaterials.DecalBones)
                         {
                             Remains(mesh, random, center, item.w);
@@ -127,12 +153,63 @@ namespace TechDemo
                         {
                             Sheet(mesh, center, item.w, item.z);
                         }
+                        _vertexCount[i] = mesh.VertexCount - _first[i];
+                        _meshOf[i] = slot;
                     }
                     if (!any)
                     {
                         continue;
                     }
-                    kit.Piece("Decals", group, Vector3.zero, Quaternion.identity, mesh.ToMesh("Decals"), ArenaMaterials.Set(materials[kind]), false, false);
+                    var built = mesh.ToMesh("Dead");
+                    built.MarkDynamic();
+                    var rest = built.vertices;
+                    _meshes.Add(built);
+                    _rest.Add(rest);
+                    _work.Add((Vector3[])rest.Clone());
+                    _dirty.Add(false);
+                    kit.Piece("Dead", group, Vector3.zero, Quaternion.identity, built, ArenaMaterials.Set(materials[kind]), false, false);
+                }
+            }
+        }
+
+        public void Bury(int index, float amount)
+        {
+            if (index < 0 || index >= _meshOf.Length)
+            {
+                return;
+            }
+            amount = Mathf.Clamp01(amount);
+            var slot = _meshOf[index];
+            if (slot < 0 || Mathf.Abs(amount - _buried[index]) < 0.0005f)
+            {
+                return;
+            }
+            _buried[index] = amount;
+            var rest = _rest[slot];
+            var work = _work[slot];
+            var item = _items[index];
+            var keep = 1f - amount;
+            var end = _first[index] + _vertexCount[index];
+            for (var v = _first[index]; v < end; v++)
+            {
+                var p = rest[v];
+                work[v] = new Vector3(item.x + (p.x - item.x) * keep, p.y - amount * 0.01f, item.y + (p.z - item.y) * keep);
+            }
+            _dirty[slot] = true;
+        }
+
+        public void Flush()
+        {
+            for (var s = 0; s < _meshes.Count; s++)
+            {
+                if (!_dirty[s])
+                {
+                    continue;
+                }
+                _dirty[s] = false;
+                if (_meshes[s] != null)
+                {
+                    _meshes[s].SetVertices(_work[s]);
                 }
             }
         }

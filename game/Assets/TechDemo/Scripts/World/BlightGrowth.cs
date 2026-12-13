@@ -143,6 +143,11 @@ namespace TechDemo
                 var angle = turn + (k + _curls.Range(-0.3f, 0.3f)) * Tau / coils;
                 var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
                 var root = outward * (_curls.Range(0.5f, 1.3f) * scale);
+                if ((k & 1) == 1)
+                {
+                    BlightShapes.Roots(mesh, _curls, root + Vector3.up * (0.2f * scale), -outward, _curls.Range(1.8f, 3f) * scale, _curls.Range(0.04f, 0.06f) * scale, 2);
+                    continue;
+                }
                 BlightShapes.Tendril(mesh, _curls, root, -outward, _curls.Range(1.4f, 2.6f) * scale, _curls.Range(0.08f, 0.13f) * scale, _curls.Range(150f, 320f), 8);
             }
             Finish(kit, parent, mesh, mouth, new Vector3(1.9f * scale, 0.6f * scale, 1.9f * scale), 0f, 1f, 0f, 0f, true);
@@ -477,6 +482,14 @@ namespace TechDemo
                 var root = outward * (size * _curls.Range(0.25f, 0.7f)) + Vector3.up * (size * 0.12f);
                 var heading = _climb.sqrMagnitude > 0.01f ? Vector3.Lerp(outward, _climb.normalized, 0.75f) : (away.sqrMagnitude > 0.01f ? Vector3.Lerp(outward, away.normalized, 0.5f) : outward);
                 var length = size * _curls.Range(1.7f, 3.3f) * (pulseDistance < 10f ? 1.3f : 1f);
+                if ((k & 1) == 0)
+                {
+                    var ground = outward * (size * 1.15f);
+                    BlightShapes.Cord(mesh, _curls, outward * (size * 0.3f) + Vector3.up * (height * 0.85f), ground, size * _curls.Range(0.035f, 0.05f), -size * 0.28f, 5);
+                    BlightShapes.Roots(mesh, _curls, ground, heading, length * 0.9f, size * _curls.Range(0.04f, 0.055f), 2);
+                    reach = Mathf.Max(reach, size * 1.15f + length * 0.6f);
+                    continue;
+                }
                 var top = BlightShapes.Tendril(mesh, _curls, root, heading, length, size * _curls.Range(0.07f, 0.11f), _curls.Range(120f, 310f), 7);
                 height = Mathf.Max(height, root.y + top);
                 reach = Mathf.Max(reach, size + length * 0.6f);

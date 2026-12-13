@@ -32,6 +32,7 @@ namespace TechDemo.Editor
             Guard("RustGroundAssets.Ensure", RustGroundAssets.Ensure, failures);
             Guard("BlightAssets.Ensure", BlightAssets.Ensure, failures);
             Guard("VfxAssets.Ensure", VfxAssets.Ensure, failures);
+            Guard("CardOutlineAssets.Ensure", EnsureOutline, failures);
             AssetDatabase.SaveAssets();
             RenderSceneSetup.Run();
             AssetDatabase.SaveAssets();
@@ -71,6 +72,14 @@ namespace TechDemo.Editor
             }
 
             RenderSetupLog.Info("checked import settings of " + checkedCount + " textures");
+        }
+
+        private static void EnsureOutline()
+        {
+            if (!CardOutlineAssets.Ensure())
+            {
+                throw new InvalidOperationException("CardOutlineAssets.Ensure could not make the outline material");
+            }
         }
 
         private static void Guard(string label, Action step, List<string> failures)

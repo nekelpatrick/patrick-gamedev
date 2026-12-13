@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
@@ -22,8 +23,11 @@ namespace TechDemo.Editor
             var lit = Shader.Find(LitShaderName);
             if (lit == null)
             {
-                RenderSetupLog.Warn("shader " + LitShaderName + " not found, materials skipped");
-                return;
+                throw new InvalidOperationException("RenderMaterialSetup: shader " + LitShaderName + " not found, so no material was written");
+            }
+            if (Shader.Find(ParticleShaderName) == null)
+            {
+                throw new InvalidOperationException("RenderMaterialSetup: shader " + ParticleShaderName + " not found, so no material was written");
             }
 
             RenderSetupLog.EnsureFolder(MaterialsFolder);
@@ -130,8 +134,7 @@ namespace TechDemo.Editor
             var particle = Shader.Find(ParticleShaderName);
             if (particle == null)
             {
-                RenderSetupLog.Warn("shader " + ParticleShaderName + " not found, LightShaft skipped");
-                return;
+                throw new InvalidOperationException("RenderMaterialSetup: shader " + ParticleShaderName + " not found, LightShaft not written");
             }
 
             var material = Load(particle, "LightShaft");

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
+using PatrickGamedev.Core.Animation;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.TestTools.Constraints;
@@ -103,35 +104,70 @@ namespace TechDemo.Tests
         }
 
         [UnityTest]
-        public IEnumerator Bound_Held_FreezesTheCellAndStrainsThenWalksFree()
+        public IEnumerator Bound_HeldVillager_PlaysTheBoundLoopAndStrainsThenGoesBackToIdle()
         {
-            RequireClip(UnitKind.Aldeao, CardClipLibrary.IdleName);
+            var bound = RequireClip(UnitKind.Aldeao, CardClipLibrary.BoundName);
+            var idle = RequireClip(UnitKind.Aldeao, CardClipLibrary.IdleName);
             yield return MakeProbe(UnitKind.Aldeao);
+            Assert.AreSame(bound, _assets.Bound, "the villager's bound loop was turned off at load");
             Drive(Vector3.zero, 12);
+            Assert.IsTrue(Shows(_card, idle.Atlas), "the loose villager does not stand in his idle clip");
             _actor.SetBound(1f);
             Tick(Vector3.zero);
             Assert.IsTrue(_actor.Bound);
-            var held = _cardFilter.sharedMesh;
+            var cells = new HashSet<int>();
             var low = float.MaxValue;
             var high = float.MinValue;
-            for (var i = 0; i < 90; i++)
+            for (var i = 0; i < 150; i++)
             {
                 Tick(Vector3.zero);
-                Assert.AreSame(held, _cardFilter.sharedMesh, "the bound man keeps breathing through his idle clip");
+                Assert.IsTrue(Shows(_card, bound.Atlas), "the held man does not show his bound loop");
+                Assert.IsTrue(Shows(_shadow, bound.Atlas), "the held man's shadow does not follow the bound loop");
+                Assert.IsFalse(_card.HasPropertyBlock(), "the bound loop carries a property block and leaves the SRP Batcher");
+                var cell = _assets.CellIndex(bound, _cardFilter.sharedMesh);
+                Assert.GreaterOrEqual(cell, 0, "the held man is not on a bound cell");
+                Assert.AreSame(_cardFilter.sharedMesh, _shadowFilter.sharedMesh, "the shadow shows another bound cell than the card");
+                cells.Add(cell);
                 var x = _cardTransform.localPosition.x;
                 low = Mathf.Min(low, x);
                 high = Mathf.Max(high, x);
             }
+            Assert.GreaterOrEqual(cells.Count, 6, "the bound loop does not advance");
             Assert.Greater(high - low, 0.002f, "the bound man does not strain against the growth");
             _actor.SetBound(0f);
             Assert.IsFalse(_actor.Bound);
+            Tick(Vector3.zero);
+            Assert.IsTrue(Shows(_card, idle.Atlas), "the freed man stays in his bound loop");
+            Assert.GreaterOrEqual(_assets.CellIndex(idle, _cardFilter.sharedMesh), 0, "the freed man is not on an idle cell");
+        }
+
+        [UnityTest]
+        public IEnumerator Bound_KindWithoutBoundLoop_FreezesItsIdleCellThenMovesFree()
+        {
+            RequireClip(UnitKind.Templar, CardClipLibrary.IdleName);
+            if (CardClipLibrary.Load(UnitKind.Templar, CardClipLibrary.BoundName) != null)
+            {
+                Assert.Ignore("the templar has a bound loop now, so this fallback is not reached");
+            }
+            yield return MakeProbe(UnitKind.Templar);
+            Assert.IsNull(_assets.Bound);
+            Drive(Vector3.zero, 12);
+            _actor.SetBound(1f);
+            Tick(Vector3.zero);
+            var held = _cardFilter.sharedMesh;
+            for (var i = 0; i < 90; i++)
+            {
+                Tick(Vector3.zero);
+                Assert.AreSame(held, _cardFilter.sharedMesh, "a bound card with no bound loop keeps breathing through its idle clip");
+            }
+            _actor.SetBound(0f);
             var moved = false;
             for (var i = 0; i < 90 && !moved; i++)
             {
                 Tick(Vector3.zero);
                 moved = !ReferenceEquals(held, _cardFilter.sharedMesh);
             }
-            Assert.IsTrue(moved, "the freed man stays frozen on one cell");
+            Assert.IsTrue(moved, "the freed card stays frozen on one cell");
         }
 
         [UnityTest]
@@ -261,7 +297,7 @@ namespace TechDemo.Tests
             var mesh = _assets.Framed(attack);
             Assert.AreNotSame(_assets.CardMesh, mesh, "the padded attack has no room for the blade outside the card");
             Assert.GreaterOrEqual(mesh.bounds.max.y, _assets.Height - 0.001f, "the attack mesh is shorter than the card");
-            var cell = CardFrameMath.CellScaleOffset(0, attack.Cols, attack.Rows);
+            var cell = AtlasFrames.CellScaleOffset(0, attack.Cols, attack.Rows, attack.Atlas.width, attack.Atlas.height, AtlasFrames.HalfTexel);
             Assert.AreEqual(cell.x * attack.CardRect.z, attack.Cell(0).x, 0.00001f, "the attack cells are not scaled to the card inside them");
             _actor.PlayAttack(CardView.Right, Impact);
             for (var i = 0; i < 30 && !Shows(_card, attack.Atlas); i++)

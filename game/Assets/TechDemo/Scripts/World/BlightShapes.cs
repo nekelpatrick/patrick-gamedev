@@ -262,6 +262,59 @@ namespace TechDemo
             Tube(mesh, _path, _radii, StrandSteps + 1, Mathf.Clamp(sides, 4, 10), 0.08f, length / TendrilSpan, 0f, 0.45f, false);
         }
 
+        public static int Roots(MeshBuilder mesh, SeededRandom random, Vector3 root, Vector3 heading, float length, float radius, int forks)
+        {
+            heading.y = 0f;
+            if (heading.sqrMagnitude < 1e-6f || length < 0.4f || radius < 0.01f)
+            {
+                return 0;
+            }
+            heading.Normalize();
+            Strand(mesh, random, root, heading, length, radius, 5);
+            var count = Mathf.Clamp(forks, 0, 3);
+            var fork0 = Vector3.zero;
+            var fork1 = Vector3.zero;
+            var fork2 = Vector3.zero;
+            var way0 = heading;
+            var way1 = heading;
+            var way2 = heading;
+            for (var f = 0; f < count; f++)
+            {
+                var at = Mathf.Clamp(Mathf.RoundToInt(random.Range(0.25f, 0.7f) * StrandSteps), 1, StrandSteps - 1);
+                var along = _path[at + 1] - _path[at];
+                along.y = 0f;
+                if (along.sqrMagnitude < 1e-6f)
+                {
+                    along = heading;
+                }
+                var side = (f % 2 == 0 ? 1f : -1f) * random.Range(28f, 58f);
+                var way = Quaternion.Euler(0f, side, 0f) * along.normalized;
+                var start = _path[at];
+                if (f == 0)
+                {
+                    fork0 = start;
+                    way0 = way;
+                }
+                else if (f == 1)
+                {
+                    fork1 = start;
+                    way1 = way;
+                }
+                else
+                {
+                    fork2 = start;
+                    way2 = way;
+                }
+            }
+            for (var f = 0; f < count; f++)
+            {
+                var start = f == 0 ? fork0 : (f == 1 ? fork1 : fork2);
+                var way = f == 0 ? way0 : (f == 1 ? way1 : way2);
+                Strand(mesh, random, start, way, length * random.Range(0.35f, 0.6f), radius * 0.62f, 4);
+            }
+            return count + 1;
+        }
+
         public static float Tendril(MeshBuilder mesh, SeededRandom random, Vector3 root, Vector3 heading, float length, float radius, float curl, int sides)
         {
             heading.y = 0f;

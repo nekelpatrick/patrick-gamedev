@@ -53,6 +53,15 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void Shade_Growth_StaysTheDarkestValueOverPalerGround()
+        {
+            Assert.GreaterOrEqual(AldeiaGloom.GroundDarken, 0.85f, "the cold ground sinks to the growth's value");
+            Assert.LessOrEqual(AldeiaGloom.GroundDarken, 1f, "the cold ground glows brighter than its albedo");
+            Assert.Less(AldeiaGloom.FleshDarken, AldeiaGloom.GroundDarken * 0.6f, "the growth reads as light as the ground it covers");
+            Assert.Greater(AldeiaGloom.FleshDarken, 0.2f, "the growth turns into a black hole");
+        }
+
+        [Test]
         public void Colors_ColdLight_IsBlueNotPurple()
         {
             Assert.Greater(AldeiaGloom.MoonFill.b, AldeiaGloom.MoonFill.g);

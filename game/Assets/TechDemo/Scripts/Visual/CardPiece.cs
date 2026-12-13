@@ -6,6 +6,9 @@ namespace TechDemo
     public sealed class CardPiece : IHittable
     {
         private const float LandHeight = 0.45f;
+        private const float LandDelay = 0.15f;
+        private const float LandRiseLimit = 0.5f;
+        private const float LandFallLimit = -1f;
         private const float FallLimit = -4f;
         private const float StuckGrace = 1.5f;
         private const float PatchHeight = 0.02f;
@@ -32,6 +35,7 @@ namespace TechDemo
         private float _dustScale = 0.5f;
         private Vector2 _patchSize = Vector2.one;
         private float _patchGrow;
+        private float _flightStart;
         private bool _patchShown;
         private bool _landed;
         private bool _sinking;
@@ -100,6 +104,7 @@ namespace TechDemo
             _mirror = mirror >= 0f ? 1f : -1f;
             _kick = kick;
             _dustScale = dustScale;
+            _flightStart = 0f;
             _landed = false;
             _sinking = false;
             _patchSize = new Vector2(colliderSize.x, colliderSize.y);
@@ -143,7 +148,7 @@ namespace TechDemo
             }
             if (!_sinking)
             {
-                if (!_landed && Age > 0.15f && position.y < LandHeight && _body.linearVelocity.y > -1f)
+                if (!_landed && Lands(Age - _flightStart, position.y, _body.linearVelocity.y))
                 {
                     _landed = true;
                     if (Mode == CardPieceMode.Corpse)
@@ -216,6 +221,18 @@ namespace TechDemo
             {
                 Age = Mathf.Max(0f, _settle - 0.8f);
             }
+            _flightStart = Age;
+            _patchShown = false;
+            _patchGrow = 0f;
+            if (_patchRenderer != null)
+            {
+                _patchRenderer.enabled = false;
+            }
+        }
+
+        public static bool Lands(float flightSeconds, float height, float verticalSpeed)
+        {
+            return flightSeconds > LandDelay && height < LandHeight && verticalSpeed > LandFallLimit && verticalSpeed < LandRiseLimit;
         }
 
         public void Despawn()

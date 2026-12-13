@@ -12,6 +12,7 @@ namespace TechDemo
         public const string ShaderName = "TechDemo/BlightFlesh";
 
         public static readonly int AshId = Shader.PropertyToID("_Ash");
+        public static readonly int AshColorId = Shader.PropertyToID("_AshColor");
         private static readonly int SwayId = Shader.PropertyToID("_Sway");
         private static readonly int ReachId = Shader.PropertyToID("_ReachMax");
         private static readonly int RecoilId = Shader.PropertyToID("_RecoilPush");

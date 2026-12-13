@@ -31,8 +31,18 @@ namespace TechDemo
         [SerializeField] private float _cleanseWaveSeconds = 5f;
         [SerializeField] private float _cleanseWaveMargin = 2f;
         [SerializeField] private float _beaconDelay = 1.1f;
+        [SerializeField] private float _propFadeRadius = 2.6f;
+        [SerializeField] private float _propFadeHeight = 1.1f;
+        [SerializeField] private float _propFadeKeep = 0.2f;
+        [SerializeField] private float _propFadeInner = 0.55f;
+        [SerializeField] private float _propFadeMargin = 0.7f;
+
+        private static readonly int PropFadeFocusId = Shader.PropertyToID("_TD_PropFadeFocus");
+        private static readonly int PropFadeShapeId = Shader.PropertyToID("_TD_PropFadeShape");
 
         private readonly float[] _beaconAt = new float[WorldLayout.RegionCount];
+        private DemoContext _context;
+        private Transform _commander;
         private readonly bool[] _cleansed = new bool[WorldLayout.RegionCount];
         private ArenaKit _kit;
         private CameraRig _rig;
@@ -42,10 +52,12 @@ namespace TechDemo
         private ThornWall[] _walls = new ThornWall[0];
         private Beacon[] _beacons = new Beacon[0];
         private AldeiaDusk _dusk;
+        private GraveField[] _graves = new GraveField[0];
         private float _night;
         private int _turn;
         private bool _deepNight;
         private bool _built;
+        private bool _ticked;
 
         public Vector3 PlayerSpawn => WorldLayout.PlayerSpawn;
 
@@ -68,6 +80,7 @@ namespace TechDemo
                 return;
             }
             transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            _context = context;
             _rig = context.CameraRig;
             var staticRoot = new GameObject("Static").transform;
             staticRoot.SetParent(transform, false);
@@ -120,14 +133,22 @@ namespace TechDemo
                 _beaconAt[i] = -1f;
             }
             _kit.Decals.Build(_kit);
+            _graves = new GraveField[WorldLayout.RegionCount];
+            for (var i = 0; i < _graves.Length; i++)
+            {
+                _graves[i] = GraveField.Build(_kit, i);
+            }
             _kit.Points.Settle(_obstacles);
             StaticBatchingUtility.Combine(staticRoot.gameObject);
             _kit.OwnBatchedMeshes(staticRoot);
             _built = true;
         }
 
+        public int FadedMaterials => _kit != null && _kit.Materials != null ? _kit.Materials.FadedCount : 0;
+
         private void OnDestroy()
         {
+            Shader.SetGlobalVector(PropFadeShapeId, Vector4.zero);
             if (_kit != null)
             {
                 _kit.Release();
@@ -211,6 +232,32 @@ namespace TechDemo
                 cluster.Crumble(offset.magnitude / speed);
             }
             _beaconAt[region] = _beaconDelay;
+            _graves[region].Begin(RustField.CleanseReach(region, mouth), _cleanseWaveSeconds, !_ticked);
+        }
+
+        public int GraveCount(int region)
+        {
+            return ValidGraves(region) ? _graves[region].Count : 0;
+        }
+
+        public int GravesRaised(int region)
+        {
+            return ValidGraves(region) ? _graves[region].Raised : 0;
+        }
+
+        public bool GravesShown(int region)
+        {
+            return ValidGraves(region) && _graves[region].Visible;
+        }
+
+        public int HeapCount(int region)
+        {
+            return ValidGraves(region) ? _graves[region].HeapCount : 0;
+        }
+
+        public float HeapBuried(int region, int heap)
+        {
+            return ValidGraves(region) && heap >= 0 && heap < _graves[region].HeapCount ? _graves[region].HeapBuried(heap) : 0f;
         }
 
         public int SurvivorSpawnCount(int region)
@@ -378,6 +425,31 @@ namespace TechDemo
             {
                 _kit.Banner.Tick(time, NearFocus(_kit.Banner.Position));
             }
+            for (var i = 0; i < _graves.Length; i++)
+            {
+                _graves[i].Tick(deltaTime);
+            }
+            _ticked = true;
+        }
+
+        private void LateUpdate()
+        {
+            if (!_built)
+            {
+                return;
+            }
+            if (_commander == null && _context != null && _context.Game != null)
+            {
+                _commander = _context.Game.Commander;
+            }
+            if (_commander == null)
+            {
+                Shader.SetGlobalVector(PropFadeShapeId, Vector4.zero);
+                return;
+            }
+            var focus = _commander.position + Vector3.up * _propFadeHeight;
+            Shader.SetGlobalVector(PropFadeFocusId, new Vector4(focus.x, focus.y, focus.z, _propFadeRadius));
+            Shader.SetGlobalVector(PropFadeShapeId, new Vector4(1f, 1f - _propFadeKeep, _propFadeInner, _propFadeMargin));
         }
 
         private void FixedUpdate()
@@ -406,6 +478,11 @@ namespace TechDemo
             var offset = position - _rig.FocusPoint;
             offset.y = 0f;
             return offset.sqrMagnitude < _windReach * _windReach;
+        }
+
+        private bool ValidGraves(int region)
+        {
+            return region >= 0 && region < _graves.Length && _graves[region] != null;
         }
 
         private bool ValidMouth(int index)

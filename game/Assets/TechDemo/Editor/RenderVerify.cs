@@ -72,6 +72,10 @@ namespace TechDemo.Editor
             CheckMaterials();
             Shoot(ShotsFolder());
             RenderSetupLog.Info("shots finished with " + _failures + " failures");
+            if (_failures > 0)
+            {
+                throw new InvalidOperationException("RenderVerify: " + _failures + " checks failed");
+            }
         }
 
         private static string ShotsFolder()

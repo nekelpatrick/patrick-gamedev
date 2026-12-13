@@ -27,11 +27,11 @@ namespace TechDemo
         [SerializeField] private float _clawSeconds = 0.16f;
         [SerializeField] private float _clawIntensity = 2.4f;
         [SerializeField] private float _clawStagger = 0.025f;
-        [SerializeField] private float _columnSeconds = 1.1f;
-        [SerializeField] private float _columnHeight = 4.2f;
+        [SerializeField] private float _columnSeconds = 0.45f;
+        [SerializeField] private float _columnHeight = 0.55f;
         [SerializeField] private float _columnIntensity = 0.85f;
         [SerializeField] private float _levelUpGap = 1.2f;
-        [SerializeField] private float _levelUpLight = 2.4f;
+        [SerializeField] private float _levelUpLight = 1.3f;
         [SerializeField] private float _nightBlendSeconds = 4f;
         [SerializeField] private float _calmInSeconds = 0.35f;
         [SerializeField] private float _calmOutSeconds = 1.6f;
@@ -79,6 +79,10 @@ namespace TechDemo
         private bool _built;
 
         public float CleanseRingRadius => FxRecipes.CleanseRadius;
+
+        public float LevelUpColumnHeight => _columnHeight * 1.15f;
+
+        public float LevelUpColumnSeconds => _columnSeconds;
 
         public void Build(DemoContext context)
         {
@@ -503,7 +507,7 @@ namespace TechDemo
                 var sparks = _pools[(int)VfxKind.GoldSparks];
                 if (sparks != null)
                 {
-                    sparks.Play(ground + Vector3.up * 1.1f, Vector3.up, s * 0.6f);
+                    sparks.Play(ground + Vector3.up * 0.3f, Vector3.up, s * 0.6f);
                 }
 
                 return;
@@ -524,7 +528,7 @@ namespace TechDemo
 
             if (_burns != null)
             {
-                _burns.Burn(ground + Vector3.up * 1.2f, FxPalette.LightGold, _levelUpLight, 6f * s, 0.9f);
+                _burns.Burn(ground + Vector3.up * 0.35f, FxPalette.LightGold, _levelUpLight, 4f * s, 0.45f);
             }
         }
 

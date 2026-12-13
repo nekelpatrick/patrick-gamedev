@@ -18,7 +18,7 @@ namespace TechDemo
         public const float DubStrength = 0.62f;
         public const float HeaveCap = 0.22f;
         public const float HeaveReach = 3f;
-        public const float SwellPad = 0.3f;
+        public const float SwellPad = 0.6f;
         public const float SwayPeak = 2.6f;
 
         public static float Heartbeat(float phase)

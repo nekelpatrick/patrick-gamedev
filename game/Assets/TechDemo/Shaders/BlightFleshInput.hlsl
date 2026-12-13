@@ -90,7 +90,7 @@ BlightLifeState BlightDeform(inout float3 positionWS, float3 normalWS, float4 co
         float2 offset = positionWS.xz - front.xy;
         float d = length(offset);
         float ahead = d - front.z;
-        float influence = front.w * saturate(1.0 - ahead / 5.0) * step(-1.0, ahead);
+        float influence = front.w * saturate(1.0 - ahead / 5.0) * smoothstep(-2.0, -1.0, ahead);
         recoil = max(recoil, influence * 0.8);
         away += offset / max(d, 0.001) * influence;
     }
@@ -211,11 +211,11 @@ void InitializeBlightSurface(float3 restWS, float3 positionWS, float3 normalWS, 
 
     float heat = life.x;
     float flash = life.y;
-    half3 emission = _VeinColor.rgb * (half)(vein * rigid * (_VeinGlow * (0.03 + 0.4 * near + 0.95 * heat) + flash * _FlashGlow));
+    half3 emission = _VeinColor.rgb * (half)(vein * rigid * (_VeinGlow * (0.03 + 0.4 * near) + flash * _FlashGlow));
     emission += _VeinColor.rgb * (half)(cyst * (_VeinGlow * (0.04 + 0.6 * near + 3.2 * heat) + flash * _FlashGlow));
-    emission += _VeinColor.rgb * (half)(crease * rigid * (1.0 - bone) * (heat * _CreaseGlow + flash * _FlashGlow * 0.12));
+    emission += _VeinColor.rgb * (half)(crease * rigid * (1.0 - bone) * flash * _FlashGlow * 0.12);
 
-    albedo = BlightGloomShade(albedo, restWS.z);
+    albedo = BlightGloomShade(albedo, restWS.z, (half)_BlightGloomFlesh.x);
     half ash = saturate(_Ash);
     albedo = lerp(albedo, _AshColor.rgb * (half)lerp(0.7, 1.2, fine), ash);
     smoothness = lerp(smoothness, 0.04h, ash);

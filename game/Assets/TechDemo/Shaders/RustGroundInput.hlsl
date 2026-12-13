@@ -140,6 +140,54 @@ float RustGroundStrands(float2 xz, float2 mouthXZ, float drift, float pixel)
     return max(coarse, fine * 0.7);
 }
 
+half RustGroundOpen(half rust)
+{
+    return saturate(1.0h - (rust - 0.25h) * 2.0h);
+}
+
+void RustGroundCreep(float2 maskUV, half4 mask, half youth, half gateIn, out half gate, out float reachDistance, out float2 outward)
+{
+    gate = 0.0h;
+    reachDistance = 1.2;
+    outward = float2(0.0, 1.0);
+    if (gateIn <= 0.001h)
+    {
+        return;
+    }
+    float2 ringUV = _RustMaskST.xy * 1.8;
+    half4 east = SAMPLE_TEXTURE2D_LOD(_RustMask, sampler_LinearClamp, maskUV + float2(ringUV.x, 0.0), 0.0);
+    half4 west = SAMPLE_TEXTURE2D_LOD(_RustMask, sampler_LinearClamp, maskUV - float2(ringUV.x, 0.0), 0.0);
+    half4 north = SAMPLE_TEXTURE2D_LOD(_RustMask, sampler_LinearClamp, maskUV + float2(0.0, ringUV.y), 0.0);
+    half4 south = SAMPLE_TEXTURE2D_LOD(_RustMask, sampler_LinearClamp, maskUV - float2(0.0, ringUV.y), 0.0);
+    half young = max(max(youth, max(east.a, west.a)), max(north.a, south.a));
+    if (young <= 0.02h)
+    {
+        return;
+    }
+    float2 diagonalUV = ringUV * 0.7071;
+    half northEast = SAMPLE_TEXTURE2D_LOD(_RustMask, sampler_LinearClamp, maskUV + diagonalUV, 0.0).r;
+    half northWest = SAMPLE_TEXTURE2D_LOD(_RustMask, sampler_LinearClamp, maskUV + float2(-diagonalUV.x, diagonalUV.y), 0.0).r;
+    half southEast = SAMPLE_TEXTURE2D_LOD(_RustMask, sampler_LinearClamp, maskUV + float2(diagonalUV.x, -diagonalUV.y), 0.0).r;
+    half southWest = SAMPLE_TEXTURE2D_LOD(_RustMask, sampler_LinearClamp, maskUV - diagonalUV, 0.0).r;
+    float2 toward = float2(east.r - west.r, north.r - south.r) + float2(northEast - southWest + southEast - northWest, northEast - southWest + northWest - southEast) * 0.7071;
+    float towardLength = length(toward);
+    if (towardLength < 0.04)
+    {
+        return;
+    }
+    float2 inward = toward / towardLength;
+    outward = -inward;
+    float2 stepUV = inward * _RustMaskST.xy * 0.45;
+    half4 inwardRust = half4(
+        SAMPLE_TEXTURE2D_LOD(_RustMask, sampler_LinearClamp, maskUV + stepUV, 0.0).r,
+        SAMPLE_TEXTURE2D_LOD(_RustMask, sampler_LinearClamp, maskUV + stepUV * 2.0, 0.0).r,
+        SAMPLE_TEXTURE2D_LOD(_RustMask, sampler_LinearClamp, maskUV + stepUV * 3.0, 0.0).r,
+        SAMPLE_TEXTURE2D_LOD(_RustMask, sampler_LinearClamp, maskUV + stepUV * 4.0, 0.0).r);
+    half4 open = half4(RustGroundOpen(inwardRust.x), RustGroundOpen(inwardRust.y), RustGroundOpen(inwardRust.z), RustGroundOpen(inwardRust.w));
+    reachDistance = 0.45 * (0.5 * RustGroundOpen(mask.r) + open.x + open.y + open.z + 0.5 * open.w);
+    gate = gateIn * saturate(young * 2.0h) * (half)saturate(towardLength * 3.0);
+}
+
 void InitializeRustGroundSurfaceData(float3 positionWS, out SurfaceData outSurfaceData)
 {
     float2 xz = positionWS.xz;
@@ -202,6 +250,35 @@ void InitializeRustGroundSurfaceData(float3 positionWS, out SurfaceData outSurfa
     half near = (half)(1.0 - smoothstep(0.0, 20.0, rel));
     half thick = (half)saturate(0.3 + (macro - 0.5) * 1.1 + (broad - 0.5) * 0.5 + near * near * 0.8 + (depth - 0.6h) * 0.9h);
 
+    half creepGate;
+    float creepDistance;
+    float2 creepDir;
+    RustGroundCreep(maskUV, mask, youth, alive * (1.0h - taken), creepGate, creepDistance, creepDir);
+    half creepLump = 0.0h;
+    half creepStrand = 0.0h;
+    half creepStain = 0.0h;
+    if (creepGate > 0.001h)
+    {
+        float flow = time * 0.4;
+        float phaseA = frac(flow);
+        float phaseB = frac(flow + 0.5);
+        float lumpA = RustValueNoise((xz - creepDir * (phaseA * 1.0)) * 2.2 + 11.0);
+        float lumpB = RustValueNoise((xz - creepDir * (phaseB * 1.0)) * 2.2 + 37.0);
+        float lump = lerp(lumpB, lumpA, 1.0 - abs(phaseA * 2.0 - 1.0));
+        creepLump = creepGate * (half)smoothstep(0.38, 0.72, lump) * (half)(1.0 - smoothstep(0.1, 0.95, creepDistance)) * (0.85h + 0.15h * beat);
+
+        float2 foot = xz - creepDir * creepDistance;
+        float laneNoise = RustValueNoise(foot * 1.7 + 5.7);
+        float laneRidge = 1.0 - abs(laneNoise * 2.0 - 1.0);
+        float laneHash = RustValueNoise(foot * 0.7 + 19.3);
+        float reachNow = lerp(0.7, 1.75, laneHash) * (0.55 + 0.45 * sin(time * 1.9 + laneHash * 23.0));
+        float along = saturate(creepDistance / max(reachNow, 0.05));
+        float laneEdge = lerp(0.62, 0.9, along);
+        float laneAA = clamp(pixel * 4.0, 0.004, 0.08);
+        creepStrand = creepGate * (half)smoothstep(laneEdge - laneAA, laneEdge + laneAA, laneRidge) * (half)(1.0 - smoothstep(0.85, 1.0, along));
+        creepStain = creepGate * (half)(1.0 - smoothstep(0.15, 1.6, creepDistance)) * 0.85h;
+    }
+
     float3 cells = RustVoronoi(xz / max(_CrackScale, 0.05) + float2(noiseA, noiseB) * 0.35);
     float crackAA = fwidth(cells.y);
     half plate = (half)cells.z;
@@ -212,7 +289,7 @@ void InitializeRustGroundSurfaceData(float3 positionWS, out SurfaceData outSurfa
     half tendril = (half)smoothstep(0.8, 0.96, RustRidge(xz * 0.95 + warp * 2.4 + wriggle));
     half blot = (half)smoothstep(0.32, 0.72, noiseA);
     float threshold = max(0.9 - 0.4 * blot - 0.7 * max(tendril, crackLine * 0.8h), 0.06);
-    float edge = coverage + (edgeNoise - 0.5) * 0.08 - threshold;
+    float edge = coverage + creepLump * 0.95 + (edgeNoise - 0.5) * 0.08 - threshold;
     float edgeAA = max(fwidth(edge) * 0.75, 0.004);
     half rust = (half)smoothstep(-edgeAA, edgeAA, edge);
 
@@ -329,6 +406,14 @@ void InitializeRustGroundSurfaceData(float3 positionWS, out SurfaceData outSurfa
     half metallic = 0.0h;
     half occlusion = (1.0h - crack * rust * flakes * 0.5h) * (1.0h - strands * 0.3h);
 
+    half creepOpen = 1.0h - rust;
+    half3 youngSkin = _BlightDarkColor.rgb * lerp(0.55h, 1.15h, (half)noiseB) * lerp(0.85h, 1.1h, plate);
+    albedo = lerp(albedo, albedo * 0.32h + _BlightDarkColor.rgb * 0.3h, creepStain * creepOpen);
+    albedo = lerp(albedo, _BlightDarkColor.rgb * 0.4h, creepStrand * creepOpen * 0.96h);
+    albedo = lerp(albedo, youngSkin, youth * rust * 0.85h);
+    smoothness *= 1.0h - (creepStain * 0.5h + creepStrand * 0.7h) * creepOpen;
+    occlusion *= 1.0h - creepStrand * creepOpen * 0.35h;
+
     half3 iron = _IronColor.rgb * lerp(0.8h, 1.25h, (half)noiseB);
     iron = lerp(iron, _BlightDarkColor.rgb, (half)smoothstep(0.55, 0.85, noiseA) * 0.5h);
     albedo = lerp(albedo, iron, veinMask);
@@ -340,13 +425,13 @@ void InitializeRustGroundSurfaceData(float3 positionWS, out SurfaceData outSurfa
     half breath = (half)(0.78 + 0.22 * BlightBreath(positionWS, time));
     half wetSkin = living * rust * (half)smoothstep(0.35, 0.75, noiseA) * (1.0h - crackLine * 0.6h) * (1.0h - veinMask) * breath;
     smoothness = lerp(smoothness, _BlightWet, wetSkin * 0.5h);
-    half growRim = youth * rust * (half)saturate(1.0 - edge / 0.35) * (1.0h - veinMask);
+    half growRim = max(youth, creepGate * 0.8h) * rust * (half)saturate(1.0 - edge / 0.5) * (1.0h - veinMask);
     half knobs = growRim * (half)smoothstep(0.45, 0.8, RustValueNoise(xz * 4.2 + 3.7));
     albedo = lerp(albedo, _BlightDarkColor.rgb * 0.5h, saturate(growRim * 0.7h + knobs * 0.5h));
     smoothness = lerp(smoothness, _BlightSmoothness, growRim * 0.6h);
     occlusion *= 1.0h - knobs * 0.35h;
     half gloom = (half)BlightGloom(xz.y);
-    albedo = BlightGloomShade(albedo, xz.y);
+    albedo = BlightGloomShade(albedo, xz.y, (half)_BlightGloomTint.w);
 
     half flicker = (half)(0.8 + 0.4 * RustValueNoise(xz * 0.85 + time * 0.35));
 

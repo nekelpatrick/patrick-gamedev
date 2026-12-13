@@ -34,8 +34,8 @@ Material:
     - _DrySmoothness: 0.14
     - _FlashGlow: 1.4
     - _Flinch: 0.25
-    - _HeartHeave: 0.08
-    - _HeartSwell: 0.16
+    - _HeartHeave: 0.14
+    - _HeartSwell: 0.3
     - _HeatReach: 4
     - _Heave: 0.07
     - _KnotAmount: 0.35
@@ -53,7 +53,7 @@ Material:
     m_Colors:
     - _AshColor: {r: 0.34, g: 0.33, b: 0.32, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _BoneColor: {r: 0.66, g: 0.62, b: 0.55, a: 1}
+    - _BoneColor: {r: 0.42, g: 0.4, b: 0.37, a: 1}
     - _DarkColor: {r: 0.064, g: 0.054, b: 0.05, a: 1}
     - _FleshColor: {r: 0.13, g: 0.1, b: 0.09, a: 1}
     - _UmberColor: {r: 0.17, g: 0.132, b: 0.106, a: 1}

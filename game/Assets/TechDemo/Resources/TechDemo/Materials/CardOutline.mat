@@ -34,6 +34,7 @@ Material:
     m_Colors:
     - _Grid: {r: 1, g: 1, b: 0, a: 0}
     - _OutlineColor: {r: 0.03, g: 0.026, b: 0.022, a: 1}
-    - _SeenColor: {r: 1, g: 0.8, b: 0.45999992, a: 0.9}
+    - _SeenColor: {r: 0.86, g: 0.82, b: 0.72, a: 0.85}
+    - _SeenFill: {r: 0.86, g: 0.82, b: 0.72, a: 0.35}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

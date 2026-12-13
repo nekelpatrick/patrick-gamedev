@@ -7,7 +7,8 @@ namespace TechDemo
         public const int Region = 1;
         public const float Feather = 4f;
         public const float CleansedShare = 0.3f;
-        public const float Darken = 0.68f;
+        public const float GroundDarken = 0.92f;
+        public const float FleshDarken = 0.42f;
 
         public static readonly Color Cold = new Color(0.6f, 0.71f, 0.86f, 1f);
         public static readonly Color MoonFill = new Color(0.52f, 0.64f, 0.82f, 1f);

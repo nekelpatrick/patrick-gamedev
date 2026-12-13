@@ -7,7 +7,8 @@ Shader "TechDemo/CardOutline"
         _OutlinePixels ("Width In Pixels At 1080p", Range(0.5, 4)) = 1.6
         _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.4
         _Grid ("Atlas Grid", Vector) = (1, 1, 0, 0)
-        _SeenColor ("Seen Through Walls", Color) = (1, 0.8, 0.46, 0.9)
+        _SeenColor ("Seen Through Walls", Color) = (0.86, 0.82, 0.72, 0.85)
+        _SeenFill ("Seen Through Fill", Color) = (0.86, 0.82, 0.72, 0.35)
     }
 
     SubShader
@@ -33,6 +34,7 @@ Shader "TechDemo/CardOutline"
             half _Cutoff;
             float4 _Grid;
             half4 _SeenColor;
+            half4 _SeenFill;
         CBUFFER_END
 
         struct OutlineAttributes
@@ -69,7 +71,7 @@ Shader "TechDemo/CardOutline"
             return SAMPLE_TEXTURE2D_GRAD(_BaseMap, sampler_BaseMap, clamp(uv, low, high), gx, gy).a;
         }
 
-        void ClipToOutline(float2 uv)
+        half2 OutlineMasks(float2 uv)
         {
             float2 gx = ddx(uv);
             float2 gy = ddy(uv);
@@ -79,7 +81,6 @@ Shader "TechDemo/CardOutline"
             float2 low = cell / grid + inset * 0.5;
             float2 high = (cell + 1.0) / grid - inset * 0.5;
             half center = CardAlpha(uv, low, high, gx, gy);
-            clip(_Cutoff - center - 0.0001);
             float reach = _OutlinePixels * max(1.0, _ScreenParams.y / 1080.0);
             float2 ox = gx * reach;
             float2 oy = gy * reach;
@@ -93,7 +94,14 @@ Shader "TechDemo/CardOutline"
             near = max(near, CardAlpha(uv - dx, low, high, gx, gy));
             near = max(near, CardAlpha(uv + dy, low, high, gx, gy));
             near = max(near, CardAlpha(uv - dy, low, high, gx, gy));
-            clip(near - _Cutoff);
+            return half2(center, near);
+        }
+
+        void ClipToOutline(float2 uv)
+        {
+            half2 masks = OutlineMasks(uv);
+            clip(_Cutoff - masks.x - 0.0001);
+            clip(masks.y - _Cutoff);
         }
         ENDHLSL
 
@@ -166,8 +174,9 @@ Shader "TechDemo/CardOutline"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                ClipToOutline(input.uv);
-                return _SeenColor;
+                half2 masks = OutlineMasks(input.uv);
+                clip(max(masks.x, masks.y) - _Cutoff);
+                return masks.x >= _Cutoff ? _SeenFill : _SeenColor;
             }
             ENDHLSL
         }

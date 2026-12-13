@@ -6,6 +6,8 @@ namespace TechDemo
     internal static class FxRecipes
     {
         public const float CleanseRadius = 4f;
+        public const float LevelUpEmberLife = 0.38f;
+        public const float LevelUpCoreHeight = 0.15f;
         private const float CleanseStart = 0.6f;
         private const float CleanseDrag = 4f;
         private const float CleanseLife = 0.75f;
@@ -242,17 +244,17 @@ namespace TechDemo
         public static FxPool LevelUp(Transform parent, FxMaterials m, SeededRandom random)
         {
             var root = FxParticles.Root(parent, "LevelUp");
-            var rise = FxParticles.Layer(root, "Rise", m.Get(FxMaterialKind.Ember, 4f), 96, 0.8f);
-            FxParticles.Rate(rise, 38f, 0.8f);
-            FxParticles.Start(rise, 0.8f, 1.3f, 2.2f, 4.2f, 0.035f, 0.07f);
+            var rise = FxParticles.Layer(root, "Rise", m.Get(FxMaterialKind.Ember, 4f), 48, 0.3f);
+            FxParticles.Rate(rise, 90f, 0.3f);
+            FxParticles.Start(rise, 0.22f, LevelUpEmberLife, 1.2f, 2.4f, 0.03f, 0.06f);
             FxParticles.Tint(rise, FxPalette.Gold, FxPalette.Slag);
-            FxParticles.ConeUp(rise, 4f, 0.8f, 0.1f);
+            FxParticles.ConeUp(rise, 18f, 0.7f, 0.05f);
             FxParticles.Noise(rise, 0.3f, 1f);
             FxParticles.Colors(rise, FxParticles.Cool(Color.white, FxPalette.Gold, FxPalette.Ember, 0.55f));
             FxParticles.Sort(rise, -20f);
 
             var ring = FxParticles.Layer(root, "Ring", m.Get(FxMaterialKind.Ring, 1.6f), 4, 0.8f);
-            FxParticles.Start(ring, 0.5f, 0.5f, 0f, 0f, 4.2f, 4.2f);
+            FxParticles.Start(ring, 0.4f, 0.4f, 0f, 0f, 3.2f, 3.2f);
             FxParticles.Tint(ring, FxPalette.Gold, FxPalette.Slag);
             FxParticles.Sphere(ring, 0.0001f, Vector3.zero);
             FxParticles.Flat(ring);
@@ -261,9 +263,9 @@ namespace TechDemo
             FxParticles.Sort(ring, 10f);
 
             var core = FxParticles.Layer(root, "Core", m.Get(FxMaterialKind.Additive, 1.1f), 4, 0.5f);
-            FxParticles.Start(core, 0.2f, 0.25f, 0f, 0f, 1.5f, 1.8f);
+            FxParticles.Start(core, 0.18f, 0.22f, 0f, 0f, 1.1f, 1.3f);
             FxParticles.Tint(core, FxPalette.Gold, FxPalette.Slag);
-            FxParticles.Sphere(core, 0.01f, new Vector3(0f, 1.2f, 0f));
+            FxParticles.Sphere(core, 0.01f, new Vector3(0f, LevelUpCoreHeight, 0f));
             FxParticles.Grow(core, 1f, 0.4f);
             FxParticles.Colors(core, FxParticles.Fade(Color.white, 0f, 0.25f));
             return new FxPool(root, new[] { 0, 1, 1 }, new[] { true, true, true }, 2, FxOrient.None, 0f, true, random);
@@ -279,7 +281,7 @@ namespace TechDemo
             FxParticles.Sphere(ring, 0.0001f, Vector3.zero);
             FxParticles.Flat(ring);
             FxParticles.Grow(ring, CleanseCurve(), 1f);
-            FxParticles.Colors(ring, FxParticles.Cool(Color.white, FxPalette.Gold, FxPalette.Ember, 0.45f));
+            FxParticles.Colors(ring, FxParticles.Cool(Color.white, FxPalette.Gold, FxPalette.Slag, 0.45f));
             FxParticles.Sort(ring, 10f);
 
             var speed = (CleanseRadius - CleanseStart) * CleanseDrag;
@@ -291,7 +293,7 @@ namespace TechDemo
             FxParticles.Gravity(fire, -0.6f);
             FxParticles.Grow(fire, 0.6f, 1.3f);
             FxParticles.Spin(fire, 1.5f);
-            FxParticles.Colors(fire, FxParticles.Fire(Color.white, FxPalette.Gold, FxPalette.Ember, 0.08f));
+            FxParticles.Colors(fire, FxParticles.Fire(Color.white, FxPalette.Gold, FxPalette.Slag, 0.08f));
             FxParticles.Sort(fire, -10f);
 
             var embers = FxParticles.Layer(root, "Embers", m.Get(FxMaterialKind.Ember, 4f), 64, 1f);
@@ -301,7 +303,7 @@ namespace TechDemo
             FxParticles.Drag(embers, CleanseDrag);
             FxParticles.Gravity(embers, -0.5f);
             FxParticles.Noise(embers, 0.6f, 0.8f);
-            FxParticles.Colors(embers, FxParticles.Cool(Color.white, FxPalette.Gold, FxPalette.EmberDeep, 0.6f));
+            FxParticles.Colors(embers, FxParticles.Cool(Color.white, FxPalette.Gold, FxPalette.Slag, 0.6f));
             FxParticles.Sort(embers, -20f);
             return new FxPool(root, new[] { 1, 48, 30 }, new[] { true, true, true }, 3, FxOrient.None, 0f, true, random);
         }

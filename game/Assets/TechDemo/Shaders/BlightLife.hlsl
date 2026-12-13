@@ -17,6 +17,7 @@ float4 _BlightFronts[BLIGHT_FRONT_SLOTS];
 float4 _BlightHeave;
 float4 _BlightGloom;
 float4 _BlightGloomTint;
+float4 _BlightGloomFlesh;
 
 float BlightHeave(float distance, float lift)
 {
@@ -37,10 +38,10 @@ float BlightGloom(float z)
     return enter * (1.0 - leave) * _BlightGloom.w;
 }
 
-half3 BlightGloomShade(half3 albedo, float z)
+half3 BlightGloomShade(half3 albedo, float z, half darken)
 {
     half gloom = (half)BlightGloom(z);
-    return lerp(albedo, albedo * (half3)_BlightGloomTint.rgb * (half)_BlightGloomTint.w, gloom);
+    return lerp(albedo, albedo * (half3)_BlightGloomTint.rgb * darken, gloom);
 }
 
 float BlightHeart(float phase)

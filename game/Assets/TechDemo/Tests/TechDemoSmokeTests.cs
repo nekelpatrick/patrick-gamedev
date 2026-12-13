@@ -143,6 +143,41 @@ namespace TechDemo.Tests
         }
 
         [UnityTest]
+        public IEnumerator LevelUp_Effect_StaysLowAndShortAtTheFeet()
+        {
+            Transform root = null;
+            for (var frame = 0; frame < 120 && root == null; frame++)
+            {
+                foreach (var child in _context.Vfx.GetComponentsInChildren<Transform>(true))
+                {
+                    if (child.name == "LevelUp")
+                    {
+                        root = child;
+                        break;
+                    }
+                }
+                if (root == null)
+                {
+                    yield return null;
+                }
+            }
+            Assert.IsNotNull(root, "no level up effect under the vfx library after 120 frames");
+            var layers = 0;
+            foreach (var system in root.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var main = system.main;
+                Assert.LessOrEqual(main.startLifetime.constantMax, 0.45f, system.name + " lingers and hides the commander");
+                var shape = system.shape;
+                Assert.LessOrEqual(shape.position.y, 0.35f, system.name + " glows above the feet");
+                layers++;
+            }
+            Assert.Greater(layers, 0, "the level up effect has no particles");
+            Assert.LessOrEqual(_context.Vfx.LevelUpColumnHeight, 0.8f, "the level up light is a column that swallows the commander");
+            Assert.LessOrEqual(_context.Vfx.LevelUpColumnSeconds, 0.5f, "the level up column holds too long");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator Start_OnLoad_LandIsTakenAroundTheCamp()
         {
             Assert.Less(_context.Rust.CleansedFraction, 0.15f, "the valley does not start taken");

@@ -12,6 +12,7 @@ namespace TechDemo
 
         private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
         private readonly Renderer _renderer;
+        private Mesh _mesh;
         private float _night = -1f;
         private bool _shown = true;
 
@@ -24,7 +25,8 @@ namespace TechDemo
             var host = new GameObject("Commander Mark");
             host.transform.SetParent(anchor, false);
             host.transform.localPosition = new Vector3(0f, 0.05f, 0f);
-            host.AddComponent<MeshFilter>().sharedMesh = Ring(radius, width, Segments);
+            _mesh = Ring(radius, width, Segments);
+            host.AddComponent<MeshFilter>().sharedMesh = _mesh;
             var renderer = host.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = glow;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -35,6 +37,25 @@ namespace TechDemo
         public bool Built => _renderer != null;
 
         public bool Shown => _renderer != null && _renderer.enabled;
+
+        public Mesh Mesh => _mesh;
+
+        public void Dispose()
+        {
+            if (_mesh == null)
+            {
+                return;
+            }
+            if (Application.isPlaying)
+            {
+                Object.Destroy(_mesh);
+            }
+            else
+            {
+                Object.DestroyImmediate(_mesh);
+            }
+            _mesh = null;
+        }
 
         public static Color Tint(float night, float strength)
         {

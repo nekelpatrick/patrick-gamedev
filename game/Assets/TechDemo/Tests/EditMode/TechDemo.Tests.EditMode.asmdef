@@ -4,6 +4,7 @@
     "references": [
         "TechDemo",
         "TechDemo.Editor",
+        "PatrickGamedev.Core",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

@@ -8,7 +8,7 @@ namespace TechDemo.Editor
     {
         public const string Folder = "Assets/TechDemo/Resources/" + DemoPaths.Anim;
         public const int MaxSize = 4096;
-        private const uint ImportVersion = 2;
+        private const uint ImportVersion = 3;
 
         public override uint GetVersion()
         {
@@ -30,7 +30,7 @@ namespace TechDemo.Editor
             importer.sRGBTexture = true;
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency = true;
-            importer.mipmapEnabled = true;
+            importer.mipmapEnabled = false;
             importer.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
             importer.mipMapsPreserveCoverage = true;
             importer.alphaTestReferenceValue = TechDemoTextureImport.AlphaCutoff;
