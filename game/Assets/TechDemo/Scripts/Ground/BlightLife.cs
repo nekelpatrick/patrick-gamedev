@@ -10,12 +10,16 @@ namespace TechDemo
         public const float SnapSeconds = 0.07f;
         public const float RecoverSeconds = 1.35f;
         public const float FlashDecay = 5.5f;
-        public const float ReachShare = 0.55f;
+        public const float ReachShare = 0.7f;
         public const float LubPhase = 0.12f;
         public const float LubWidth = 0.05f;
         public const float DubPhase = 0.34f;
         public const float DubWidth = 0.065f;
         public const float DubStrength = 0.62f;
+        public const float HeaveCap = 0.22f;
+        public const float HeaveReach = 3f;
+        public const float SwellPad = 0.3f;
+        public const float SwayPeak = 2.6f;
 
         public static float Heartbeat(float phase)
         {
@@ -47,6 +51,14 @@ namespace TechDemo
             return Mathf.Min(maxReach * pull, distance * ReachShare);
         }
 
+        public static float Heave(float distance, float lift)
+        {
+            var reach = Mathf.Abs(distance * lift);
+            var t = Mathf.Clamp01((distance - HeaveReach) / (HeaveReach * 0.6f));
+            var fade = 1f - t * t * (3f - 2f * t);
+            return Mathf.Min(reach, HeaveCap) * fade * Mathf.Sign(lift);
+        }
+
         public static float Recoil(float age)
         {
             if (age < 0f)
@@ -69,6 +81,27 @@ namespace TechDemo
         public static float Flash(float age)
         {
             return age < 0f ? 0f : Mathf.Exp(-age * FlashDecay);
+        }
+
+        public static float DeformShare(float sway, float reachMax, float recoilPush)
+        {
+            return SwayPeak * Mathf.Abs(sway) + Mathf.Abs(reachMax) + Mathf.Abs(recoilPush);
+        }
+
+        public static float TendrilReach(float restReach, float deformShare)
+        {
+            return Mathf.Max(0f, restReach) * (1f + Mathf.Max(0f, deformShare)) + HeaveCap;
+        }
+
+        public static float FleshPad(float maxSpan, float deformShare)
+        {
+            return HeaveCap + SwellPad + Mathf.Max(0f, maxSpan) * Mathf.Max(0f, deformShare);
+        }
+
+        public static Bounds Padded(Bounds bounds, float pad)
+        {
+            bounds.Expand(Mathf.Max(0f, pad) * 2f);
+            return bounds;
         }
     }
 }

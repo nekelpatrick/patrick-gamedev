@@ -17,6 +17,8 @@ namespace TechDemo
             VfxKind.Blood, VfxKind.RiseDust, VfxKind.BoltTrail, VfxKind.SlagSplash, VfxKind.LevelUp, VfxKind.CleanseRing, VfxKind.MouthCollapse, VfxKind.WolfTransform
         };
 
+        private static readonly VfxKind[] NightOrder = { VfxKind.HitSpark, VfxKind.DeathBurst };
+
         [SerializeField] private int _seed = 1337;
         [SerializeField] private bool _ambientEnabled = true;
         [SerializeField] private bool _deferPools = true;
@@ -31,6 +33,8 @@ namespace TechDemo
         [SerializeField] private float _levelUpGap = 1.2f;
         [SerializeField] private float _levelUpLight = 2.4f;
         [SerializeField] private float _nightBlendSeconds = 4f;
+        [SerializeField] private float _calmInSeconds = 0.35f;
+        [SerializeField] private float _calmOutSeconds = 1.6f;
         [SerializeField] private int _flashLights = 8;
         [SerializeField] private int _burnLights = 6;
         [SerializeField] private float _maxRingScale = 2.6f;
@@ -52,6 +56,7 @@ namespace TechDemo
         [SerializeField] private float _murkNightDim = 0.45f;
 
         private readonly FxPool[] _pools = new FxPool[KindCount];
+        private readonly FxPool[] _nightPools = new FxPool[KindCount];
         private readonly float[] _murkTargets = { 1f, 1f, 1f };
         private DemoContext _context;
         private FxMaterials _materials;
@@ -68,6 +73,7 @@ namespace TechDemo
         private SeededRandom _random;
         private Transform _ground;
         private float _night;
+        private float _calm;
         private float _levelUpReadyAt;
         private bool _flip;
         private bool _built;
@@ -123,6 +129,11 @@ namespace TechDemo
             {
                 BuildPool(PoolOrder[i]);
             }
+
+            for (var i = 0; i < NightOrder.Length; i++)
+            {
+                BuildNightPool(NightOrder[i]);
+            }
         }
 
         public void Play(VfxKind kind, Vector3 position, Vector3 direction, float scale)
@@ -152,13 +163,20 @@ namespace TechDemo
             }
 
             var index = (int)kind;
-            if (index < 0 || index >= _pools.Length || _pools[index] == null)
+            if (index < 0 || index >= _pools.Length)
             {
                 return;
             }
 
-            _pools[index].Play(position, direction, scale);
-            Light(kind, position, scale);
+            var night = NightNow();
+            var pool = night && _nightPools[index] != null ? _nightPools[index] : _pools[index];
+            if (pool == null)
+            {
+                return;
+            }
+
+            pool.Play(position, direction, scale);
+            Light(kind, position, scale, night);
         }
 
         public void GoldStream(Vector3 from, Transform target, int count, Action<int> arrived)
@@ -261,6 +279,12 @@ namespace TechDemo
             if (_wave != null)
             {
                 _wave.Tick(deltaTime, focus, _context != null ? _context.Rust : null);
+                var burning = _wave.Burning;
+                _calm = Mathf.MoveTowards(_calm, burning ? 1f : 0f, Time.unscaledDeltaTime / Mathf.Max(0.05f, burning ? _calmInSeconds : _calmOutSeconds));
+                if (_context != null && _context.Lighting != null)
+                {
+                    _context.Lighting.SetLensCalm(_calm);
+                }
             }
 
             if (_murk != null)
@@ -297,6 +321,18 @@ namespace TechDemo
                 BuildPool(PoolOrder[i]);
                 yield return null;
             }
+
+            for (var i = 0; i < NightOrder.Length; i++)
+            {
+                BuildNightPool(NightOrder[i]);
+                yield return null;
+            }
+        }
+
+        private bool NightNow()
+        {
+            var game = _context != null ? _context.Game : null;
+            return game != null && game.IsNight;
         }
 
         private void BuildPool(VfxKind kind)
@@ -308,7 +344,7 @@ namespace TechDemo
 
             try
             {
-                _pools[(int)kind] = Recipe(kind);
+                _pools[(int)kind] = Recipe(kind, false);
             }
             catch (Exception exception)
             {
@@ -316,12 +352,29 @@ namespace TechDemo
             }
         }
 
-        private FxPool Recipe(VfxKind kind)
+        private void BuildNightPool(VfxKind kind)
+        {
+            if (_nightPools[(int)kind] != null || _materials == null || !HitTones.HasNightVariant(kind))
+            {
+                return;
+            }
+
+            try
+            {
+                _nightPools[(int)kind] = Recipe(kind, true);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
+        }
+
+        private FxPool Recipe(VfxKind kind, bool night)
         {
             switch (kind)
             {
                 case VfxKind.HitSpark:
-                    return FxRecipes.HitSpark(transform, _materials, _ground, _random);
+                    return FxRecipes.HitSpark(transform, _materials, _ground, _random, night);
                 case VfxKind.Blood:
                     return FxRecipes.Blood(transform, _materials, _ground, _random);
                 case VfxKind.RustFlakes:
@@ -333,7 +386,7 @@ namespace TechDemo
                 case VfxKind.ClawSlash:
                     return FxRecipes.ClawBits(transform, _materials, _random);
                 case VfxKind.DeathBurst:
-                    return FxRecipes.DeathBurst(transform, _materials, _ground, _random);
+                    return FxRecipes.DeathBurst(transform, _materials, _ground, _random, night);
                 case VfxKind.GoldSparks:
                     return FxRecipes.GoldSparks(transform, _materials, _random);
                 case VfxKind.LevelUp:
@@ -489,7 +542,7 @@ namespace TechDemo
             }
         }
 
-        private void Light(VfxKind kind, Vector3 position, float scale)
+        private void Light(VfxKind kind, Vector3 position, float scale, bool night)
         {
             if (_flashes == null)
             {
@@ -500,7 +553,7 @@ namespace TechDemo
             switch (kind)
             {
                 case VfxKind.DeathBurst:
-                    _flashes.Flash(position + Vector3.up * 0.3f, FxPalette.LightEmber, 4.5f, 5f * s, 0.22f);
+                    _flashes.Flash(position + Vector3.up * 0.3f, HitTones.For(night).DeathLight, 4.5f, 5f * s, 0.22f);
                     break;
                 case VfxKind.CleanseRing:
                     _flashes.Flash(new Vector3(position.x, 1.2f, position.z), FxPalette.LightGold, _ringFlash, Mathf.Min(9f * s, 12f), _ringFlashSeconds);

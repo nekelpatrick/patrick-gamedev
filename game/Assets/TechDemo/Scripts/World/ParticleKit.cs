@@ -141,6 +141,46 @@ namespace TechDemo
             return system;
         }
 
+        public static ParticleSystem FogBank(Transform parent, Vector3 center, Vector3 size, float rate, Color color, Material material)
+        {
+            if (material == null)
+            {
+                return null;
+            }
+            var system = Begin(parent, "Fog Bank", center, material, out var host, out var renderer);
+            var main = system.main;
+            main.duration = 6f;
+            main.loop = true;
+            main.prewarm = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(9f, 14f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.02f, 0.12f);
+            main.startSize = new ParticleSystem.MinMaxCurve(8f, 14f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = color;
+            main.gravityModifier = 0f;
+            main.maxParticles = Mathf.Clamp(Mathf.RoundToInt(rate * 15f), 20, 240);
+            var emission = system.emission;
+            emission.rateOverTime = rate;
+            var shape = system.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = size;
+            shape.randomDirectionAmount = 1f;
+            var fade = system.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(0.8f, 0.7f), new GradientAlphaKey(0f, 1f) });
+            fade.color = new ParticleSystem.MinMaxGradient(gradient);
+            Spin(system, 0.05f);
+            Drift(system, new Vector3(0.18f, 0f, 0.08f));
+            renderer.renderMode = ParticleSystemRenderMode.HorizontalBillboard;
+            renderer.sortMode = ParticleSystemSortMode.Distance;
+            host.SetActive(true);
+            return system;
+        }
+
         public static ParticleSystem AshSmoke(Transform parent, Material material)
         {
             if (material == null)

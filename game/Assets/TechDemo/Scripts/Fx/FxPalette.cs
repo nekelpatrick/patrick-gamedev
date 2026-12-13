@@ -22,6 +22,8 @@ namespace TechDemo
         public static readonly Color Ash = new Color(0.42f, 0.4f, 0.38f);
         public static readonly Color AshDark = new Color(0.24f, 0.23f, 0.22f);
         public static readonly Color Bone = new Color(0.94f, 0.91f, 0.84f);
+        public static readonly Color BoneDim = new Color(0.72f, 0.7f, 0.66f);
+        public static readonly Color LightBone = new Color(0.9f, 0.89f, 0.85f);
         public static readonly Color WolfRed = new Color(0.82f, 0.09f, 0.04f);
         public static readonly Color FogDay = new Color(0.66f, 0.56f, 0.46f);
         public static readonly Color FogNight = new Color(0.3f, 0.34f, 0.4f);

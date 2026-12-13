@@ -78,6 +78,10 @@ namespace TechDemo.Editor
             {
                 throw new InvalidOperationException(Tag + "shader " + ShaderName + " not found at " + ShaderPath);
             }
+            if (ShaderUtil.ShaderHasError(shader))
+            {
+                throw new InvalidOperationException(Tag + "shader " + ShaderName + " has compile errors, so no material is written");
+            }
             EnsureGroundMaterial(shader);
             var blades = EnsureBladeTexture();
             EnsureTuftMaterial(blades);

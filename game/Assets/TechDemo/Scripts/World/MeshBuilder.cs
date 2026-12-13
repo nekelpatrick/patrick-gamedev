@@ -182,6 +182,16 @@ namespace TechDemo
             _matrix = Matrix4x4.Translate(position);
         }
 
+        public Vector3 Placed(Vector3 local)
+        {
+            return _matrix.MultiplyPoint3x4(local);
+        }
+
+        public Vector3 PlacedDirection(Vector3 local)
+        {
+            return _matrix.MultiplyVector(local);
+        }
+
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
         {
             var n = Vector3.Cross(c - a, d - b);

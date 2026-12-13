@@ -92,8 +92,7 @@ namespace TechDemo.Editor
                 EditorSceneManager.MarkSceneDirty(scene);
                 if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 {
-                    RenderSetupLog.Warn("could not save " + ScenePath);
-                    return;
+                    throw new System.InvalidOperationException("RenderSceneSetup: could not save " + ScenePath);
                 }
 
                 RenderSetupLog.Change("saved " + ScenePath);

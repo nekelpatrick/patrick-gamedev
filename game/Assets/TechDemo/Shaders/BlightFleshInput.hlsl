@@ -35,6 +35,9 @@ half _TendrilLength;
 half _Sway;
 half _ReachMax;
 half _RecoilPush;
+half _Heave;
+half _HeartHeave;
+half _CreaseGlow;
 CBUFFER_END
 
 struct BlightLifeState
@@ -42,6 +45,7 @@ struct BlightLifeState
     float heat;
     float flash;
     float recoil;
+    float near;
 };
 
 BlightLifeState BlightDeform(inout float3 positionWS, float3 normalWS, float4 color)
@@ -53,7 +57,8 @@ BlightLifeState BlightDeform(inout float3 positionWS, float3 normalWS, float4 co
 
     float glow;
     float mouthDistance = BlightMouthDistance(positionWS.xz, glow);
-    state.heat = BlightWave(time, mouthDistance) * glow * exp(-mouthDistance / max(_HeatReach, 0.5));
+    state.near = glow * exp(-mouthDistance / max(_HeatReach, 0.5));
+    state.heat = BlightWave(time, mouthDistance) * state.near;
 
     float recoil = 0.0;
     float flash = 0.0;
@@ -89,16 +94,24 @@ BlightLifeState BlightDeform(inout float3 positionWS, float3 normalWS, float4 co
         recoil = max(recoil, influence * 0.8);
         away += offset / max(d, 0.001) * influence;
     }
+    float awayLength = length(away);
+    away *= awayLength > 1.0 ? 1.0 / awayLength : 1.0;
     state.recoil = recoil;
     state.flash = flash;
 
     float breath = BlightBreath(positionWS, time) * _Breath;
     float inflate = swell * _SwellSize * (breath + state.heat * _HeartSwell - recoil * _Flinch);
+    float4x4 objectToWorld = GetObjectToWorldMatrix();
+    float3 pivot = float3(objectToWorld._m03, objectToWorld._m13, objectToWorld._m23);
+    float3 fromPivot = positionWS - pivot;
+    float pivotDistance = length(fromPivot);
+    float lung = 0.5 + 0.5 * BlightBreath(pivot, time);
+    float lift = _Heave * (lung - recoil) + state.heat * _HeartHeave;
+    positionWS += fromPivot / max(pivotDistance, 0.001) * BlightHeave(pivotDistance, lift);
     positionWS += normalWS * inflate;
 
     if (flex > 0.001)
     {
-        float4x4 objectToWorld = GetObjectToWorldMatrix();
         float scale = length(objectToWorld._m00_m10_m20);
         float span = color.b * _TendrilLength * scale;
         float bend = flex * flex;
@@ -183,8 +196,10 @@ void InitializeBlightSurface(float3 restWS, float3 positionWS, float3 normalWS, 
     flesh *= (half)lerp(0.55, 1.08, saturate(lumps * 1.3));
     flesh *= (half)lerp(1.0, lerp(0.5, 1.12, rib), ribbed);
     flesh *= (half)(0.9 + 0.2 * fine);
+    float near = saturate(life.w * 1.6);
     flesh = lerp(flesh, _DarkColor.rgb * 0.7h, (half)(vein * 0.6 + crease * 0.35));
-    flesh = lerp(flesh, _VeinColor.rgb * 0.32h, (half)(cyst * 0.85));
+    flesh = lerp(flesh, _DarkColor.rgb * 0.45h, (half)(cyst * 0.7));
+    flesh = lerp(flesh, _VeinColor.rgb * 0.3h, (half)(cyst * near * 0.85));
     half3 boneAlbedo = _BoneColor.rgb * (half)lerp(0.72, 1.08, fine) * (half)lerp(0.8, 1.05, lumps);
     half3 albedo = lerp(flesh, boneAlbedo, (half)bone) * _BaseColor.rgb;
 
@@ -196,10 +211,11 @@ void InitializeBlightSurface(float3 restWS, float3 positionWS, float3 normalWS, 
 
     float heat = life.x;
     float flash = life.y;
-    half3 emission = _VeinColor.rgb * (half)(vein * rigid * (_VeinGlow * (0.05 + 0.95 * heat) + flash * _FlashGlow));
-    emission += _VeinColor.rgb * (half)(cyst * (_VeinGlow * (0.3 + 3.0 * heat) + flash * _FlashGlow));
-    emission += _VeinColor.rgb * (half)(crease * rigid * (1.0 - bone) * (heat * _VeinGlow * 0.5 + flash * _FlashGlow * 0.06));
+    half3 emission = _VeinColor.rgb * (half)(vein * rigid * (_VeinGlow * (0.03 + 0.4 * near + 0.95 * heat) + flash * _FlashGlow));
+    emission += _VeinColor.rgb * (half)(cyst * (_VeinGlow * (0.04 + 0.6 * near + 3.2 * heat) + flash * _FlashGlow));
+    emission += _VeinColor.rgb * (half)(crease * rigid * (1.0 - bone) * (heat * _CreaseGlow + flash * _FlashGlow * 0.12));
 
+    albedo = BlightGloomShade(albedo, restWS.z);
     half ash = saturate(_Ash);
     albedo = lerp(albedo, _AshColor.rgb * (half)lerp(0.7, 1.2, fine), ash);
     smoothness = lerp(smoothness, 0.04h, ash);

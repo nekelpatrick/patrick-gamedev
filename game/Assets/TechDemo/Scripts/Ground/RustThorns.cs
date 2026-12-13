@@ -136,19 +136,30 @@ namespace TechDemo
                 _cells[index] = grid.Inside(position.x, position.z) ? grid.CellIndex(position.x, position.z) : -1;
             }
 
+            float deformShare = BlightLife.DeformShare(MaterialFloat(material, "_Sway"), MaterialFloat(material, "_ReachMax"), MaterialFloat(material, "_RecoilPush"));
             for (int g = 0; g < _groups; g++)
             {
                 int start = _groupStart[g];
                 int end = start + _groupCount[g];
                 Vector3 min = _positions[start];
                 Vector3 max = _positions[start];
+                float groupSize = _size[start];
                 for (int i = start + 1; i < end; i++)
                 {
                     min = Vector3.Min(min, _positions[i]);
                     max = Vector3.Max(max, _positions[i]);
+                    groupSize = Mathf.Max(groupSize, _size[i]);
                 }
+                var mesh = meshes[_groupMesh[g]];
+                var meshBounds = mesh != null ? mesh.bounds : new Bounds(Vector3.zero, Vector3.one);
+                float extentX = Mathf.Max(-meshBounds.min.x, meshBounds.max.x);
+                float extentZ = Mathf.Max(-meshBounds.min.z, meshBounds.max.z);
+                float restReach = Mathf.Sqrt(extentX * extentX + extentZ * extentZ) * groupSize;
+                float side = BlightLife.TendrilReach(restReach, deformShare);
+                float top = Mathf.Max(0f, meshBounds.max.y) * groupSize + restReach * 0.15f + BlightLife.HeaveCap;
+                float bottom = Mathf.Max(0f, -meshBounds.min.y) * groupSize + restReach * 0.3f + BlightLife.HeaveCap;
                 var bounds = new Bounds();
-                bounds.SetMinMax(min - new Vector3(maxSize * 1.2f, 0.2f, maxSize * 1.2f), max + new Vector3(maxSize * 1.2f, maxSize * 1.4f, maxSize * 1.2f));
+                bounds.SetMinMax(min - new Vector3(side, bottom, side), max + new Vector3(side, top, side));
                 var renderParams = new RenderParams(material);
                 renderParams.worldBounds = bounds;
                 renderParams.shadowCastingMode = ShadowCastingMode.On;
@@ -167,6 +178,11 @@ namespace TechDemo
         }
 
         public int Count => _count;
+
+        private static float MaterialFloat(Material material, string property)
+        {
+            return material != null && material.HasProperty(property) ? material.GetFloat(property) : 0f;
+        }
 
         private static float Nearness(float x, float z, float reach, out bool insideMouth)
         {

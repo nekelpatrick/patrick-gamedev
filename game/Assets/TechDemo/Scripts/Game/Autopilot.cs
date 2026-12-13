@@ -21,6 +21,7 @@ namespace TechDemo
         private const float SeamGap = 4f;
         private const float WallGap = 3.5f;
         private const float OffSideGrace = 5f;
+        private const float SurvivorDetour = 30f;
 
         private readonly Roster _roster;
         private readonly DemoGame _game;
@@ -152,6 +153,10 @@ namespace TechDemo
                 Head(position, _game.WaitPoint(region, position), self.Radius, 0.6f);
                 return;
             }
+            if (FreeSurvivor(position, nearest, nearestDistance, reach, self.Radius))
+            {
+                return;
+            }
             var mouth = _game.MouthCenter(region);
             var toMouth = mouth - position;
             var mouthDistance = toMouth.magnitude;
@@ -188,6 +193,36 @@ namespace TechDemo
                 return;
             }
             Head(position, mouth + Vector2.right * (strike * 0.85f), self.Radius, 0.6f);
+        }
+
+        private bool FreeSurvivor(Vector2 position, Unit nearest, float nearestDistance, float reach, float radius)
+        {
+            var survivor = _game.Survivor;
+            if (survivor == null || !survivor.Held || !_game.IsAwake(survivor.Region))
+            {
+                return false;
+            }
+            var cocoon = survivor.CocoonCenter;
+            var offset = cocoon - position;
+            var distance = offset.magnitude;
+            if (distance > SurvivorDetour)
+            {
+                return false;
+            }
+            var strike = reach + survivor.HitRadius - StrikeSlack;
+            if (distance <= strike)
+            {
+                _attack = true;
+                _move = offset / Mathf.Max(0.01f, distance) * 0.3f;
+                return true;
+            }
+            if (nearest != null && nearestDistance <= EngageRadius)
+            {
+                Close(position, nearest, reach, radius);
+                return true;
+            }
+            Head(position, cocoon + Vector2.right * (strike * 0.8f), radius, 0.4f);
+            return true;
         }
 
         private void Close(Vector2 position, Unit target, float reach, float radius)

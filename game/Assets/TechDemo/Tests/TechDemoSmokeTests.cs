@@ -117,6 +117,32 @@ namespace TechDemo.Tests
         }
 
         [UnityTest]
+        public IEnumerator CleanseWave_Particles_StaySmallOnScreen()
+        {
+            Transform wave = null;
+            foreach (var child in _context.Vfx.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name == "Cleanse Wave")
+                {
+                    wave = child;
+                    break;
+                }
+            }
+            Assert.IsNotNull(wave, "no cleanse wave under the vfx library");
+            var capped = 0;
+            foreach (var renderer in wave.GetComponentsInChildren<ParticleSystemRenderer>(true))
+            {
+                if (renderer.name == "Fire" || renderer.name == "Embers" || renderer.name == "Flakes")
+                {
+                    Assert.LessOrEqual(renderer.maxParticleSize, 0.04f + 1e-4f, renderer.name + " can still fill the lens");
+                    capped++;
+                }
+            }
+            Assert.AreEqual(3, capped, "fire, embers and flakes are all capped");
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator Start_OnLoad_LandIsTakenAroundTheCamp()
         {
             Assert.Less(_context.Rust.CleansedFraction, 0.15f, "the valley does not start taken");
@@ -246,6 +272,16 @@ namespace TechDemo.Tests
                 lit |= fire[i].z > 0f && fire[i].w >= burnAt - 0.01f;
             }
             Assert.IsTrue(lit, "a scorch never reached the flesh shader");
+        }
+
+        [UnityTest]
+        public IEnumerator Blight_Aldeia_GrowthClimbsTheHousesUnderAHeldGloom()
+        {
+            yield return null;
+            Assert.Greater(BlightGrowth.VillageClimbCount, 8, "the growth does not climb the village");
+            Assert.Greater(BlightGrowth.ClimbCount, BlightGrowth.VillageClimbCount, "nothing climbs outside the village");
+            Assert.Greater(Shader.GetGlobalVector("_BlightGloom").w, 0.9f, "the village is not held in gloom");
+            Assert.Greater(Shader.GetGlobalVector("_BlightHeave").x, 0.1f, "the masses do not heave");
         }
 
         private void Park()

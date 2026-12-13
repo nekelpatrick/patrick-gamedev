@@ -117,6 +117,10 @@ namespace TechDemo
             var total = 0;
             for (var i = 0; i < _obstacleCount; i++)
             {
+                if (_obstacleRadii[i] <= 0f)
+                {
+                    continue;
+                }
                 ObstacleSpan(i, out var x0, out var x1, out var y0, out var y1);
                 for (var y = y0; y <= y1; y++)
                 {
@@ -138,6 +142,10 @@ namespace TechDemo
             }
             for (var i = 0; i < _obstacleCount; i++)
             {
+                if (_obstacleRadii[i] <= 0f)
+                {
+                    continue;
+                }
                 ObstacleSpan(i, out var x0, out var x1, out var y0, out var y1);
                 for (var y = y0; y <= y1; y++)
                 {

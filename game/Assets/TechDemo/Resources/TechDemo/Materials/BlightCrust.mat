@@ -27,26 +27,29 @@ Material:
     m_Floats:
     - _Ash: 0
     - _Bone: 0
-    - _Breath: 0.12
+    - _Breath: 0.2
     - _Bump: 1.7
     - _CellScale: 2.1
-    - _DrySmoothness: 0.12
+    - _CreaseGlow: 0.1
+    - _DrySmoothness: 0.11
     - _FlashGlow: 1.4
-    - _Flinch: 0.2
-    - _HeartSwell: 0.14
-    - _HeatReach: 10
+    - _Flinch: 0.25
+    - _HeartHeave: 0.1
+    - _HeartSwell: 0.22
+    - _HeatReach: 4
+    - _Heave: 0.07
     - _KnotAmount: 0.55
-    - _ReachMax: 0.45
-    - _RecoilPush: 0.3
+    - _ReachMax: 0.75
+    - _RecoilPush: 0.35
     - _RibDepth: 0.3
     - _RibFrequency: 3.2
-    - _Sway: 0.05
+    - _Sway: 0.06
     - _SwellSize: 0.7
     - _TendrilLength: 6
-    - _VeinAmount: 0.6
+    - _VeinAmount: 0
     - _VeinGlow: 0.2
-    - _VeinWidth: 0.05
-    - _WetSmoothness: 0.26
+    - _VeinWidth: 0.06
+    - _WetSmoothness: 0.22
     m_Colors:
     - _AshColor: {r: 0.34, g: 0.33, b: 0.32, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}

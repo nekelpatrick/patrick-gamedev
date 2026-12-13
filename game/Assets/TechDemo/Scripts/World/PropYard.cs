@@ -331,7 +331,7 @@ namespace TechDemo
         private PropChunk Take(int kind)
         {
             var pool = _pools[kind];
-            var index = _cursors[kind];
+            var index = PropChunk.FreeSlot(pool, _cursors[kind]);
             _cursors[kind] = (index + 1) % pool.Length;
             var chunk = pool[index];
             if (chunk.Active)

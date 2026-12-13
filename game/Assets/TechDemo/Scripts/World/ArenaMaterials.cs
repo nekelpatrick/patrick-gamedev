@@ -60,6 +60,10 @@ namespace TechDemo
         public Material TumorBlack { get; private set; }
         public Material TumorDead { get; private set; }
         public Material StoneChar { get; private set; }
+        public Material DaubCold { get; private set; }
+        public Material WoodCold { get; private set; }
+        public Material ThatchCold { get; private set; }
+        public Material StoneCold { get; private set; }
         public Material[] Decals { get; } = new Material[DecalKinds];
         public bool DecalsFromAsset { get; private set; }
         public Material FxFire { get; private set; }
@@ -188,6 +192,10 @@ namespace TechDemo
             CliffTop = Keep(Tinted(Dirt, new Color(0.42f, 0.38f, 0.35f), "Cliff Top"));
             Tumor = Surface(Keep(Tinted(Dirt, new Color(0.94f, 0.82f, 0.8f), "Tumor")), 0.24f, 1.25f);
             StoneChar = Keep(Tinted(Stone, new Color(0.27f, 0.24f, 0.22f), "Stone Char"));
+            DaubCold = Keep(Tinted(Daub, AldeiaGloom.Shade(0.62f), "Daub Cold"));
+            WoodCold = Keep(Tinted(WoodCharred, AldeiaGloom.Shade(0.8f), "Wood Cold"));
+            ThatchCold = Keep(Tinted(Thatch, AldeiaGloom.Shade(0.7f), "Thatch Cold"));
+            StoneCold = Keep(Tinted(StoneDark, AldeiaGloom.Shade(0.66f), "Stone Cold"));
             TumorBlack = Surface(Keep(Tinted(Dirt, new Color(0.42f, 0.38f, 0.38f), "Tumor Black")), 0.2f, 1.25f);
             TumorDead = Surface(Keep(Tinted(Stone, new Color(0.86f, 0.83f, 0.8f), "Tumor Dead")), 0.05f, 1f);
             LoadDecals();

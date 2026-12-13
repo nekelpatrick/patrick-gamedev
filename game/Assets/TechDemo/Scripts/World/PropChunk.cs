@@ -22,5 +22,20 @@ namespace TechDemo
         public bool Sinking { get; set; }
         public float Age { get; set; }
         public float Life { get; set; }
+
+        public static int FreeSlot(PropChunk[] pool, int cursor)
+        {
+            var length = pool.Length;
+            var start = ((cursor % length) + length) % length;
+            for (var step = 0; step < length; step++)
+            {
+                var index = (start + step) % length;
+                if (!pool[index].Active)
+                {
+                    return index;
+                }
+            }
+            return start;
+        }
     }
 }

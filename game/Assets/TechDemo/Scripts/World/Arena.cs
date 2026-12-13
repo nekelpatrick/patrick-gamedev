@@ -41,6 +41,7 @@ namespace TechDemo
         private RustMouth[] _mouths = new RustMouth[0];
         private ThornWall[] _walls = new ThornWall[0];
         private Beacon[] _beacons = new Beacon[0];
+        private AldeiaDusk _dusk;
         private float _night;
         private int _turn;
         private bool _deepNight;
@@ -57,6 +58,8 @@ namespace TechDemo
         public float MouthRadius => WorldLayout.MouthRadius(0);
 
         public int PropCount => _yard != null ? _yard.Count : 0;
+
+        public Material GlowMaterial => _kit != null && _kit.Materials != null ? _kit.Materials.FxGlow : null;
 
         public void Build(DemoContext context)
         {
@@ -107,6 +110,7 @@ namespace TechDemo
             AbbeyBuilder.Build(_kit);
             RegionDressing.Build(_kit, _yard);
             BlightGrowth.Build(_kit);
+            _dusk = AldeiaDusk.Build(_kit);
             _beacons = new Beacon[WorldLayout.RegionCount];
             for (var i = 0; i < _beacons.Length; i++)
             {
@@ -229,6 +233,11 @@ namespace TechDemo
             return _built ? _kit.Points.Dormant(region, index) : WorldLayout.RegionCenter(region);
         }
 
+        public bool Blocked(Vector3 point, float margin)
+        {
+            return _obstacles != null && _obstacles.Blocked(point, margin);
+        }
+
         public void GetObstacle(int index, out Vector3 center, out float radius)
         {
             if (_obstacles == null)
@@ -346,6 +355,7 @@ namespace TechDemo
             {
                 _walls[w].Tick(deltaTime);
             }
+            _dusk.Tick(deltaTime, _cleansed[AldeiaGloom.Region]);
             for (var i = 0; i < _beacons.Length; i++)
             {
                 if (_beaconAt[i] >= 0f)

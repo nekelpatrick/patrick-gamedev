@@ -5,7 +5,7 @@ namespace TechDemo
 {
     internal sealed class BlightSense
     {
-        public const int LivingSlots = 24;
+        public const int LivingSlots = 32;
         public const int FireSlots = 8;
         public const int MouthSlots = 4;
         public const int FrontSlots = 4;
@@ -19,6 +19,9 @@ namespace TechDemo
         private static readonly int FireId = Shader.PropertyToID("_BlightFire");
         private static readonly int MouthsId = Shader.PropertyToID("_BlightMouths");
         private static readonly int FrontsId = Shader.PropertyToID("_BlightFronts");
+        private static readonly int HeaveId = Shader.PropertyToID("_BlightHeave");
+        private static readonly int GloomId = Shader.PropertyToID("_BlightGloom");
+        private static readonly int GloomTintId = Shader.PropertyToID("_BlightGloomTint");
 
         private readonly Vector4[] _living = new Vector4[LivingSlots];
         private readonly Vector4[] _fire = new Vector4[FireSlots];
@@ -28,6 +31,7 @@ namespace TechDemo
         private readonly float _flinchReach;
         private int _livingCount;
         private int _nextFire;
+        private float _gloom = 1f;
 
         public BlightSense(float range, float flinchReach)
         {
@@ -86,8 +90,19 @@ namespace TechDemo
             }
         }
 
+        public float Gloom => _gloom;
+
+        public void SetGloom(float strength)
+        {
+            _gloom = Mathf.Clamp01(strength);
+        }
+
         public void Push(float time)
         {
+            var tint = AldeiaGloom.Cold;
+            Shader.SetGlobalVector(HeaveId, new Vector4(BlightLife.HeaveCap, BlightLife.HeaveReach, 0f, 0f));
+            Shader.SetGlobalVector(GloomId, AldeiaGloom.Band(_gloom));
+            Shader.SetGlobalVector(GloomTintId, new Vector4(tint.r, tint.g, tint.b, AldeiaGloom.Darken));
             Shader.SetGlobalVector(ClockId, new Vector4(time, BlightLife.BeatPeriod, BlightLife.BeatWavelength, BlightLife.BreathPeriod));
             Shader.SetGlobalVector(TimingId, new Vector4(BlightLife.SnapSeconds, BlightLife.RecoverSeconds, BlightLife.FlashDecay, BlightLife.DubStrength));
             Shader.SetGlobalVector(BeatId, new Vector4(BlightLife.LubPhase, BlightLife.LubWidth, BlightLife.DubPhase, BlightLife.DubWidth));

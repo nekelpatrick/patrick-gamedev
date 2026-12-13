@@ -1,0 +1,346 @@
+using UnityEngine;
+
+namespace TechDemo
+{
+    internal sealed class CocoonSurvivor : MonoBehaviour
+    {
+        [SerializeField] private int _region = 1;
+        [SerializeField] private Vector2[] _offsets = { new Vector2(-6.5f, -0.5f), new Vector2(-5.2f, -4.6f), new Vector2(0.5f, -7.2f), new Vector2(3.8f, -6.4f), new Vector2(-6.8f, 1.6f), new Vector2(-7.4f, -2.6f), new Vector2(-3.2f, -6.2f), new Vector2(5.6f, -2.4f), new Vector2(6.8f, 1.2f), new Vector2(-6f, 4.2f) };
+        [SerializeField] private float _clearance = 1.1f;
+        [SerializeField] private float _viewDepth = 6f;
+        [SerializeField] private float _viewSide = 1.8f;
+        [SerializeField] private float _freedFreeze = 0.08f;
+        [SerializeField] private float _freedRing = 0.45f;
+        [SerializeField] private float _freedBell = 0.4f;
+        [SerializeField] private float _health = 160f;
+        [SerializeField] private float _hitRadius = 0.8f;
+        [SerializeField] private float _burnDamage = 30f;
+        [SerializeField] private float _splitSeconds = 0.8f;
+        [SerializeField] private float _kneelSeconds = 1.7f;
+        [SerializeField] private float _riseSeconds = 1.1f;
+        [SerializeField] private float _restSeconds = 4f;
+        [SerializeField] private float _walkSpeed = 2.3f;
+        [SerializeField] private float _walkRadius = 0.35f;
+        [SerializeField] private float _arriveRadius = 1.2f;
+        [SerializeField] private Vector2 _campSpot = new Vector2(3f, 2.5f);
+        [SerializeField] private Vector2 _leaveSpot = new Vector2(3f, -9f);
+        [SerializeField] private Color _freedTint = new Color(1.16f, 1.13f, 1.06f);
+        [SerializeField] private float _scorchRadius = 1.3f;
+        [SerializeField] private float _crumbleScale = 1.1f;
+        [SerializeField] private int _seed = 2311;
+
+        private DemoContext _context;
+        private Roster _roster;
+        private Combat _combat;
+        private GameHud _hud;
+        private SurvivorRescue _rescue;
+        private SurvivorCocoon _cocoon;
+        private CardActor _man;
+        private Transform _manTransform;
+        private Vector2 _position;
+        private Vector2 _heading;
+        private SurvivorStage _shown = SurvivorStage.Held;
+
+        public int Region => _region;
+
+        public SurvivorStage Stage => _rescue != null ? _rescue.Stage : SurvivorStage.Gone;
+
+        public bool Held => _rescue != null && _rescue.Held;
+
+        public bool Burned => _rescue != null && _rescue.Burned;
+
+        public Vector2 CocoonCenter => _rescue != null ? _rescue.Center : Vector2.zero;
+
+        public float HitRadius => _rescue != null ? _rescue.HitRadius : 0f;
+
+        public Vector2 ManPosition => _position;
+
+        public CardActor Man => _man;
+
+        public bool InView { get; private set; }
+
+        public SurvivorCocoon Cocoon => _cocoon;
+
+        public void Setup(DemoContext context, Roster roster, Combat combat, GameHud hud, Transform parent, bool cleansed)
+        {
+            _context = context;
+            _roster = roster;
+            _combat = combat;
+            _hud = hud;
+            if (cleansed || !FindSpot(out var spot))
+            {
+                return;
+            }
+            _rescue = new SurvivorRescue(spot, _health, _hitRadius, _splitSeconds, _kneelSeconds, _riseSeconds, _restSeconds);
+            _position = spot;
+            var foot = World(spot);
+            _man = CardFactory.Create(UnitKind.Aldeao, foot, parent, context);
+            _man.name = "Survivor";
+            _man.Fearless = true;
+            _manTransform = _man.transform;
+            _man.Face(Vector3.right);
+            _man.WarmTint(_freedTint);
+            _cocoon = SurvivorCocoon.Create(parent, foot, _man.Height, _seed);
+        }
+
+        public int Strike(Vector2 origin, Vector2 facing, float reach, float arc, float damage)
+        {
+            if (_rescue == null || !_rescue.Strike(origin, facing, reach, arc, damage))
+            {
+                return 0;
+            }
+            var center = _rescue.Center;
+            var toward = center - origin;
+            var at = new Vector3(center.x, 0.9f, center.y) - new Vector3(toward.x, 0f, toward.y).normalized * (_rescue.HitRadius * 0.7f);
+            _combat.Effect(VfxKind.Dust, at, new Vector3(facing.x, 0.6f, facing.y), 0.7f);
+            _combat.Sound(SfxKind.HitFlesh, at, 0.8f, 0.05f);
+            Wounded(origin);
+            return 1;
+        }
+
+        public void Burn(Vector2 point, float radius)
+        {
+            if (_rescue == null || !_rescue.Burn(point, radius, _burnDamage))
+            {
+                return;
+            }
+            var center = _rescue.Center;
+            _combat.Effect(VfxKind.Embers, new Vector3(center.x, 0.7f, center.y), Vector3.up, 0.8f);
+            Wounded(point);
+        }
+
+        public bool Release()
+        {
+            if (_rescue == null || !_rescue.Release())
+            {
+                return false;
+            }
+            Freed();
+            return true;
+        }
+
+        public bool NearHeld(Vector2 position, float radius, out Vector2 center)
+        {
+            center = position;
+            if (!Held)
+            {
+                return false;
+            }
+            center = _rescue.Center;
+            var reach = radius + _rescue.HitRadius;
+            return (center - position).sqrMagnitude <= reach * reach;
+        }
+
+        public void Tick(float deltaTime, bool cleansed)
+        {
+            if (_rescue == null)
+            {
+                return;
+            }
+            if (cleansed && _rescue.Held)
+            {
+                Release();
+            }
+            if (_cocoon != null)
+            {
+                _cocoon.Tick(deltaTime);
+            }
+            _rescue.Tick(deltaTime);
+            var stage = _rescue.Stage;
+            if (stage != _shown)
+            {
+                Enter(stage);
+            }
+            if (_man == null)
+            {
+                return;
+            }
+            _man.SetKneel(_rescue.Kneel);
+            _man.SetBound(_rescue.Held ? 1f : 0f);
+            switch (stage)
+            {
+                case SurvivorStage.Walking:
+                    if (Walk(Camp(), deltaTime))
+                    {
+                        _rescue.Arrive();
+                    }
+                    break;
+                case SurvivorStage.Leaving:
+                    if (Walk(Leave(), deltaTime))
+                    {
+                        _rescue.Depart();
+                    }
+                    break;
+                default:
+                    _man.SetMotion(Vector3.zero, _walkSpeed);
+                    break;
+            }
+        }
+
+        private void Wounded(Vector2 from)
+        {
+            if (_rescue.Held)
+            {
+                if (_cocoon != null)
+                {
+                    _cocoon.Flinch(World(from), _rescue.Health01);
+                }
+                return;
+            }
+            Freed();
+        }
+
+        private void Freed()
+        {
+            var center = _rescue.Center;
+            var foot = World(center);
+            if (_cocoon != null)
+            {
+                _cocoon.Split(_splitSeconds);
+            }
+            var middle = foot + Vector3.up * 0.9f;
+            _combat.Effect(VfxKind.ThornCrumble, middle, Vector3.up, _crumbleScale);
+            _combat.Effect(VfxKind.Dust, foot, Vector3.up, 1.2f);
+            if (_rescue.Burned)
+            {
+                _combat.Effect(VfxKind.Embers, middle, Vector3.up, 1f);
+            }
+            _combat.Sound(SfxKind.Crumble, middle, 0.9f, 0.1f);
+            _combat.Effect(VfxKind.CleanseRing, foot + Vector3.up * 0.05f, Vector3.up, _freedRing);
+            _combat.Sound(SfxKind.Bell, middle, _freedBell, 0.2f);
+            if (_context.HitStop != null)
+            {
+                _context.HitStop.Freeze(_freedFreeze);
+            }
+            if (_context.Rust != null)
+            {
+                _context.Rust.Scorch(foot, _scorchRadius);
+            }
+            if (_hud != null)
+            {
+                _hud.Banner(GameText.SurvivorFreed, true);
+            }
+        }
+
+        private void Enter(SurvivorStage stage)
+        {
+            _shown = stage;
+            if (_man == null)
+            {
+                return;
+            }
+            switch (stage)
+            {
+                case SurvivorStage.Rising:
+                    _combat.Sound(SfxKind.Rise, _manTransform.position, 0.5f, 0.1f);
+                    break;
+                case SurvivorStage.Walking:
+                    _man.SetTint(_freedTint);
+                    break;
+                case SurvivorStage.Resting:
+                    _man.SetMotion(Vector3.zero, _walkSpeed);
+                    _man.Face(World(Flat(WorldLayout.Camp) - _position));
+                    break;
+                case SurvivorStage.Gone:
+                    _man.SetKneel(0f);
+                    CardFactory.Release(_man);
+                    _man = null;
+                    _manTransform = null;
+                    break;
+            }
+        }
+
+        private bool Walk(Vector2 target, float deltaTime)
+        {
+            var offset = target - _position;
+            var distance = offset.magnitude;
+            if (distance <= _arriveRadius)
+            {
+                _man.SetMotion(Vector3.zero, _walkSpeed);
+                return true;
+            }
+            var direction = _roster.Steer(_position, offset / distance, _walkRadius);
+            _heading = Vector2.Lerp(_heading.sqrMagnitude > 0.0001f ? _heading : direction, direction, Mathf.Clamp01(deltaTime * 6f));
+            var step = _heading.sqrMagnitude > 0.0001f ? _heading.normalized : direction;
+            var next = _position + step * (_walkSpeed * deltaTime);
+            _position = _roster.ClampSide(next, _position.y, _walkRadius);
+            _manTransform.position = World(_position);
+            var velocity = new Vector3(step.x, 0f, step.y) * _walkSpeed;
+            _man.SetMotion(velocity, _walkSpeed);
+            _man.Face(velocity);
+            return false;
+        }
+
+        private bool FindSpot(out Vector2 spot)
+        {
+            var mouth = Flat(WorldLayout.MouthPosition(_region));
+            for (var pass = 0; pass < 2; pass++)
+            {
+                for (var i = 0; i < _offsets.Length; i++)
+                {
+                    spot = mouth + _offsets[i];
+                    if (Clear(spot, pass == 0))
+                    {
+                        InView = pass == 0;
+                        return true;
+                    }
+                }
+            }
+            spot = mouth + (_offsets.Length > 0 ? _offsets[0] : Vector2.down * 5f);
+            return true;
+        }
+
+        private bool Clear(Vector2 spot, bool view)
+        {
+            var mouth = Flat(WorldLayout.MouthPosition(_region));
+            var mouthReach = WorldLayout.MouthRadius(_region) + _clearance + 0.6f;
+            if ((spot - mouth).sqrMagnitude < mouthReach * mouthReach)
+            {
+                return false;
+            }
+            var arena = _context.Arena;
+            var count = arena != null ? arena.ObstacleCount : 0;
+            for (var i = 0; i < count; i++)
+            {
+                arena.GetObstacle(i, out var center, out var radius);
+                if (radius <= 0f)
+                {
+                    continue;
+                }
+                var reach = radius + _clearance;
+                var dx = center.x - spot.x;
+                var dz = center.z - spot.y;
+                if (dx * dx + dz * dz < reach * reach)
+                {
+                    return false;
+                }
+                if (view && SurvivorRescue.Hidden(center.x - spot.x, spot.y - center.z, radius, _viewDepth, _viewSide))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+
+        private Vector2 Camp()
+        {
+            return Flat(WorldLayout.Camp) + _campSpot;
+        }
+
+        private Vector2 Leave()
+        {
+            return Flat(WorldLayout.Camp) + _leaveSpot;
+        }
+
+        private static Vector2 Flat(Vector3 position)
+        {
+            return new Vector2(position.x, position.z);
+        }
+
+        private static Vector3 World(Vector2 position)
+        {
+            return new Vector3(position.x, 0f, position.y);
+        }
+    }
+}

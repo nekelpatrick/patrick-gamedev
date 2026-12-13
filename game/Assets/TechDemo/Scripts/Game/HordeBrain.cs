@@ -448,6 +448,7 @@ namespace TechDemo
                         continue;
                     }
                     unit.Skill = 1;
+                    unit.Card.LandStrike();
                     HitTarget(unit, other, unit.Tuning.Damage, unit.Tuning.Knock, 0f, 0.1f);
                     unit.Move *= 0.3f;
                     break;

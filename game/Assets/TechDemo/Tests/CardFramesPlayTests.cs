@@ -103,6 +103,38 @@ namespace TechDemo.Tests
         }
 
         [UnityTest]
+        public IEnumerator Bound_Held_FreezesTheCellAndStrainsThenWalksFree()
+        {
+            RequireClip(UnitKind.Aldeao, CardClipLibrary.IdleName);
+            yield return MakeProbe(UnitKind.Aldeao);
+            Drive(Vector3.zero, 12);
+            _actor.SetBound(1f);
+            Tick(Vector3.zero);
+            Assert.IsTrue(_actor.Bound);
+            var held = _cardFilter.sharedMesh;
+            var low = float.MaxValue;
+            var high = float.MinValue;
+            for (var i = 0; i < 90; i++)
+            {
+                Tick(Vector3.zero);
+                Assert.AreSame(held, _cardFilter.sharedMesh, "the bound man keeps breathing through his idle clip");
+                var x = _cardTransform.localPosition.x;
+                low = Mathf.Min(low, x);
+                high = Mathf.Max(high, x);
+            }
+            Assert.Greater(high - low, 0.002f, "the bound man does not strain against the growth");
+            _actor.SetBound(0f);
+            Assert.IsFalse(_actor.Bound);
+            var moved = false;
+            for (var i = 0; i < 90 && !moved; i++)
+            {
+                Tick(Vector3.zero);
+                moved = !ReferenceEquals(held, _cardFilter.sharedMesh);
+            }
+            Assert.IsTrue(moved, "the freed man stays frozen on one cell");
+        }
+
+        [UnityTest]
         public IEnumerator Walk_MovingScreenLeft_MirrorsTheFrames()
         {
             var walk = RequireClip(UnitKind.Templar, CardClipLibrary.WalkName);
@@ -127,7 +159,10 @@ namespace TechDemo.Tests
             for (var i = 0; i < 180; i++)
             {
                 Tick(Vector3.zero);
-                clock += Step;
+                if (i > 0)
+                {
+                    clock += Step;
+                }
                 if (!Shows(_card, attack.Atlas))
                 {
                     Assert.Greater(clock, Impact, "the strike left its atlas before the impact");
@@ -144,13 +179,42 @@ namespace TechDemo.Tests
                 }
                 else if (!reachedPeak)
                 {
-                    Assert.GreaterOrEqual(cell, attack.PeakFrame, "the impact came and the peak cell did not");
+                    Assert.AreEqual(attack.PeakFrame, cell, "the peak cell did not land on the frame the gameplay clock reached the impact");
                     reachedPeak = true;
                 }
                 last = cell;
             }
             Assert.IsTrue(reachedPeak, "the strike never reached its peak cell");
             Assert.IsTrue(ended, "the strike never handed the card back");
+        }
+
+        [UnityTest]
+        public IEnumerator Attack_LandedEarly_ShowsThePeakCellThatFrame()
+        {
+            var attack = RequireClip(UnitKind.Crossbowman, CardClipLibrary.AttackName);
+            yield return MakeProbe(UnitKind.Crossbowman);
+            _actor.PlayAttack(CardView.Right, 0.5f);
+            Tick(Vector3.zero);
+            Tick(Vector3.zero);
+            Assert.Less(_assets.CellIndex(attack, _cardFilter.sharedMesh), attack.PeakFrame, "the windup already shows the peak cell");
+            _actor.LandStrike();
+            Tick(Vector3.zero);
+            Assert.AreEqual(attack.PeakFrame, _assets.CellIndex(attack, _cardFilter.sharedMesh), "a strike that landed early did not jump to its peak cell");
+        }
+
+        [UnityTest]
+        public IEnumerator Attack_Cancelled_LeavesTheStrikeAtlas()
+        {
+            var attack = RequireClip(UnitKind.Crossbowman, CardClipLibrary.AttackName);
+            yield return MakeProbe(UnitKind.Crossbowman);
+            _actor.PlayAttack(CardView.Right, Impact);
+            Tick(Vector3.zero);
+            Assert.IsTrue(_actor.Striking, "the strike did not start");
+            Assert.IsTrue(Shows(_card, attack.Atlas), "the strike does not show its atlas");
+            _actor.CancelAttack();
+            Tick(Vector3.zero);
+            Assert.IsFalse(_actor.Striking, "a cancelled strike still runs");
+            Assert.IsFalse(Shows(_card, attack.Atlas), "a cancelled strike kept its atlas");
         }
 
         [UnityTest]

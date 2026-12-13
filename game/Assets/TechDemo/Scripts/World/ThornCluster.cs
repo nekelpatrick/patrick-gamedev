@@ -11,14 +11,14 @@ namespace TechDemo
             var mesh = kit.Mesh;
             mesh.Begin(3);
             mesh.Tile(1f);
-            var tendrils = random.Range(3, 6);
+            var tendrils = random.Range(1, 4);
             for (var i = 0; i < tendrils; i++)
             {
                 var angle = i * Mathf.PI * 2f / tendrils + random.Range(-0.4f, 0.4f);
                 var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
                 var root = outward * random.Range(0.1f, 0.6f) * size;
-                var length = random.Range(1.6f, 3.6f) * size;
-                BlightShapes.Tendril(mesh, random, root, outward, length, random.Range(0.11f, 0.2f) * size, random.Range(100f, 260f), 8);
+                var length = random.Range(1.1f, 4f) * size;
+                BlightShapes.Tendril(mesh, random, root, outward, length, random.Range(0.1f, 0.22f) * size, random.Range(40f, 290f), 8);
             }
             for (var i = 0; i < 2; i++)
             {

@@ -71,6 +71,10 @@ namespace TechDemo
             for (var i = 0; i < _items.Count; i++)
             {
                 var item = _items[i];
+                if (item.y <= 0f)
+                {
+                    continue;
+                }
                 var dx = point.x - item.x;
                 var dz = point.z - item.z;
                 var reach = item.y + margin;

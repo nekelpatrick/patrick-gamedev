@@ -96,6 +96,11 @@ namespace TechDemo
         [SerializeField] private float _strikeMinLead = 0.05f;
         [SerializeField] private Vector2 _strikeRecover = new Vector2(0.16f, 0.4f);
         [SerializeField] private float _strikeHoldSeconds = 0.08f;
+        [SerializeField] private float _kneelDrop = 0.3f;
+        [SerializeField] private float _kneelLean = 7f;
+        [SerializeField] private float _boundDegrees = 4.5f;
+        [SerializeField] private float _boundShift = 0.025f;
+        [SerializeField] private float _boundSquash = 0.035f;
 
         private CardSystem _system;
         private CardKindAssets _assets;
@@ -114,6 +119,9 @@ namespace TechDemo
         private MeshRenderer _torsoRenderer;
         private MeshRenderer _shadowRenderer;
         private MeshRenderer _blobRenderer;
+        private MeshFilter _outlineFilter;
+        private MeshRenderer _outlineRenderer;
+        private Material _outlineMaterial;
         private MaterialPropertyBlock _block;
         private CardClip _clip;
         private CardClip _loopClip;
@@ -155,6 +163,7 @@ namespace TechDemo
         private float _breathClock;
         private float _lift;
         private float _attackTime = -1f;
+        private bool _attackFresh;
         private Vector3 _attackDirection = Vector3.right;
         private float _attackSide = 1f;
         private float _hitTime = -1f;
@@ -194,8 +203,14 @@ namespace TechDemo
         private float _lieMirror = 1f;
         private float _lieSide = 1f;
         private Vector3 _lieRoot;
+        private float _kneel;
+        private float _bound;
 
         public UnitKind Kind { get; private set; }
+
+        public bool Bound => _bound > 0.001f;
+
+        public bool Fearless { get; set; }
 
         internal bool Pooled { get; set; }
 
@@ -237,6 +252,7 @@ namespace TechDemo
                 _clipRate = 1f + (_system.NextRandom() * 2f - 1f) * _frameRateVariety;
             }
             EnsureParts();
+            EnsureOutline();
             _cardFilter.sharedMesh = _assets.CardMesh;
             _torsoFilter.sharedMesh = _assets.UpperMesh;
             _shadowFilter.sharedMesh = _assets.CardMesh;
@@ -279,6 +295,16 @@ namespace TechDemo
             _lift = height > 0f ? height : 0f;
         }
 
+        public void SetKneel(float amount)
+        {
+            _kneel = Mathf.Clamp01(amount);
+        }
+
+        public void SetBound(float amount)
+        {
+            _bound = Mathf.Clamp01(amount);
+        }
+
         public void PlayAttack(Vector3 direction)
         {
             PlayAttack(direction, -1f);
@@ -305,6 +331,7 @@ namespace TechDemo
             }
             _attackSide = Mathf.Abs(screenX) > 0.2f ? (screenX > 0f ? 1f : -1f) : _facingTarget;
             _attackTime = 0f;
+            _attackFresh = true;
             _strikeLead = -1f;
             var clip = _built && impactSeconds >= 0f ? _assets.Attack : null;
             if (clip != null)
@@ -312,6 +339,24 @@ namespace TechDemo
                 _strikeLead = Mathf.Max(_strikeMinLead, impactSeconds);
                 _strikeRecoverSeconds = CardFrameMath.StrikeRecover(clip.Frames, clip.PeakFrame, _strikeLead, _strikeRecover.x, _strikeRecover.y);
             }
+        }
+
+        public bool Striking => _attackTime >= 0f && _strikeLead >= 0f;
+
+        public void LandStrike()
+        {
+            if (_attackTime >= 0f && _strikeLead >= 0f && _attackTime < _strikeLead)
+            {
+                _attackTime = _strikeLead;
+                _attackFresh = true;
+            }
+        }
+
+        public void CancelAttack()
+        {
+            _attackTime = -1f;
+            _attackFresh = false;
+            _strikeLead = -1f;
         }
 
         public void PlayHit(Vector3 direction, float strength)
@@ -365,6 +410,17 @@ namespace TechDemo
             _system.SpawnDeath(_assets, _material, _root.position + _poseOffset, _poseRotation, _poseMirror, impulse, shatter || _style.Rust, _facingTarget);
             _lying = false;
             _rising = false;
+        }
+
+        public void WarmTint(Color tint)
+        {
+            if (!_built)
+            {
+                return;
+            }
+            tint = Unpurple(tint) * _variety;
+            tint.a = 1f;
+            _assets.TintMaterial(tint);
         }
 
         public void SetTint(Color tint)
@@ -491,6 +547,9 @@ namespace TechDemo
         {
             _dead = false;
             _lift = 0f;
+            _kneel = 0f;
+            _bound = 0f;
+            Fearless = false;
             _attackTime = -1f;
             _strikeLead = -1f;
             _hitTime = -1f;
@@ -628,7 +687,7 @@ namespace TechDemo
             float gait = Mathf.Clamp01(_speed01 * 2.5f);
             float idle = 1f - gait;
             bool busy = _attackTime >= 0f || _hitTime >= 0f || _lift > 0.001f;
-            if (_traits.Gait == CardGait.Wary)
+            if (_traits.Gait == CardGait.Wary && !Fearless)
             {
                 TickFear(dt, rootPosition, idle, busy);
             }
@@ -640,7 +699,14 @@ namespace TechDemo
             float width = CardFrameMath.FlipScale(_facing, shown, MinWidth);
             if (_attackTime >= 0f)
             {
-                _attackTime += dt;
+                if (_attackFresh)
+                {
+                    _attackFresh = false;
+                }
+                else
+                {
+                    _attackTime += dt;
+                }
                 if (_strikeLead >= 0f && _attackTime >= _strikeLead + _strikeRecoverSeconds + _strikeHoldSeconds)
                 {
                     _attackTime = -1f;
@@ -674,13 +740,13 @@ namespace TechDemo
             float scaleX = 1f + footSquash * 0.5f;
             float scaleY = (1f + breath) * (1f - footSquash) * turnSquash;
             float lean = walkFrames ? _lean * _framedLean : _lean;
-            float roll = lean + (_swayDegrees * _style.Sway * gait * wave + _idleSwayDegrees * idle * Mathf.Sin(_breathClock * 0.41f + _breathPhase * 1.7f)) * motion - _traits.Hunch * width;
+            float roll = lean + (_swayDegrees * _style.Sway * gait * wave + _idleSwayDegrees * idle * Mathf.Sin(_breathClock * 0.41f + _breathPhase * 1.7f)) * motion - (Fearless ? 0f : _traits.Hunch) * width;
             var offset = Vector3.zero;
             if (_traits.Gait == CardGait.Shamble)
             {
                 ShamblePose(dt, gait * motion, idle * motion, heightScale, ref offset, ref roll, ref scaleY, ref bob);
             }
-            else if (_traits.Gait == CardGait.Wary)
+            else if (_traits.Gait == CardGait.Wary && !Fearless)
             {
                 WaryPose(time, idle, ref offset, ref roll, ref scaleX, ref scaleY);
             }
@@ -705,7 +771,7 @@ namespace TechDemo
             }
             else
             {
-                cell = AdvanceLoop(clip, dt);
+                cell = AdvanceLoop(clip, _bound > 0.001f ? 0f : dt);
             }
             if (_hitTime >= 0f)
             {
@@ -715,6 +781,20 @@ namespace TechDemo
             if (_lift > 0.001f)
             {
                 roll -= _liftLeanDegrees * _hitSide * Mathf.Clamp01(_lift / 1.2f);
+            }
+            if (_kneel > 0.001f)
+            {
+                offset.y -= _kneel * _kneelDrop * Height;
+                roll -= _kneelLean * _kneel * width;
+            }
+            if (_bound > 0.001f)
+            {
+                float surge = Mathf.Sin(time * 1.9f + _breathPhase);
+                surge = surge > 0f ? surge * surge * surge : 0f;
+                float strain = _bound * (0.25f + surge);
+                roll += _boundDegrees * strain * Mathf.Sin(time * 29f + _breathPhase * 3f);
+                offset += CardView.Right * (_boundShift * strain * Mathf.Sin(time * 17f + _breathPhase));
+                scaleY *= 1f - _boundSquash * _bound * surge;
             }
             var position = rootPosition + offset;
             position.y += bob + _lift;
@@ -799,7 +879,7 @@ namespace TechDemo
 
         private float ShownFacing(float idle, bool busy)
         {
-            if (_traits.Gait != CardGait.Wary || busy || idle < 0.6f)
+            if (_traits.Gait != CardGait.Wary || Fearless || busy || idle < 0.6f)
             {
                 return _facingTarget;
             }
@@ -1238,6 +1318,7 @@ namespace TechDemo
             var mesh = _assets.Cell(clip, cell);
             _cardFilter.sharedMesh = mesh;
             _shadowFilter.sharedMesh = mesh;
+            SyncOutline();
         }
 
         private void Unframe()
@@ -1258,6 +1339,7 @@ namespace TechDemo
             _shadowRenderer.sharedMaterial = _assets.BaseMaterial;
             _cardFilter.sharedMesh = _split ? _assets.LowerMesh : _assets.CardMesh;
             _shadowFilter.sharedMesh = _assets.CardMesh;
+            SyncOutline();
         }
 
         private void ApplyBlock()
@@ -1333,6 +1415,7 @@ namespace TechDemo
                 _torsoRenderer.SetPropertyBlock(_blockActive ? _block : null);
             }
             _torsoRenderer.enabled = on && _cardRenderer.enabled;
+            SyncOutline();
         }
 
         private void SetPatch(bool on)
@@ -1355,6 +1438,53 @@ namespace TechDemo
             _torsoRenderer.enabled = card && _split;
             _shadowRenderer.enabled = card && !_lying;
             _blobRenderer.enabled = shown && _system != null && (_patch ? _system.PatchMaterial != null || _system.BlobMaterial != null : _system.BlobMaterial != null);
+            SyncOutline();
+        }
+
+        private void EnsureOutline()
+        {
+            if (_outlineRenderer == null)
+            {
+                if (_assets.OutlineMaterial == null)
+                {
+                    return;
+                }
+                var part = new GameObject("Card Outline");
+                part.transform.SetParent(_card, false);
+                _outlineFilter = part.AddComponent<MeshFilter>();
+                _outlineRenderer = part.AddComponent<MeshRenderer>();
+                _outlineRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                _outlineRenderer.receiveShadows = false;
+                _outlineRenderer.lightProbeUsage = LightProbeUsage.Off;
+                _outlineRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                _outlineRenderer.renderingLayerMask = CardSystem.CardRenderingLayers;
+                _outlineRenderer.enabled = false;
+            }
+            _outlineMaterial = null;
+        }
+
+        private void SyncOutline()
+        {
+            if (_outlineRenderer == null)
+            {
+                return;
+            }
+            var material = _assets != null ? _assets.Outline(_clip) : null;
+            bool show = material != null && _cardRenderer.enabled && !_split && !_lying;
+            if (_outlineRenderer.enabled != show)
+            {
+                _outlineRenderer.enabled = show;
+            }
+            if (!show)
+            {
+                return;
+            }
+            _outlineFilter.sharedMesh = _cardFilter.sharedMesh;
+            if (!ReferenceEquals(material, _outlineMaterial))
+            {
+                _outlineMaterial = material;
+                _outlineRenderer.sharedMaterial = material;
+            }
         }
 
         private void EnsureParts()

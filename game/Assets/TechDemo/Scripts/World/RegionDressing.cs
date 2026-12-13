@@ -14,6 +14,7 @@ namespace TechDemo
         private const int Bones = ArenaMaterials.DecalBones;
         private const float FireIntensity = 5.5f;
         private const float FireRange = 7.5f;
+        private const float VillageFireShare = 0.3f;
 
         private static readonly Vector3[] _fieldClusters =
         {
@@ -138,13 +139,14 @@ namespace TechDemo
             HouseRuin.Build(kit, mesh, new Vector3(9.5f, 0f, 19.2f), 84f, 6f, 4.5f, 0f, kit.Seed + 25, false);
             HouseRuin.Build(kit, mesh, new Vector3(22f, 0f, 15f), 100f, 5f, 4f, 0.5f, kit.Seed + 26, false);
             HouseRuin.Build(kit, mesh, new Vector3(18.5f, 0f, 37f), 20f, 6f, 4.5f, -0.6f, kit.Seed + 27, true);
-            kit.Piece("Village Ruins", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Village Ruins"), HouseRuin.Materials(kit), true, true);
-            DyingFire(kit, HouseRuin.Hearth(west, -95f, 6f, 4.6f));
+            kit.Piece("Village Ruins", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Village Ruins"), HouseRuin.ColdMaterials(kit), true, true);
+            DyingFire(kit, HouseRuin.Hearth(west, -95f, 6f, 4.6f), VillageFireShare);
             kit.Points.AddSurvivor(region, Chapel(kit, mesh, random, new Vector3(-15f, 0f, 39f)));
             mesh.Begin(4);
             mesh.Tile(1f);
             SetDressing.Well(mesh, new Vector3(-3.5f, 0f, 31f), 20f, Rock, Wood, Iron);
             Block(kit, -3.5f, 31f, 1.25f);
+            kit.Climbs.Add(ClimbSpot.Post(kit.ClimbGroup(), new Vector3(-3.5f, 0f, 31f), 1.02f, 0.85f));
             Gibbet(kit, mesh, 4.5f, 24f, -20f);
             Gibbet(kit, mesh, -5.5f, 43f, 30f);
             Cart(kit, mesh, 4.5f, 16.5f, 10f, 0);
@@ -291,7 +293,10 @@ namespace TechDemo
             Block(kit, center.x - 4f, center.z, 3.5f);
             Block(kit, center.x, center.z, 3.5f);
             Block(kit, center.x + 4f, center.z, 3.5f);
-            DyingFire(kit, center + new Vector3(1.5f, 0.3f, 0.6f));
+            kit.Climbs.Add(ClimbSpot.Wall(kit.ClimbGroup(), center + new Vector3(-4.6f, 0f, -3.7f), Vector3.back, 2.8f, 3.2f));
+            kit.Climbs.Add(ClimbSpot.Wall(kit.ClimbGroup(), center + new Vector3(2.4f, 0f, -3.7f), Vector3.back, 7.2f, 2.6f));
+            kit.Climbs.Add(ClimbSpot.Wall(kit.ClimbGroup(), center + new Vector3(6.55f, 0f, 0f), Vector3.right, 6.4f, 1.5f));
+            DyingFire(kit, center + new Vector3(1.5f, 0.3f, 0.6f), VillageFireShare);
             return center + new Vector3(-2.2f, 0f, -4.6f);
         }
 
@@ -473,6 +478,7 @@ namespace TechDemo
         {
             SetDressing.Gibbet(mesh, new Vector3(x, 0f, z), yaw, Wood, Iron);
             Block(kit, x, z, 0.5f);
+            kit.Climbs.Add(ClimbSpot.Post(kit.ClimbGroup(), new Vector3(x, 0f, z), 0.15f, 4.4f));
         }
 
         private static void Cart(ArenaKit kit, MeshBuilder mesh, float x, float z, float yaw, int state)
@@ -481,12 +487,15 @@ namespace TechDemo
             var along = Quaternion.Euler(0f, yaw, 0f) * Vector3.right;
             var center = new Vector3(x, 0f, z) + along * 0.6f;
             kit.Obstacles.AddLine(center - along * 0.9f, center + along * 0.9f, 1.05f);
+            kit.Climbs.Add(ClimbSpot.Bed(kit.ClimbGroup(), new Vector3(x, 0f, z), along, 2.5f, state == 2 ? 0.7f : 1.05f));
         }
 
         private static void RagPole(ArenaKit kit, MeshBuilder mesh, SeededRandom random, float x, float z)
         {
-            SetDressing.RagPole(mesh, random, new Vector3(x, 0f, z), random.Range(2.6f, 3.6f), Wood, Cloth);
+            var height = random.Range(2.6f, 3.6f);
+            SetDressing.RagPole(mesh, random, new Vector3(x, 0f, z), height, Wood, Cloth);
             Block(kit, x, z, 0.3f);
+            kit.Climbs.Add(ClimbSpot.Post(kit.ClimbGroup(), new Vector3(x, 0f, z), 0.07f, height * 0.85f));
         }
 
         private static void Tree(ArenaKit kit, MeshBuilder mesh, float x, float z, float height, int index)
@@ -494,11 +503,18 @@ namespace TechDemo
             SetDressing.DeadTree(mesh, new Vector3(x, 0f, z), height, kit.Seed * 9 + index * 31);
             mesh.Place(Vector3.zero);
             Block(kit, x, z, 0.5f);
+            kit.Climbs.Add(ClimbSpot.Post(kit.ClimbGroup(), new Vector3(x, 0f, z), 0.055f * height, height * 0.45f));
         }
 
         private static void DyingFire(ArenaKit kit, Vector3 position)
         {
-            kit.Fires.Add(FireSpot.Create(kit, kit.DynamicRoot, position, 0.6f, FireIntensity, FireRange, false, 0.45f));
+            DyingFire(kit, position, 1f);
+        }
+
+        private static void DyingFire(ArenaKit kit, Vector3 position, float share)
+        {
+            var size = Mathf.Lerp(0.6f, 1f, share);
+            kit.Fires.Add(FireSpot.Create(kit, kit.DynamicRoot, position, 0.6f * size, FireIntensity * share, FireRange * size, false, 0.45f));
         }
 
         private static void Props(ArenaKit kit, MeshBuilder mesh, string name)

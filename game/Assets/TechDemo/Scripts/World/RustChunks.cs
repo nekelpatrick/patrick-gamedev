@@ -145,8 +145,9 @@ namespace TechDemo
 
         private void Launch(Vector3 position, Quaternion rotation, float scale, Vector3 velocity, Vector3 spin)
         {
-            var chunk = _pool[_cursor];
-            _cursor = (_cursor + 1) % _pool.Length;
+            var index = PropChunk.FreeSlot(_pool, _cursor);
+            var chunk = _pool[index];
+            _cursor = (index + 1) % _pool.Length;
             if (chunk.Active)
             {
                 Retire(chunk);

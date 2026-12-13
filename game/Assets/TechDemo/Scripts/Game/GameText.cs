@@ -24,6 +24,7 @@ namespace TechDemo
         public const string Taken = "A terra foi tomada";
         public const string Daylight = "A luz do dia volta";
         public const string Survivors = "Sobreviventes saem dos escombros";
+        public const string SurvivorFreed = "Estava vivo lá dentro. Vai para a casa da ordem.";
         public const string ThornsFall = "O espinheiro se desfaz";
         public const string ValleyClean = "O vale está limpo";
         public const string PluralCleansed = " estão limpos";

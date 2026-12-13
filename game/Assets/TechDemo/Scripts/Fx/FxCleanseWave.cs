@@ -14,6 +14,9 @@ namespace TechDemo
         private const float SmokeShare = 0.13f;
         private const float FlakeShare = 0.62f;
         private const float AshShare = 0.3f;
+        private const float FireScreenCap = 0.04f;
+        private const float EmberScreenCap = 0.025f;
+        private const float FlakeScreenCap = 0.035f;
         private const float NearRange = 22f;
         private const float FarRange = 42f;
         private const float FarKeep = 0.3f;
@@ -62,6 +65,7 @@ namespace TechDemo
             FxParticles.Noise(_fire, 0.5f, 1.2f);
             FxParticles.Colors(_fire, FxParticles.Fire(Color.white, FxPalette.CleanseFireMid, FxPalette.Gold, 0.06f));
             FxParticles.Sort(_fire, -10f);
+            FxParticles.Cap(_fire, FireScreenCap);
 
             _embers = FxParticles.Layer(root, "Embers", m.Get(FxMaterialKind.Ember, 3f), 900, 5f);
             FxParticles.Loop(_embers, 0f);
@@ -69,6 +73,7 @@ namespace TechDemo
             FxParticles.Noise(_embers, 0.6f, 0.9f);
             FxParticles.Colors(_embers, FxParticles.Cool(Color.white, FxPalette.GoldPale, FxPalette.Gold, 0.55f));
             FxParticles.Sort(_embers, -20f);
+            FxParticles.Cap(_embers, EmberScreenCap);
 
             _smoke = FxParticles.Layer(root, "Smoke", m.Get(FxMaterialKind.Smoke), 320, 5f);
             FxParticles.Loop(_smoke, 0f);
@@ -84,6 +89,7 @@ namespace TechDemo
             FxParticles.Spin(_flakes, 7f);
             FxParticles.Collide(_flakes, ground, 0.2f, 0.6f, 0f);
             FxParticles.Colors(_flakes, FxParticles.Fade(Color.white, 0f, 0.75f));
+            FxParticles.Cap(_flakes, FlakeScreenCap);
 
             _ash = FxParticles.Layer(root, "Ash", m.Get(FxMaterialKind.Dust), 500, 5f);
             FxParticles.Loop(_ash, 0f);
@@ -139,6 +145,21 @@ namespace TechDemo
             _active[region] = true;
             _done[region] = false;
             _latest = region;
+        }
+
+        public bool Burning
+        {
+            get
+            {
+                for (var r = 0; r < Slots; r++)
+                {
+                    if (_active[r])
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
         }
 
         public void Forget(int region)

@@ -576,20 +576,26 @@ namespace TechDemo
                 var foot = Center + outward * distance + Vector3.up * (SurfaceHeight(distance / _scale) * _scale - 0.15f);
                 mesh.Begin(2);
                 mesh.Tile(1f);
-                var count = inner ? random.Range(2, 4) : random.Range(1, 3);
+                var count = inner ? random.Range(1, 3) : 1;
                 var tallest = 0f;
                 var bulb = (inner ? 0.42f : 0.55f) * _scale;
                 mesh.Submesh(1);
-                BlightShapes.Nodule(mesh, new Vector3(0f, 0.05f * _scale, 0f), new Vector3(bulb, bulb * 0.55f, bulb * 0.9f), random.Range(0, 100000), 0.35f, 0.6f, 1);
+                var bulbCenter = new Vector3(0f, 0.05f * _scale, 0f);
+                var bulbRadii = new Vector3(bulb, bulb * 0.55f, bulb * 0.9f);
+                BlightShapes.Nodule(mesh, bulbCenter, bulbRadii, random.Range(0, 100000), 0.28f, 0.6f, 1);
+                var lumpAngle = random.Range(0f, Tau);
+                var lumpCenter = bulbCenter + new Vector3(Mathf.Cos(lumpAngle), 0f, Mathf.Sin(lumpAngle)) * (bulb * 0.75f);
+                BlightShapes.Nodule(mesh, lumpCenter, bulbRadii * random.Range(0.6f, 0.8f), random.Range(0, 100000), 0.36f, 0.6f, 0);
+                BlightShapes.Buds(mesh, random, bulbCenter, bulbRadii, random.Range(0, 100000), 1, 1, 0, 0f, 0f, 0, 1f);
                 mesh.Submesh(0);
                 for (var j = 0; j < count; j++)
                 {
                     var local = new Vector3(random.Range(-0.4f, 0.4f), 0f, random.Range(-0.4f, 0.4f)) * _scale;
                     var fang = inner && j == 0 && random.Value() < 0.6f;
                     var heading = Quaternion.Euler(0f, random.Range(-35f, 35f), 0f) * (fang ? -outward : outward);
-                    var length = (inner ? random.Range(2.2f, 4f) : random.Range(3.8f, 5.6f)) * _scale * (fang ? 0.9f : 1f);
+                    var length = (inner ? random.Range(1.5f, 4.4f) : random.Range(3.2f, 5.6f)) * _scale * (fang ? 0.9f : 1f);
                     var radius = (inner ? random.Range(0.13f, 0.2f) : random.Range(0.18f, 0.26f)) * _scale;
-                    var curl = fang ? random.Range(170f, 300f) : random.Range(90f, 230f);
+                    var curl = fang ? random.Range(150f, 320f) : random.Range(40f, 260f);
                     var top = BlightShapes.Tendril(mesh, random, local, heading, length, radius, curl, 8);
                     tallest = Mathf.Max(tallest, top);
                 }

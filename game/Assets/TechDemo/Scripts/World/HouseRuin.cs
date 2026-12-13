@@ -20,6 +20,12 @@ namespace TechDemo
             return ArenaMaterials.Set(materials.Daub, materials.WoodCharred, materials.Thatch, materials.StoneDark);
         }
 
+        public static Material[] ColdMaterials(ArenaKit kit)
+        {
+            var materials = kit.Materials;
+            return ArenaMaterials.Set(materials.DaubCold, materials.WoodCold, materials.ThatchCold, materials.StoneCold);
+        }
+
         public static Vector3 Build(ArenaKit kit, MeshBuilder mesh, Vector3 center, float yaw, float width, float depth, float doorOffset, int seed, bool chimney)
         {
             var random = new SeededRandom(seed);
@@ -35,18 +41,19 @@ namespace TechDemo
             mesh.Box(new Vector3(-hx, 0.08f, 0f), new Vector3(0.44f, 0.3f, depth), false);
             mesh.Box(new Vector3(hx, 0.08f, 0f), new Vector3(0.44f, 0.3f, depth), false);
             mesh.Submesh(Walls);
-            WallRun(mesh, random, true, -hz, -hx, doorOffset - doorWidth * 0.5f, 2.3f);
-            WallRun(mesh, random, true, -hz, doorOffset + doorWidth * 0.5f, hx, 2.3f);
-            WallRun(mesh, random, true, hz, -hx, hx, 2.5f);
-            WallRun(mesh, random, false, -hx, -hz, hz, 2.5f);
-            WallRun(mesh, random, false, hx, -hz, hz, 1.6f);
+            var group = kit.ClimbGroup();
+            WallRun(kit, group, mesh, random, true, -hz, -hx, doorOffset - doorWidth * 0.5f, 2.3f);
+            WallRun(kit, group, mesh, random, true, -hz, doorOffset + doorWidth * 0.5f, hx, 2.3f);
+            WallRun(kit, group, mesh, random, true, hz, -hx, hx, 2.5f);
+            WallRun(kit, group, mesh, random, false, -hx, -hz, hz, 2.5f);
+            WallRun(kit, group, mesh, random, false, hx, -hz, hz, 1.6f);
             mesh.Submesh(Timber);
-            Post(mesh, random, new Vector3(-hx, 0f, -hz), PlateHeight + 0.2f, 0.24f);
-            Post(mesh, random, new Vector3(hx, 0f, -hz), random.Range(1.1f, 2.2f), 0.24f);
-            Post(mesh, random, new Vector3(-hx, 0f, hz), PlateHeight + 0.2f, 0.24f);
-            Post(mesh, random, new Vector3(hx, 0f, hz), random.Range(1.4f, PlateHeight), 0.24f);
-            Post(mesh, random, new Vector3(doorOffset - doorWidth * 0.5f - 0.1f, 0f, -hz), 2.15f, 0.18f);
-            Post(mesh, random, new Vector3(doorOffset + doorWidth * 0.5f + 0.1f, 0f, -hz), random.Range(1.3f, 2.15f), 0.18f);
+            Post(kit, group, mesh, random, new Vector3(-hx, 0f, -hz), PlateHeight + 0.2f, 0.24f);
+            Post(kit, group, mesh, random, new Vector3(hx, 0f, -hz), random.Range(1.1f, 2.2f), 0.24f);
+            Post(kit, group, mesh, random, new Vector3(-hx, 0f, hz), PlateHeight + 0.2f, 0.24f);
+            Post(kit, group, mesh, random, new Vector3(hx, 0f, hz), random.Range(1.4f, PlateHeight), 0.24f);
+            Post(kit, group, mesh, random, new Vector3(doorOffset - doorWidth * 0.5f - 0.1f, 0f, -hz), 2.15f, 0.18f);
+            Post(kit, group, mesh, random, new Vector3(doorOffset + doorWidth * 0.5f + 0.1f, 0f, -hz), random.Range(1.3f, 2.15f), 0.18f);
             mesh.Beam(new Vector3(doorOffset - doorWidth * 0.5f - 0.3f, 2.1f, -hz), new Vector3(doorOffset + doorWidth * 0.5f + 0.2f, 2.02f, -hz), 0.2f, 0.18f);
             mesh.Beam(new Vector3(-hx - 0.2f, PlateHeight, hz), new Vector3(hx * 0.2f, PlateHeight - 0.05f, hz), 0.2f, 0.18f);
             mesh.Beam(new Vector3(-hx - 0.2f, PlateHeight, -hz), new Vector3(-hx * 0.1f, PlateHeight + 0.02f, -hz), 0.2f, 0.18f);
@@ -127,8 +134,11 @@ namespace TechDemo
             return center + Quaternion.Euler(0f, yaw, 0f) * new Vector3(-width * 0.15f, 0.25f, depth * 0.1f);
         }
 
-        private static void WallRun(MeshBuilder mesh, SeededRandom random, bool alongX, float fixedCoordinate, float from, float to, float maxHeight)
+        private static void WallRun(ArenaKit kit, int group, MeshBuilder mesh, SeededRandom random, bool alongX, float fixedCoordinate, float from, float to, float maxHeight)
         {
+            var side = Mathf.Sign(fixedCoordinate);
+            var outward = alongX ? new Vector3(0f, 0f, side) : new Vector3(side, 0f, 0f);
+            var face = fixedCoordinate + side * (WallThickness * 0.5f + 0.06f);
             var t = from;
             while (t < to - 0.05f)
             {
@@ -140,15 +150,18 @@ namespace TechDemo
                     var size = alongX ? new Vector3(length + 0.02f, height, WallThickness) : new Vector3(WallThickness, height, length + 0.02f);
                     var position = alongX ? new Vector3(mid, height * 0.5f - 0.05f, fixedCoordinate) : new Vector3(fixedCoordinate, height * 0.5f - 0.05f, mid);
                     mesh.Box(position, size, false);
+                    var foot = alongX ? new Vector3(mid, 0f, face) : new Vector3(face, 0f, mid);
+                    kit.Climbs.Add(ClimbSpot.Wall(group, mesh.Placed(foot), mesh.PlacedDirection(outward), length, height));
                 }
                 t += length;
             }
         }
 
-        private static void Post(MeshBuilder mesh, SeededRandom random, Vector3 foot, float height, float width)
+        private static void Post(ArenaKit kit, int group, MeshBuilder mesh, SeededRandom random, Vector3 foot, float height, float width)
         {
             var lean = new Vector3(random.Range(-0.08f, 0.08f), 0f, random.Range(-0.08f, 0.08f));
             mesh.Beam(foot - Vector3.up * 0.2f, foot + lean + Vector3.up * height, width, width * 0.85f);
+            kit.Climbs.Add(ClimbSpot.Post(group, mesh.Placed(foot), width * 0.5f, height));
         }
 
         private static void Slab(MeshBuilder mesh, SeededRandom random, Vector3 center, Quaternion rotation, Vector3 local, Quaternion tilt, Vector3 size)

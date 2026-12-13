@@ -17,7 +17,7 @@ namespace TechDemo
         private static readonly Plane Ground = new Plane(Vector3.up, Vector3.zero);
         private static readonly UnitKind[] RecruitKinds = { UnitKind.Templar, UnitKind.Crossbowman, UnitKind.Chaplain };
         private static readonly UnitKind[] StartArmy = { UnitKind.Templar, UnitKind.Templar, UnitKind.Crossbowman, UnitKind.Chaplain };
-        private static readonly Vector2[] StartOffsets = { new Vector2(-1.4f, -1.6f), new Vector2(1.4f, -1.6f), new Vector2(-0.9f, -3.4f), new Vector2(1f, -3.4f) };
+        private static readonly Vector2[] StartOffsets = { new Vector2(-1.4f, -1.6f), new Vector2(1.4f, -1.6f), new Vector2(-0.2f, -2.8f), new Vector2(1f, -3.4f) };
 
         [SerializeField] private float[] _mouthMaxHealth = { 600f, 800f, 1400f };
         [SerializeField] private int[] _firstWave = { 12, 16, 20 };
@@ -73,6 +73,7 @@ namespace TechDemo
         private HordeBrain _horde;
         private Population _population;
         private RegionCleanse _cleanse;
+        private CocoonSurvivor _survivor;
         private GameHud _hud;
         private GameInput _input;
         private Autopilot _autopilot;
@@ -155,6 +156,10 @@ namespace TechDemo
 
         internal Vector2 RallyPoint => IsNight ? _cleanse.Beacon : ArmyCenter();
 
+        internal CocoonSurvivor Survivor => _survivor;
+
+        internal bool Warmed { get; private set; }
+
         public void Build(DemoContext context)
         {
             _context = context;
@@ -214,6 +219,8 @@ namespace TechDemo
                 Veterans(cleansed, start);
             }
             InitMouths();
+            _survivor = gameObject.AddComponent<CocoonSurvivor>();
+            _survivor.Setup(context, _roster, _combat, _hud, transform, _cleanse.IsCleansed(_survivor.Region));
             var startRegion = WorldLayout.RegionAt(World(start));
             _population.Populate(startRegion, true);
             var horde = CommandLine.Int("-horde", 0);
@@ -410,6 +417,16 @@ namespace TechDemo
         internal void BurnLantern(Vector2 position, float radius)
         {
             Burn(position, radius);
+        }
+
+        internal int StrikeSurvivor(Vector2 origin, Vector2 facing, float reach, float arc, float damage)
+        {
+            return _survivor.Strike(origin, facing, reach, arc, damage);
+        }
+
+        internal bool NearHeldSurvivor(Vector2 position, float radius, out Vector2 center)
+        {
+            return _survivor.NearHeld(position, radius, out center);
         }
 
         internal bool NearestOpenMouth(Vector2 position, float radius, out Vector2 center)
@@ -650,6 +667,7 @@ namespace TechDemo
                 _roster.PrewarmStep(_prewarmPerFrame);
                 yield return null;
             }
+            Warmed = true;
         }
 
         private void Recount()
@@ -723,6 +741,7 @@ namespace TechDemo
             _roster.TickDying(deltaTime);
             TickBurnAt(realNow);
             _cleanse.Tick(deltaTime, _hero);
+            _survivor.Tick(deltaTime, _cleanse.IsCleansed(_survivor.Region));
             TickWaves(deltaTime);
             AliveEnemies += _population.Tick(deltaTime, _hero, _commander.IsDown, _awakeMin, _awakeMax, _maxAlive - AliveEnemies);
             TickXp(now);
@@ -826,6 +845,7 @@ namespace TechDemo
 
         private void Burn(Vector2 position, float radius)
         {
+            _survivor.Burn(position, radius);
             var rust = _context.Rust;
             var world = World(position);
             if (rust != null && Taken(world))
@@ -1213,11 +1233,26 @@ namespace TechDemo
             return roll < (IsNight ? _caoNightShare : _caoShare) ? UnitKind.CaoDeFerro : UnitKind.Enferrujado;
         }
 
+        private Vector2 SpawnSpot(int region, Vector2 mouth)
+        {
+            var radius = WorldLayout.MouthRadius(region);
+            var arena = _context.Arena;
+            var spot = mouth;
+            for (var attempt = 0; attempt < SpawnRing.Tries; attempt++)
+            {
+                spot = _roster.ClampSide(SpawnRing.Spot(mouth, radius, _random.OnUnitCircle(), _random.Value(), attempt), mouth.y, 0.4f);
+                if (arena == null || !arena.Blocked(new Vector3(spot.x, 0f, spot.y), SpawnRing.Clearance))
+                {
+                    break;
+                }
+            }
+            return spot;
+        }
+
         private void SpawnEnemy(UnitKind kind, int region)
         {
             var mouth = MouthCenter(region);
-            var position = mouth + _random.OnUnitCircle() * (WorldLayout.MouthRadius(region) * _random.Range(0.85f, 1.2f));
-            position = _roster.ClampSide(position, mouth.y, 0.4f);
+            var position = SpawnSpot(region, mouth);
             var unit = _horde.Spawn(kind, position, _hero.Position - position);
             unit.Region = region;
             AliveEnemies++;

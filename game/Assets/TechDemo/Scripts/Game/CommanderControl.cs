@@ -33,6 +33,9 @@ namespace TechDemo
         [SerializeField] private float _howlFear = 3f;
         [SerializeField] private float _regenDelay = 4f;
         [SerializeField] private float _knightRegen = 3f;
+        [SerializeField] private float _markRadius = 0.72f;
+        [SerializeField] private float _markWidth = 0.24f;
+        [SerializeField] private float _markStrength = 0.85f;
         [SerializeField] private float _beastRegen = 6f;
         [SerializeField] private float _downSeconds = 4f;
         [SerializeField] private float _riseHealth = 0.6f;
@@ -49,6 +52,7 @@ namespace TechDemo
         private Roster _roster;
         private Combat _combat;
         private CardActor _manCard;
+        private CommanderMark _mark;
         private CardActor _wolfCard;
         private Unit _unit;
         private CommanderState _state;
@@ -68,6 +72,8 @@ namespace TechDemo
         private bool _heldHowl;
 
         public Unit Unit => _unit;
+
+        public CommanderMark Mark => _mark;
 
         public bool IsWolf => _wolf;
 
@@ -95,6 +101,7 @@ namespace TechDemo
             _unit = roster.Adopt(_manCard, anchor, UnitKind.Commander, _knight, spawn);
             _unit.Facing = Vector2.right;
             _state = CommanderState.Free;
+            _mark = new CommanderMark(anchor, context.Arena != null ? context.Arena.GlowMaterial : null, _markRadius, _markWidth);
             return _unit;
         }
 
@@ -118,6 +125,10 @@ namespace TechDemo
             _heldHowl = false;
             var unit = _unit;
             _stateTime += deltaTime;
+            if (_mark != null)
+            {
+                _mark.Tick(_context.Lighting != null ? _context.Lighting.Night : 0f, _markStrength, _state != CommanderState.Down);
+            }
             if (_state == CommanderState.Down)
             {
                 unit.Move = Vector2.zero;
@@ -363,6 +374,11 @@ namespace TechDemo
                 FaceToward(target.Position);
                 return;
             }
+            if (_game.NearHeldSurvivor(unit.Position, Reach + 1.5f, out var cocoon))
+            {
+                FaceToward(cocoon);
+                return;
+            }
             if (_game.NearestOpenMouth(unit.Position, Reach + 5f, out var mouth))
             {
                 FaceToward(mouth);
@@ -416,6 +432,7 @@ namespace TechDemo
             var stun = heavy ? 0.45f : 0.2f;
             var hits = _combat.Sweep(unit, origin, facing, step.Reach, step.Arc, step.Damage, step.Knock, step.Lift, stun, Team.Rust, true);
             hits += _game.StrikeMouths(origin, facing, step.Reach, step.Arc, step.Damage);
+            hits += _game.StrikeSurvivor(origin, facing, step.Reach, step.Arc, step.Damage);
             hits += _combat.HitProps(origin, facing, step.Reach, step.Arc, step.Damage, step.Knock * 1.5f + 3f, Team.Order);
             var facing3 = new Vector3(facing.x, 0f, facing.y);
             var slashAt = unit.World + Vector3.up * (unit.Lift + unit.Card.Height * 0.5f) + facing3 * (step.Reach * 0.45f);

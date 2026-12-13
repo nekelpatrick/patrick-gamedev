@@ -64,14 +64,15 @@ namespace TechDemo
         [SerializeField] private float _tuftMinHeight = 0.4f;
         [SerializeField] private float _tuftMaxHeight = 0.8f;
         [SerializeField] private bool _ironThorns = true;
-        [SerializeField] private float _thornSpacing = 2.3f;
+        [SerializeField] private float _thornSpacing = 2.9f;
         [SerializeField] private float _thornMinSize = 0.7f;
         [SerializeField] private float _thornMaxSize = 1.45f;
         [SerializeField] private float _thornNearReach = 16f;
         [SerializeField] private float _thornFarDensity = 0.035f;
         [SerializeField] private float _mouthClearLimit = 4f;
         [SerializeField] private Color _fallbackColor = new Color(0.24f, 0.13f, 0.09f, 1f);
-        [SerializeField] private float _reachRange = 4f;
+        [SerializeField] private float _reachRange = 6f;
+        [SerializeField] private float _gloomLiftSeconds = 4f;
         [SerializeField] private float _flinchReach = 3f;
         [SerializeField] private int _ashPuffs = 4;
         [SerializeField] private int _ashFlecks = 14;
@@ -303,6 +304,8 @@ namespace TechDemo
                 _obstaclesApplied = true;
                 ApplyObstacles();
             }
+            float gloom = AldeiaGloom.Strength(_grid.IsRegionCleansed(AldeiaGloom.Region) ? 0f : 1f);
+            _sense.SetGloom(Mathf.MoveTowards(_sense.Gloom, gloom, Time.deltaTime * (1f - AldeiaGloom.CleansedShare) / Mathf.Max(0.1f, _gloomLiftSeconds)));
             _sense.Push(Time.time);
             if (_tufts != null)
             {

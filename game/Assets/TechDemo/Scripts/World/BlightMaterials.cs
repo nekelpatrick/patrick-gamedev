@@ -12,6 +12,10 @@ namespace TechDemo
         public const string ShaderName = "TechDemo/BlightFlesh";
 
         public static readonly int AshId = Shader.PropertyToID("_Ash");
+        private static readonly int SwayId = Shader.PropertyToID("_Sway");
+        private static readonly int ReachId = Shader.PropertyToID("_ReachMax");
+        private static readonly int RecoilId = Shader.PropertyToID("_RecoilPush");
+        private static readonly int TendrilLengthId = Shader.PropertyToID("_TendrilLength");
 
         private static Material _flesh;
         private static Material _bone;
@@ -47,6 +51,41 @@ namespace TechDemo
         public static bool Living(Material material)
         {
             return material != null && material.shader != null && material.shader.name == ShaderName;
+        }
+
+        public static bool PadLiving(Mesh mesh, Material[] materials)
+        {
+            if (mesh == null || materials == null)
+            {
+                return false;
+            }
+            var share = -1f;
+            var length = 0f;
+            for (var i = 0; i < materials.Length; i++)
+            {
+                var material = materials[i];
+                if (!Living(material))
+                {
+                    continue;
+                }
+                share = Mathf.Max(share, BlightLife.DeformShare(material.GetFloat(SwayId), material.GetFloat(ReachId), material.GetFloat(RecoilId)));
+                length = Mathf.Max(length, material.GetFloat(TendrilLengthId));
+            }
+            if (share < 0f)
+            {
+                return false;
+            }
+            var span = 0f;
+            var colors = mesh.colors;
+            for (var i = 0; i < colors.Length; i++)
+            {
+                if (colors[i].a < 0.999f && colors[i].b > span)
+                {
+                    span = colors[i].b;
+                }
+            }
+            mesh.bounds = BlightLife.Padded(mesh.bounds, BlightLife.FleshPad(span * length, share));
+            return true;
         }
 
         private static Material Pick(ref Material cached, string path, Material fallback)

@@ -19,7 +19,7 @@ namespace TechDemo
         private readonly Roster _roster;
         private readonly ComboCounter _combo;
         private readonly int[] _hits = new int[160];
-        private readonly Collider[] _colliders = new Collider[64];
+        private readonly Collider[] _colliders = new Collider[256];
         private readonly IHittable[] _struck = new IHittable[16];
         private readonly float[] _sfxReady;
 
@@ -194,6 +194,7 @@ namespace TechDemo
                 target.Action = UnitAction.Recover;
                 target.ActionTime = 0f;
                 target.Card.SetGlow(GamePalette.NoGlow);
+                target.Card.CancelAttack();
             }
         }
 
@@ -208,6 +209,7 @@ namespace TechDemo
                 target.Action = UnitAction.Recover;
                 target.ActionTime = 0f;
                 target.Card.SetGlow(GamePalette.NoGlow);
+                target.Card.CancelAttack();
             }
             if (seconds > target.StunTimer)
             {

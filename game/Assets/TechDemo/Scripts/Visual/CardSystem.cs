@@ -24,6 +24,7 @@ namespace TechDemo
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         private static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
         private static readonly int SoftFadeId = Shader.PropertyToID("_SoftParticleFadeParams");
+        private static readonly int CutoffId = Shader.PropertyToID("_Cutoff");
 
         [SerializeField] private int _piecePool = 240;
         [SerializeField] private int _tintVariantsPerKind = 24;
@@ -79,6 +80,7 @@ namespace TechDemo
         private Transform _cameraTransform;
         private SeededRandom _random;
         private Material _cardTemplate;
+        private Material _outlineTemplate;
         private Material _blobMaterial;
         private Material _patchMaterial;
         private Texture2D _blobTexture;
@@ -545,6 +547,7 @@ namespace TechDemo
                 Debug.LogWarning("CardSystem: no Card material found, cards are hidden.");
                 return;
             }
+            _outlineTemplate = Resources.Load<Material>(CardOutline.MaterialPath);
             _alphaClip = _cardTemplate.IsKeywordEnabled("_ALPHATEST_ON");
             _emission = _cardTemplate.IsKeywordEnabled("_EMISSION") && _cardTemplate.HasProperty(EmissionColorId);
             if (!_alphaClip)
@@ -634,12 +637,18 @@ namespace TechDemo
             assets.BaseColor = material != null && material.HasProperty(BaseColorId) ? material.GetColor(BaseColorId) : Color.white;
             assets.Emission = _emission && material != null;
             assets.HasMask = mask != null;
+            if (textured && material != null && CardOutline.Marks(kind))
+            {
+                assets.OutlineMaterial = BuildOutlineMaterial(kind, texture, material);
+            }
             float minX = (assets.MinU - assets.PivotU) * assets.Width;
             float maxX = (assets.MaxU - assets.PivotU) * assets.Width;
             assets.CardMesh = Own(CardMeshes.Card(minX, maxX, assets.Height, assets.MinU, assets.MaxU, _normalWrap, _normalUpBottom, _normalUpTop));
             if (textured && material != null)
             {
                 BuildFrames(assets, kind);
+                assets.WarmFrames(material);
+                assets.WarmOutlines();
             }
             float hipShare = Mathf.Clamp(_hipShare, 0.2f, 0.8f);
             float hip = assets.Height * hipShare;
@@ -762,6 +771,22 @@ namespace TechDemo
                 mask = Own(CardArt.MaskTexture("Card Glow " + kind + " " + clipName, ember, emberWidth, emberHeight, assets.Style.GlowFloor, assets.Traits.GlowCut));
             }
             return clip;
+        }
+
+        private Material BuildOutlineMaterial(UnitKind kind, Texture2D texture, Material card)
+        {
+            if (_outlineTemplate == null)
+            {
+                return null;
+            }
+            var material = Own(new Material(_outlineTemplate));
+            material.name = "Card Outline " + kind;
+            material.SetTexture(BaseMapId, texture);
+            if (card.HasProperty(CutoffId))
+            {
+                material.SetFloat(CutoffId, card.GetFloat(CutoffId));
+            }
+            return material;
         }
 
         private Material BuildCardMaterial(UnitKind kind, CardKindStyle style, Texture2D texture, Texture2D mask)

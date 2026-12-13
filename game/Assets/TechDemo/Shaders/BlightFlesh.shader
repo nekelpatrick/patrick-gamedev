@@ -16,21 +16,24 @@ Shader "TechDemo/BlightFlesh"
         _RibFrequency ("Rib Frequency", Float) = 3.2
         _RibDepth ("Rib Depth", Range(0, 1)) = 0.8
         _Bump ("Bump", Float) = 1.2
-        _WetSmoothness ("Wet Smoothness", Range(0, 1)) = 0.34
-        _DrySmoothness ("Dry Smoothness", Range(0, 1)) = 0.16
+        _WetSmoothness ("Sheen Smoothness", Range(0, 1)) = 0.26
+        _DrySmoothness ("Dry Smoothness", Range(0, 1)) = 0.14
         _VeinAmount ("Veins", Range(0, 1)) = 1
         _VeinWidth ("Vein Width", Range(0.01, 0.5)) = 0.06
         _VeinGlow ("Vein Glow", Float) = 0.2
         _FlashGlow ("Burn Flash", Float) = 1.4
         _HeatReach ("Heartbeat Reach", Float) = 10
         _SwellSize ("Swell Size", Float) = 0.7
-        _Breath ("Breath", Float) = 0.12
-        _HeartSwell ("Heartbeat Swell", Float) = 0.1
-        _Flinch ("Flinch", Float) = 0.2
+        _Breath ("Breath", Float) = 0.2
+        _HeartSwell ("Heartbeat Swell", Float) = 0.16
+        _Flinch ("Flinch", Float) = 0.25
         _TendrilLength ("Tendril Length", Float) = 6
-        _Sway ("Sway", Float) = 0.05
-        _ReachMax ("Reach", Float) = 0.45
-        _RecoilPush ("Recoil", Float) = 0.3
+        _Sway ("Sway", Float) = 0.06
+        _ReachMax ("Reach", Float) = 0.75
+        _RecoilPush ("Recoil", Float) = 0.35
+        _Heave ("Mass Breath", Float) = 0.07
+        _HeartHeave ("Mass Heartbeat", Float) = 0.08
+        _CreaseGlow ("Crease Heartbeat Glow", Float) = 0.45
     }
 
     SubShader

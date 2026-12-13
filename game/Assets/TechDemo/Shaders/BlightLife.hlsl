@@ -1,7 +1,7 @@
 #ifndef TECHDEMO_BLIGHT_LIFE_INCLUDED
 #define TECHDEMO_BLIGHT_LIFE_INCLUDED
 
-#define BLIGHT_LIVING_SLOTS 24
+#define BLIGHT_LIVING_SLOTS 32
 #define BLIGHT_FIRE_SLOTS 8
 #define BLIGHT_MOUTH_SLOTS 4
 #define BLIGHT_FRONT_SLOTS 4
@@ -14,6 +14,34 @@ float4 _BlightLiving[BLIGHT_LIVING_SLOTS];
 float4 _BlightFire[BLIGHT_FIRE_SLOTS];
 float4 _BlightMouths[BLIGHT_MOUTH_SLOTS];
 float4 _BlightFronts[BLIGHT_FRONT_SLOTS];
+float4 _BlightHeave;
+float4 _BlightGloom;
+float4 _BlightGloomTint;
+
+float BlightHeave(float distance, float lift)
+{
+    float reach = max(_BlightHeave.y, 0.01);
+    float fade = 1.0 - smoothstep(reach, reach * 1.6, distance);
+    return min(abs(distance * lift), _BlightHeave.x) * fade * (lift < 0.0 ? -1.0 : 1.0);
+}
+
+float BlightGloom(float z)
+{
+    if (_BlightGloom.w <= 0.001)
+    {
+        return 0.0;
+    }
+    float feather = max(_BlightGloom.z, 0.01);
+    float enter = smoothstep(_BlightGloom.x - feather, _BlightGloom.x + feather, z);
+    float leave = smoothstep(_BlightGloom.y - feather, _BlightGloom.y + feather, z);
+    return enter * (1.0 - leave) * _BlightGloom.w;
+}
+
+half3 BlightGloomShade(half3 albedo, float z)
+{
+    half gloom = (half)BlightGloom(z);
+    return lerp(albedo, albedo * (half3)_BlightGloomTint.rgb * (half)_BlightGloomTint.w, gloom);
+}
 
 float BlightHeart(float phase)
 {

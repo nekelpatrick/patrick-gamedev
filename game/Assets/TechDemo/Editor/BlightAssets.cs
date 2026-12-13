@@ -11,6 +11,8 @@ namespace TechDemo.Editor
     public static class BlightAssets
     {
         public const string ShaderPath = "Assets/TechDemo/Shaders/BlightFlesh.shader";
+        public const float LivingCreaseGlow = 0.1f;
+        public const float LivingHeatReach = 4f;
 
         private const string ResourcesRoot = "Assets/TechDemo/Resources/";
         private const string MaterialsFolder = "Assets/TechDemo/Resources/TechDemo/Materials";
@@ -173,15 +175,20 @@ namespace TechDemo.Editor
 
         private static void ApplyFlesh(Material material)
         {
+            material.SetFloat("_VeinAmount", 0f);
+            material.SetFloat("_HeatReach", LivingHeatReach);
+            material.SetFloat("_CreaseGlow", LivingCreaseGlow);
         }
 
         private static void ApplyBone(Material material)
         {
             material.SetFloat("_Bone", 0.7f);
             material.SetFloat("_KnotAmount", 1f);
-            material.SetFloat("_VeinAmount", 0.25f);
-            material.SetFloat("_WetSmoothness", 0.3f);
-            material.SetFloat("_DrySmoothness", 0.14f);
+            material.SetFloat("_VeinAmount", 0f);
+            material.SetFloat("_HeatReach", LivingHeatReach);
+            material.SetFloat("_CreaseGlow", LivingCreaseGlow);
+            material.SetFloat("_WetSmoothness", 0.22f);
+            material.SetFloat("_DrySmoothness", 0.12f);
             material.SetColor("_BoneColor", new Color(0.55f, 0.52f, 0.47f, 1f));
         }
 
@@ -194,9 +201,10 @@ namespace TechDemo.Editor
             material.SetFloat("_KnotAmount", 0.35f);
             material.SetFloat("_RibFrequency", 4.5f);
             material.SetFloat("_RibDepth", 0.7f);
-            material.SetFloat("_WetSmoothness", 0.3f);
-            material.SetFloat("_VeinAmount", 0.45f);
-            material.SetFloat("_VeinWidth", 0.05f);
+            material.SetFloat("_WetSmoothness", 0.24f);
+            material.SetFloat("_VeinAmount", 0f);
+            material.SetFloat("_HeatReach", LivingHeatReach);
+            material.SetFloat("_CreaseGlow", LivingCreaseGlow);
             material.SetFloat("_Sway", 0.06f);
         }
 
@@ -209,11 +217,13 @@ namespace TechDemo.Editor
             material.SetFloat("_KnotAmount", 0.55f);
             material.SetFloat("_RibDepth", 0.3f);
             material.SetFloat("_Bump", 1.7f);
-            material.SetFloat("_WetSmoothness", 0.26f);
-            material.SetFloat("_DrySmoothness", 0.12f);
-            material.SetFloat("_VeinAmount", 0.6f);
-            material.SetFloat("_VeinWidth", 0.05f);
-            material.SetFloat("_HeartSwell", 0.14f);
+            material.SetFloat("_WetSmoothness", 0.22f);
+            material.SetFloat("_DrySmoothness", 0.11f);
+            material.SetFloat("_VeinAmount", 0f);
+            material.SetFloat("_HeatReach", LivingHeatReach);
+            material.SetFloat("_CreaseGlow", LivingCreaseGlow);
+            material.SetFloat("_HeartSwell", 0.22f);
+            material.SetFloat("_HeartHeave", 0.1f);
         }
 
         private static void ApplyCinder(Material material)
@@ -227,6 +237,9 @@ namespace TechDemo.Editor
             material.SetFloat("_Sway", 0f);
             material.SetFloat("_ReachMax", 0f);
             material.SetFloat("_RecoilPush", 0f);
+            material.SetFloat("_Heave", 0f);
+            material.SetFloat("_HeartHeave", 0f);
+            material.SetFloat("_CreaseGlow", 0f);
         }
 
         private static void ApplyShaderDefaults(Material material, Shader shader)

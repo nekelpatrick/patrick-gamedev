@@ -186,7 +186,10 @@ namespace TechDemo
             for (var i = 0; i < 3; i++)
             {
                 var center = new Vector3(-half + (i + 0.5f) * (SegmentWidth / 3f) + random.Range(-0.4f, 0.4f), -0.2f, random.Range(-0.6f, 0.6f));
-                BlightShapes.Nodule(mesh, center, new Vector3(random.Range(1.2f, 1.7f), random.Range(0.55f, 0.85f), random.Range(0.95f, 1.3f)), random.Range(0, 100000), 0.38f, 0.6f, 1);
+                var radii = new Vector3(random.Range(1.2f, 1.7f), random.Range(0.55f, 0.85f), random.Range(0.95f, 1.3f));
+                BlightShapes.Nodule(mesh, center, radii, random.Range(0, 100000), 0.3f, 0.6f, 1);
+                BlightShapes.Buds(mesh, random, center, radii, random.Range(0, 100000), 1, 1, 0, 0f, 0.1f, 0, 1f);
+                mesh.Submesh(1);
             }
             for (var i = 0; i < 4; i++)
             {

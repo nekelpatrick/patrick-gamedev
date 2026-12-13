@@ -81,9 +81,35 @@ namespace TechDemo.Tests
                 Assert.IsTrue(stems.Contains(DemoPaths.AnimClip(kind, CardClipLibrary.IdleName)), kind + " has no idle atlas");
                 Assert.IsTrue(stems.Contains(DemoPaths.AnimClip(kind, CardClipLibrary.WalkName)), kind + " has no walk atlas");
             }
-            Assert.IsTrue(stems.Contains(DemoPaths.AnimClip(UnitKind.Commander, CardClipLibrary.AttackName)), "the commander has no attack atlas");
-            Assert.IsTrue(stems.Contains(DemoPaths.AnimClip(UnitKind.Wolf, CardClipLibrary.AttackName)), "the wolf has no attack atlas");
-            Assert.IsTrue(stems.Contains(DemoPaths.AnimClip(UnitKind.Crossbowman, CardClipLibrary.AttackName)), "the crossbowman has no attack atlas");
+            foreach (UnitKind kind in Enum.GetValues(typeof(UnitKind)))
+            {
+                if (kind == UnitKind.Aldea)
+                {
+                    continue;
+                }
+                Assert.IsTrue(stems.Contains(DemoPaths.AnimClip(kind, CardClipLibrary.AttackName)), kind + " has no attack atlas, so it strikes on its idle cell");
+            }
+        }
+
+        [Test]
+        public void AnimClips_AttackAtlases_ReadAsStrikeClips()
+        {
+            foreach (UnitKind kind in Enum.GetValues(typeof(UnitKind)))
+            {
+                if (kind == UnitKind.Aldea)
+                {
+                    continue;
+                }
+                var path = ResourcesRoot + DemoPaths.AnimClip(kind, CardClipLibrary.AttackName);
+                var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(path + ".png");
+                var json = AssetDatabase.LoadAssetAtPath<TextAsset>(path + ".json");
+                Assert.IsNotNull(atlas, path + ".png is missing or an unpulled LFS pointer");
+                Assert.IsNotNull(json, path + ".json is missing");
+                Assert.Greater(atlas.width, 64, path + " is too small to be an atlas");
+                Assert.IsTrue(CardClip.TryParse(json.text, atlas, out var clip), path + " has a json the cards cannot read");
+                Assert.Greater(clip.Frames, 2, path + " has too few frames to strike");
+                Assert.Greater(clip.PeakFrame, 0, path + " lands its blow on the first frame");
+            }
         }
 
         private static List<string> AtlasPaths()

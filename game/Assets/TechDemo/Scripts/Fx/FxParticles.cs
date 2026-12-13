@@ -204,6 +204,12 @@ namespace TechDemo
             renderer.renderMode = ParticleSystemRenderMode.HorizontalBillboard;
         }
 
+        public static void Cap(ParticleSystem system, float screenShare)
+        {
+            var renderer = system.GetComponent<ParticleSystemRenderer>();
+            renderer.maxParticleSize = Mathf.Clamp(screenShare, 0.005f, 3f);
+        }
+
         public static void Sort(ParticleSystem system, float fudge)
         {
             var renderer = system.GetComponent<ParticleSystemRenderer>();

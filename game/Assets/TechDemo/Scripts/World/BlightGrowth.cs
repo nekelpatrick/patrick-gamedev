@@ -51,10 +51,16 @@ namespace TechDemo
 
         public static int MassCount { get; private set; }
 
+        public static int ClimbCount { get; private set; }
+
+        public static int VillageClimbCount { get; private set; }
+
         public static void Build(ArenaKit kit)
         {
             _placed.Clear();
             MassCount = 0;
+            ClimbCount = 0;
+            VillageClimbCount = 0;
             var parent = kit.Group("Blight Growth", kit.DynamicRoot);
             var random = new SeededRandom(kit.Seed + 7331);
             _curls = new SeededRandom(kit.Seed + 991);
@@ -68,6 +74,7 @@ namespace TechDemo
             Hosts(kit, parent, random);
             Walls(kit, parent, random);
             Corpses(kit, parent, random);
+            Climbers(kit, parent, new SeededRandom(kit.Seed + 4441));
             for (var region = 0; region < WorldLayout.RegionCount; region++)
             {
                 Veins(kit, parent, random, region);
@@ -116,7 +123,12 @@ namespace TechDemo
                 var radius = random.Range(0.3f, 0.52f) * scale * (bone ? 0.5f : 1f);
                 var center = new Vector3(Mathf.Cos(angle) * distance, 0.03f - radius * 0.2f, Mathf.Sin(angle) * distance);
                 mesh.Submesh(bone ? Dead : Living);
-                BlightShapes.Nodule(mesh, center, new Vector3(radius, radius * random.Range(0.6f, 0.85f), radius * random.Range(0.85f, 1.1f)), random.Range(0, 100000), 0.3f, 0.55f, 1);
+                var radii = new Vector3(radius, radius * random.Range(0.55f, 0.75f), radius * random.Range(0.85f, 1.1f));
+                BlightShapes.Nodule(mesh, center, radii, random.Range(0, 100000), 0.24f, 0.55f, 1);
+                if (!bone)
+                {
+                    BlightShapes.Buds(mesh, random, center, radii, random.Range(0, 100000), Living, Dead, Black, 0.08f, -0.2f, 0, 1f);
+                }
                 if (k % 3 == 1 && pores < HeartPores)
                 {
                     var gap = angle + Tau / count * 0.5f;
@@ -294,21 +306,83 @@ namespace TechDemo
             for (var i = 0; i < decals.Count; i++)
             {
                 decals.Get(i, out var position, out var span, out var kind);
-                var chance = kind == ArenaMaterials.DecalBones ? 0.22f : 0.55f;
+                var village = WorldLayout.RegionAt(position) == AldeiaGloom.Region;
+                var chance = kind == ArenaMaterials.DecalBones ? (village ? 0.5f : 0.22f) : (village ? 0.9f : 0.6f);
                 if (random.Value() > chance)
                 {
                     continue;
                 }
-                var offset = random.InsideUnitCircle() * (span * 0.22f);
-                var foot = position + new Vector3(offset.x, 0f, offset.y);
-                var size = random.Range(0.36f, 0.56f);
-                if (!Usable(foot, size))
+                var turn = random.Range(0f, Tau);
+                var edge = new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn));
+                var foot = position + edge * (span * random.Range(0.16f, 0.24f));
+                var size = Mathf.Clamp(span * random.Range(0.18f, 0.24f), 0.36f, 0.62f);
+                if (!Usable(foot, size * 0.8f))
                 {
                     continue;
                 }
                 _placed.Add(new Vector3(foot.x, foot.z, size));
-                var turn = random.Range(0f, Tau);
-                Mass(kit, parent, random, foot, size, random.Range(1, 3), new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn)) * (size * 1.3f), 1, 0.16f, 0, random.Range(3, 5), Vector3.zero, MouthDistance(foot), 0f, 0f);
+                Mass(kit, parent, random, foot, size, 2, -edge * (size * 1.25f), 1, 0.16f, 0, random.Range(3, 5), edge, MouthDistance(foot), 0f, 0f);
+            }
+        }
+
+        private static void Climbers(ArenaKit kit, Transform parent, SeededRandom random)
+        {
+            var spots = kit.Climbs;
+            var first = 0;
+            while (first < spots.Count)
+            {
+                var group = spots[first].Group;
+                var last = first;
+                var sum = Vector3.zero;
+                while (last < spots.Count && spots[last].Group == group)
+                {
+                    sum += spots[last].Foot;
+                    last++;
+                }
+                var origin = sum / (last - first);
+                origin.y = 0f;
+                var distance = MouthDistance(origin);
+                var coverage = BlightClimb.Coverage(WorldLayout.RegionAt(origin), distance);
+                if (coverage >= BlightClimb.MinCoverage)
+                {
+                    ClimbGroup(kit, parent, random, first, last, origin, coverage, distance);
+                }
+                first = last;
+            }
+        }
+
+        private static void ClimbGroup(ArenaKit kit, Transform parent, SeededRandom random, int first, int last, Vector3 origin, float coverage, float distance)
+        {
+            var spots = kit.Climbs;
+            var mesh = kit.Mesh;
+            mesh.Begin(3);
+            mesh.Tile(0.8f);
+            mesh.Offset(new Vector2(random.Value(), random.Value()));
+            BlightShapes.ClearPores();
+            var height = 0.3f;
+            var reach = 0.5f;
+            var dressed = 0;
+            for (var i = first; i < last; i++)
+            {
+                var spot = spots[i];
+                if (random.Value() > coverage + 0.2f)
+                {
+                    continue;
+                }
+                height = Mathf.Max(height, BlightClimb.Dress(mesh, random, spot, origin, coverage, Living, Dead, Black));
+                var offset = spot.Foot - origin;
+                reach = Mathf.Max(reach, new Vector2(offset.x, offset.z).magnitude + Mathf.Max(0.5f, spot.Width * 0.5f));
+                dressed++;
+            }
+            if (dressed == 0)
+            {
+                return;
+            }
+            Finish(kit, parent, mesh, origin, new Vector3(reach, height, reach), distance, 1f, 0f, 0f, false);
+            ClimbCount++;
+            if (WorldLayout.RegionAt(origin) == AldeiaGloom.Region)
+            {
+                VillageClimbCount++;
             }
         }
 

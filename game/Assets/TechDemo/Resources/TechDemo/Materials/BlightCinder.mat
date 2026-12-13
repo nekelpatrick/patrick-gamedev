@@ -30,11 +30,14 @@ Material:
     - _Breath: 0
     - _Bump: 1.2
     - _CellScale: 1.7
-    - _DrySmoothness: 0.16
+    - _CreaseGlow: 0
+    - _DrySmoothness: 0.14
     - _FlashGlow: 1.4
     - _Flinch: 0
+    - _HeartHeave: 0
     - _HeartSwell: 0
     - _HeatReach: 10
+    - _Heave: 0
     - _KnotAmount: 0.8
     - _ReachMax: 0
     - _RecoilPush: 0
@@ -46,7 +49,7 @@ Material:
     - _VeinAmount: 0
     - _VeinGlow: 0.2
     - _VeinWidth: 0.06
-    - _WetSmoothness: 0.34
+    - _WetSmoothness: 0.26
     m_Colors:
     - _AshColor: {r: 0.21, g: 0.2, b: 0.19, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}

@@ -10,6 +10,7 @@ namespace TechDemo
         private const int ClipSlots = 3;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
+        private static readonly int GridId = Shader.PropertyToID("_Grid");
         private static readonly int CullId = Shader.PropertyToID("_Cull");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         private static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
@@ -22,7 +23,10 @@ namespace TechDemo
         private readonly Material[] _framedSources;
         private readonly CardClip[] _framedClips;
         private readonly Material[] _framedMaterials;
+        private readonly CardClip[] _outlineClips = new CardClip[ClipSlots];
+        private readonly Material[] _outlineMaterials = new Material[ClipSlots];
         private readonly List<Object> _owned;
+        private int _outlineCount;
         private int _tintCount;
         private int _pieceCount;
         private int _framedCount;
@@ -104,6 +108,8 @@ namespace TechDemo
 
         public Material BaseMaterial { get; set; }
 
+        public Material OutlineMaterial { get; set; }
+
         public Color BaseColor { get; set; } = Color.white;
 
         public bool Emission { get; set; }
@@ -139,6 +145,26 @@ namespace TechDemo
         public Mesh[] AttackCells { get; set; }
 
         public bool HasFrames => Idle != null || Walk != null || Attack != null;
+
+        public int FramedCount => _framedCount;
+
+        public int TintCount => _tintCount;
+
+        public int OutlineCount => _outlineCount;
+
+        public void WarmFrames(Material source)
+        {
+            Framed(source, Idle);
+            Framed(source, Walk);
+            Framed(source, Attack);
+        }
+
+        public void WarmOutlines()
+        {
+            Outline(Idle);
+            Outline(Walk);
+            Outline(Attack);
+        }
 
         public Mesh Cell(CardClip clip, int index)
         {
@@ -214,6 +240,34 @@ namespace TechDemo
             _framedClips[_framedCount] = clip;
             _framedMaterials[_framedCount] = material;
             _framedCount++;
+            return material;
+        }
+
+        public Material Outline(CardClip clip)
+        {
+            if (OutlineMaterial == null || clip == null || clip.Atlas == null)
+            {
+                return OutlineMaterial;
+            }
+            for (int i = 0; i < _outlineCount; i++)
+            {
+                if (ReferenceEquals(_outlineClips[i], clip))
+                {
+                    return _outlineMaterials[i];
+                }
+            }
+            if (_outlineCount == _outlineMaterials.Length)
+            {
+                return OutlineMaterial;
+            }
+            var material = new Material(OutlineMaterial);
+            material.name = OutlineMaterial.name;
+            material.SetTexture(BaseMapId, clip.Atlas);
+            material.SetVector(GridId, new Vector4(clip.Cols, clip.Rows, 0f, 0f));
+            _owned.Add(material);
+            _outlineClips[_outlineCount] = clip;
+            _outlineMaterials[_outlineCount] = material;
+            _outlineCount++;
             return material;
         }
 
@@ -305,6 +359,7 @@ namespace TechDemo
                 _tintColors[_tintCount] = color;
                 _tintMaterials[_tintCount] = material;
                 _tintCount++;
+                WarmFrames(material);
                 return material;
             }
             int nearest = 0;

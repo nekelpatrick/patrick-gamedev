@@ -6,6 +6,49 @@ namespace TechDemo.Tests
     {
         private const int Samples = 2000;
 
+        [TestCase(BlightMaterials.FleshPath)]
+        [TestCase(BlightMaterials.BonePath)]
+        [TestCase(BlightMaterials.SinewPath)]
+        [TestCase(BlightMaterials.CrustPath)]
+        public void LivingGrowth_Material_KeepsRedOffItsSkin(string resourcePath)
+        {
+            var material = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Material>("Assets/TechDemo/Resources/" + resourcePath + ".mat");
+            Assert.IsNotNull(material, resourcePath + " is missing");
+            Assert.AreEqual(0f, material.GetFloat("_VeinAmount"), 1e-4f, resourcePath + " draws red veins on the growth");
+            Assert.LessOrEqual(material.GetFloat("_CreaseGlow"), TechDemo.Editor.BlightAssets.LivingCreaseGlow + 1e-4f, resourcePath + " glows red in every crease");
+            Assert.LessOrEqual(material.GetFloat("_HeatReach"), TechDemo.Editor.BlightAssets.LivingHeatReach + 1e-4f, resourcePath + " carries the mouth's heat too far");
+        }
+
+        [Test]
+        public void FleshPad_MassWithoutTendrils_CoversHeaveAndSwell()
+        {
+            var pad = BlightLife.FleshPad(0f, 1.2f);
+            Assert.GreaterOrEqual(pad, BlightLife.HeaveCap + BlightLife.SwellPad - 0.0001f, "a mass heaves past its bounds");
+            Assert.Less(pad, 1f, "a mass without tendrils is padded like a tendril");
+        }
+
+        [Test]
+        public void FleshPad_LongerTendril_PadsFurther()
+        {
+            var share = BlightLife.DeformShare(0.06f, 0.75f, 0.35f);
+            var shortPad = BlightLife.FleshPad(1f, share);
+            var longPad = BlightLife.FleshPad(3f, share);
+            Assert.Greater(longPad, shortPad, "a longer tendril reaches no further");
+            Assert.GreaterOrEqual(longPad - shortPad, 2f * share - 0.0001f, "the pad does not grow with the tendril's reach");
+        }
+
+        [Test]
+        public void Padded_Bounds_GrowByThePadOnEverySide()
+        {
+            var bounds = new UnityEngine.Bounds(new UnityEngine.Vector3(1f, 2f, 3f), new UnityEngine.Vector3(2f, 4f, 6f));
+            var padded = BlightLife.Padded(bounds, 0.5f);
+            Assert.AreEqual(bounds.center, padded.center, "padding moved the bounds");
+            Assert.AreEqual(bounds.extents.x + 0.5f, padded.extents.x, 0.0001f);
+            Assert.AreEqual(bounds.extents.y + 0.5f, padded.extents.y, 0.0001f);
+            Assert.AreEqual(bounds.extents.z + 0.5f, padded.extents.z, 0.0001f);
+            Assert.AreEqual(bounds.extents.x, BlightLife.Padded(bounds, -1f).extents.x, 0.0001f, "a negative pad shrank the bounds");
+        }
+
         [Test]
         public void Heartbeat_OnePeriod_HasTwoBeatsWithTheSecondWeaker()
         {
@@ -117,6 +160,39 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void Heave_AtThePivot_StaysPut()
+        {
+            Assert.AreEqual(0f, BlightLife.Heave(0f, 0.1f), 1e-6f);
+            Assert.AreEqual(0f, BlightLife.Heave(2f, 0f), 1e-6f);
+        }
+
+        [Test]
+        public void Heave_SmallMass_ScalesWithItsSize()
+        {
+            Assert.AreEqual(0.08f, BlightLife.Heave(1f, 0.08f), 1e-5f);
+            Assert.AreEqual(-0.04f, BlightLife.Heave(0.5f, -0.08f), 1e-5f);
+        }
+
+        [Test]
+        public void Heave_LongRoots_NeverSlideFartherThanTheCap()
+        {
+            for (var i = 0; i < 50; i++)
+            {
+                var value = BlightLife.Heave(i * 0.4f, 0.12f);
+                Assert.LessOrEqual(value, BlightLife.HeaveCap + 1e-6f);
+            }
+            Assert.Greater(BlightLife.HeaveCap, 0.1f, "a breath under a tenth of a metre does not read at the game camera");
+        }
+
+        [Test]
+        public void Heave_FarFromThePivot_FadesToRest()
+        {
+            Assert.AreEqual(0f, BlightLife.Heave(BlightLife.HeaveReach * 1.6f, 0.1f), 1e-6f);
+            Assert.AreEqual(0f, BlightLife.Heave(40f, 0.1f), 1e-6f);
+            Assert.Greater(BlightLife.Heave(BlightLife.HeaveReach * 1.2f, 0.1f), 0f);
+        }
+
+        [Test]
         public void Recoil_AtImpact_SnapsShutWithinSnapTime()
         {
             Assert.AreEqual(0f, BlightLife.Recoil(-0.1f));
@@ -151,6 +227,23 @@ namespace TechDemo.Tests
             Assert.Less(BlightLife.Flash(1f), 0.01f);
             Assert.AreEqual(0f, BlightLife.Flash(-1f));
             Assert.Greater(BlightLife.Flash(0.1f), BlightLife.Flash(0.3f));
+        }
+
+        [Test]
+        public void TendrilReach_NoDeform_IsTheRestReachPlusTheHeaveCap()
+        {
+            Assert.AreEqual(2f + BlightLife.HeaveCap, BlightLife.TendrilReach(2f, 0f), 1e-5f);
+            Assert.AreEqual(BlightLife.HeaveCap, BlightLife.TendrilReach(-1f, -3f), 1e-5f);
+        }
+
+        [Test]
+        public void TendrilReach_FullDeform_CoversSwayReachAndRecoil()
+        {
+            var share = BlightLife.DeformShare(0.06f, 0.75f, 0.35f);
+            Assert.AreEqual(BlightLife.SwayPeak * 0.06f + 0.75f + 0.35f, share, 1e-5f);
+            var span = 1.9f;
+            var push = BlightLife.SwayPeak * 0.06f * span + 0.75f * span + 0.35f * span;
+            Assert.GreaterOrEqual(BlightLife.TendrilReach(span, share), span + push + BlightLife.HeaveCap - 1e-4f);
         }
     }
 }

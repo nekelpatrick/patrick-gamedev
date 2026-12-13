@@ -151,7 +151,7 @@ BlightVaryings BlightForwardVertex(BlightAttributes input)
     output.normalWS = normalWS;
     output.restWS = restWS;
     output.color = (half4)input.color;
-    output.life = float4(state.heat, state.flash, state.recoil, 0.0);
+    output.life = float4(state.heat, state.flash, state.recoil, state.near);
 
     OUTPUT_LIGHTMAP_UV(input.staticLightmapUV, unity_LightmapST, output.staticLightmapUV);
 #ifdef DYNAMICLIGHTMAP_ON

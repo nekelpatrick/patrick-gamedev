@@ -9,6 +9,7 @@ namespace TechDemo
     {
         private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
         private readonly List<Object> _owned = new List<Object>(256);
+        private readonly HashSet<Mesh> _padded = new HashSet<Mesh>();
 
         public ArenaKit(DemoContext context, ArenaMaterials materials, Transform staticRoot, Transform dynamicRoot, ObstacleSet obstacles, int seed, float cameraPitch)
         {
@@ -42,6 +43,8 @@ namespace TechDemo
         public List<HangingLantern> Lanterns { get; } = new List<HangingLantern>(4);
         public List<ThornMass> Masses { get; } = new List<ThornMass>(64);
         public List<ThornMass> Clusters { get; } = new List<ThornMass>(32);
+        public List<ClimbSpot> Climbs { get; } = new List<ClimbSpot>(256);
+        public int ClimbGroups { get; private set; }
         public DecalField Decals { get; } = new DecalField();
         public RegionPoints Points { get; } = new RegionPoints();
         public RustChunks Chunks { get; set; }
@@ -112,6 +115,11 @@ namespace TechDemo
             return Random.Range(min, max);
         }
 
+        public int ClimbGroup()
+        {
+            return ClimbGroups++;
+        }
+
         public Vector2 UvJitter()
         {
             return new Vector2(Random.Value(), Random.Value());
@@ -131,6 +139,10 @@ namespace TechDemo
             host.transform.SetPositionAndRotation(position, rotation);
             var filter = host.AddComponent<MeshFilter>();
             filter.sharedMesh = mesh;
+            if (mesh != null && !_padded.Contains(mesh) && BlightMaterials.PadLiving(mesh, materials))
+            {
+                _padded.Add(mesh);
+            }
             var renderer = host.AddComponent<MeshRenderer>();
             ArenaMaterials.Assign(renderer, materials);
             renderer.shadowCastingMode = castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;

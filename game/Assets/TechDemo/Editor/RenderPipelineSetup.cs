@@ -31,7 +31,7 @@ namespace TechDemo.Editor
 
             if (found.Count == 0)
             {
-                RenderSetupLog.Warn("no UniversalRenderPipelineAsset found");
+                throw new System.InvalidOperationException("RenderPipelineSetup: no UniversalRenderPipelineAsset found, so nothing would render the demo");
             }
 
             return found;
@@ -52,7 +52,12 @@ namespace TechDemo.Editor
 
             if (data.postProcessData == null)
             {
-                data.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(PostProcessDataPath);
+                var postProcess = AssetDatabase.LoadAssetAtPath<PostProcessData>(PostProcessDataPath);
+                if (postProcess == null)
+                {
+                    throw new System.InvalidOperationException("RenderPipelineSetup: the URP default PostProcessData is missing at " + PostProcessDataPath);
+                }
+                data.postProcessData = postProcess;
                 EditorUtility.SetDirty(data);
                 RenderSetupLog.Change("TechDemoRenderer.postProcessData set to the URP default");
             }

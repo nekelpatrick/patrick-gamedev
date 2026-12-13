@@ -117,6 +117,7 @@ namespace TechDemo
         [SerializeField] private float _defaultFocusDistance = LightingPalette.DefaultFocusDistance;
         [SerializeField] private float _focalLength = 300f;
         [SerializeField] private float _blurStrength = 2f;
+        [SerializeField] private float _calmApertureScale = 3.5f;
         [SerializeField] private int _bladeCount = 6;
         [SerializeField] private float _bladeCurvature = 0.85f;
         [SerializeField] private float _bladeRotation = 15f;
@@ -158,6 +159,7 @@ namespace TechDemo
         private bool _built;
         private bool _fillAllowed;
         private float _night;
+        private float _lensCalm;
         private float _focus;
         private float _clock;
         private float _daylight;
@@ -180,6 +182,8 @@ namespace TechDemo
         private bool _flashActive;
 
         public float Daylight => _daylight;
+
+        public float Night => _night;
 
         public void Build(DemoContext context)
         {
@@ -255,6 +259,27 @@ namespace TechDemo
             if (_built)
             {
                 ApplyGrade();
+            }
+        }
+
+        public float LensCalm => _lensCalm;
+
+        public static float CalmAperture(float aperture, float calm, float scale)
+        {
+            return Mathf.Clamp(aperture * Mathf.Lerp(1f, Mathf.Max(1f, scale), Mathf.Clamp01(calm)), 1f, 32f);
+        }
+
+        public void SetLensCalm(float amount)
+        {
+            amount = Mathf.Clamp01(amount);
+            if (Mathf.Abs(amount - _lensCalm) < 0.005f)
+            {
+                return;
+            }
+            _lensCalm = amount;
+            if (_built)
+            {
+                ApplyFocus();
             }
         }
 
@@ -861,7 +886,7 @@ namespace TechDemo
             var aperture = _focalLength * filmDistance / (Mathf.Max(0.01f, _blurStrength) * Mathf.Max(0.1f, _focus - filmDistance));
             _depthOfField.focusDistance.value = _focus;
             _depthOfField.focalLength.value = _focalLength;
-            _depthOfField.aperture.value = Mathf.Clamp(aperture, 1f, 32f);
+            _depthOfField.aperture.value = CalmAperture(aperture, _lensCalm, _calmApertureScale);
         }
 
         private void ApplyGrade()

@@ -17,6 +17,12 @@ namespace TechDemo
         private static readonly bool[] _buttressPinnacle = { true, true, false, true, true, false, false };
         private static readonly float[] _pillarX = { -22f, -17f, -12f, -7f, -2f, 3f, 8f, 13f };
         private static readonly float[] _pillarHeight = { 2.4f, 7.4f, 7.4f, 1.3f, 4.8f, 0.7f, 5.6f, 3f };
+        private static readonly Vector3[] _frontFaces =
+        {
+            new Vector3(-25.75f, 3.7f, 3f), new Vector3(-20.5f, 7.1f, 2.4f), new Vector3(-16.3f, 2f, 3f), new Vector3(-10.7f, 2f, 3f),
+            new Vector3(-6.5f, 7.1f, 1.5f), new Vector3(0.5f, 7.1f, 2.8f), new Vector3(7.5f, 7.1f, 2.4f), new Vector3(14.5f, 7.1f, 1.8f),
+            new Vector3(19.75f, 3.7f, 2.2f)
+        };
 
         public static void Build(ArenaKit kit)
         {
@@ -46,6 +52,24 @@ namespace TechDemo
             mesh.Tile(0.8f);
             BuildGraves(kit, mesh);
             kit.Piece("Graves", kit.StaticRoot, Offset, Quaternion.identity, mesh.ToMesh("Graves"), ArenaMaterials.Set(materials.WoodDark), true, false);
+            Climbable(kit);
+        }
+
+        private static void Climbable(ArenaKit kit)
+        {
+            for (var i = 0; i < _frontFaces.Length; i++)
+            {
+                var face = _frontFaces[i];
+                kit.Climbs.Add(ClimbSpot.Wall(kit.ClimbGroup(), new Vector3(face.x, 0f, FrontZ - 0.42f) + Offset, Vector3.back, face.y, face.z));
+            }
+            for (var i = 0; i < _buttressX.Length; i++)
+            {
+                kit.Climbs.Add(ClimbSpot.Post(kit.ClimbGroup(), new Vector3(_buttressX[i], 0f, FrontZ - 0.9f) + Offset, 0.75f, Mathf.Min(_buttressHeight[i], 3.4f)));
+            }
+            for (var i = 0; i < _pillarX.Length; i++)
+            {
+                kit.Climbs.Add(ClimbSpot.Post(kit.ClimbGroup(), new Vector3(_pillarX[i], 0f, ArcadeZ) + Offset, 0.62f, Mathf.Min(_pillarHeight[i], 3.6f)));
+            }
         }
 
         public static Vector3 PortalPosition => new Vector3(-13.5f, 0f, WallZ - 2.2f + Shift);
