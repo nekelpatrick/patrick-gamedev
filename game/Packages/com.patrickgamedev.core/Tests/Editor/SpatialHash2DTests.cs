@@ -72,6 +72,47 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void Query_HugeOrInfiniteRadius_ScansThePointsInsteadOfTheCells()
+        {
+            var hash = new SpatialHash2D(1f);
+            hash.Insert(new Vector2(3f, 4f));
+            hash.Insert(new Vector2(-900f, 20f));
+            var disabled = hash.Insert(new Vector2(1f, 1f));
+            hash.Disable(disabled);
+            var results = new int[8];
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Assert.AreEqual(2, hash.Query(Vector2.zero, 10000f, results));
+            Assert.AreEqual(2, hash.Query(Vector2.zero, float.PositiveInfinity, results));
+            Assert.AreEqual(0, hash.Nearest(Vector2.zero, 1e9f));
+            Assert.AreEqual(0, hash.Nearest(new Vector2(1f, 1f), float.PositiveInfinity));
+            Assert.Less(watch.ElapsedMilliseconds, 500, "a wide query walked every cell of its square");
+        }
+
+        [Test]
+        public void Query_NaNOrNegativeRadius_FindsNothing()
+        {
+            var hash = new SpatialHash2D(1f);
+            hash.Insert(Vector2.zero);
+            var results = new int[4];
+            Assert.AreEqual(0, hash.Query(Vector2.zero, float.NaN, results));
+            Assert.AreEqual(0, hash.Query(Vector2.zero, -1f, results));
+            Assert.AreEqual(-1, hash.Nearest(Vector2.zero, float.NaN));
+            Assert.AreEqual(-1, hash.Nearest(Vector2.zero, -1f));
+        }
+
+        [Test]
+        public void Query_WideRadiusWithFewResultSlots_StopsAtTheBuffer()
+        {
+            var hash = new SpatialHash2D(1f);
+            for (var i = 0; i < 10; i++)
+            {
+                hash.Insert(new Vector2(i, 0f));
+            }
+            var results = new int[3];
+            Assert.AreEqual(3, hash.Query(Vector2.zero, 5000f, results));
+        }
+
+        [Test]
         public void Clear_AfterInserts_FindsNothing()
         {
             var hash = new SpatialHash2D(1f);

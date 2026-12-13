@@ -220,9 +220,25 @@ namespace PatrickGamedev.Core.Tests
         [TestCase("{ \"frames\": 16, \"cols\": 4, \"rows\": 0, \"fps\": 6 }")]
         [TestCase("{ \"frames\": 3e9, \"cols\": 4, \"rows\": 4, \"fps\": 6 }")]
         [TestCase("{ \"frames\": 17, \"cols\": 4, \"rows\": 4, \"fps\": 6 }")]
+        [TestCase("{ \"frames\": 4097, \"cols\": 65536, \"rows\": 65536, \"fps\": 6 }")]
+        [TestCase("{ \"frames\": 2000000000, \"cols\": 65536, \"rows\": 65536, \"fps\": 6 }")]
         public void TryParse_BadFrameGrid_Fails(string json)
         {
             AssertFails(json);
+        }
+
+        [Test]
+        public void TryParse_FramesAtTheCap_Reads()
+        {
+            Assert.IsTrue(AtlasClip.TryParse("{ \"frames\": 4096, \"cols\": 64, \"rows\": 64, \"fps\": 6 }", out var clip, out var error), error);
+            Assert.AreEqual(AtlasClip.MaxFrames, clip.Frames);
+        }
+
+        [Test]
+        public void TryParse_FramesPastTheCap_NamesTheCap()
+        {
+            var error = AssertFails("{ \"frames\": 4097, \"cols\": 65, \"rows\": 65, \"fps\": 6 }");
+            StringAssert.Contains("4096", error);
         }
 
         [TestCase("0")]
@@ -322,6 +338,36 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(clip.Cell(9), clip.Cell(int.MaxValue));
         }
 
+        [Test]
+        public void Cell_AtlasSizeAndInset_FitsTheCardIntoTheInsetCell()
+        {
+            var rect = new Vector4(0.1444f, 0.1444f, 0.7111f, 0.7111f);
+            var clip = new AtlasClip(12, 4, 3, 8f, AtlasClipMode.OneShot, 0f, 1f, 0.5f, rect);
+            for (var i = 0; i < 12; i++)
+            {
+                var expected = AtlasFrames.FitCell(AtlasFrames.CellScaleOffset(i, 4, 3, 1792f, 1344f, AtlasFrames.HalfTexel), rect);
+                Assert.AreEqual(expected, clip.Cell(i, 1792f, 1344f, AtlasFrames.HalfTexel), "frame " + i);
+            }
+        }
+
+        [Test]
+        public void Cell_ZeroInset_MatchesThePrecomputedCell()
+        {
+            var clip = new AtlasClip(12, 4, 3, 8f, AtlasClipMode.Loop, 0f, 0f, float.NaN, new Vector4(0.25f, 0f, 0.5f, 1f));
+            for (var i = 0; i < 12; i++)
+            {
+                Assert.AreEqual(clip.Cell(i), clip.Cell(i, 1280f, 960f, 0f), "frame " + i);
+            }
+        }
+
+        [Test]
+        public void Cell_InsetIndexOutsideTheClip_ClampsToTheNearestEnd()
+        {
+            var clip = new AtlasClip(10, 4, 3, 8f, AtlasClipMode.Loop, 0f, 0f, float.NaN, AtlasClip.FullCell);
+            Assert.AreEqual(clip.Cell(0, 1280f, 960f, AtlasFrames.HalfTexel), clip.Cell(-5, 1280f, 960f, AtlasFrames.HalfTexel));
+            Assert.AreEqual(clip.Cell(9, 1280f, 960f, AtlasFrames.HalfTexel), clip.Cell(10, 1280f, 960f, AtlasFrames.HalfTexel));
+        }
+
         [TestCase(0, 4, 4, 6f, 0, 0f, 0f, float.NaN, 0f, 1f)]
         [TestCase(16, 0, 4, 6f, 0, 0f, 0f, float.NaN, 0f, 1f)]
         [TestCase(16, 4, 0, 6f, 0, 0f, 0f, float.NaN, 0f, 1f)]
@@ -338,6 +384,7 @@ namespace PatrickGamedev.Core.Tests
         [TestCase(16, 4, 4, 6f, 1, 1f, 2f, float.NegativeInfinity, 0f, 1f)]
         [TestCase(16, 4, 4, 6f, 0, 0f, 0f, float.NaN, 0.5f, 1f)]
         [TestCase(16, 4, 4, 6f, 0, 0f, 0f, float.NaN, 0f, 0f)]
+        [TestCase(4097, 65, 65, 6f, 0, 0f, 0f, float.NaN, 0f, 1f)]
         public void Constructor_BrokenArguments_Throws(int frames, int cols, int rows, float fps, int mode, float start, float end, float peak, float rectX, float rectWidth)
         {
             Assert.Throws<ArgumentException>(() => new AtlasClip(frames, cols, rows, fps, (AtlasClipMode)mode, start, end, peak, new Vector4(rectX, 0f, rectWidth, 1f)));

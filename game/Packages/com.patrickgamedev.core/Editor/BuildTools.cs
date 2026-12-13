@@ -13,6 +13,13 @@ namespace PatrickGamedev.Core.Editor
         {
             var args = Environment.GetCommandLineArgs();
             var output = ArgValue(args, "-buildOutput");
+            var productName = ArgValue(args, "-productName");
+            if ((HasFlag(args, "-buildOutput") && string.IsNullOrEmpty(output)) || (HasFlag(args, "-productName") && string.IsNullOrEmpty(productName)))
+            {
+                Debug.LogError("BuildTools: -buildOutput and -productName each need a value that is not another flag.");
+                EditorApplication.Exit(2);
+                return;
+            }
             if (string.IsNullOrEmpty(output))
             {
                 output = Path.Combine(Directory.GetCurrentDirectory(), "Builds");
@@ -24,7 +31,6 @@ namespace PatrickGamedev.Core.Editor
                 EditorApplication.Exit(2);
                 return;
             }
-            var productName = ArgValue(args, "-productName");
             var keptName = PlayerSettings.productName;
             int code;
             try
@@ -86,13 +92,14 @@ namespace PatrickGamedev.Core.Editor
             return scenes.ToArray();
         }
 
-        private static string ArgValue(string[] args, string name)
+        public static string ArgValue(string[] args, string name)
         {
             for (var i = 0; i < args.Length - 1; i++)
             {
                 if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
                 {
-                    return args[i + 1].Trim('"');
+                    var value = args[i + 1].Trim('"');
+                    return value.StartsWith("-", StringComparison.Ordinal) ? null : value;
                 }
             }
             return null;

@@ -61,6 +61,67 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void CellScaleOffset_HalfTexelInset_MovesEveryEdgeHalfATexelIn()
+        {
+            var texel = 1f / 1280f;
+            AssertVector(new Vector4(0.25f - texel, 0.25f - texel, 0.25f + 0.5f * texel, 0.5f + 0.5f * texel), AtlasFrames.CellScaleOffset(5, 4, 4, 1280f, 1280f, AtlasFrames.HalfTexel));
+        }
+
+        [Test]
+        public void CellScaleOffset_HalfTexelInset_PutsEveryEdgeOnATexelCenterOfItsOwnCell()
+        {
+            const float Width = 2560f;
+            const float Height = 1920f;
+            for (var i = 0; i < 48; i++)
+            {
+                var plain = AtlasFrames.CellScaleOffset(i, 8, 6);
+                var inset = AtlasFrames.CellScaleOffset(i, 8, 6, Width, Height, AtlasFrames.HalfTexel);
+                Assert.AreEqual(plain.z * Width + 0.5f, inset.z * Width, 0.01f, "left edge of frame " + i);
+                Assert.AreEqual((plain.z + plain.x) * Width - 0.5f, (inset.z + inset.x) * Width, 0.01f, "right edge of frame " + i);
+                Assert.AreEqual(plain.w * Height + 0.5f, inset.w * Height, 0.01f, "bottom edge of frame " + i);
+                Assert.AreEqual((plain.w + plain.y) * Height - 0.5f, (inset.w + inset.y) * Height, 0.01f, "top edge of frame " + i);
+            }
+        }
+
+        [Test]
+        public void CellScaleOffset_Inset_StaysInsideItsCell()
+        {
+            for (var i = 0; i < 12; i++)
+            {
+                var plain = AtlasFrames.CellScaleOffset(i, 4, 3);
+                var inset = AtlasFrames.CellScaleOffset(i, 4, 3, 2132f, 1599f, 3f);
+                Assert.Greater(inset.z, plain.z, "left edge of frame " + i);
+                Assert.Greater(inset.w, plain.w, "bottom edge of frame " + i);
+                Assert.Less(inset.z + inset.x, plain.z + plain.x, "right edge of frame " + i);
+                Assert.Less(inset.w + inset.y, plain.w + plain.y, "top edge of frame " + i);
+            }
+        }
+
+        [TestCase(0f)]
+        [TestCase(-0.5f)]
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        public void CellScaleOffset_NoUsableInset_ReturnsThePlainCell(float insetTexels)
+        {
+            AssertVector(AtlasFrames.CellScaleOffset(5, 4, 4), AtlasFrames.CellScaleOffset(5, 4, 4, 1280f, 1280f, insetTexels));
+        }
+
+        [TestCase(0f, 1280f)]
+        [TestCase(1280f, -1f)]
+        [TestCase(float.NaN, 1280f)]
+        [TestCase(1280f, float.PositiveInfinity)]
+        public void CellScaleOffset_NoUsableAtlasSize_ReturnsThePlainCell(float width, float height)
+        {
+            AssertVector(AtlasFrames.CellScaleOffset(5, 4, 4), AtlasFrames.CellScaleOffset(5, 4, 4, width, height, AtlasFrames.HalfTexel));
+        }
+
+        [Test]
+        public void CellScaleOffset_InsetWiderThanTheCell_CollapsesToTheCellCenter()
+        {
+            AssertVector(new Vector4(0f, 0f, 0.375f, 0.625f), AtlasFrames.CellScaleOffset(5, 4, 4, 4f, 4f, 2f));
+        }
+
+        [Test]
         public void FitCell_FullCellRect_LeavesTheCellAlone()
         {
             var cell = AtlasFrames.CellScaleOffset(5, 4, 4);

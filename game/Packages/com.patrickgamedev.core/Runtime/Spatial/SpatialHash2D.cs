@@ -83,7 +83,22 @@ namespace PatrickGamedev.Core
         public int Query(Vector2 center, float radius, int[] results)
         {
             var found = 0;
+            if (!(radius >= 0f))
+            {
+                return found;
+            }
             var radiusSqr = radius * radius;
+            if (Wide(radius))
+            {
+                for (var i = 0; i < _count && found < results.Length; i++)
+                {
+                    if (!_disabled[i] && (_positions[i] - center).sqrMagnitude <= radiusSqr)
+                    {
+                        results[found++] = i;
+                    }
+                }
+                return found;
+            }
             var min = CellOf(new Vector2(center.x - radius, center.y - radius));
             var max = CellOf(new Vector2(center.x + radius, center.y + radius));
             for (var y = min.y; y <= max.y; y++)
@@ -120,7 +135,28 @@ namespace PatrickGamedev.Core
         public int Nearest<TFilter>(Vector2 center, float maxRadius, ref TFilter filter) where TFilter : struct, ISpatialFilter
         {
             var best = Empty;
+            if (!(maxRadius >= 0f))
+            {
+                return best;
+            }
             var bestSqr = maxRadius * maxRadius;
+            if (Wide(maxRadius))
+            {
+                for (var i = 0; i < _count; i++)
+                {
+                    if (_disabled[i])
+                    {
+                        continue;
+                    }
+                    var sqr = (_positions[i] - center).sqrMagnitude;
+                    if (sqr < bestSqr && filter.Accept(i, _positions[i]))
+                    {
+                        bestSqr = sqr;
+                        best = i;
+                    }
+                }
+                return best;
+            }
             var min = CellOf(new Vector2(center.x - maxRadius, center.y - maxRadius));
             var max = CellOf(new Vector2(center.x + maxRadius, center.y + maxRadius));
             for (var y = min.y; y <= max.y; y++)
@@ -144,6 +180,12 @@ namespace PatrickGamedev.Core
                 }
             }
             return best;
+        }
+
+        private bool Wide(float radius)
+        {
+            var across = radius * 2f * _inverseCellSize + 2f;
+            return across * across > _heads.Length;
         }
 
         private Vector2Int CellOf(Vector2 position)

@@ -567,6 +567,7 @@ namespace PatrickGamedev.Core
                 forward = Vector3.forward;
             }
             right = Vector3.Cross(up, forward).normalized;
+            forward = Vector3.Cross(right, up).normalized;
         }
 
         private static Vector3[] BuildIco()

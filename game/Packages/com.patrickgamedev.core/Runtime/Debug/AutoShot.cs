@@ -36,12 +36,19 @@ namespace PatrickGamedev.Core
             return delay + interval * index;
         }
 
+        public static float ShotTime(float origin, float delay, float interval, int index)
+        {
+            return origin + ShotTime(delay, interval, index);
+        }
+
         private IEnumerator Start()
         {
             Directory.CreateDirectory(_folder);
+            yield return null;
+            var origin = Time.unscaledTime;
             for (var i = 0; i < _count; i++)
             {
-                var at = ShotTime(_delay, _interval, i);
+                var at = ShotTime(origin, _delay, _interval, i);
                 while (Time.unscaledTime < at)
                 {
                     yield return null;

@@ -31,8 +31,11 @@ namespace PatrickGamedev.Core
         private readonly bool[] _hitchGc = new bool[MaxHitches];
         private string _path;
         private string _label;
-        private float _start;
-        private float _end;
+        private float _warmup;
+        private float _seconds;
+        private int _framesBeforeWindow;
+        private float _start = float.MaxValue;
+        private float _end = float.MaxValue;
         private float _hitchBudgetMs;
         private long _overBudget;
         private int _hitches;
@@ -59,8 +62,8 @@ namespace PatrickGamedev.Core
             var probe = host.AddComponent<FrameProbe>();
             probe._path = path;
             probe._label = CommandLine.Value("-perfLabel") ?? "perf";
-            probe._start = Time.unscaledTime + CommandLine.Float("-perfWarmup", 5f);
-            probe._end = probe._start + CommandLine.Float("-perfSeconds", 20f);
+            probe._warmup = CommandLine.Float("-perfWarmup", 5f);
+            probe._seconds = CommandLine.Float("-perfSeconds", 20f);
             probe._hitchBudgetMs = CommandLine.Float("-perfHitchMs", 16.7f);
             probe._quit = CommandLine.Has("-perfQuit");
             Hook();
@@ -152,6 +155,11 @@ namespace PatrickGamedev.Core
         private void Update()
         {
             var now = Time.unscaledTime;
+            if (_framesBeforeWindow < 2 && ++_framesBeforeWindow == 2)
+            {
+                _start = now + _warmup;
+                _end = _start + _seconds;
+            }
             if (_finished || _written || now < _start)
             {
                 return;

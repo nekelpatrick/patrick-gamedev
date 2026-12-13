@@ -69,9 +69,9 @@ folders below are not namespaces, except Animation, whose types are in
 
 | Type | What it does | Main entry point |
 |-|-|-|
-| `AtlasClip` | One clip of a sprite atlas, read from the atlas JSON: frame count, grid, playback rate, loop or one-shot, the source window and peak time, and the card rect. It works out every frame's texture scale and offset once. | `TryParse(json, out clip, out error)`, `Cell(index)` |
+| `AtlasClip` | One clip of a sprite atlas, read from the atlas JSON: frame count, grid, playback rate, loop or one-shot, the source window and peak time, and the card rect. It works out every frame's texture scale and offset once, or inset by a number of texels of a given atlas size. | `TryParse(json, out clip, out error)`, `Cell(index)`, `Cell(index, width, height, insetTexels)` |
 | `AtlasClipMode` | `Loop` or `OneShot`. | `AtlasClip.Mode` |
-| `AtlasFrames` | Pure frame math: a cell's scale and offset in the atlas, a card rect fitted into it, the frame of a looping clip at a clock time, the peak frame, the frame of a one-shot whose peak lands on an impact time, its recovery time, and a walk rate matched to ground speed. | `CellScaleOffset`, `FitCell`, `LoopFrame`, `StrikeFrame`, `StrikeRecover`, `StrideRate` |
+| `AtlasFrames` | Pure frame math: a cell's scale and offset in the atlas, inset by half a texel or more so bilinear taps stay in the cell, a card rect fitted into it, the frame of a looping clip at a clock time, the peak frame, the frame of a one-shot whose peak lands on an impact time, its recovery time, and a walk rate matched to ground speed. | `CellScaleOffset`, `FitCell`, `LoopFrame`, `StrikeFrame`, `StrikeRecover`, `StrideRate` |
 
 An atlas is a grid of equal cells filled left to right and top to bottom. Its JSON is one object.
 `AtlasClip` reads the keys below and skips any other key with a valid JSON value, so the extra
@@ -79,7 +79,7 @@ fields an export tool writes (source file, pivot, match error and the like) do n
 
 | Key | Required | Meaning |
 |-|-|-|
-| `frames` | yes | frames in the clip, a whole number from 1 up to `cols` times `rows` |
+| `frames` | yes | frames in the clip, a whole number from 1 up to `cols` times `rows` and at most `AtlasClip.MaxFrames` (4096) |
 | `cols`, `rows` | yes | the grid, whole numbers of 1 or more |
 | `fps` | yes | playback rate, finite and above 0 |
 | `mode` | no, `"loop"` | `"loop"` or `"oneshot"` |
@@ -90,7 +90,7 @@ fields an export tool writes (source file, pivot, match error and the like) do n
 Numbers follow the JSON grammar and are read with the invariant culture, so a machine set to a
 comma decimal reads them the same. `TryParse` returns false, a null clip and a message when the
 text is not a single JSON object, a key it reads appears twice, a required key is missing, a count
-is not a whole number, `frames` is more than the grid holds, the rate is not above 0, the mode is
+is not a whole number, `frames` is more than the grid holds or past 4096, the rate is not above 0, the mode is
 unknown, the window is negative or reversed, the peak falls outside the window, or the card rect
 leaves the cell. The constructor runs the same checks and throws `ArgumentException`.
 
@@ -98,6 +98,15 @@ leaves the cell. The constructor runs the same checks and throws `ArgumentExcept
 texture's `_ST` vector, with frame 0 in the top-left cell; an index outside the clip clamps to the
 nearest end. `PeakFrame` is the frame nearest the peak's share of the window, or the middle frame
 when there is no peak or the window is empty.
+
+An atlas without gutters bleeds: a bilinear tap on a cell's edge reads half the texel of the next
+cell. The overloads `CellScaleOffset(index, cols, rows, atlasWidth, atlasHeight, insetTexels)` and
+`Cell(index, atlasWidth, atlasHeight, insetTexels)` move every edge of the cell that many texels in
+before the card rect is fitted; with `AtlasFrames.HalfTexel` each edge lands on the center of its
+own outermost texel, so a full-resolution sample never reads the next cell. An inset wider than
+half the cell collapses it to its center, and a size or inset that is not finite and above 0
+leaves the cell as it is. Mipmaps average neighbouring cells together and their texels are wider
+than the inset, so an atlas sampled this way should import without mipmaps.
 
 `LoopFrame` wraps any clock, negative ones included, and returns frame 0 for a NaN or infinite
 clock. `StrikeFrame` plays the frames before the peak over the seconds up to the impact, shows the
@@ -116,7 +125,7 @@ var recover = AtlasFrames.StrikeRecover(clip.Frames, clip.PeakFrame, impactSecon
 var frame = clip.IsLoop
     ? AtlasFrames.LoopFrame(clock, clip.Fps, clip.Frames)
     : AtlasFrames.StrikeFrame(attackSeconds, clip.Frames, clip.PeakFrame, impactSeconds, recover);
-var st = clip.Cell(frame);
+var st = clip.Cell(frame, atlas.width, atlas.height, AtlasFrames.HalfTexel);
 material.mainTextureScale = new Vector2(st.x, st.y);
 material.mainTextureOffset = new Vector2(st.z, st.w);
 ```
@@ -186,7 +195,9 @@ counts from the step's end.
 | `CameraCapture` | Renders a camera at a given size into a `Texture2D`, PNG bytes or a PNG file. | `SavePng(camera, width, height, path)` |
 
 `FrameProbe`, `AutoShot` and `AudioCapture` start themselves after the first scene loads when their
-flag is on the player's command line, so a game adds no code for them.
+flag is on the player's command line, so a game adds no code for them. `FrameProbe` and `AutoShot`
+count their seconds from the second frame the player runs, so a slow first frame that builds the
+world does not use up the warmup.
 
 | Flag | Default | Effect |
 |-|-|-|
@@ -197,7 +208,7 @@ flag is on the player's command line, so a game adds no code for them.
 | `-perfHitchMs <ms>` | 16.7 | frame time that counts as a hitch |
 | `-perfQuit` | off | quit after writing the stats, or after logging why they could not be written |
 | `-autoshot <dir>` | off | start `AutoShot`; files are `shot-00.png`, `shot-01.png` and so on |
-| `-autoshotDelay <s>`, `-autoshotInterval <s>`, `-autoshotCount <n>` | 5, 10, 3 | shot n is taken at delay plus n times interval seconds of unscaled time |
+| `-autoshotDelay <s>`, `-autoshotInterval <s>`, `-autoshotCount <n>` | 5, 10, 3 | shot n is taken delay plus n times interval seconds of unscaled time after the second frame |
 | `-autoshotKeep` | off | keep running; without it the player quits 1 s after the last shot |
 | `-autoaudio <file>` | off | start `AudioCapture` |
 | `-autoaudioSeconds <s>` | 90 | seconds recorded, held between 1 and 600, and fewer when the buffer and its WAV would pass 384 MiB (about 174 s of 7.1 at 48 kHz) |

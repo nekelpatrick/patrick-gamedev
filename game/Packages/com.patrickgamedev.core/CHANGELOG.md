@@ -15,6 +15,10 @@ Notable changes to `com.patrickgamedev.core`, newest first, in the
   one-shot strikes whose peak lands on an impact time, their recovery, and walk rates matched to
   ground speed. Taken from the tech demo's `CardClip` and `CardFrameMath`, without the card flip,
   strike pose and mesh code that only that game uses.
+- Animation: an inset for atlases without gutters. `AtlasFrames.CellScaleOffset` and
+  `AtlasClip.Cell` take an atlas size and an inset in texels; with `AtlasFrames.HalfTexel` every
+  cell edge sits on the center of its own outermost texel, so bilinear sampling at full resolution
+  no longer reads the next cell. Mipmaps still mix cells, so such atlases import without them.
 - Audio: `BatchSilence`, which zeroes `AudioListener.volume` in a batch-mode editor so test and
   setup runs make no sound. Players keep their audio.
 
@@ -26,6 +30,19 @@ Notable changes to `com.patrickgamedev.core`, newest first, in the
 
 ### Fixed
 
+- Animation: `AtlasClip` rejects more than `MaxFrames` (4096) frames, so a tiny JSON can no longer
+  make it allocate millions of cells.
+- Debug: `AutoShot` and `FrameProbe` count their delay and warmup from the second frame the player
+  runs instead of from the start of unscaled time, so a slow first frame cannot eat the warmup and
+  fire the overdue shots on consecutive frames.
+- Editor: `BuildTools.ArgValue` is public and returns null when the token after the flag is another
+  flag, and `BuildWindows` exits 2 when `-buildOutput` or `-productName` has no value, instead of
+  building into a folder named after the next flag.
+- Procedural: `MeshBuilder` squares its frame for near-vertical axes, so `Beam` and `Spike` built
+  along them keep their width and their rings sit square to the axis.
+- Spatial: `SpatialHash2D.Query` and `Nearest` scan the points instead of the cells when the query
+  square spans more cells than the table has buckets, so a huge radius no longer stalls the frame,
+  and a NaN or negative radius finds nothing.
 - Combat: `AttackChain.Tick` gives a step only the time it had left and carries the rest of a long
   tick into the next step, so a hitch no longer stretches a step, its lunge or the grace window,
   which now counts from the step's end.

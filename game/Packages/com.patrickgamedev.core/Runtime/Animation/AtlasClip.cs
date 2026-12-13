@@ -9,6 +9,8 @@ namespace PatrickGamedev.Core.Animation
     {
         public static readonly Vector4 FullCell = new Vector4(0f, 0f, 1f, 1f);
 
+        public const int MaxFrames = 4096;
+
         private const int MaxDepth = 32;
         private const int FramesBit = 1;
         private const int ColsBit = 2;
@@ -76,6 +78,12 @@ namespace PatrickGamedev.Core.Animation
         public Vector4 Cell(int index)
         {
             return _cells[Mathf.Clamp(index, 0, Frames - 1)];
+        }
+
+        public Vector4 Cell(int index, float atlasWidth, float atlasHeight, float insetTexels)
+        {
+            var cell = AtlasFrames.CellScaleOffset(Mathf.Clamp(index, 0, Frames - 1), Cols, Rows, atlasWidth, atlasHeight, insetTexels);
+            return AtlasFrames.FitCell(cell, CardRect);
         }
 
         public static bool TryParse(string json, out AtlasClip clip)
@@ -184,6 +192,10 @@ namespace PatrickGamedev.Core.Animation
             if (frames < 1 || cols < 1 || rows < 1)
             {
                 return "\"frames\", \"cols\" and \"rows\" must be 1 or more.";
+            }
+            if (frames > MaxFrames)
+            {
+                return "\"frames\" must be " + MaxFrames + " or fewer.";
             }
             if ((long)cols * rows < frames)
             {

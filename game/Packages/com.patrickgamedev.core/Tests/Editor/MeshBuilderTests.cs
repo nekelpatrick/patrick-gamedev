@@ -43,6 +43,53 @@ namespace PatrickGamedev.Core.Tests
             AssertFacesPointAwayFrom(Build(builder, "box"), center);
         }
 
+        [TestCase(0.1f, 1f, 0.05f)]
+        [TestCase(0f, -1f, 0.12f)]
+        [TestCase(0f, 1f, 0f)]
+        [TestCase(1f, 0.2f, 0f)]
+        public void Spike_NearVerticalAxis_KeepsItsBaseRingSquareToTheAxis(float x, float y, float z)
+        {
+            var up = new Vector3(x, y, z).normalized;
+            var basePosition = new Vector3(2f, 1f, -1f);
+            var builder = new MeshBuilder();
+            builder.Begin(1);
+            builder.Spike(basePosition, up, 3f, 0.5f, 0f, 6, 0.3f, false);
+            var mesh = Build(builder, "spike");
+            var tip = basePosition + up * 3f;
+            var ring = 0;
+            foreach (var vertex in mesh.vertices)
+            {
+                if ((vertex - tip).sqrMagnitude < 1e-6f)
+                {
+                    continue;
+                }
+                ring++;
+                var offset = vertex - basePosition;
+                Assert.AreEqual(0f, Vector3.Dot(offset, up), 1e-4f, "a base ring vertex leaves the plane square to the axis");
+                Assert.AreEqual(0.5f, offset.magnitude, 1e-4f, "a base ring vertex is off the radius");
+            }
+            Assert.Greater(ring, 0);
+        }
+
+        [Test]
+        public void Beam_NearVerticalAxis_KeepsItsWidth()
+        {
+            var builder = new MeshBuilder();
+            builder.Begin(1);
+            builder.Beam(Vector3.zero, new Vector3(0.05f, 2f, 0.2f), 0.4f, 0.4f);
+            var mesh = Build(builder, "beam");
+            var up = new Vector3(0.05f, 2f, 0.2f).normalized;
+            foreach (var vertex in mesh.vertices)
+            {
+                var along = Vector3.Dot(vertex, up);
+                var across = vertex - up * along;
+                var atBase = Mathf.Abs(along) < 1e-3f;
+                var atTop = Mathf.Abs(along - new Vector3(0.05f, 2f, 0.2f).magnitude) < 1e-3f;
+                Assert.IsTrue(atBase || atTop, "a beam corner is off its end planes");
+                Assert.AreEqual(0.2f * Mathf.Sqrt(2f), across.magnitude, 1e-4f, "a beam corner is off its half diagonal");
+            }
+        }
+
         [Test]
         public void QuadAndTriangle_DegenerateCorners_AddNothing()
         {

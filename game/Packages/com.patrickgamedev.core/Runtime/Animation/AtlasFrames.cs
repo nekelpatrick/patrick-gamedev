@@ -5,8 +5,22 @@ namespace PatrickGamedev.Core.Animation
 {
     public static class AtlasFrames
     {
+        public const float HalfTexel = 0.5f;
+
         private const float Edge = 0.0001f;
         private const float RectSlack = 0.001f;
+
+        public static Vector4 CellScaleOffset(int index, int cols, int rows, float atlasWidth, float atlasHeight, float insetTexels)
+        {
+            var cell = CellScaleOffset(index, cols, rows);
+            if (!(insetTexels > 0f) || float.IsInfinity(insetTexels) || !(atlasWidth > 0f) || !(atlasHeight > 0f) || float.IsInfinity(atlasWidth) || float.IsInfinity(atlasHeight))
+            {
+                return cell;
+            }
+            var insetX = Mathf.Min(insetTexels / atlasWidth, cell.x * 0.5f);
+            var insetY = Mathf.Min(insetTexels / atlasHeight, cell.y * 0.5f);
+            return new Vector4(cell.x - 2f * insetX, cell.y - 2f * insetY, cell.z + insetX, cell.w + insetY);
+        }
 
         public static Vector4 CellScaleOffset(int index, int cols, int rows)
         {
