@@ -5,6 +5,8 @@ namespace PatrickGamedev.Core
 {
     public static class SfxDsp
     {
+        public const int MaxSamples = 1 << 24;
+
         private const double Tau = Math.PI * 2.0;
         private const float ReleaseSeconds = 0.006f;
         private const float BellAttackSeconds = 0.002f;
@@ -25,7 +27,16 @@ namespace PatrickGamedev.Core
 
         public static int SampleCount(float seconds, int sampleRate = SfxSynth.DefaultSampleRate)
         {
-            return Mathf.Max(1, Mathf.RoundToInt(seconds * sampleRate));
+            if (sampleRate <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(sampleRate), "The sample rate must be above zero.");
+            }
+            var exact = Math.Round((double)(seconds * sampleRate));
+            if (exact > MaxSamples)
+            {
+                throw new ArgumentOutOfRangeException(nameof(seconds), "A sound this long needs more than " + MaxSamples + " samples.");
+            }
+            return exact >= 1.0 ? (int)exact : 1;
         }
 
         public static float[] Silence(float seconds, int sampleRate = SfxSynth.DefaultSampleRate)

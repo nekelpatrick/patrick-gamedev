@@ -137,6 +137,24 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(0.5915652f, LatticeNoise.Fbm(6.459375f, 8.028125f, 3, 0, 0, 13), Tolerance);
         }
 
+        [Test]
+        public void Fbm_OctavesPastTheCap_MatchTheCap()
+        {
+            var capped = LatticeNoise.Fbm(2.3f, 4.1f, LatticeNoise.MaxOctaves, 8, 8, 3);
+            Assert.AreEqual(capped, LatticeNoise.Fbm(2.3f, 4.1f, 100000, 8, 8, 3));
+            Assert.AreEqual(capped, LatticeNoise.Fbm(2.3f, 4.1f, int.MaxValue, 8, 8, 3));
+        }
+
+        [TestCase(8, 16)]
+        [TestCase(0, 0)]
+        [TestCase(-4, 0)]
+        [TestCase(int.MaxValue / 2, int.MaxValue / 2 * 2)]
+        [TestCase(int.MaxValue / 2 + 1, 0)]
+        public void DoublePeriod_Period_DoublesOrDropsTheTiling(int period, int expected)
+        {
+            Assert.AreEqual(expected, LatticeNoise.DoublePeriod(period));
+        }
+
         [TestCase(5, 5 + 997)]
         [TestCase(0, 997)]
         [TestCase(-5, -5 - 997)]

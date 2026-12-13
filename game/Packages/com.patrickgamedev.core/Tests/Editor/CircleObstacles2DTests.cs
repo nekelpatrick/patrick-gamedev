@@ -316,5 +316,43 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(1f, steered.x, 0.0001f);
             Assert.AreEqual(0f, steered.y, 0.0001f);
         }
+
+        [Test]
+        public void PushOut_CrotchOfTwoBarelyOverlappingCircles_EndsOnTheirMeetingPoint()
+        {
+            var obstacles = new CircleObstacles2D();
+            obstacles.Add(Vector2.zero, 1f);
+            obstacles.Add(new Vector2(1.8f, 0f), 1f);
+            for (var step = 0; step < 3; step++)
+            {
+                var pushed = obstacles.PushOut(new Vector2(0.9f, step * 0.05f), 0f);
+                Assert.GreaterOrEqual(pushed.magnitude, 0.999f, "inside the first circle from height " + step * 0.05f);
+                Assert.GreaterOrEqual(Vector2.Distance(pushed, new Vector2(1.8f, 0f)), 0.999f, "inside the second circle from height " + step * 0.05f);
+                Assert.AreEqual(0.9f, pushed.x, 0.001f);
+                Assert.AreEqual(Mathf.Sqrt(0.19f), Mathf.Abs(pushed.y), 0.001f);
+            }
+        }
+
+        [Test]
+        public void PushOut_BodyInsideALineOfCircles_EndsClearOfEveryCircle()
+        {
+            var obstacles = new CircleObstacles2D();
+            Assert.AreEqual(4, obstacles.AddLine(Vector2.zero, new Vector2(6f, 0f), 1f, 2f));
+            var pushed = obstacles.PushOut(new Vector2(3f, 0.05f), 0.2f);
+            Assert.IsTrue(obstacles.IsClear(pushed, 0.2f), "still inside at " + pushed);
+            Assert.AreEqual(3f, pushed.x, 0.001f);
+            Assert.AreEqual(Mathf.Sqrt(0.44f), pushed.y, 0.001f);
+        }
+
+        [Test]
+        public void IsClear_PointInsideOrOutsideTheReach_AnswersByTheBodyRadius()
+        {
+            var obstacles = new CircleObstacles2D();
+            obstacles.Add(Vector2.zero, 1f);
+            Assert.IsFalse(obstacles.IsClear(new Vector2(0.5f, 0f), 0f));
+            Assert.IsTrue(obstacles.IsClear(new Vector2(1.2f, 0f), 0f));
+            Assert.IsFalse(obstacles.IsClear(new Vector2(1.2f, 0f), 0.5f));
+            Assert.IsTrue(obstacles.IsClear(new Vector2(1f, 0f), float.NaN));
+        }
     }
 }

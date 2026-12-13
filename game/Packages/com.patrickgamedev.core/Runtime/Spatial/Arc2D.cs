@@ -12,11 +12,14 @@ namespace PatrickGamedev.Core
 
         public Arc2D(Vector2 origin, Vector2 facing, float reach, float arcDegrees, float innerRadius)
         {
+            var safeReach = reach >= 0f ? reach : 0f;
+            var safeInner = innerRadius >= 0f ? Mathf.Min(innerRadius, safeReach) : 0f;
+            var safeArc = arcDegrees >= 0f ? Mathf.Min(arcDegrees, 360f) : 0f;
             _origin = origin;
             _facing = facing.sqrMagnitude > 0.000001f ? facing.normalized : Vector2.right;
-            _reachSqr = reach * reach;
-            _cosHalf = Mathf.Cos(Mathf.Clamp(arcDegrees, 0f, 360f) * 0.5f * Mathf.Deg2Rad);
-            _innerSqr = innerRadius * innerRadius;
+            _reachSqr = safeReach * safeReach;
+            _cosHalf = Mathf.Cos(safeArc * 0.5f * Mathf.Deg2Rad);
+            _innerSqr = safeInner * safeInner;
         }
 
         public Vector2 Origin => _origin;

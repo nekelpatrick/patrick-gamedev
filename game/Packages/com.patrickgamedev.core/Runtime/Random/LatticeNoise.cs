@@ -13,6 +13,8 @@ namespace PatrickGamedev.Core
         private const int OctaveSeedStep = 31;
         private const float SeedOffsetRange = 256f;
 
+        public const int MaxOctaves = 16;
+
         public static float Hash(int x, int seed)
         {
             unchecked
@@ -70,6 +72,7 @@ namespace PatrickGamedev.Core
             {
                 return 0f;
             }
+            octaves = Mathf.Min(octaves, MaxOctaves);
             var sum = 0f;
             var amplitude = 0.5f;
             var norm = 0f;
@@ -79,11 +82,16 @@ namespace PatrickGamedev.Core
                 norm += amplitude;
                 x *= 2f;
                 y *= 2f;
-                periodX *= 2;
-                periodY *= 2;
+                periodX = DoublePeriod(periodX);
+                periodY = DoublePeriod(periodY);
                 amplitude *= 0.5f;
             }
             return sum / norm;
+        }
+
+        public static int DoublePeriod(int period)
+        {
+            return period > 0 && period <= int.MaxValue / 2 ? period * 2 : 0;
         }
 
         public static float Field(Vector3 point, int seed)

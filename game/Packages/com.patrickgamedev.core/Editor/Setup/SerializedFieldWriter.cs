@@ -11,6 +11,7 @@ namespace PatrickGamedev.Core.Editor
         private readonly Object _target;
         private readonly SerializedObject _serialized;
         private readonly string _owner;
+        private int _pending;
 
         public SerializedFieldWriter(Object target, string owner)
         {
@@ -125,19 +126,25 @@ namespace PatrickGamedev.Core.Editor
             {
                 return;
             }
+            if (value != null && EditorUtility.IsPersistent(_target) && !EditorUtility.IsPersistent(value))
+            {
+                throw new ArgumentException(_owner + "." + path + ": " + value.name + " is not an asset, so the asset cannot keep a reference to it", nameof(value));
+            }
             Record(path, ReferenceText(property.objectReferenceValue), ReferenceText(value));
             property.objectReferenceValue = value;
         }
 
         public bool Apply()
         {
-            if (Changed > 0)
+            var applied = _pending > 0;
+            if (applied)
             {
                 _serialized.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(_target);
+                _pending = 0;
             }
             SetupLog.Info(_owner + ": verified " + Verified + " fields, changed " + Changed + ", missing " + Missing);
-            return Changed > 0;
+            return applied;
         }
 
         private SerializedProperty Find(string path, SerializedPropertyType expected, SerializedPropertyType alternative = SerializedPropertyType.Generic)
@@ -162,6 +169,7 @@ namespace PatrickGamedev.Core.Editor
         private void Record(string path, string from, string to)
         {
             Changed++;
+            _pending++;
             SetupLog.Change(_owner + "." + path + " " + from + " -> " + to);
         }
 

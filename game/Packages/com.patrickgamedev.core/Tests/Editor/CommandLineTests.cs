@@ -45,6 +45,23 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void Value_NextArgumentIsAnotherFlag_ReturnsNull()
+        {
+            var args = new[] { "game.exe", "-perf", "-perfQuit", "-focus", "-nodof" };
+            Assert.IsNull(CommandLine.Value(args, "-perf"));
+            Assert.IsNull(CommandLine.Value(args, "-focus"));
+            Assert.IsTrue(CommandLine.Has(args, "-perfQuit"));
+        }
+
+        [Test]
+        public void Value_NegativeNumber_IsKeptAsTheValue()
+        {
+            var args = new[] { "game.exe", "-offset", "-2.5", "-count", "-3" };
+            Assert.AreEqual(-2.5f, CommandLine.Float(args, "-offset", 0f));
+            Assert.AreEqual(-3, CommandLine.Int(args, "-count", 0));
+        }
+
+        [Test]
         public void Int_ValidText_Parses()
         {
             Assert.AreEqual(1000, CommandLine.Int(Args, "-horde", 0));

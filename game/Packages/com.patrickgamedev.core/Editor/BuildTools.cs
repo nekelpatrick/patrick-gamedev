@@ -9,6 +9,8 @@ namespace PatrickGamedev.Core.Editor
 {
     public static class BuildTools
     {
+        private static readonly string[] ReservedFolders = { "Assets", "Library", "Packages", "ProjectSettings", "Temp", "UserSettings" };
+
         public static void BuildWindows()
         {
             var args = Environment.GetCommandLineArgs();
@@ -20,9 +22,21 @@ namespace PatrickGamedev.Core.Editor
                 EditorApplication.Exit(2);
                 return;
             }
+            var projectRoot = Directory.GetParent(Application.dataPath).FullName;
             if (string.IsNullOrEmpty(output))
             {
-                output = Path.Combine(Directory.GetCurrentDirectory(), "Builds");
+                output = DefaultOutput(projectRoot);
+            }
+            else if (!Path.IsPathRooted(output))
+            {
+                output = Path.Combine(projectRoot, output);
+            }
+            var reserved = ReservedFolder(projectRoot, output);
+            if (reserved != null)
+            {
+                Debug.LogError("BuildTools: -buildOutput points inside the project's " + reserved + " folder, which Unity manages; build outside it.");
+                EditorApplication.Exit(2);
+                return;
             }
             var scenes = EnabledScenes();
             if (scenes.Length == 0)
@@ -77,6 +91,26 @@ namespace PatrickGamedev.Core.Editor
             var info = $"product: {PlayerSettings.productName}\nversion: {PlayerSettings.bundleVersion}\nunity: {Application.unityVersion}\nbuilt: {DateTime.Now:yyyy-MM-dd HH:mm}\n";
             File.WriteAllText(Path.Combine(folder, "build-info.txt"), info);
             return 0;
+        }
+
+        public static string DefaultOutput(string projectRoot)
+        {
+            return Path.Combine(projectRoot, "Builds");
+        }
+
+        public static string ReservedFolder(string projectRoot, string output)
+        {
+            var root = Path.GetFullPath(projectRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var target = Path.GetFullPath(Path.IsPathRooted(output) ? output : Path.Combine(root, output)).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            for (var i = 0; i < ReservedFolders.Length; i++)
+            {
+                var folder = Path.Combine(root, ReservedFolders[i]);
+                if (string.Equals(target, folder, StringComparison.OrdinalIgnoreCase) || target.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                {
+                    return ReservedFolders[i];
+                }
+            }
+            return null;
         }
 
         private static string[] EnabledScenes()

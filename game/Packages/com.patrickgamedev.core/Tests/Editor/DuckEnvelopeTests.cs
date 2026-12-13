@@ -104,5 +104,16 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(1f, duck.Level);
             Assert.AreEqual(1f, duck.Step(0.2f, 0.1f));
         }
+
+        [Test]
+        public void Step_HitchAcrossTheHoldEnd_ReleasesOnlyForTheTimeAfterIt()
+        {
+            var duck = new DuckEnvelope(0.2f, 0f, 1f);
+            duck.Duck(0f, 1f);
+            duck.Step(0.5f, 0.5f);
+            Assert.AreEqual(0.2f, duck.Level, 1e-5f);
+            duck.Step(1.1f, 0.6f);
+            Assert.AreEqual(0.28f, duck.Level, 1e-5f);
+        }
     }
 }

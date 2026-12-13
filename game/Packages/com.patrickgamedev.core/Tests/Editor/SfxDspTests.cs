@@ -294,6 +294,30 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(0.3183914f, samples[1600], GoldenTolerance);
         }
 
+        [Test]
+        public void SampleCount_HoursOfAudio_ThrowsBeforeAllocating()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => SfxDsp.SampleCount(30000f, 44100));
+            Assert.Throws<ArgumentOutOfRangeException>(() => SfxDsp.SampleCount(float.PositiveInfinity, 44100));
+            Assert.Throws<ArgumentOutOfRangeException>(() => SfxSynth.Tone(440f, 440f, 30000f, 0f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => SfxSynth.Overlay(new float[1], new float[1], 30000f, 1f));
+        }
+
+        [Test]
+        public void SampleCount_ZeroOrNegativeRate_Throws()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => SfxDsp.SampleCount(1f, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => SfxDsp.SampleCount(1f, -44100));
+        }
+
+        [Test]
+        public void SampleCount_AtTheCapOrNaN_StaysInRange()
+        {
+            Assert.AreEqual(SfxDsp.MaxSamples, SfxDsp.SampleCount(512f, 32768));
+            Assert.AreEqual(1, SfxDsp.SampleCount(float.NaN, Rate));
+            Assert.AreEqual(1, SfxDsp.SampleCount(float.NegativeInfinity, Rate));
+        }
+
         private static float[] Constant(int length, float value)
         {
             var samples = new float[length];

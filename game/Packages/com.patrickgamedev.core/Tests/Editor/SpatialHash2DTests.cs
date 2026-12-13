@@ -42,6 +42,38 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void Clear_ManyBuckets_ResetsOnlyTheBucketsItUsedAndFindsNothingAfter()
+        {
+            var hash = new SpatialHash2D(1f, 20, 16);
+            hash.Insert(new Vector2(0.5f, 0.5f));
+            hash.Insert(new Vector2(0.6f, 0.4f));
+            hash.Insert(new Vector2(30.5f, -12.5f));
+            Assert.AreEqual(2, hash.TouchedBuckets);
+            hash.Clear();
+            Assert.AreEqual(0, hash.TouchedBuckets);
+            var results = new int[8];
+            Assert.AreEqual(0, hash.Query(new Vector2(0.5f, 0.5f), 1f, results));
+            Assert.AreEqual(0, hash.Query(new Vector2(30.5f, -12.5f), 1f, results));
+            hash.Insert(new Vector2(30.4f, -12.4f));
+            Assert.AreEqual(1, hash.Query(new Vector2(30.5f, -12.5f), 1f, results));
+            Assert.AreEqual(0, results[0]);
+        }
+
+        [Test]
+        public void Clear_PastTheStartingCapacity_StillEmptiesEveryBucket()
+        {
+            var hash = new SpatialHash2D(1f, 8, 16);
+            for (var i = 0; i < 100; i++)
+            {
+                hash.Insert(new Vector2(i * 1.5f, -i * 0.7f));
+            }
+            hash.Clear();
+            var results = new int[128];
+            Assert.AreEqual(0, hash.Query(Vector2.zero, 500f, results));
+            Assert.AreEqual(-1, hash.Nearest(new Vector2(10f, -5f), 3f));
+        }
+
+        [Test]
         public void Nearest_RandomPoints_MatchesBruteForce()
         {
             var random = new SeededRandom(11);
@@ -168,6 +200,22 @@ namespace PatrickGamedev.Core.Tests
             hash.Disable(high);
             var filter = new AcceptAbove(1f);
             Assert.AreEqual(-1, hash.Nearest(Vector2.zero, 3f, ref filter));
+        }
+
+        [TestCase(1f)]
+        [TestCase(10f)]
+        public void Query_MoreMatchesThanTheBuffer_ReportsTruncated(float radius)
+        {
+            var hash = new SpatialHash2D(1f, 6, 16);
+            hash.Insert(new Vector2(0.1f, 0f));
+            hash.Insert(new Vector2(0.2f, 0f));
+            hash.Insert(new Vector2(0.3f, 0f));
+            Assert.AreEqual(2, hash.Query(Vector2.zero, radius, new int[2], out var truncated));
+            Assert.IsTrue(truncated);
+            Assert.AreEqual(3, hash.Query(Vector2.zero, radius, new int[3], out truncated));
+            Assert.IsFalse(truncated, "an exact fit is not truncated");
+            Assert.AreEqual(3, hash.Query(Vector2.zero, radius, new int[8], out truncated));
+            Assert.IsFalse(truncated);
         }
     }
 }

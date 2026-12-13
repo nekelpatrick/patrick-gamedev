@@ -41,6 +41,17 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void EnsureFolder_AFileHasTheName_ThrowsAndMakesNoNumberedFolder()
+        {
+            File.WriteAllText(Path.GetFullPath(Root + "/Clash"), "x");
+            AssetDatabase.ImportAsset(Root + "/Clash", ImportAssetOptions.ForceSynchronousImport);
+            Assert.Throws<InvalidOperationException>(() => AssetWriter.EnsureFolder(Root + "/Clash"));
+            Assert.IsFalse(AssetDatabase.IsValidFolder(Root + "/Clash 1"));
+            Assert.IsFalse(Directory.Exists(Path.GetFullPath(Root + "/Clash 1")));
+            Assert.AreEqual(0, SetupLog.Changes);
+        }
+
+        [Test]
         public void EnsureFolder_BackslashesAndTrailingSlash_CreatesNormalizedFolder()
         {
             Assert.IsTrue(AssetWriter.EnsureFolder(Root.Replace('/', '\\') + "\\Sub\\"));
@@ -193,6 +204,24 @@ namespace PatrickGamedev.Core.Tests
             AssetWriter.WriteBytesIfChanged(Root + "/tile.png", Png(4));
             var found = AssetWriter.FindAssetIn<Texture2D>(Root, "tile");
             Assert.AreEqual(Root + "/tile.png", AssetDatabase.GetAssetPath(found));
+        }
+
+        [TestCase("/swatch.png.meta.")]
+        [TestCase("/swatch.png.meta ")]
+        [TestCase("/swatch.png:meta")]
+        [TestCase("/Gen./swatch.png")]
+        [TestCase("/NUL.png")]
+        [TestCase("/com1.txt")]
+        [TestCase("/swatch.tmp")]
+        [TestCase("/swatch.png~")]
+        [TestCase("/.swatch.png")]
+        [TestCase("/Gen~/swatch.png")]
+        [TestCase("/cvs/swatch.png")]
+        public void WriteBytesIfChanged_NameWindowsRewritesOrUnityIgnores_ThrowsBeforeWriting(string name)
+        {
+            var path = Root + name;
+            Assert.Throws<ArgumentException>(() => AssetWriter.WriteBytesIfChanged(path, new byte[] { 1, 2, 3 }));
+            Assert.AreEqual(0, SetupLog.Changes);
         }
 
         private static void PaintRed(Material material)

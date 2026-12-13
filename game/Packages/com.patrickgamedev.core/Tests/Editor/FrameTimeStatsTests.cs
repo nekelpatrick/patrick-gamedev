@@ -103,6 +103,21 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(0f, stats.TotalMaxMs());
         }
 
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        [TestCase(float.NegativeInfinity)]
+        [TestCase(-0.01f)]
+        public void Add_InvalidSample_IsRejectedAndLeavesTheTotals(float sample)
+        {
+            var stats = new FrameTimeStats(4);
+            stats.Add(0.01f);
+            Assert.IsFalse(stats.Add(sample));
+            Assert.AreEqual(1L, stats.Total);
+            Assert.AreEqual(1, stats.Count);
+            Assert.AreEqual(10f, stats.TotalAverageMs(), 0.001f);
+            Assert.AreEqual(10f, stats.TotalMaxMs(), 0.001f);
+        }
+
         [Test]
         public void Constructor_ZeroCapacity_Throws()
         {

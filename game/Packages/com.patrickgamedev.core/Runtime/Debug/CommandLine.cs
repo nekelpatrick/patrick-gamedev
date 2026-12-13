@@ -47,10 +47,20 @@ namespace PatrickGamedev.Core
             {
                 if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
                 {
-                    return args[i + 1].Trim('"');
+                    var value = args[i + 1].Trim('"');
+                    return IsFlag(value) ? null : value;
                 }
             }
             return null;
+        }
+
+        public static bool IsFlag(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text[0] != '-' || text.Length < 2)
+            {
+                return false;
+            }
+            return !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _);
         }
 
         public static float Float(string[] args, string name, float fallback)

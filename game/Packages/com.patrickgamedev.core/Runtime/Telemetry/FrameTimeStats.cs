@@ -35,8 +35,12 @@ namespace PatrickGamedev.Core
             _totalMax = 0f;
         }
 
-        public void Add(float seconds)
+        public bool Add(float seconds)
         {
+            if (!(seconds >= 0f) || float.IsInfinity(seconds))
+            {
+                return false;
+            }
             _samples[_next] = seconds;
             _next = (_next + 1) % _samples.Length;
             if (_count < _samples.Length)
@@ -49,6 +53,7 @@ namespace PatrickGamedev.Core
             {
                 _totalMax = seconds;
             }
+            return true;
         }
 
         public float AverageMs()

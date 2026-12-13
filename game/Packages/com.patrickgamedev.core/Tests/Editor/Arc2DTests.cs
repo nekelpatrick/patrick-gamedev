@@ -65,6 +65,23 @@ namespace PatrickGamedev.Core.Tests
             Assert.IsTrue(arc.Contains(new Vector2(0f, -0.5f)));
         }
 
+        [Test]
+        public void Contains_NaNOrNegativeReach_HitsNothingAwayFromTheOrigin()
+        {
+            Assert.IsFalse(new Arc2D(Vector2.zero, Vector2.right, float.NaN, 90f, 0f).Contains(new Vector2(1f, 0f)));
+            Assert.IsFalse(new Arc2D(Vector2.zero, Vector2.right, -2f, 90f, 0f).Contains(new Vector2(1f, 0f)));
+            Assert.IsFalse(new Arc2D(Vector2.zero, Vector2.right, -2f, 90f, -2f).Contains(new Vector2(-1f, 0f)));
+        }
+
+        [Test]
+        public void Contains_NaNInnerOrArc_ActsAsZero()
+        {
+            var arc = new Arc2D(Vector2.zero, Vector2.right, 2f, float.NaN, float.NaN);
+            Assert.IsTrue(arc.Contains(new Vector2(1f, 0f)));
+            Assert.IsFalse(arc.Contains(new Vector2(0f, 1f)));
+            Assert.IsFalse(arc.Contains(new Vector2(-0.1f, 0f)));
+        }
+
         private static Vector2 Direction(float degrees)
         {
             var radians = degrees * Mathf.Deg2Rad;

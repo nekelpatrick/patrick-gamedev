@@ -101,7 +101,7 @@ namespace PatrickGamedev.Core
                 yield return poll;
             }
             var started = Time.realtimeSinceStartup;
-            while (_recorder.Recording && Time.realtimeSinceStartup - started < _seconds)
+            while (_recorder != null && _recorder.Recording && Time.realtimeSinceStartup - started < _seconds)
             {
                 yield return poll;
                 Attach();
@@ -162,6 +162,15 @@ namespace PatrickGamedev.Core
             }
             _saved = true;
             Debug.Log($"AudioCapture: {_recorder.Seconds(_sampleRate):0.0} s, {_recorder.Channels} channels at {_sampleRate} Hz to {_path}, {_recorder.DroppedChunks} chunks dropped");
+            _recorder = null;
+            if (Application.isPlaying)
+            {
+                Destroy(gameObject);
+            }
+            else
+            {
+                DestroyImmediate(gameObject);
+            }
         }
     }
 }

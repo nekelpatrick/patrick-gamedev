@@ -370,7 +370,7 @@ namespace PatrickGamedev.Core
 
         public void Link(float radiusX, float radiusY, float thickness, int major, int minor)
         {
-            if (major < 3 || minor < 3 || radiusX <= 0f || radiusY <= 0f)
+            if (major < 3 || minor < 3 || !FinitePositive(radiusX) || !FinitePositive(radiusY) || !FinitePositive(thickness))
             {
                 return;
             }
@@ -533,6 +533,11 @@ namespace PatrickGamedev.Core
             _normals.Add(n.sqrMagnitude > 1e-12f ? n.normalized : Vector3.up);
             _uvs.Add(uvMeters * _uvScale + _uvOffset);
             _colors.Add(_color);
+        }
+
+        private static bool FinitePositive(float value)
+        {
+            return value > 0f && !float.IsInfinity(value);
         }
 
         private static Vector2 SegmentNormal(Vector2 a, Vector2 b)

@@ -54,7 +54,8 @@ namespace PatrickGamedev.Core
             }
             else if (_level < target)
             {
-                _level = _release <= 0f ? target : Math.Min(target, _level + (1f - _depth) * (elapsed / _release));
+                var released = now - _holdUntil < elapsed ? now - _holdUntil : elapsed;
+                _level = _release <= 0f ? target : Math.Min(target, _level + (1f - _depth) * (released / _release));
             }
             return _level;
         }

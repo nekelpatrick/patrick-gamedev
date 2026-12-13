@@ -139,6 +139,25 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void ObjectReference_UnsavedObjectOnAnAsset_ThrowsAndLeavesTheField()
+        {
+            SaveFixture();
+            var other = ScriptableObject.CreateInstance<SetupFieldFixture>();
+            try
+            {
+                var writer = new SerializedFieldWriter(_fixture, "Fixture");
+                Assert.Throws<System.ArgumentException>(() => writer.ObjectReference("_link", other));
+                Assert.AreEqual(0, writer.Changed);
+                Assert.IsFalse(writer.Apply());
+                Assert.IsNull(_fixture.Link);
+            }
+            finally
+            {
+                Object.DestroyImmediate(other);
+            }
+        }
+
+        [Test]
         public void ChangeLines_DemoPipelineValues_MatchDemoFormat()
         {
             var writer = new SerializedFieldWriter(_fixture, "UniversalRP");
@@ -171,6 +190,19 @@ namespace PatrickGamedev.Core.Tests
             Assert.IsTrue(writer.Apply());
             Assert.IsTrue(EditorUtility.IsDirty(_fixture));
             Assert.IsTrue(_fixture.Flag);
+        }
+
+        [Test]
+        public void Apply_SecondTimeWithoutNewChanges_ReturnsFalse()
+        {
+            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            writer.Float("_distance", 0.55f);
+            Assert.IsTrue(writer.Apply());
+            Assert.IsFalse(writer.Apply(), "a second Apply with nothing new still reported a change");
+            writer.Int("_count", 3);
+            Assert.IsTrue(writer.Apply());
+            Assert.AreEqual(2, writer.Changed);
+            Assert.AreEqual(3, _fixture.Count);
         }
 
         private void SaveFixture()

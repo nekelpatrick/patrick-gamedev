@@ -45,6 +45,10 @@ namespace PatrickGamedev.Core.Editor
                 SetupLog.Info(label + " ok");
                 return true;
             }
+            catch (ExitGUIException)
+            {
+                throw;
+            }
             catch (Exception exception)
             {
                 _failures.Add(label);

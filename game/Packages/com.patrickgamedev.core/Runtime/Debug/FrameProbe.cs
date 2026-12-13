@@ -187,7 +187,7 @@ namespace PatrickGamedev.Core
                 _overBudget++;
                 if (_hitches < MaxHitches)
                 {
-                    _hitchTimes[_hitches] = now;
+                    _hitchTimes[_hitches] = FrameStart(now, Time.unscaledDeltaTime);
                     _hitchMs[_hitches] = frameMs;
                     _hitchGc[_hitches] = gcNear;
                     _hitches++;
@@ -242,6 +242,8 @@ namespace PatrickGamedev.Core
             log.Mark("cpu_max_ms", now, _cpuStats.TotalMaxMs());
             log.Mark("logic_avg_ms", now, _logicStats.TotalAverageMs());
             log.Mark("render_avg_ms", now, _renderStats.TotalAverageMs());
+            log.Mark("sampled_s", now, _stats.TotalAverageMs() * _stats.Total / 1000f);
+            log.Mark("complete", now, _finished ? 1f : 0f);
             for (var i = 0; i < _hitches; i++)
             {
                 log.Mark(_hitchGc[i] ? "hitch_gc_ms" : "hitch_ms", _hitchTimes[i], _hitchMs[i]);
@@ -256,6 +258,15 @@ namespace PatrickGamedev.Core
                 return;
             }
             _written = true;
+        }
+
+        public static float FrameStart(float now, float deltaTime)
+        {
+            if (!(deltaTime > 0f) || float.IsInfinity(deltaTime))
+            {
+                return now;
+            }
+            return Mathf.Max(0f, now - deltaTime);
         }
 
         public static bool PacedToRefresh(float averageMs, double refreshHz)

@@ -3,7 +3,7 @@
 Patrick Gamedev Core, version 0.2.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 Code meant for every later game in this workspace: time control, game feel, sound made in code,
-combat timing, sprite atlas animation, 2D spatial queries, procedural meshes and particles, debug
+combat timing, sprite atlas animation, an occluder fade, 2D spatial queries, procedural meshes and particles, debug
 capture and telemetry, plus editor code for headless Windows builds and setup scripts. Code that only one game needs never
 goes in here; it stays in that game's own assemblies. New code follows the Unity rules in the
 workspace's `CLAUDE.md` and comes with EditMode tests.
@@ -14,7 +14,8 @@ The package lives at `game/Packages/com.patrickgamedev.core` in the patrick-game
 Its `package.json` names Unity 6000.0 as the lowest version and depends on four built-in modules:
 `com.unity.modules.audio`, `com.unity.modules.imageconversion`, `com.unity.modules.particlesystem`
 and `com.unity.modules.screencapture`. The tests also need `com.unity.test-framework` in the
-project, which the package does not declare.
+project, which the package does not declare. The Rendering module's shader also needs the Universal
+Render Pipeline 17.5 or later (see Rendering below); the rest of the package works without it.
 
 ### Copy the folder into Packages
 
@@ -62,8 +63,8 @@ the build or setup code also lists `PatrickGamedev.Core.Editor`. Both are auto-r
 scripts outside any asmdef can use them without a reference. The test assembly is not
 auto-referenced and compiles only when `UNITY_INCLUDE_TESTS` is defined. Runtime types are in the
 `PatrickGamedev.Core` namespace and editor types in `PatrickGamedev.Core.Editor`; the module
-folders below are not namespaces, except Animation, whose types are in
-`PatrickGamedev.Core.Animation`.
+folders below are not namespaces, except Animation and Rendering, whose types are in
+`PatrickGamedev.Core.Animation` and `PatrickGamedev.Core.Rendering`.
 
 ## Animation
 
@@ -187,7 +188,7 @@ counts from the step's end.
 
 | Type | What it does | Main entry point |
 |-|-|-|
-| `CommandLine` | Reads player arguments, case-insensitive: whether a flag is there, the value after it, or that value as a float or int with a fallback. | `Has`, `Value`, `Float`, `Int` |
+| `CommandLine` | Reads player arguments, case-insensitive: whether a flag is there, the value after it (null when the next token is another flag; a negative number stays a value), or that value as a float or int with a fallback. | `Has`, `Value`, `Float`, `Int`, `IsFlag` |
 | `FrameProbe` | Samples frame times after a warmup and appends the stats to a file as JSON lines. | `-perf` and the flags below |
 | `AutoShot` | Saves screenshots at set times after startup, then quits. | `-autoshot` and the flags below |
 | `AudioCapture` | Records what the active `AudioListener` hears and writes it as a 16-bit WAV. | `-autoaudio` and the flags below |
@@ -219,9 +220,11 @@ world does not use up the warmup.
 
 `FrameProbe` writes when the sampled seconds end or the player quits, one line per value in
 `RunLog`'s format: `frames`, `avg_ms`, `p99_ms`, `p99_frames`, `max_ms`, `over_budget`, `vsync`,
-`refresh_hz`, `vsync_held` and `gc_collections`, then a line for each of the first 24 frames over
-the hitch budget, `hitch_gc_ms` when a garbage collection ran in that frame or the one before and
-`hitch_ms` otherwise. In this workspace `tools\play-build.ps1` passes the `-perf` and `-autoshot`
+`refresh_hz`, `vsync_held`, `gc_collections`, the CPU and render averages, `sampled_s` and
+`complete` (1 when the sampled seconds ended, 0 when the player quit first), then a line for each
+of the first 24 frames over the hitch budget, stamped with the second that frame began,
+`hitch_gc_ms` when a garbage collection ran in that frame or the one before and `hitch_ms`
+otherwise. In this workspace `tools\play-build.ps1` passes the `-perf` and `-autoshot`
 flags for you (see `docs/DEV.md`).
 
 ## Feel
@@ -255,6 +258,81 @@ vertices.
 | `SeededRandom` | Deterministic generator from an int seed: floats in [0, 1), ranges, and points on or inside the unit circle. | `Value()`, `Range(min, max)`, `InsideUnitCircle()` |
 | `LatticeNoise` | Integer hashes in [0, 1), smooth value noise in 1D and in 2D (which tiles when given a period), a sum of 2D octaves, and a smooth 3D field. | `Value`, `Fbm`, `Hash`, `Field` |
 
+## Rendering
+
+| Type | What it does | Main entry point |
+|-|-|-|
+| `OccluderFade` | Feeds the camera-to-target cone to the fade shader through two global vectors, turns the fade off, and tells whether a shader kept its own forward pass. | `Feed(target, cone)`, `Clear()`, `IsOn`, `IsReady(shader)` |
+| `OccluderFadeCone` | The cone's settings and its math, the same as the shader's: how much a point between the camera and the target fades, and the share of its pixels the dither drops. | `new OccluderFadeCone(radius, keep, inner, margin)`, `Amount`, `Discard` |
+| `OccluderFadeSwap` | Makes a fade copy of each material once, at load, and swaps renderers onto the copies. Source materials and assets stay untouched. | `FadeOf(material)`, `Swap(renderer)`, `Release()` |
+
+The shader `PatrickGamedev/OccluderFade` (`Runtime/Rendering/Shaders/OccluderFade.shader`) is the
+Universal Render Pipeline's opaque Lit, metallic workflow with the normal map and alpha clip paths
+always on, plus a dither that drops the pixels of anything between the camera and the target. The forward, depth
+and depth-normals passes dither, so ambient occlusion and the depth prepass see the same holes;
+the shadow pass does not, so a faded prop still casts its shadow. It takes over URP's LOD
+cross-fade hook, so a material on it loses LOD cross-fading. Its SubShader declares
+`com.unity.render-pipelines.universal` 17.5 as a package requirement. Without URP, or with an older
+one, Unity strips that SubShader and the shader runs URP's error fallback, which still reports
+`isSupported`. `OccluderFade.IsReady` looks for a `UniversalForward` pass instead, in every
+SubShader the shader holds rather than only the active one: until the pipeline renders its first
+frame, `Shader.globalRenderPipeline` is empty and the active SubShader is the fallback, so a scene
+built in its first frame would otherwise fade nothing. `OccluderFadeSwap` fades nothing unless
+that pass is there. A fade copy of a material
+without `_ALPHATEST_ON` gets `_Cutoff` 0, so it clips nothing; a cutout material keeps its cutoff,
+and its shadow keeps the holes. Emission, parallax, detail maps and the specular workflow are not
+compiled in. `OccluderFadeSwap` leaves transparent materials alone (render queue above
+`GeometryLast`, 2500), and the source shader name it is given (`Universal Render Pipeline/Lit`
+in practice) keeps other shaders out.
+
+The cone runs from the camera to the target. Its radius grows from 0 at the camera to `radius` at
+the target; inside `inner` times that radius a point fades fully, and the edge softens out to the
+radius. The fade stops `margin` before the target, with a soft band of another `margin` in front
+of it, so the target's own ring and the ground at its feet stay solid. `keep` is the share of
+pixels a fully faded point keeps, so the prop dithers instead of vanishing. The fade is off while
+the target is closer to the camera than `OccluderFadeCone.MinFocusDistance` (0.5 m), and `Feed`
+turns it off for a target that is not finite. `Amount` and `Discard` mirror the shader, so a game
+can test its settings in an EditMode test.
+
+The shader must be in the build: reference it from a material the build already loads (in
+`Resources/`, or on a serialized field) or add it to Always Included Shaders. A game keeps its own
+choice of what fades:
+
+```csharp
+public sealed class HeroFade : MonoBehaviour
+{
+    [SerializeField] private Material _fadeTemplate;
+    [SerializeField] private Renderer[] _props;
+    [SerializeField] private Transform _hero;
+    [SerializeField] private float _radius = 2.6f;
+
+    private OccluderFadeSwap _swap;
+    private OccluderFadeCone _cone;
+
+    private void Awake()
+    {
+        _swap = new OccluderFadeSwap(_fadeTemplate.shader, "Universal Render Pipeline/Lit");
+        _swap.Swap(_props);
+        _cone = new OccluderFadeCone(_radius, 0.2f, 0.55f, 0.7f);
+    }
+
+    private void LateUpdate()
+    {
+        OccluderFade.Feed(_hero.position + Vector3.up, _cone);
+    }
+
+    private void OnDestroy()
+    {
+        OccluderFade.Clear();
+        _swap.Release();
+    }
+}
+```
+
+`FadeOf` returns the same copy for the same material, returns a material it cannot fade unchanged,
+and returns a copy it made as it is, so `Swap` on a renderer twice swaps nothing the second time.
+Swap before static batching combines the renderers. `Release` destroys the copies; renderers that
+still use them render with a missing material.
 ## Spatial
 
 | Type | What it does | Main entry point |
@@ -262,7 +340,7 @@ vertices.
 | `SpatialHash2D` | Buckets 2D points into grid cells for radius queries and nearest lookups. Points cannot move, so refill it with `Clear` and `Insert` when they do. | `Insert`, `Query`, `Nearest` |
 | `ISpatialFilter` | A struct filter that decides which points `Nearest` and the weighted `Separation` accept. | `Accept(index, position)` |
 | `Steering2D` | Crowd separation over a `SpatialHash2D` (by spacing, or weighted by radius and mass), arrival speed, turning toward a direction, and box bounds. | `Separation`, `ArriveSpeed`, `Turn`, `Confine` |
-| `CircleObstacles2D` | Static circles that push a body out, with optional bounce, and bend a heading around the circles ahead. | `Add`, `AddLine`, `PushOut`, `Steer` |
+| `CircleObstacles2D` | Static circles that push a body out, with optional bounce, and bend a heading around the circles ahead. When its passes leave the body inside, as in the crotch between two overlapping circles, `PushOut` moves it to the nearest clear point on their rims or crossings. | `Add`, `AddLine`, `PushOut`, `IsClear`, `Steer` |
 | `Arc2D` | Whether a point is within reach and inside an arc in front of an origin; points within the inner radius always count. | `Contains(point)` |
 | `ScreenEdge` | Pins an off-screen target to the edge of a rectangle and gives the angle toward it in degrees. | `TryPin(center, halfExtents, target, out position, out degrees)` |
 
@@ -276,8 +354,8 @@ var nearest = hash.Nearest(center, 8f);
 ```
 
 After `Clear`, `Insert` returns indices from 0 in insertion order and grows its arrays when full.
-`Query` fills the caller's buffer and stops when it is full, and `Nearest` returns -1 when nothing
-is in range. Neither allocates.
+`Query` fills the caller's buffer and stops when it is full; its overload with `out bool truncated`
+says whether a match did not fit. `Nearest` returns -1 when nothing is in range. Neither allocates.
 
 ## Telemetry
 
@@ -344,9 +422,11 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1 -ProjectPath <project> 
 
 `tools\build.ps1` runs `PatrickGamedev.Core.Editor.BuildTools.BuildWindows` through
 `-executeMethod` and passes `-OutputDir` on as `-buildOutput`. The method also reads
-`-productName <name>` and `-developmentBuild`, and without `-buildOutput` it builds into `Builds`
-under the current directory. The player lands in `<dir>\Windows\<productName>.exe`. Unity exits 2
-when no scene is enabled and 1 when the build fails.
+`-productName <name>` and `-developmentBuild`. A relative `-buildOutput` is resolved against the project
+root, and without it the build goes into `Builds` under the project root. The player lands in
+`<dir>\Windows\<productName>.exe`. Unity exits 2 when no scene is enabled, when a flag has no value or
+when the output sits inside `Assets`, `Library`, `Packages`, `ProjectSettings`, `Temp` or
+`UserSettings`, and 1 when the build fails.
 
 ## Run the EditMode tests
 

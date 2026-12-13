@@ -99,6 +99,14 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(1, SetupRun.ChangesOnSecondRun(() => SetupLog.Change("tick")));
         }
 
+        [Test]
+        public void Guard_StepExitsTheGui_LetsTheExceptionThroughWithoutAFailure()
+        {
+            var run = SetupRun.Begin(DemoPrefix);
+            Assert.Throws<ExitGUIException>(() => run.Guard("Window", GUIUtility.ExitGUI));
+            Assert.AreEqual(0, run.Failures.Count);
+        }
+
         private static void WriteFixture(SetupFieldFixture fixture)
         {
             var writer = new SerializedFieldWriter(fixture, "Fixture");

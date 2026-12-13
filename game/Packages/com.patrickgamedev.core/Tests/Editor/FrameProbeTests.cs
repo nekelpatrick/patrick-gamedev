@@ -30,6 +30,27 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void FrameStart_SlowFrame_StampsTheSecondTheFrameBegan()
+        {
+            Assert.AreEqual(9.98f, FrameProbe.FrameStart(10f, 0.02f), 1e-5f);
+        }
+
+        [TestCase(0f)]
+        [TestCase(-0.5f)]
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        public void FrameStart_BadDelta_KeepsTheTime(float delta)
+        {
+            Assert.AreEqual(10f, FrameProbe.FrameStart(10f, delta));
+        }
+
+        [Test]
+        public void FrameStart_DeltaPastTheStart_ClampsToZero()
+        {
+            Assert.AreEqual(0f, FrameProbe.FrameStart(0.01f, 0.5f));
+        }
+
+        [Test]
         public void Span_HalfASecondOfTicks_ReturnsHalfASecond()
         {
             Assert.AreEqual(0.5f, FrameProbe.Span(1000L, 6000L, 10000L), 1e-6f);
@@ -68,6 +89,31 @@ namespace PatrickGamedev.Core.Tests
             {
                 Object.DestroyImmediate(host);
                 File.Delete(blocker);
+            }
+        }
+
+        [TestCase(false, "0")]
+        [TestCase(true, "1")]
+        public void Write_WindowFinishedOrNot_MarksTheSampleCompleteOrNot(bool finished, string expected)
+        {
+            var path = Path.Combine(Path.GetTempPath(), "frameprobe-complete-" + Guid.NewGuid().ToString("N") + ".jsonl");
+            var host = new GameObject("FrameProbeCompleteTest");
+            try
+            {
+                var probe = host.AddComponent<FrameProbe>();
+                Field("_path").SetValue(probe, path);
+                Field("_finished").SetValue(probe, finished);
+                var write = typeof(FrameProbe).GetMethod("Write", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.IsNotNull(write, "FrameProbe has no Write");
+                write.Invoke(probe, null);
+                var text = File.ReadAllText(path);
+                StringAssert.Contains("\"e\":\"complete\",\"v\":" + expected + "}", text);
+                StringAssert.Contains("\"e\":\"sampled_s\"", text);
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+                File.Delete(path);
             }
         }
 

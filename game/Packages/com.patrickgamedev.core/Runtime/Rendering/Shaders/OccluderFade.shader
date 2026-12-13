@@ -1,4 +1,4 @@
-Shader "TechDemo/PropFade"
+Shader "PatrickGamedev/OccluderFade"
 {
     Properties
     {
@@ -54,6 +54,11 @@ Shader "TechDemo/PropFade"
 
     SubShader
     {
+        PackageRequirements
+        {
+            "com.unity.render-pipelines.universal": "17.5"
+        }
+
         Tags
         {
             "RenderType" = "Opaque"
@@ -81,6 +86,7 @@ Shader "TechDemo/PropFade"
             #pragma fragment LitPassFragment
 
             #define _NORMALMAP 1
+            #define _ALPHATEST_ON 1
 
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
@@ -116,7 +122,7 @@ Shader "TechDemo/PropFade"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
 
             #define LOD_FADE_CROSSFADE 1
-            #include "PropFade.hlsl"
+            #include "OccluderFade.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
             ENDHLSL
@@ -144,6 +150,7 @@ Shader "TechDemo/PropFade"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
+            #define _ALPHATEST_ON 1
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
             ENDHLSL
@@ -169,8 +176,9 @@ Shader "TechDemo/PropFade"
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
 
+            #define _ALPHATEST_ON 1
             #define LOD_FADE_CROSSFADE 1
-            #include "PropFade.hlsl"
+            #include "OccluderFade.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
             ENDHLSL
@@ -193,13 +201,14 @@ Shader "TechDemo/PropFade"
             #pragma fragment DepthNormalsFragment
 
             #define _NORMALMAP 1
+            #define _ALPHATEST_ON 1
 
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DOTS.hlsl"
 
             #define LOD_FADE_CROSSFADE 1
-            #include "PropFade.hlsl"
+            #include "OccluderFade.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitDepthNormalsPass.hlsl"
             ENDHLSL

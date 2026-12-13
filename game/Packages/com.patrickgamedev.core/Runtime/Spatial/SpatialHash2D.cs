@@ -14,6 +14,8 @@ namespace PatrickGamedev.Core
         private Vector2[] _positions;
         private Vector2Int[] _cells;
         private bool[] _disabled;
+        private int[] _touched;
+        private int _touchedCount;
         private int _count;
 
         public SpatialHash2D(float cellSize, int bucketBits = 12, int capacity = 1024)
@@ -26,22 +28,29 @@ namespace PatrickGamedev.Core
             var buckets = 1 << Mathf.Clamp(bucketBits, 4, 20);
             _mask = buckets - 1;
             _heads = new int[buckets];
+            for (var i = 0; i < _heads.Length; i++)
+            {
+                _heads[i] = Empty;
+            }
             capacity = Mathf.Max(16, capacity);
             _next = new int[capacity];
             _positions = new Vector2[capacity];
             _cells = new Vector2Int[capacity];
             _disabled = new bool[capacity];
-            Clear();
+            _touched = new int[capacity];
         }
 
         public int Count => _count;
 
+        public int TouchedBuckets => _touchedCount;
+
         public void Clear()
         {
-            for (var i = 0; i < _heads.Length; i++)
+            for (var i = 0; i < _touchedCount; i++)
             {
-                _heads[i] = Empty;
+                _heads[_touched[i]] = Empty;
             }
+            _touchedCount = 0;
             _count = 0;
         }
 
@@ -57,6 +66,10 @@ namespace PatrickGamedev.Core
             _positions[index] = position;
             _cells[index] = cell;
             _disabled[index] = false;
+            if (_heads[bucket] == Empty)
+            {
+                _touched[_touchedCount++] = bucket;
+            }
             _next[index] = _heads[bucket];
             _heads[bucket] = index;
             return index;
@@ -82,6 +95,12 @@ namespace PatrickGamedev.Core
 
         public int Query(Vector2 center, float radius, int[] results)
         {
+            return Query(center, radius, results, out _);
+        }
+
+        public int Query(Vector2 center, float radius, int[] results, out bool truncated)
+        {
+            truncated = false;
             var found = 0;
             if (!(radius >= 0f))
             {
@@ -90,12 +109,18 @@ namespace PatrickGamedev.Core
             var radiusSqr = radius * radius;
             if (Wide(radius))
             {
-                for (var i = 0; i < _count && found < results.Length; i++)
+                for (var i = 0; i < _count; i++)
                 {
-                    if (!_disabled[i] && (_positions[i] - center).sqrMagnitude <= radiusSqr)
+                    if (_disabled[i] || !((_positions[i] - center).sqrMagnitude <= radiusSqr))
                     {
-                        results[found++] = i;
+                        continue;
                     }
+                    if (found == results.Length)
+                    {
+                        truncated = true;
+                        return found;
+                    }
+                    results[found++] = i;
                 }
                 return found;
             }
@@ -117,6 +142,7 @@ namespace PatrickGamedev.Core
                         }
                         if (found == results.Length)
                         {
+                            truncated = true;
                             return found;
                         }
                         results[found++] = i;
@@ -205,6 +231,7 @@ namespace PatrickGamedev.Core
             Array.Resize(ref _positions, size);
             Array.Resize(ref _cells, size);
             Array.Resize(ref _disabled, size);
+            Array.Resize(ref _touched, size);
         }
 
         private readonly struct AcceptAll : ISpatialFilter

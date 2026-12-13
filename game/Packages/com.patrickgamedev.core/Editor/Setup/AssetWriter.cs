@@ -14,6 +14,9 @@ namespace PatrickGamedev.Core.Editor
         private const string MaterialExtension = ".mat";
         private const string MetaExtension = ".meta";
 
+        private static readonly char[] ReservedCharacters = { ':', '*', '?', '"', '<', '>', '|' };
+        private static readonly string[] DeviceNames = { "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$" };
+
         public static bool EnsureFolder(string folder)
         {
             return CreateMissing(ProjectPath(folder));
@@ -44,13 +47,23 @@ namespace PatrickGamedev.Core.Editor
                 if (AssetImporter.GetAtPath(path) == null)
                 {
                     AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                    RequireImported(path);
                 }
                 return false;
             }
             File.WriteAllBytes(disk, bytes);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+            RequireImported(path);
             SetupLog.Change((exists ? "updated " : "created ") + path);
             return true;
+        }
+
+        private static void RequireImported(string path)
+        {
+            if (string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(path, AssetPathToGUIDOptions.OnlyExistingAssets)) || AssetImporter.GetAtPath(path) == null)
+            {
+                throw new InvalidOperationException(path + " is on disk but Unity did not import it");
+            }
         }
 
         public static Material EnsureMaterial(string assetPath, Shader shader, Action<Material> configure)
@@ -183,7 +196,19 @@ namespace PatrickGamedev.Core.Editor
             }
             else
             {
-                AssetDatabase.CreateFolder(parent, folder.Substring(slash + 1));
+                if (File.Exists(Path.GetFullPath(folder)))
+                {
+                    throw new InvalidOperationException("could not create folder " + folder + ", a file already has that name");
+                }
+                var made = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder(parent, folder.Substring(slash + 1)));
+                if (made != folder)
+                {
+                    if (!string.IsNullOrEmpty(made) && AssetDatabase.IsValidFolder(made))
+                    {
+                        AssetDatabase.DeleteAsset(made);
+                    }
+                    throw new InvalidOperationException("could not create folder " + folder + ", Unity made " + made);
+                }
             }
             if (!AssetDatabase.IsValidFolder(folder))
             {
@@ -212,12 +237,65 @@ namespace PatrickGamedev.Core.Editor
             var segments = normalized.Split('/');
             for (var i = 0; i < segments.Length; i++)
             {
-                if (segments[i].Length == 0 || segments[i] == "." || segments[i] == "..")
+                var segment = segments[i];
+                if (segment.Length == 0 || segment == "." || segment == "..")
                 {
                     throw new ArgumentException(path + " has an empty or relative segment");
                 }
+                var last = segment[segment.Length - 1];
+                if (last == '.' || last == ' ')
+                {
+                    throw new ArgumentException(path + " has a segment that ends with a dot or a space, which Windows drops");
+                }
+                if (segment.IndexOfAny(ReservedCharacters) >= 0 || HasControlCharacter(segment) || IsDeviceName(segment))
+                {
+                    throw new ArgumentException(path + " has a segment that Windows does not allow as a file name");
+                }
+                if (IsIgnoredByUnity(segment))
+                {
+                    throw new ArgumentException(path + " has a segment that Unity does not import (a leading dot, a trailing ~, cvs or .tmp)");
+                }
             }
             return normalized;
+        }
+
+        private static bool HasControlCharacter(string segment)
+        {
+            for (var i = 0; i < segment.Length; i++)
+            {
+                if (segment[i] < ' ')
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsDeviceName(string segment)
+        {
+            var dot = segment.IndexOf('.');
+            var stem = (dot >= 0 ? segment.Substring(0, dot) : segment).TrimEnd(' ');
+            for (var i = 0; i < DeviceNames.Length; i++)
+            {
+                if (string.Equals(stem, DeviceNames[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            if (stem.Length == 4 && char.IsDigit(stem[3]))
+            {
+                var prefix = stem.Substring(0, 3);
+                return string.Equals(prefix, "COM", StringComparison.OrdinalIgnoreCase) || string.Equals(prefix, "LPT", StringComparison.OrdinalIgnoreCase);
+            }
+            return false;
+        }
+
+        private static bool IsIgnoredByUnity(string segment)
+        {
+            return segment[0] == '.'
+                || segment[segment.Length - 1] == '~'
+                || string.Equals(segment, "cvs", StringComparison.OrdinalIgnoreCase)
+                || segment.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsInPackages(string path)

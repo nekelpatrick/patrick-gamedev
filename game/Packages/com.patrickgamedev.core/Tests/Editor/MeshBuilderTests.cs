@@ -248,6 +248,28 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(0, builder.VertexCount);
         }
 
+        [TestCase(0f)]
+        [TestCase(-0.02f)]
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        public void Link_ThicknessNotFinitePositive_AddsNothing(float thickness)
+        {
+            var builder = new MeshBuilder();
+            builder.Begin(1);
+            builder.Link(0.1f, 0.2f, thickness, 12, 6);
+            Assert.AreEqual(0, builder.VertexCount);
+        }
+
+        [Test]
+        public void Link_RadiusNaNOrInfinite_AddsNothing()
+        {
+            var builder = new MeshBuilder();
+            builder.Begin(1);
+            builder.Link(float.NaN, 0.2f, 0.02f, 12, 6);
+            builder.Link(0.1f, float.PositiveInfinity, 0.02f, 12, 6);
+            Assert.AreEqual(0, builder.VertexCount);
+        }
+
         [Test]
         public void ToMesh_MoreThan65000Vertices_UsesUInt32Indices()
         {

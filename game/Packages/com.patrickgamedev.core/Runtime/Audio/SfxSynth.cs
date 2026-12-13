@@ -61,7 +61,13 @@ namespace PatrickGamedev.Core
 
         public static float[] Overlay(float[] target, float[] source, float offsetSeconds, float gain, int sampleRate = DefaultSampleRate)
         {
-            var offset = Mathf.Max(0, Mathf.RoundToInt(offsetSeconds * sampleRate));
+            var exact = Math.Round((double)(offsetSeconds * sampleRate));
+            var start = exact > 0.0 ? exact : 0.0;
+            if (start + source.Length > SfxDsp.MaxSamples)
+            {
+                throw new ArgumentOutOfRangeException(nameof(offsetSeconds), "The overlay would need more than " + SfxDsp.MaxSamples + " samples.");
+            }
+            var offset = (int)start;
             var samples = new float[Mathf.Max(target.Length, offset + source.Length)];
             for (var i = 0; i < samples.Length; i++)
             {
@@ -115,7 +121,7 @@ namespace PatrickGamedev.Core
 
         private static int SampleCount(float seconds, int sampleRate)
         {
-            return Mathf.Max(1, Mathf.RoundToInt(seconds * sampleRate));
+            return SfxDsp.SampleCount(seconds, sampleRate);
         }
 
         private static float Envelope(int index, int count, float decayPerSecond, int sampleRate)
