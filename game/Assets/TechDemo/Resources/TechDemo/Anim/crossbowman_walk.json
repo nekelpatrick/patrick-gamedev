@@ -1,0 +1,35 @@
+{
+  "name": "crossbowman_walk",
+  "source": "crossbowman_walk-v2.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 18.286,
+  "sourceFps": 24.0,
+  "sourceFrames": 73,
+  "startSeconds": 1.333,
+  "endSeconds": 2.208,
+  "matchError": 0.000988,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 51.24,
+  "stabilized": true,
+  "heightRange": [
+    532.0,
+    543.0
+  ],
+  "pivot": [
+    0.4972,
+    0.0018
+  ],
+  "cardRect": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ]
+}

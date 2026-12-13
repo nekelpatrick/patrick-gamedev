@@ -1,0 +1,35 @@
+{
+  "name": "fundidor_attack",
+  "source": "fundidor_attack-v2.mp4",
+  "mode": "oneshot",
+  "frames": 12,
+  "cols": 4,
+  "rows": 3,
+  "cellWidth": 448,
+  "cellHeight": 448,
+  "fps": 11.0,
+  "sourceFps": 24.0,
+  "sourceFrames": 141,
+  "startSeconds": 0.0,
+  "endSeconds": 1.0,
+  "matchError": 0.030697,
+  "withinLoopError": null,
+  "speed": 1.0,
+  "peakSeconds": 0.542,
+  "anchorDriftPixels": 1.02,
+  "stabilized": true,
+  "heightRange": [
+    445.0,
+    541.0
+  ],
+  "pivot": [
+    0.5015,
+    0.1484
+  ],
+  "cardRect": [
+    0.1444,
+    0.1444,
+    0.7111,
+    0.7111
+  ]
+}

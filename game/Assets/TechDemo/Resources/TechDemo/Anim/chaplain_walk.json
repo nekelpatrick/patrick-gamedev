@@ -1,0 +1,35 @@
+{
+  "name": "chaplain_walk",
+  "source": "chaplain_walk-v1.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 4.571,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 1.083,
+  "endSeconds": 4.583,
+  "matchError": 6.2e-05,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 59.95,
+  "stabilized": true,
+  "heightRange": [
+    724.0,
+    767.0
+  ],
+  "pivot": [
+    0.4851,
+    0.0013
+  ],
+  "cardRect": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ]
+}

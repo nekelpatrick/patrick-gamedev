@@ -1,0 +1,35 @@
+{
+  "name": "wolf_attack",
+  "source": "wolf_attack-v2.mp4",
+  "mode": "oneshot",
+  "frames": 12,
+  "cols": 4,
+  "rows": 3,
+  "cellWidth": 448,
+  "cellHeight": 448,
+  "fps": 4.889,
+  "sourceFps": 24.0,
+  "sourceFrames": 141,
+  "startSeconds": 2.0,
+  "endSeconds": 4.25,
+  "matchError": 0.013251,
+  "withinLoopError": null,
+  "speed": 1.0,
+  "peakSeconds": 3.333,
+  "anchorDriftPixels": 0.7,
+  "stabilized": true,
+  "heightRange": [
+    487.0,
+    652.0
+  ],
+  "pivot": [
+    0.4989,
+    0.151
+  ],
+  "cardRect": [
+    0.1444,
+    0.1444,
+    0.7111,
+    0.7111
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "wolf_idle",
+  "source": "wolf_idle-v2.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 448,
+  "cellHeight": 448,
+  "fps": 6.295,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 1.792,
+  "endSeconds": 4.333,
+  "matchError": 0.000385,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 0.6,
+  "stabilized": true,
+  "heightRange": [
+    499.0,
+    537.0
+  ],
+  "pivot": [
+    0.4989,
+    0.1536
+  ],
+  "cardRect": [
+    0.1444,
+    0.1444,
+    0.7111,
+    0.7111
+  ]
+}

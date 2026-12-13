@@ -1,0 +1,35 @@
+{
+  "name": "caodeferro_attack",
+  "source": "caodeferro_attack-v1.mp4",
+  "mode": "oneshot",
+  "frames": 12,
+  "cols": 4,
+  "rows": 3,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 8.25,
+  "sourceFps": 24.0,
+  "sourceFrames": 141,
+  "startSeconds": 3.458,
+  "endSeconds": 4.792,
+  "matchError": 0.002802,
+  "withinLoopError": null,
+  "speed": 1.0,
+  "peakSeconds": 4.167,
+  "anchorDriftPixels": 162.5,
+  "stabilized": false,
+  "heightRange": [
+    295.0,
+    407.0
+  ],
+  "pivot": [
+    0.4807,
+    0.2552
+  ],
+  "cardRect": [
+    0.0,
+    0.25,
+    1.0,
+    0.5
+  ]
+}

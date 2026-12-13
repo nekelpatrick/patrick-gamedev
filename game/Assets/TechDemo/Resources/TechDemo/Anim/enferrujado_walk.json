@@ -1,0 +1,35 @@
+{
+  "name": "enferrujado_walk",
+  "source": "enferrujado-walk-hailuo23f.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 6.621,
+  "sourceFps": 24.0,
+  "sourceFrames": 141,
+  "startSeconds": 1.875,
+  "endSeconds": 4.292,
+  "matchError": 0.00303,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 26.95,
+  "stabilized": true,
+  "heightRange": [
+    685.0,
+    767.0
+  ],
+  "pivot": [
+    0.4946,
+    0.0013
+  ],
+  "cardRect": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ]
+}

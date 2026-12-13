@@ -1,0 +1,35 @@
+{
+  "name": "aldea_idle",
+  "source": "aldea_idle-v1.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 6.621,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 1.625,
+  "endSeconds": 4.042,
+  "matchError": 0.000153,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 0.83,
+  "stabilized": true,
+  "heightRange": [
+    754.0,
+    767.0
+  ],
+  "pivot": [
+    0.4935,
+    0.0013
+  ],
+  "cardRect": [
+    0.25,
+    0.0,
+    0.5,
+    1.0
+  ]
+}

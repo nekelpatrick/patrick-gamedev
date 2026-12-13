@@ -1,0 +1,35 @@
+{
+  "name": "aldeao_walk",
+  "source": "aldeao_walk-v1.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 8.348,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 1.583,
+  "endSeconds": 3.5,
+  "matchError": 3.4e-05,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 46.12,
+  "stabilized": true,
+  "heightRange": [
+    746.0,
+    767.0
+  ],
+  "pivot": [
+    0.4959,
+    0.0013
+  ],
+  "cardRect": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ]
+}

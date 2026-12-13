@@ -1,0 +1,35 @@
+{
+  "name": "enferrujado_attack",
+  "source": "enferrujado_attack-v2.mp4",
+  "mode": "oneshot",
+  "frames": 12,
+  "cols": 4,
+  "rows": 3,
+  "cellWidth": 448,
+  "cellHeight": 448,
+  "fps": 5.077,
+  "sourceFps": 24.0,
+  "sourceFrames": 141,
+  "startSeconds": 0.75,
+  "endSeconds": 2.917,
+  "matchError": 0.032371,
+  "withinLoopError": null,
+  "speed": 1.0,
+  "peakSeconds": 2.417,
+  "anchorDriftPixels": 14.3,
+  "stabilized": true,
+  "heightRange": [
+    417.0,
+    654.0
+  ],
+  "pivot": [
+    0.4964,
+    0.1484
+  ],
+  "cardRect": [
+    0.1444,
+    0.1444,
+    0.7111,
+    0.7111
+  ]
+}

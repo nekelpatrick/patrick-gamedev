@@ -1,0 +1,35 @@
+{
+  "name": "wolf_walk",
+  "source": "wolf_walk-v1.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 7.385,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 1.0,
+  "endSeconds": 3.167,
+  "matchError": 0.002955,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 154.87,
+  "stabilized": false,
+  "heightRange": [
+    700.0,
+    767.0
+  ],
+  "pivot": [
+    0.4983,
+    0.0078
+  ],
+  "cardRect": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ]
+}

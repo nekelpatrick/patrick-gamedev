@@ -1,0 +1,35 @@
+{
+  "name": "faminto_idle",
+  "source": "faminto_idle-v1.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 5.731,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 1.042,
+  "endSeconds": 3.833,
+  "matchError": 7.7e-05,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 2.28,
+  "stabilized": true,
+  "heightRange": [
+    682.0,
+    767.0
+  ],
+  "pivot": [
+    0.495,
+    0.0013
+  ],
+  "cardRect": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ]
+}

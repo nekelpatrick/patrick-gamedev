@@ -1,0 +1,35 @@
+{
+  "name": "enferrujado_idle",
+  "source": "enferrujado_idle-v1.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 7.385,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 1.292,
+  "endSeconds": 3.458,
+  "matchError": 0.000619,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 1.82,
+  "stabilized": true,
+  "heightRange": [
+    692.0,
+    767.0
+  ],
+  "pivot": [
+    0.495,
+    0.0013
+  ],
+  "cardRect": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ]
+}

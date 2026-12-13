@@ -1,0 +1,35 @@
+{
+  "name": "crossbowman_idle",
+  "source": "crossbowman_idle-v2.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 2.803,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 0.083,
+  "endSeconds": 5.792,
+  "matchError": 5.2e-05,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 15.84,
+  "stabilized": true,
+  "heightRange": [
+    747.0,
+    767.0
+  ],
+  "pivot": [
+    0.4947,
+    0.0013
+  ],
+  "cardRect": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ]
+}

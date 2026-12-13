@@ -1,0 +1,35 @@
+{
+  "name": "bigorna_idle",
+  "source": "bigorna_idle-v2.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 448,
+  "cellHeight": 448,
+  "fps": 5.647,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 0.0,
+  "endSeconds": 2.833,
+  "matchError": 1.2e-05,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 0.78,
+  "stabilized": true,
+  "heightRange": [
+    531.0,
+    541.0
+  ],
+  "pivot": [
+    0.5054,
+    0.1484
+  ],
+  "cardRect": [
+    0.1444,
+    0.1444,
+    0.7111,
+    0.7111
+  ]
+}

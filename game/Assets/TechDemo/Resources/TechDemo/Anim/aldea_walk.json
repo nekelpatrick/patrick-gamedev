@@ -1,0 +1,35 @@
+{
+  "name": "aldea_walk",
+  "source": "aldea_walk-v1.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 9.6,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 2.208,
+  "endSeconds": 3.875,
+  "matchError": 0.000137,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 42.94,
+  "stabilized": true,
+  "heightRange": [
+    725.0,
+    767.0
+  ],
+  "pivot": [
+    0.4929,
+    0.0013
+  ],
+  "cardRect": [
+    0.25,
+    0.0,
+    0.5,
+    1.0
+  ]
+}

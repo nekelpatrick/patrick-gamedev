@@ -1,0 +1,35 @@
+{
+  "name": "commander_walk",
+  "source": "commander_walk-v1.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 7.245,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 0.0,
+  "endSeconds": 2.208,
+  "matchError": 0.000193,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 38.94,
+  "stabilized": true,
+  "heightRange": [
+    730.0,
+    764.0
+  ],
+  "pivot": [
+    0.4953,
+    0.0013
+  ],
+  "cardRect": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "templar_idle",
+  "source": "templar_idle-v1.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 2.723,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 0.0,
+  "endSeconds": 5.875,
+  "matchError": 3.1e-05,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 39.44,
+  "stabilized": true,
+  "heightRange": [
+    750.0,
+    760.0
+  ],
+  "pivot": [
+    0.5047,
+    0.0013
+  ],
+  "cardRect": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "bigorna_walk",
+  "source": "bigorna_walk-v2.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 448,
+  "cellHeight": 448,
+  "fps": 3.2,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 0.417,
+  "endSeconds": 5.417,
+  "matchError": 0.003067,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 155.12,
+  "stabilized": true,
+  "heightRange": [
+    477.0,
+    553.0
+  ],
+  "pivot": [
+    0.5053,
+    0.1484
+  ],
+  "cardRect": [
+    0.1444,
+    0.1444,
+    0.7111,
+    0.7111
+  ]
+}

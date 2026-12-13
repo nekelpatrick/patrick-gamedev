@@ -1,0 +1,35 @@
+{
+  "name": "caodeferro_idle",
+  "source": "caodeferro_idle-v1.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 5.408,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 1.375,
+  "endSeconds": 4.333,
+  "matchError": 5.7e-05,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 5.34,
+  "stabilized": true,
+  "heightRange": [
+    331.0,
+    443.0
+  ],
+  "pivot": [
+    0.4813,
+    0.2578
+  ],
+  "cardRect": [
+    0.0,
+    0.25,
+    1.0,
+    0.5
+  ]
+}
