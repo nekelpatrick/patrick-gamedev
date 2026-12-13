@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using PatrickGamedev.Core.Animation;
 using UnityEditor;
 using UnityEngine;
 
@@ -8,7 +10,8 @@ namespace TechDemo.Editor
     {
         public const string Folder = "Assets/TechDemo/Resources/" + DemoPaths.Anim;
         public const int MaxSize = 4096;
-        private const uint ImportVersion = 3;
+        public const float GutterTexels = 1f;
+        private const uint ImportVersion = 4;
 
         public override uint GetVersion()
         {
@@ -30,8 +33,8 @@ namespace TechDemo.Editor
             importer.sRGBTexture = true;
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
             importer.alphaIsTransparency = true;
-            importer.mipmapEnabled = false;
-            importer.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
+            importer.mipmapEnabled = true;
+            importer.mipmapFilter = TextureImporterMipFilter.BoxFilter;
             importer.mipMapsPreserveCoverage = true;
             importer.alphaTestReferenceValue = TechDemoTextureImport.AlphaCutoff;
             importer.npotScale = TextureImporterNPOTScale.None;
@@ -53,6 +56,29 @@ namespace TechDemo.Editor
             if (importer != null)
             {
                 Apply(importer);
+            }
+        }
+
+        private void OnPostprocessTexture(Texture2D texture)
+        {
+            if (!Handles(assetPath))
+            {
+                return;
+            }
+            var jsonPath = Path.ChangeExtension(assetPath, ".json");
+            context.DependsOnSourceAsset(jsonPath);
+            if (!File.Exists(jsonPath) || !AtlasClip.TryParse(File.ReadAllText(jsonPath), out var clip))
+            {
+                Debug.LogWarning("CardAnimImport: no clip grid beside " + assetPath + ", its mips keep cell bleed");
+                return;
+            }
+            for (var level = 1; level < texture.mipmapCount; level++)
+            {
+                var width = Mathf.Max(1, texture.width >> level);
+                var height = Mathf.Max(1, texture.height >> level);
+                var pixels = texture.GetPixels32(level);
+                CellGutter.Clear(pixels, width, height, clip.Cols, clip.Rows, GutterTexels);
+                texture.SetPixels32(pixels, level);
             }
         }
     }
