@@ -8,6 +8,7 @@ param(
     [double]$Warmup = 5,
     [double]$Seconds = 20,
     [int]$Shots = 3,
+    [double]$ShotInterval = 0,
     [int]$TimeoutSeconds = 180,
     [switch]$Visible,
     [switch]$Sound,
@@ -126,6 +127,15 @@ function Exit-TwinLock($Lock) {
     if ($Lock) {
         $Lock.ReleaseMutex()
         $Lock.Dispose()
+    }
+}
+
+$film = $ShotInterval -ne 0 -and -not $ClearMute
+if ($film) {
+    if (-not $PSBoundParameters.ContainsKey('Shots')) { $Shots = 30 }
+    if (-not ($ShotInterval -ge 0.05) -or [double]::IsInfinity($ShotInterval) -or $Shots -lt 1) {
+        Write-Output ('-ShotInterval takes 0.05 s or more and -Shots 1 or more with it; got ' + $ShotInterval.ToString([Globalization.CultureInfo]::InvariantCulture) + ' s and ' + $Shots + '.')
+        exit 8
     }
 }
 
@@ -700,14 +710,27 @@ $argList = New-Object System.Collections.Generic.List[string]
 $argList.AddRange([string[]]@(
     '-screen-width', "$Width", '-screen-height', "$Height", '-screen-fullscreen', '0',
     '-logFile', $log,
-    '-perf', $perf, '-perfLabel', $Label, '-perfWarmup', $Warmup.ToString($inv), '-perfSeconds', $Seconds.ToString($inv), '-perfQuit'
+    '-perf', $perf, '-perfLabel', $Label, '-perfWarmup', $Warmup.ToString($inv), '-perfSeconds', $Seconds.ToString($inv)
 ))
-if ($Shots -gt 0) {
-    $interval = [Math]::Max(0.5, ($Seconds - 2) / $Shots)
+if ($film) {
     $argList.AddRange([string[]]@(
-        '-autoshot', $Out, '-autoshotDelay', ($Warmup + 1).ToString($inv), '-autoshotInterval', $interval.ToString($inv),
-        '-autoshotCount', "$Shots", '-autoshotKeep'
+        '-autoshot', $Out, '-autoshotDelay', $Warmup.ToString($inv), '-autoshotInterval', $ShotInterval.ToString($inv),
+        '-autoshotCount', "$Shots"
     ))
+    $lastDue = $Warmup + ($Shots - 1) * $ShotInterval
+    if ($lastDue + 15 -gt $TimeoutSeconds) {
+        Write-Output ('Warning: the last shot is due ' + $lastDue.ToString('0.0', $inv) + ' s after start, close to -TimeoutSeconds ' + $TimeoutSeconds + '; raise it if the run times out.')
+    }
+}
+else {
+    $argList.Add('-perfQuit')
+    if ($Shots -gt 0) {
+        $interval = [Math]::Max(0.5, ($Seconds - 2) / $Shots)
+        $argList.AddRange([string[]]@(
+            '-autoshot', $Out, '-autoshotDelay', ($Warmup + 1).ToString($inv), '-autoshotInterval', $interval.ToString($inv),
+            '-autoshotCount', "$Shots", '-autoshotKeep'
+        ))
+    }
 }
 foreach ($m in [regex]::Matches($GameArgs, '"([^"]*)"|(\S+)')) {
     if ($m.Groups[1].Success) { $argList.Add($m.Groups[1].Value) } else { $argList.Add($m.Groups[2].Value) }
@@ -817,7 +840,47 @@ Write-Output ('Player log errors: ' + $errors.Count)
 $errors | Select-Object -First 5 | ForEach-Object { $_.Line }
 
 $shotsOk = $true
-if ($Shots -gt 0) {
+if ($film) {
+    $shotFiles = @(Get-ChildItem -LiteralPath $Out -Filter 'shot-*.png' -File | Where-Object { $_.BaseName -match '^shot-\d+$' } | Sort-Object { [int]($_.BaseName.Substring(5)) })
+    $wanted = '{0}x{1}' -f $Width, $Height
+    $odd = 0
+    foreach ($s in $shotFiles) {
+        if ($s.Length -eq 0) {
+            $shotsOk = $false
+            Write-Output ('Empty: ' + $s.FullName)
+            continue
+        }
+        $size = Get-PngSize $s.FullName
+        if ($size -ne $wanted) {
+            $odd++
+            if ($odd -le 3) { Write-Output ('Warning: {0} is {1}, not the requested {2}.' -f $s.Name, $size, $wanted) }
+        }
+    }
+    if ($odd -gt 3) { Write-Output ('Warning: ' + $odd + ' shots are not ' + $wanted + '.') }
+    if ($shotFiles.Count -gt 0) {
+        Write-Output ('First shot: ' + $shotFiles[0].FullName)
+        Write-Output ('Last shot: ' + $shotFiles[$shotFiles.Count - 1].FullName)
+    }
+    if ($shotFiles.Count -gt 1) {
+        $gapSum = 0.0
+        $gapMin = [double]::MaxValue
+        $gapMax = 0.0
+        for ($i = 1; $i -lt $shotFiles.Count; $i++) {
+            $gap = ($shotFiles[$i].LastWriteTimeUtc - $shotFiles[$i - 1].LastWriteTimeUtc).TotalSeconds
+            $gapSum += $gap
+            if ($gap -lt $gapMin) { $gapMin = $gap }
+            if ($gap -gt $gapMax) { $gapMax = $gap }
+        }
+        $gapMean = $gapSum / ($shotFiles.Count - 1)
+        Write-Output ('Shot spacing by file time: mean {0} s, min {1} s, max {2} s, asked {3} s' -f $gapMean.ToString('0.000', $inv), $gapMin.ToString('0.000', $inv), $gapMax.ToString('0.000', $inv), $ShotInterval.ToString($inv))
+        if ($gapMean -gt 1.5 * $ShotInterval) {
+            Write-Output 'Warning: the shots came slower than asked, so captures cost more than the interval; a smaller -Width and -Height make them cheaper.'
+        }
+    }
+    Write-Output ('Film: {0} of {1} shots, every {2} s from {3} s. GIF: python -I tools\frames-gif.py "{4}"' -f $shotFiles.Count, $Shots, $ShotInterval.ToString($inv), $Warmup.ToString($inv), $Out)
+    if ($shotFiles.Count -ne $Shots) { $shotsOk = $false }
+}
+elseif ($Shots -gt 0) {
     $shotFiles = @(Get-ChildItem -LiteralPath $Out -Filter 'shot-*.png' -File | Sort-Object Name)
     foreach ($s in $shotFiles) {
         $size = 'empty'

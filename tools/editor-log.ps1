@@ -25,30 +25,39 @@ if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
     exit 1
 }
 
-$errorRegex = '\b\w*Exception\b(?!\.cs)|\berror CS\d{4}\b|Assertion failed|Compilation failed|compiler errors|\bFatal\b|Crash!!!|^\s*Error\b|\bError:\s'
+$errorRegex = '\b\w*Exception\b(?!\.cs)|\berror CS\d{4}\b|Assertion failed|Compilation failed|compiler errors|\bFatal\b|Crash!!!|^\s*Error\b|\bError:\s|UnityEngine\.Debug:LogError'
+$logErrorRegex = 'UnityEngine\.Debug:LogError'
 $filter = $null
 if ($Pattern) { $filter = $Pattern } elseif ($Errors) { $filter = $errorRegex }
 if (-not $filter) { $Context = 0 }
 
-$state = @{ Remaining = 0; Matches = 0 }
+$state = @{ Remaining = 0; Matches = 0; Previous = $null; Shown = $false }
 $emit = {
     param($line)
     if (-not $filter) {
         Write-Output $line
         return
     }
+    $shown = $false
     if ($line -match $filter) {
         $state.Matches++
+        if ($filter -eq $errorRegex -and $line -match $logErrorRegex -and -not $state.Shown -and $null -ne $state.Previous) {
+            Write-Output $state.Previous
+        }
         Write-Output $line
         $state.Remaining = $Context
+        $shown = $true
     } elseif ($state.Remaining -gt 0) {
         if ($line.Trim().Length -eq 0) {
             $state.Remaining = 0
         } else {
             Write-Output "    $line"
             $state.Remaining--
+            $shown = $true
         }
     }
+    $state.Previous = $line
+    $state.Shown = $shown
 }
 
 Write-Host "Log: $Path"
