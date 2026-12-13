@@ -354,5 +354,38 @@ namespace PatrickGamedev.Core.Tests
             Assert.IsFalse(obstacles.IsClear(new Vector2(1.2f, 0f), 0.5f));
             Assert.IsTrue(obstacles.IsClear(new Vector2(1f, 0f), float.NaN));
         }
+
+        [Test]
+        public void Steer_TwoCirclesClosingThePathSymmetrically_TurnsToOneSide()
+        {
+            var obstacles = new CircleObstacles2D();
+            obstacles.Add(new Vector2(2f, 0.4f), 0.5f);
+            obstacles.Add(new Vector2(2f, -0.4f), 0.5f);
+            var steered = obstacles.Steer(Vector2.zero, Vector2.right, 0.3f, 0.2f, 2f, 2f);
+            Assert.Greater(steered.y, 0.3f, "the pushes cancelled and the body heads straight into the pair");
+            Assert.AreEqual(1f, steered.magnitude, 0.0001f);
+        }
+
+        [TestCase(0.41f, 1f)]
+        [TestCase(-0.41f, -1f)]
+        public void Steer_TwoCirclesClosingThePathNearlySymmetrically_TurnsTheWayTheNetPushLeans(float upperY, float side)
+        {
+            var obstacles = new CircleObstacles2D();
+            obstacles.Add(new Vector2(2f, upperY), 0.5f);
+            obstacles.Add(new Vector2(2f, -upperY + 0.02f * side), 0.5f);
+            var steered = obstacles.Steer(Vector2.zero, Vector2.right, 0.3f, 0.2f, 2f, 2f);
+            Assert.Greater(steered.y * side, 0.3f);
+        }
+
+        [Test]
+        public void Steer_SymmetricGapTheBodyFits_KeepsTheHeading()
+        {
+            var obstacles = new CircleObstacles2D();
+            obstacles.Add(new Vector2(2f, 1f), 0.5f);
+            obstacles.Add(new Vector2(2f, -1f), 0.5f);
+            var steered = obstacles.Steer(Vector2.zero, Vector2.right, 0.3f, 0.3f, 2f, 2f);
+            Assert.AreEqual(1f, steered.x, 0.0001f);
+            Assert.AreEqual(0f, steered.y, 0.0001f);
+        }
     }
 }

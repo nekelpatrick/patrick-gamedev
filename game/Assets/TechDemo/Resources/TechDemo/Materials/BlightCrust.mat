@@ -27,19 +27,23 @@ Material:
     m_Floats:
     - _Ash: 0
     - _Bone: 0
-    - _Breath: 0.2
+    - _Breath: 0.24
+    - _BreathLag: 0
     - _Bump: 1.7
     - _CellScale: 2.1
     - _CreaseDark: 0.6
     - _CreaseGlow: 0.1
     - _DrySmoothness: 0.11
+    - _FibreDepth: 0.45
+    - _FibreScale: 5
     - _FlashGlow: 1.4
     - _Flinch: 0.25
     - _HeartHeave: 0.16
     - _HeartSwell: 0.36
     - _HeatReach: 4
-    - _Heave: 0.07
+    - _Heave: 0.14
     - _KnotAmount: 0.55
+    - _PitDark: 0.8
     - _ReachMax: 0.75
     - _RecoilPush: 0.35
     - _RibDepth: 0.3
@@ -54,10 +58,12 @@ Material:
     m_Colors:
     - _AshColor: {r: 0.34, g: 0.33, b: 0.32, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _BoneColor: {r: 0.42, g: 0.4, b: 0.37, a: 1}
-    - _DarkColor: {r: 0.058, g: 0.049, b: 0.045, a: 1}
-    - _FleshColor: {r: 0.112, g: 0.088, b: 0.078, a: 1}
-    - _UmberColor: {r: 0.15, g: 0.116, b: 0.09, a: 1}
+    - _BoneColor: {r: 0.29, g: 0.28, b: 0.26, a: 1}
+    - _DarkColor: {r: 0.042, g: 0.036, b: 0.033, a: 1}
+    - _FleshColor: {r: 0.09, g: 0.078, b: 0.07, a: 1}
+    - _SacColor: {r: 0.3, g: 0.275, b: 0.225, a: 1}
+    - _SacDark: {r: 0.1, g: 0.09, b: 0.08, a: 1}
+    - _UmberColor: {r: 0.11, g: 0.092, b: 0.076, a: 1}
     - _VeinColor: {r: 0.62, g: 0.075, b: 0.03, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

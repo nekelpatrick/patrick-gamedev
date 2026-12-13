@@ -104,12 +104,12 @@ namespace TechDemo.Tests
         }
 
         [UnityTest]
-        public IEnumerator Bound_HeldVillager_PlaysTheBoundLoopAndStrainsThenGoesBackToIdle()
+        public IEnumerator Bound_HeldSurvivor_PlaysTheBoundLoopAndStrainsThenGoesBackToIdle()
         {
-            var bound = RequireClip(UnitKind.Aldeao, CardClipLibrary.BoundName);
-            var idle = RequireClip(UnitKind.Aldeao, CardClipLibrary.IdleName);
-            yield return MakeProbe(UnitKind.Aldeao);
-            Assert.AreSame(bound, _assets.Bound, "the villager's bound loop was turned off at load");
+            var bound = RequireClip(UnitKind.Sobrevivente, CardClipLibrary.BoundName);
+            var idle = RequireClip(UnitKind.Sobrevivente, CardClipLibrary.IdleName);
+            yield return MakeProbe(UnitKind.Sobrevivente);
+            Assert.AreSame(bound, _assets.Bound, "the survivor's bound loop was turned off at load");
             Drive(Vector3.zero, 12);
             Assert.IsTrue(Shows(_card, idle.Atlas), "the loose villager does not stand in his idle clip");
             _actor.SetBound(1f);

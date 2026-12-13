@@ -9,6 +9,7 @@ namespace PatrickGamedev.Core
         private const int PushPasses = 4;
         private const float Settled = 0.0001f;
         private const float ClearTolerance = 0.001f;
+        private const float CancelShare = 0.1f;
 
         private Vector2[] _centers;
         private float[] _radii;
@@ -229,7 +230,10 @@ namespace PatrickGamedev.Core
             }
             var heading = direction / length;
             var look = Mathf.Max(0f, lookAhead);
-            var result = heading;
+            var body = radius > 0f ? radius : 0f;
+            var push = Vector2.zero;
+            var pushSum = 0f;
+            var blocked = 0f;
             for (var i = 0; i < _count; i++)
             {
                 var toCenter = _centers[i] - from;
@@ -251,8 +255,21 @@ namespace PatrickGamedev.Core
                 }
                 var away = lateralDistance > 0.001f ? -lateral / lateralDistance : new Vector2(-heading.y, heading.x);
                 var closeness = 1f - Mathf.Clamp01((ahead - reach * 0.5f) / (reach + look));
-                result += away * ((1f - lateralDistance / reach) * closeness * strength);
+                var weight = (1f - lateralDistance / reach) * closeness * strength;
+                push += away * weight;
+                pushSum += Mathf.Abs(weight);
+                if (lateralDistance < _radii[i] + body)
+                {
+                    blocked = Mathf.Max(blocked, Mathf.Abs(weight));
+                }
             }
+            var cancelled = pushSum * CancelShare;
+            if (blocked > 0f && push.sqrMagnitude < cancelled * cancelled)
+            {
+                var left = new Vector2(-heading.y, heading.x);
+                push += (Vector2.Dot(push, left) < 0f ? -left : left) * blocked;
+            }
+            var result = heading + push;
             return result.sqrMagnitude > 0.0001f ? result.normalized : heading;
         }
     }

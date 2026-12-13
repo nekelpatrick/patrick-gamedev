@@ -84,6 +84,16 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void FilmFlags_NoSpawn_IsReadOnItsOwnAndOffByDefault()
+        {
+            Assert.IsTrue(FilmFlags.Parse(new[] { "game.exe", "-focus", "aldeia", "-nospawn" }).NoSpawn);
+            Assert.IsTrue(FilmFlags.Parse(new[] { "game.exe", "-NOSPAWN" }).NoSpawn, "the flag is ignored without a still camera");
+            Assert.IsFalse(FilmFlags.Parse(new[] { "game.exe", "-focus", "aldeia", "-autopilot" }).NoSpawn);
+            Assert.IsFalse(FilmFlags.None.NoSpawn);
+            Assert.IsFalse(new FilmFlags(0, true, true, true).NoSpawn);
+        }
+
+        [Test]
         public void FilmFlags_OutOfRangeRegion_IsNoFocus()
         {
             Assert.AreEqual(FilmFlags.NoFocus, new FilmFlags(WorldLayout.RegionCount, false, false).FocusRegion);

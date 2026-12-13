@@ -82,6 +82,28 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void Shader_LitAndNormalPasses_UseForwardOnlyTagsSoDeferredDrawsThem()
+        {
+            var shader = Shader.Find(OccluderFade.ShaderName);
+            Assert.IsNotNull(shader, OccluderFade.ShaderName + " not found");
+            if (GraphicsSettings.currentRenderPipeline == null)
+            {
+                Assert.Ignore("the fade shader needs the Universal Render Pipeline");
+            }
+            var material = new Material(shader);
+            try
+            {
+                var lightMode = new ShaderTagId("LightMode");
+                Assert.AreEqual(OccluderFade.ForwardLightMode, shader.FindPassTagValue(material.FindPass("ForwardLit"), lightMode).name, "a UniversalForward pass draws nothing under the Deferred path");
+                Assert.AreEqual(OccluderFade.DepthNormalsLightMode, shader.FindPassTagValue(material.FindPass("DepthNormals"), lightMode).name, "a forward-only material needs DepthNormalsOnly under the Deferred path");
+            }
+            finally
+            {
+                Object.DestroyImmediate(material);
+            }
+        }
+
+        [Test]
         public void IsReady_UrpFallbackShader_IsFalse()
         {
             var fallback = Shader.Find("Hidden/Universal Render Pipeline/FallbackError");
@@ -111,6 +133,17 @@ namespace PatrickGamedev.Core.Tests
             {
                 Shader.globalRenderPipeline = tag;
             }
+        }
+
+        [Test]
+        public void IsReady_UrpLitWithAUniversalForwardPass_IsTrue()
+        {
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit == null || GraphicsSettings.currentRenderPipeline == null)
+            {
+                Assert.Ignore("needs the Universal Render Pipeline");
+            }
+            Assert.IsTrue(OccluderFade.IsReady(lit));
         }
 
         [Test]

@@ -48,6 +48,10 @@ namespace TechDemo
         public static readonly Color Iron = new Color(0.16f, 0.13f, 0.12f);
         public static readonly Color ThornDust = new Color(0.38f, 0.25f, 0.18f);
         public static readonly Color GraveDust = new Color(0.42f, 0.36f, 0.3f);
+        public static readonly Color GraveEarth = new Color(0.34f, 0.23f, 0.14f);
+        public static readonly Color GraveClod = new Color(0.22f, 0.15f, 0.1f);
+        public static readonly Color Char = new Color(0.085f, 0.07f, 0.06f);
+        public static readonly Color CharBrown = new Color(0.17f, 0.11f, 0.07f);
 
         public static Color Alpha(Color color, float alpha)
         {

@@ -64,46 +64,6 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void CellGutter_MipOfASixColumnAtlas_ClearsOnlyTheTexelsAtCellEdges()
-        {
-            const int width = 400;
-            const int cols = 6;
-            var cleared = 0;
-            for (var x = 0; x < width; x++)
-            {
-                var span = (float)width / cols;
-                var cell = (x + 0.5f) / span;
-                var distance = Mathf.Abs(cell - Mathf.Round(cell)) * span;
-                Assert.AreEqual(distance < 1f, CellGutter.Cleared(x, width, cols, 1f), "texel " + x);
-                if (CellGutter.Cleared(x, width, cols, 1f))
-                {
-                    cleared++;
-                }
-            }
-            Assert.That(cleared, Is.InRange(cols + 1, (cols + 1) * 2), "the gutter is not one or two texels at each cell edge");
-            Assert.IsFalse(CellGutter.Cleared(33, width, cols, 1f), "a texel in the middle of a cell was cleared");
-        }
-
-        [Test]
-        public void CellGutter_Clear_MakesEdgeTexelsTransparentAndKeepsTheRest()
-        {
-            const int width = 12;
-            const int height = 8;
-            var pixels = new Color32[width * height];
-            for (var i = 0; i < pixels.Length; i++)
-            {
-                pixels[i] = new Color32(200, 100, 50, 255);
-            }
-            var count = CellGutter.Clear(pixels, width, height, 3, 2, 1f);
-            Assert.Greater(count, 0);
-            Assert.AreEqual(0, pixels[0].a, "the corner texel kept its alpha");
-            Assert.AreEqual(0, pixels[4 * width + 2].a, "the texel on the row boundary kept its alpha");
-            Assert.AreEqual(0, pixels[2 * width + 4].a, "the texel on the column boundary kept its alpha");
-            Assert.AreEqual(255, pixels[2 * width + 2].a, "a texel inside a cell was cleared");
-            Assert.AreEqual(0, CellGutter.Clear(null, width, height, 3, 2, 1f));
-        }
-
-        [Test]
         public void AnimClips_EveryAtlas_IsNamedForAKindAndAClip()
         {
             foreach (var path in AtlasPaths())
@@ -146,7 +106,7 @@ namespace TechDemo.Tests
             }
             foreach (UnitKind kind in Enum.GetValues(typeof(UnitKind)))
             {
-                if (kind == UnitKind.Aldea)
+                if (!Strikes(kind))
                 {
                     continue;
                 }
@@ -155,11 +115,34 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void HeldClips_OnlyTheSurvivor_HasBoundAndReleaseAtlases()
+        {
+            var stems = new HashSet<string>();
+            foreach (var path in AtlasPaths())
+            {
+                stems.Add(DemoPaths.Anim + Path.GetFileNameWithoutExtension(path));
+            }
+            Assert.IsTrue(stems.Contains(DemoPaths.AnimClip(UnitKind.Sobrevivente, CardClipLibrary.BoundName)), "the survivor has no bound loop");
+            Assert.IsTrue(stems.Contains(DemoPaths.AnimClip(UnitKind.Sobrevivente, CardClipLibrary.ReleaseName)), "the survivor has no release clip");
+            Assert.IsFalse(stems.Contains(DemoPaths.AnimClip(UnitKind.Sobrevivente, CardClipLibrary.AttackName)), "the survivor got a strike clip");
+            foreach (UnitKind kind in Enum.GetValues(typeof(UnitKind)))
+            {
+                if (kind == UnitKind.Sobrevivente)
+                {
+                    continue;
+                }
+                Assert.IsFalse(stems.Contains(DemoPaths.AnimClip(kind, CardClipLibrary.BoundName)), kind + " loads a bound loop only the held survivor plays");
+                Assert.IsFalse(stems.Contains(DemoPaths.AnimClip(kind, CardClipLibrary.ReleaseName)), kind + " loads a release clip only the held survivor plays");
+            }
+            Assert.AreNotEqual(DemoPaths.CharacterTexture(UnitKind.Aldeao), DemoPaths.CharacterTexture(UnitKind.Sobrevivente), "the survivor wears the recruits' villager card");
+        }
+
+        [Test]
         public void AnimClips_AttackAtlases_ReadAsStrikeClips()
         {
             foreach (UnitKind kind in Enum.GetValues(typeof(UnitKind)))
             {
-                if (kind == UnitKind.Aldea)
+                if (!Strikes(kind))
                 {
                     continue;
                 }
@@ -204,9 +187,9 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void VillagerBound_Loop_HeadNeverJumpsBetweenCells()
+        public void SurvivorBound_Loop_HeadNeverJumpsBetweenCells()
         {
-            var stem = ResourcesRoot + DemoPaths.AnimClip(UnitKind.Aldeao, CardClipLibrary.BoundName);
+            var stem = ResourcesRoot + DemoPaths.AnimClip(UnitKind.Sobrevivente, CardClipLibrary.BoundName);
             Assert.IsTrue(AtlasClip.TryParse(File.ReadAllText(stem + ".json"), out var clip, out var error), error);
             Assert.AreEqual(AtlasClipMode.Loop, clip.Mode, "the bound clip does not loop");
             var atlas = LoadSource(stem + ".png");
@@ -236,10 +219,10 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void VillagerRelease_Clip_StartsBoundAndEndsOnTheCardPoseWithTheHoe()
+        public void SurvivorRelease_Clip_FallsToHandsAndKneesThenTakesTheHoeFromTheGround()
         {
-            var releaseStem = ResourcesRoot + DemoPaths.AnimClip(UnitKind.Aldeao, CardClipLibrary.ReleaseName);
-            var boundStem = ResourcesRoot + DemoPaths.AnimClip(UnitKind.Aldeao, CardClipLibrary.BoundName);
+            var releaseStem = ResourcesRoot + DemoPaths.AnimClip(UnitKind.Sobrevivente, CardClipLibrary.ReleaseName);
+            var boundStem = ResourcesRoot + DemoPaths.AnimClip(UnitKind.Sobrevivente, CardClipLibrary.BoundName);
             Assert.IsTrue(AtlasClip.TryParse(File.ReadAllText(releaseStem + ".json"), out var release, out var error), error);
             Assert.IsTrue(AtlasClip.TryParse(File.ReadAllText(boundStem + ".json"), out var bound, out error), error);
             var whole = new AtlasClip(1, 1, 1, 1f, AtlasClipMode.Loop, 0f, 0f, float.NaN, AtlasClip.FullCell);
@@ -252,24 +235,40 @@ namespace TechDemo.Tests
             try
             {
                 var releasePixels = releaseAtlas.GetPixels32();
+                var boundPixels = boundAtlas.GetPixels32();
                 var first = Extent(releasePixels, releaseAtlas, release, 0);
                 var last = Extent(releasePixels, releaseAtlas, release, release.Frames - 1);
-                var held = Extent(boundAtlas.GetPixels32(), boundAtlas, bound, 0);
                 var card = Extent(cardArt.GetPixels32(), cardArt, whole, 0);
-                Assert.AreEqual(held.z, first.z, 0.04f, "the release does not open on the bound pose, his right edge moves");
-                Assert.AreEqual(held.w, first.w, 0.04f, "the release does not open on the bound pose, his head height moves");
+                var held = Extent(boundPixels, boundAtlas, bound, 0);
+                for (var i = 1; i < bound.Frames; i++)
+                {
+                    var cell = Extent(boundPixels, boundAtlas, bound, i);
+                    if (Mathf.Abs(cell.w - first.w) < Mathf.Abs(held.w - first.w))
+                    {
+                        held = cell;
+                    }
+                }
+                Assert.AreEqual(held.z, first.z, 0.04f, "the release does not open on a bound pose, his right edge moves");
+                Assert.AreEqual(held.w, first.w, 0.04f, "the release does not open on a bound pose, his head height moves");
+                Assert.Greater(first.z, card.z + 0.2f, "the hoe does not lie on the ground beside him when the growth lets go");
                 Assert.AreEqual(card.y, last.y, 0.03f, "the release ends with his feet off the card's ground line");
                 Assert.AreEqual(card.w, last.w, 0.05f, "the release ends at another height than his card");
-                Assert.AreEqual(card.z, last.z, 0.06f, "the release does not end holding the hoe where his card holds it");
-                Assert.Greater(last.z, first.z + 0.1f, "the release never puts the hoe in his hands");
+                Assert.AreEqual(card.x, last.x, 0.06f, "the release does not end with the hoe low in his hand where his card holds it");
+                Assert.AreEqual(card.z, last.z, 0.06f, "the release ends with the hoe still on the ground");
                 var lowest = 1f;
+                var down = 0;
                 for (var i = 0; i < release.Frames; i++)
                 {
                     var extent = Extent(releasePixels, releaseAtlas, release, i);
                     lowest = Mathf.Min(lowest, extent.w);
-                    Assert.AreEqual(card.y, extent.y, 0.03f, "frame " + i + " of the release floats or sinks off the card's ground line");
+                    if (extent.w < card.w * 0.6f)
+                    {
+                        down++;
+                    }
+                    Assert.AreEqual(card.y, extent.y, 0.04f, "frame " + i + " of the release floats or sinks off the card's ground line");
                 }
-                Assert.Less(lowest, card.w * 0.75f, "he never gets down on his knees");
+                Assert.Less(lowest, card.w * 0.55f, "he never falls to his hands and knees");
+                Assert.GreaterOrEqual(down, release.Frames / 3, "he is down on his hands and knees for only " + down + " of " + release.Frames + " cells, too short to read");
             }
             finally
             {
@@ -453,6 +452,11 @@ namespace TechDemo.Tests
                 }
             }
             return false;
+        }
+
+        private static bool Strikes(UnitKind kind)
+        {
+            return kind != UnitKind.Aldea && kind != UnitKind.Sobrevivente;
         }
 
         private static string CardPath(string stem)

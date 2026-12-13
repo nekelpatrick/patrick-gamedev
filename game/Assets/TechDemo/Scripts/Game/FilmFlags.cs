@@ -10,6 +10,7 @@ namespace TechDemo
         public const string NoDepthOfFieldFlag = "-nodof";
         public const string AutoRecruitFlag = "-autorecruit";
         public const string StandInFlag = "-standin";
+        public const string NoSpawnFlag = "-nospawn";
         public const float StandInGap = 2.5f;
         public const int NoFocus = -1;
 
@@ -23,11 +24,17 @@ namespace TechDemo
         }
 
         public FilmFlags(int focusRegion, bool noDepthOfField, bool autoRecruit, bool standIn)
+            : this(focusRegion, noDepthOfField, autoRecruit, standIn, false)
+        {
+        }
+
+        public FilmFlags(int focusRegion, bool noDepthOfField, bool autoRecruit, bool standIn, bool noSpawn)
         {
             FocusRegion = focusRegion >= 0 && focusRegion < WorldLayout.RegionCount ? focusRegion : NoFocus;
             NoDepthOfField = noDepthOfField;
             AutoRecruit = autoRecruit;
             StandIn = standIn && FocusRegion != NoFocus;
+            NoSpawn = noSpawn;
         }
 
         public int FocusRegion { get; }
@@ -37,6 +44,8 @@ namespace TechDemo
         public bool AutoRecruit { get; }
 
         public bool StandIn { get; }
+
+        public bool NoSpawn { get; }
 
         public bool Still => FocusRegion != NoFocus;
 
@@ -62,7 +71,7 @@ namespace TechDemo
                 return None;
             }
             var focus = CommandLine.Has(args, FocusFlag) ? RegionIndex(CommandLine.Value(args, FocusFlag)) : NoFocus;
-            return new FilmFlags(focus, CommandLine.Has(args, NoDepthOfFieldFlag), CommandLine.Has(args, AutoRecruitFlag), CommandLine.Has(args, StandInFlag));
+            return new FilmFlags(focus, CommandLine.Has(args, NoDepthOfFieldFlag), CommandLine.Has(args, AutoRecruitFlag), CommandLine.Has(args, StandInFlag), CommandLine.Has(args, NoSpawnFlag));
         }
 
         public static UnityEngine.Vector2 StandInPoint(int region)

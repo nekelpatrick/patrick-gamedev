@@ -32,11 +32,12 @@ namespace TechDemo
         [SerializeField] private float _lungeLean = 11f;
         [SerializeField] private float _windupSquash = 0.07f;
         [SerializeField] private float _lungeStretch = 0.14f;
-        [SerializeField] private float _flashSeconds = 0.08f;
-        [SerializeField] private float _flashFadeSeconds = 0.05f;
-        [SerializeField] private float _flashIntensity = 0.6f;
-        [SerializeField] private float _flashBoost = 1.1f;
-        [SerializeField] private Color _flashTint = new Color(1f, 0.82f, 0.62f, 1f);
+        [SerializeField] private float _flashSeconds = CardFrameMath.HitFlashHold;
+        [SerializeField] private float _flashFadeSeconds = CardFrameMath.HitFlashFade;
+        [SerializeField] private float _flashRearmSeconds = CardFrameMath.HitFlashRearm;
+        [SerializeField] private float _flashIntensity = 0.34f;
+        [SerializeField] private float _flashBoost = 0.4f;
+        [SerializeField] private Color _flashTint = new Color(1f, 0.56f, 0.28f, 1f);
         [SerializeField] private float _hitSquash = 0.14f;
         [SerializeField] private float _hitKnock = 0.16f;
         [SerializeField] private float _hitLeanDegrees = 9f;
@@ -173,6 +174,8 @@ namespace TechDemo
         private float _hitSide = 1f;
         private float _flash;
         private float _flashTime = -1f;
+        private float _flashPeak;
+        private float _flashAt = -100f;
         private float _flashShare = 1f;
         private Vector3 _poseOffset;
         private Quaternion _poseRotation = Quaternion.identity;
@@ -390,9 +393,16 @@ namespace TechDemo
             {
                 return;
             }
-            _flashTime = 0f;
-            _flash = 1f;
-            _blockDirty = true;
+            float now = Time.time;
+            float gain = CardFrameMath.HitFlashGain(strength, now - _flashAt, _flashRearmSeconds);
+            if (gain > _flash)
+            {
+                _flashAt = now;
+                _flashPeak = gain;
+                _flashTime = 0f;
+                _flash = gain;
+                _blockDirty = true;
+            }
             if (_lying || _rising)
             {
                 return;
@@ -904,7 +914,7 @@ namespace TechDemo
         {
             _flashTime += dt;
             float t = _flashTime;
-            float flash = t < _flashSeconds ? 1f : Mathf.Max(0f, 1f - (t - _flashSeconds) / Mathf.Max(0.001f, _flashFadeSeconds));
+            float flash = _flashPeak * CardFrameMath.HitFlash(t, _flashSeconds, _flashFadeSeconds);
             if (flash != _flash)
             {
                 _flash = flash;

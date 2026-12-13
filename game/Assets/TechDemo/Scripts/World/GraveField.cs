@@ -164,7 +164,7 @@ namespace TechDemo
                 if (!_dusted[g])
                 {
                     _dusted[g] = true;
-                    Dust(_centers[g]);
+                    Dust(_centers[g], Quaternion.Euler(0f, _yaws[g], 0f) * Vector3.forward);
                     if (g < _obstacleOf.Length)
                     {
                         _kit.Obstacles.EnableOne(_obstacleOf[g], ObstacleRadius);
@@ -278,11 +278,11 @@ namespace TechDemo
             _mesh.SetNormals(_workNormals);
         }
 
-        private void Dust(Vector3 center)
+        private void Dust(Vector3 center, Vector3 along)
         {
             if (_vfx != null)
             {
-                _vfx.Play(VfxKind.RiseDust, center, Vector3.up, DustScale);
+                _vfx.Play(VfxKind.GraveSettle, center, along, DustScale);
             }
         }
 

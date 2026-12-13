@@ -1,6 +1,7 @@
+using System;
 using UnityEngine;
 
-namespace TechDemo.Editor
+namespace PatrickGamedev.Core.Editor
 {
     public static class CellGutter
     {
@@ -11,9 +12,18 @@ namespace TechDemo.Editor
                 return false;
             }
             var span = (float)size / cells;
+            if (!Keeps(span, halfWidth))
+            {
+                return false;
+            }
             var cell = (texel + 0.5f) / span;
             var boundary = Mathf.Round(cell);
             return Mathf.Abs(cell - boundary) * span < halfWidth;
+        }
+
+        public static bool Keeps(float span, float halfWidth)
+        {
+            return span >= 2f * halfWidth + 1f;
         }
 
         public static int Clear(Color32[] pixels, int width, int height, int cols, int rows, float halfWidth)
@@ -40,6 +50,28 @@ namespace TechDemo.Editor
                         pixels[start + x] = empty;
                         cleared++;
                     }
+                }
+            }
+            return cleared;
+        }
+
+        public static int ClearMips(Texture2D texture, int cols, int rows, float halfWidth)
+        {
+            if (texture == null)
+            {
+                throw new ArgumentNullException(nameof(texture));
+            }
+            var cleared = 0;
+            for (var level = 1; level < texture.mipmapCount; level++)
+            {
+                var width = Mathf.Max(1, texture.width >> level);
+                var height = Mathf.Max(1, texture.height >> level);
+                var pixels = texture.GetPixels32(level);
+                var count = Clear(pixels, width, height, cols, rows, halfWidth);
+                if (count > 0)
+                {
+                    texture.SetPixels32(pixels, level);
+                    cleared += count;
                 }
             }
             return cleared;

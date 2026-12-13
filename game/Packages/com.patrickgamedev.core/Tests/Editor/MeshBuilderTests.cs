@@ -325,5 +325,66 @@ namespace PatrickGamedev.Core.Tests
         {
             Assert.Less(Vector3.Distance(expected, actual), Tolerance, "expected " + expected.ToString("F6") + " but was " + actual.ToString("F6"));
         }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Lathe_SegmentsAboveTheCap_BuildsMaxSegments(bool smooth)
+        {
+            var builder = new MeshBuilder();
+            builder.Begin(1);
+            builder.Lathe(new[] { new Vector2(0.5f, 0f), new Vector2(0.4f, 1f) }, int.MaxValue, smooth, 0f);
+            var expected = smooth ? 2 * (MeshBuilder.MaxSegments + 1) : 4 * MeshBuilder.MaxSegments;
+            Assert.AreEqual(expected, builder.VertexCount);
+        }
+
+        [Test]
+        public void Lathe_NullOrShortProfile_AddsNothing()
+        {
+            var builder = new MeshBuilder();
+            builder.Begin(1);
+            builder.Lathe(null, 12, true, 0f);
+            builder.Lathe(new[] { new Vector2(0.5f, 0f) }, 12, true, 0f);
+            Assert.AreEqual(0, builder.VertexCount);
+        }
+
+        [Test]
+        public void Link_SegmentsAboveTheCap_BuildsMaxSegments()
+        {
+            var builder = new MeshBuilder();
+            builder.Begin(1);
+            builder.Link(1f, 2f, 0.1f, int.MaxValue, 3);
+            Assert.AreEqual((MeshBuilder.MaxSegments + 1) * 4, builder.VertexCount);
+        }
+
+        [Test]
+        public void VertexAndFace_PlacedAndTiled_BuildTheTriangleGiven()
+        {
+            var builder = new MeshBuilder();
+            builder.Begin(1);
+            builder.Tile(2f);
+            builder.Place(new Vector3(1f, 0f, 0f));
+            var a = builder.Vertex(Vector3.zero, Vector3.up, Vector2.zero);
+            var b = builder.Vertex(Vector3.forward, Vector3.up, new Vector2(0f, 2f));
+            var c = builder.Vertex(Vector3.right, Vector3.up, new Vector2(2f, 0f));
+            builder.Face(a, b, c);
+            var mesh = Build(builder, "faces");
+            CollectionAssert.AreEqual(new[] { 0, 1, 2 }, mesh.GetIndices(0));
+            AssertClose(new Vector3(1f, 0f, 0f), mesh.vertices[0]);
+            AssertClose(Vector3.up, mesh.normals[1]);
+            Assert.AreEqual(1f, mesh.uv[2].x, Tolerance);
+            Assert.AreEqual(1f, mesh.uv[1].y, Tolerance);
+        }
+
+        [Test]
+        public void Face_IndexOutsideTheVertices_ThrowsAndAddsNothing()
+        {
+            var builder = new MeshBuilder();
+            builder.Begin(1);
+            var a = builder.Vertex(Vector3.zero, Vector3.up, Vector2.zero);
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => builder.Face(a, a + 1, a));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => builder.Face(-1, a, a));
+            var mesh = Build(builder, "no faces");
+            Assert.AreEqual(0, mesh.GetIndices(0).Length);
+        }
     }
 }

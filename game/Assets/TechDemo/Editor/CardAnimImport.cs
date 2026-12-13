@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using PatrickGamedev.Core.Animation;
+using PatrickGamedev.Core.Editor;
 using UnityEditor;
 using UnityEngine;
 
@@ -11,7 +12,7 @@ namespace TechDemo.Editor
         public const string Folder = "Assets/TechDemo/Resources/" + DemoPaths.Anim;
         public const int MaxSize = 4096;
         public const float GutterTexels = 1f;
-        private const uint ImportVersion = 4;
+        private const uint ImportVersion = 5;
 
         public override uint GetVersion()
         {
@@ -72,14 +73,7 @@ namespace TechDemo.Editor
                 Debug.LogWarning("CardAnimImport: no clip grid beside " + assetPath + ", its mips keep cell bleed");
                 return;
             }
-            for (var level = 1; level < texture.mipmapCount; level++)
-            {
-                var width = Mathf.Max(1, texture.width >> level);
-                var height = Mathf.Max(1, texture.height >> level);
-                var pixels = texture.GetPixels32(level);
-                CellGutter.Clear(pixels, width, height, clip.Cols, clip.Rows, GutterTexels);
-                texture.SetPixels32(pixels, level);
-            }
+            CellGutter.ClearMips(texture, clip.Cols, clip.Rows, GutterTexels);
         }
     }
 }

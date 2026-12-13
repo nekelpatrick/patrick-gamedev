@@ -4,6 +4,35 @@ namespace TechDemo
 {
     public static class CardFrameMath
     {
+        public const float HitFlashHold = 0.03f;
+        public const float HitFlashFade = 0.09f;
+        public const float HitFlashRearm = 0.35f;
+
+        public static float HitFlash(float seconds, float hold, float fade)
+        {
+            if (seconds < 0f)
+            {
+                return 0f;
+            }
+            if (seconds <= hold)
+            {
+                return 1f;
+            }
+            if (fade <= 0f)
+            {
+                return 0f;
+            }
+            float left = 1f - (seconds - hold) / fade;
+            return left <= 0f ? 0f : left * left;
+        }
+
+        public static float HitFlashGain(float strength, float sinceLast, float rearmSeconds)
+        {
+            float weight = Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(strength));
+            float ready = rearmSeconds > 0f ? Mathf.Clamp01(sinceLast / rearmSeconds) : 1f;
+            return weight * Mathf.Lerp(0.3f, 1f, ready);
+        }
+
         public static float FlipScale(float facing, float target, float minWidth)
         {
             float width = Mathf.Sin(facing * Mathf.PI * 0.5f);

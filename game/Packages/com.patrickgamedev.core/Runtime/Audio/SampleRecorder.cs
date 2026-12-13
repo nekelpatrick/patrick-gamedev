@@ -69,6 +69,19 @@ namespace PatrickGamedev.Core
             }
         }
 
+        public int Pad(int frames)
+        {
+            Interlocked.Increment(ref _writers);
+            try
+            {
+                return AppendSilence(frames);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _writers);
+            }
+        }
+
         public float Seconds(int sampleRate)
         {
             return sampleRate < 1 ? 0f : Count / (float)Channels / sampleRate;
@@ -102,6 +115,33 @@ namespace PatrickGamedev.Core
             if (take > 0)
             {
                 Array.Copy(data, 0, _buffer, count, take);
+                Volatile.Write(ref _count, count + take);
+            }
+            if (_buffer.Length - count - take < channels)
+            {
+                Volatile.Write(ref _recording, 0);
+            }
+            return take;
+        }
+
+        private int AppendSilence(int frames)
+        {
+            if (Volatile.Read(ref _recording) == 0 || frames < 1)
+            {
+                return 0;
+            }
+            var channels = Channels;
+            if (Volatile.Read(ref _channels) == 0)
+            {
+                Volatile.Write(ref _channels, channels);
+            }
+            var count = Volatile.Read(ref _count);
+            var room = _buffer.Length - count;
+            room -= room % channels;
+            var take = (int)Math.Min(room, (long)frames * channels);
+            if (take > 0)
+            {
+                Array.Clear(_buffer, count, take);
                 Volatile.Write(ref _count, count + take);
             }
             if (_buffer.Length - count - take < channels)

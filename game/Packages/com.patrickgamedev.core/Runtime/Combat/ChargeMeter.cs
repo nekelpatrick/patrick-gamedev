@@ -15,9 +15,9 @@ namespace PatrickGamedev.Core
             {
                 throw new ArgumentOutOfRangeException(nameof(maxCharges), "A charge meter needs at least one charge.");
             }
-            if (refillSeconds <= 0f)
+            if (!(refillSeconds > 0f) || float.IsInfinity(refillSeconds))
             {
-                throw new ArgumentOutOfRangeException(nameof(refillSeconds), "A charge must take time to refill.");
+                throw new ArgumentOutOfRangeException(nameof(refillSeconds), "A charge must take a finite time above zero to refill.");
             }
             _maxCharges = maxCharges;
             _refillSeconds = refillSeconds;
@@ -74,6 +74,10 @@ namespace PatrickGamedev.Core
 
         private void Refill(float now)
         {
+            if (float.IsNaN(now) || float.IsInfinity(now))
+            {
+                throw new ArgumentOutOfRangeException(nameof(now), "The clock must be a finite time.");
+            }
             while (_charges < _maxCharges && now >= _nextChargeAt)
             {
                 _charges++;

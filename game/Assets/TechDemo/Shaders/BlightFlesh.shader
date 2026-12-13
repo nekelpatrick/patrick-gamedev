@@ -9,6 +9,8 @@ Shader "TechDemo/BlightFlesh"
         _BoneColor ("Bone", Color) = (0.42, 0.4, 0.37, 1)
         _AshColor ("Ash", Color) = (0.34, 0.33, 0.32, 1)
         [HDR] _VeinColor ("Vein Ember", Color) = (0.62, 0.075, 0.03, 1)
+        _SacColor ("Sac", Color) = (0.44, 0.4, 0.31, 1)
+        _SacDark ("Sac Seam", Color) = (0.15, 0.135, 0.115, 1)
         _Bone ("Calcified", Range(0, 1)) = 0
         _Ash ("Ash", Range(0, 1)) = 0
         _CellScale ("Cell Scale", Float) = 1.7
@@ -35,6 +37,10 @@ Shader "TechDemo/BlightFlesh"
         _HeartHeave ("Mass Heartbeat", Float) = 0.14
         _CreaseGlow ("Crease Heartbeat Glow", Float) = 0.45
         _CreaseDark ("Fold Darkening", Range(0, 1)) = 0.6
+        _FibreScale ("Fibre Scale", Float) = 7
+        _FibreDepth ("Fibre Depth", Range(0, 1)) = 0.6
+        _BreathLag ("Breath Lag", Range(0, 1)) = 0
+        _PitDark ("Pit Darkening", Range(0, 1)) = 0.8
     }
 
     SubShader

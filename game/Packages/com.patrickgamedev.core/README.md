@@ -143,7 +143,7 @@ material.mainTextureOffset = new Vector2(st.z, st.w);
 | `ScreenPan` | Stereo pan and gain from a position on screen: pan follows x, gain drops outside the frame and toward its top, and a fixed gain applies behind the camera. | `Evaluate(camera, world, out pan, out gain)` |
 | `DuckEnvelope` | A gain that falls to a set depth while a hold lasts and then comes back, at set attack and release times. | `Duck(now, holdSeconds)`, `Step(now, deltaTime)` |
 | `MusicPlayer` | A looping music bed with fades, and a stinger that ducks the bed for the stinger's length. | `Create`, `PlayBed`, `PlayStinger`, `FadeBed` |
-| `SampleRecorder` | A fixed buffer of interleaved samples that `AudioCaptureTap` fills from `OnAudioFilterRead`; it stops when full and encodes to WAV. | `Start()`, `Write(data, channels)`, `ToWav(sampleRate)` |
+| `SampleRecorder` | A fixed buffer of interleaved samples that `AudioCaptureTap` fills from `OnAudioFilterRead`; it stops when full and encodes to WAV. `AudioCapture` pads it with silence for the time the scene had no listener, so the file keeps real time. | `Start()`, `Write(data, channels)`, `Pad(frames)`, `ToWav(sampleRate)` |
 | `WavWriter` | Encodes float samples as 16-bit PCM WAV and writes the file through a temporary `.part` file. | `Encode16`, `Write` |
 | `BatchSilence` | Sets `AudioListener.volume` to 0 whenever the editor runs in batch mode, on editor load and again on entering Play mode, so test and setup runs make no sound. Players keep their audio. | `Apply(silent)` |
 
@@ -171,7 +171,7 @@ music.FadeBed(0f, 3f);
 
 | Type | What it does | Main entry point |
 |-|-|-|
-| `ChargeMeter` | Charges that refill one at a time, each a set number of seconds after the last. | `TryUse(now)`, `Available(now)`, `SecondsToNext(now)` |
+| `ChargeMeter` | Charges that refill one at a time, each a set number of seconds after the last. The refill time must be finite and above zero, and a NaN or infinite clock throws. | `TryUse(now)`, `Available(now)`, `SecondsToNext(now)` |
 | `ComboCounter` | Counts hits that land within a window of each other and keeps the best count. | `Hit(now)`, `Count(now)`, `Break()` |
 | `AttackChain` | Runs a chain of attack steps with a press buffer and a grace window, and calls a handler when a step starts, on each tick, at the hit frame and when the chain ends. | `Press()`, `Tick(now, deltaTime)` |
 | `AttackStep` | Serialized timing for one step: its duration and the time of its hit frame. | `Duration`, `HitAt` |
@@ -210,7 +210,7 @@ world does not use up the warmup.
 | `-perfQuit` | off | quit after writing the stats, or after logging why they could not be written |
 | `-autoshot <dir>` | off | start `AutoShot`; files are `shot-00.png`, `shot-01.png` and so on |
 | `-autoshotDelay <s>`, `-autoshotInterval <s>`, `-autoshotCount <n>` | 5, 10, 3 | shot n is taken delay plus n times interval seconds of unscaled time after the second frame |
-| `-autoshotKeep` | off | keep running; without it the player quits 1 s after the last shot |
+| `-autoshotKeep` | off | keep running; without it the player quits once every shot file is on disk and its size held for a 0.25 s poll, at least 1 s and at most 10 s after the last shot (a warning names the folder when 10 s pass first) |
 | `-autoaudio <file>` | off | start `AudioCapture` |
 | `-autoaudioSeconds <s>` | 90 | seconds recorded, held between 1 and 600, and fewer when the buffer and its WAV would pass 384 MiB (about 174 s of 7.1 at 48 kHz) |
 
@@ -249,7 +249,10 @@ flags for you (see `docs/DEV.md`).
 
 `Place`, `Paint`, `Tile` and `Submesh` set the transform, vertex color, UV scale (one tile per
 `meters`) and submesh for the shapes that follow. `WriteTo` switches to 32-bit indices past 65,000
-vertices.
+vertices. For a shape the builder has no method for, `Vertex(position, normal, uvMeters)` adds one
+vertex under the same transform and UV scale and returns its index, and `Face(a, b, c)` adds a
+triangle over indices that exist. `Lathe` and `Link` cap their segment counts at `MaxSegments`
+(1024).
 
 ## Random
 
@@ -274,7 +277,11 @@ the shadow pass does not, so a faded prop still casts its shadow. It takes over 
 cross-fade hook, so a material on it loses LOD cross-fading. Its SubShader declares
 `com.unity.render-pipelines.universal` 17.5 as a package requirement. Without URP, or with an older
 one, Unity strips that SubShader and the shader runs URP's error fallback, which still reports
-`isSupported`. `OccluderFade.IsReady` looks for a `UniversalForward` pass instead, in every
+`isSupported`. The lit and depth-normals passes are tagged `UniversalForwardOnly` and
+`DepthNormalsOnly`, as URP's own forward-only shaders are, so the Forward, Forward+ and Deferred
+paths all draw them; under Deferred a plain `UniversalForward` pass draws nothing in the opaque
+queue. `OccluderFade.IsReady` looks for a URP forward pass (`UniversalForwardOnly` or
+`UniversalForward`) instead, in every
 SubShader the shader holds rather than only the active one: until the pipeline renders its first
 frame, `Shader.globalRenderPipeline` is empty and the active SubShader is the fallback, so a scene
 built in its first frame would otherwise fade nothing. `OccluderFadeSwap` fades nothing unless
@@ -355,7 +362,12 @@ var nearest = hash.Nearest(center, 8f);
 
 After `Clear`, `Insert` returns indices from 0 in insertion order and grows its arrays when full.
 `Query` fills the caller's buffer and stops when it is full; its overload with `out bool truncated`
-says whether a match did not fit. `Nearest` returns -1 when nothing is in range. Neither allocates.
+says whether a match did not fit. `Nearest` returns -1 when nothing is in range, and like `Query`
+it counts a point exactly at the radius as in range. Neither allocates.
+
+`CircleObstacles2D.Steer` adds up a push away from each circle ahead. When circles that block the
+path push about equally from both sides, so the pushes cancel, it turns to the side the leftover
+push leans toward, or left when nothing is left over, instead of heading straight into them.
 
 ## Telemetry
 
@@ -398,21 +410,38 @@ pause owner is released on its own.
 | Type | What it does | Main entry point |
 |-|-|-|
 | `BuildTools` | Builds the scenes enabled in Build Settings into a 64-bit Windows player and writes `build-info.txt` beside it. | `BuildWindows()` through `-executeMethod` |
-| `SetupRun` | Runs named setup steps, logs each one, collects the steps that throw, and throws at the end if any did. | `Begin(prefix)`, `Guard(label, step)`, `End()` |
-| `SetupLog` | A log with a prefix that counts changes and warnings. | `Change(message)`, `Warn(message)`, `Ensure(alreadyRight, label, fix)` |
+| `SetupRun` | Runs named setup steps, logs each one, collects the steps that throw, and throws at the end if any did. Runs nest: each has its own prefix and counts. | `Begin(prefix)`, `Guard(label, step)`, `End()`, `Dispose()` |
+| `SetupLog` | A log with a prefix that counts changes and warnings, for the innermost open run or, with none open, for itself. | `Change(message)`, `Warn(message)`, `Ensure(alreadyRight, label, fix)`, `Current` |
 | `AssetWriter` | Creates folders, writes files and configures materials under `Assets/` or `Packages/`, changing nothing that already matches and logging each change. | `EnsureFolder`, `WriteBytesIfChanged`, `EnsureMaterial` |
-| `SerializedFieldWriter` | Sets serialized fields by property path, logs each value it changes, and warns about a field that is missing or of another type. | `Float`, `ObjectReference` and the other setters, then `Apply()` |
+| `SerializedFieldWriter` | Sets serialized fields by property path, logs each value it changes, and warns about a field that is missing or of another type. It owns a `SerializedObject`, so dispose it. | `Float`, `ObjectReference` and the other setters, then `Apply()` and `Dispose()` |
+| `CellGutter` | Clears the texels along the cell edges of a sprite atlas's mips so cells do not bleed into each other under minification. A level whose cells are too small to keep an inside texel stays as it is. | `ClearMips(texture, cols, rows, halfWidth)` from `OnPostprocessTexture`, `Clear`, `Cleared`, `Keeps` |
 
 A setup step in an editor script:
 
 ```csharp
-var run = SetupRun.Begin("MyGame setup: ");
+using var run = SetupRun.Begin("MyGame setup: ");
 run.Guard("ground material", () => AssetWriter.EnsureMaterial("Assets/Materials/Ground.mat", shader, m => m.color = Color.gray));
+run.Guard("camera", () =>
+{
+    using var writer = new SerializedFieldWriter(rig, "Rig");
+    writer.Float("_distance", 12f);
+    writer.Apply();
+});
 run.End();
 ```
 
+A run opened while another is open nests inside it: `SetupLog` writes with the inner run's prefix
+and counts on the inner run until it closes, then hands its counts to the run around it. `End()`
+logs the done line and throws if a step failed; `Dispose()` closes a run without that, so `using`
+closes one that an exception left open. `Guard` counts a step as failed when it throws or when it
+logs an error, an assert or an exception on the main thread while it runs. It closes any run a step
+opened and left open, and `SetupLog.Reset(prefix)` resets only the innermost open run. A writer
+reads its target again before the first change of each batch, so a value changed elsewhere since
+is compared as it is now, and a writer disposed with changes it never applied warns about them.
+
 `SetupRun.ChangesOnSecondRun(step)` runs a step twice and returns the changes the second run made,
-so an EditMode test can check that a step changes nothing when it runs again.
+so an EditMode test can check that a step changes nothing when it runs again. Inside a run it counts
+the second pass in a run of its own, so the outer run keeps its earlier changes.
 
 The Windows build, from the repository root:
 
@@ -426,7 +455,10 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1 -ProjectPath <project> 
 root, and without it the build goes into `Builds` under the project root. The player lands in
 `<dir>\Windows\<productName>.exe`. Unity exits 2 when no scene is enabled, when a flag has no value or
 when the output sits inside `Assets`, `Library`, `Packages`, `ProjectSettings`, `Temp` or
-`UserSettings`, and 1 when the build fails.
+`UserSettings`, and 1 when the build fails. The check reads the path the way Windows does, with
+trailing spaces and dots dropped from each folder name and a `\\?\` or `\\.\` prefix removed. It
+does not follow junctions or symbolic links, so an output folder that links into one of those
+folders is not caught.
 
 ## Run the EditMode tests
 

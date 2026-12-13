@@ -1,0 +1,35 @@
+{
+  "name": "sobrevivente_walk",
+  "source": "sobrevivente_walk.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 8.17,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 1.0,
+  "endSeconds": 2.958,
+  "matchError": 3.2e-05,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 50.86,
+  "stabilized": true,
+  "heightRange": [
+    744.0,
+    767.0
+  ],
+  "pivot": [
+    0.4958,
+    0.0052
+  ],
+  "cardRect": [
+    0.25,
+    0.0,
+    0.5,
+    1.0
+  ]
+}

@@ -217,5 +217,41 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(3, hash.Query(Vector2.zero, radius, new int[8], out truncated));
             Assert.IsFalse(truncated);
         }
+
+        [Test]
+        public void Nearest_PointExactlyAtTheRadius_IsFoundLikeQueryFindsIt()
+        {
+            var hash = new SpatialHash2D(1f);
+            var edge = hash.Insert(new Vector2(3f, 4f));
+            var results = new int[4];
+            Assert.AreEqual(1, hash.Query(Vector2.zero, 5f, results));
+            Assert.AreEqual(edge, hash.Nearest(Vector2.zero, 5f));
+        }
+
+        [Test]
+        public void Nearest_WideRadiusWithThePointOnTheEdge_IsFound()
+        {
+            var hash = new SpatialHash2D(1f);
+            var edge = hash.Insert(new Vector2(30f, 40f));
+            Assert.AreEqual(edge, hash.Nearest(Vector2.zero, 50f));
+        }
+
+        [Test]
+        public void Nearest_ZeroRadiusOnACoincidentPoint_FindsIt()
+        {
+            var hash = new SpatialHash2D(1f);
+            var here = hash.Insert(new Vector2(2f, 2f));
+            hash.Insert(new Vector2(2.5f, 2f));
+            Assert.AreEqual(here, hash.Nearest(new Vector2(2f, 2f), 0f));
+        }
+
+        [Test]
+        public void Nearest_EdgePointAndACloserPoint_ReturnsTheCloser()
+        {
+            var hash = new SpatialHash2D(1f);
+            hash.Insert(new Vector2(3f, 4f));
+            var closer = hash.Insert(new Vector2(1f, 0f));
+            Assert.AreEqual(closer, hash.Nearest(Vector2.zero, 5f));
+        }
     }
 }

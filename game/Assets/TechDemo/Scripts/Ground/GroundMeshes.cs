@@ -6,6 +6,8 @@ namespace TechDemo
 {
     internal static class GroundMeshes
     {
+        public const float UprightShare = 0.4f;
+
         public static Mesh Ground(Vector3 center, float sizeX, float sizeZ, float quad)
         {
             quad = Mathf.Max(1f, quad);
@@ -113,22 +115,19 @@ namespace TechDemo
                 var center = new Vector3(Mathf.Cos(angle) * reach, -0.04f, Mathf.Sin(angle) * reach);
                 BlightShapes.Nodule(builder, center, new Vector3(width, width * random.Range(0.42f, 0.62f), width * random.Range(0.8f, 1f)), seed + 17 * (i + 1), 0.42f, 0.55f, 0);
             }
-            int strands = random.Range(2, 5);
+            int strands = random.Range(3, 6);
             for (int i = 0; i < strands; i++)
             {
                 float angle = turn + (i + 0.5f) * Mathf.PI * 2f / strands + random.Range(-0.5f, 0.5f);
                 var heading = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
                 BlightShapes.Strand(builder, random, heading * 0.22f + Vector3.up * 0.06f, heading, random.Range(0.9f, 1.9f), random.Range(0.035f, 0.055f), 5);
             }
-            int count = random.Range(1, 3);
-            for (int i = 0; i < count; i++)
+            if (random.Value() < UprightShare)
             {
                 float angle = turn + random.Range(0f, Mathf.PI * 2f);
                 var heading = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                var root = heading * random.Range(0.04f, 0.16f) + Vector3.down * 0.04f;
-                float length = i == 0 ? random.Range(0.7f, 1.7f) : random.Range(0.35f, 0.9f);
-                float radius = random.Range(0.05f, 0.085f) * (i == 0 ? 1.2f : 1f);
-                BlightShapes.Tendril(builder, random, root, heading, length, radius, random.Range(40f, 320f), 6);
+                var root = heading * random.Range(0.08f, 0.18f) + Vector3.down * 0.04f;
+                BlightShapes.Hook(builder, random, root, heading, random.Range(1.6f, 2.6f), random.Range(0.035f, 0.05f), random.Range(80f, 200f), 5);
             }
             return builder.ToMesh(name);
         }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -7,6 +8,7 @@ namespace PatrickGamedev.Core
     public sealed class MeshBuilder
     {
         public const int MaxSides = 32;
+        public const int MaxSegments = 1024;
         public const int MaxUInt16Vertices = 65000;
         private const float DefaultUvScale = 0.5f;
         private const float PoleRadius = 1e-4f;
@@ -281,11 +283,12 @@ namespace PatrickGamedev.Core
 
         public void Lathe(Vector2[] profile, int segments, bool smooth, float phase)
         {
-            var count = profile.Length;
-            if (count < 2 || segments < 3)
+            if (profile == null || profile.Length < 2 || segments < 3)
             {
                 return;
             }
+            var count = profile.Length;
+            segments = Mathf.Min(segments, MaxSegments);
             if (!smooth)
             {
                 LatheFlat(profile, segments, phase);
@@ -374,6 +377,8 @@ namespace PatrickGamedev.Core
             {
                 return;
             }
+            major = Mathf.Min(major, MaxSegments);
+            minor = Mathf.Min(minor, MaxSegments);
             var start = _vertices.Count;
             for (var i = 0; i <= major; i++)
             {
@@ -405,6 +410,25 @@ namespace PatrickGamedev.Core
                     list.Add(v00 + 1);
                 }
             }
+        }
+
+        public int Vertex(Vector3 position, Vector3 normal, Vector2 uvMeters)
+        {
+            AddExplicit(position, normal, uvMeters);
+            return _vertices.Count - 1;
+        }
+
+        public void Face(int a, int b, int c)
+        {
+            var count = _vertices.Count;
+            if (a < 0 || a >= count || b < 0 || b >= count || c < 0 || c >= count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(a), "A face needs three vertices this builder already holds.");
+            }
+            var list = _indices[_submesh];
+            list.Add(a);
+            list.Add(b);
+            list.Add(c);
         }
 
         public Mesh ToMesh(string name)

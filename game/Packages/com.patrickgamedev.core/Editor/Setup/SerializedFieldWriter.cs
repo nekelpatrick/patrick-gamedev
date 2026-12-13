@@ -6,12 +6,13 @@ using Object = UnityEngine.Object;
 
 namespace PatrickGamedev.Core.Editor
 {
-    public sealed class SerializedFieldWriter
+    public sealed class SerializedFieldWriter : IDisposable
     {
         private readonly Object _target;
         private readonly SerializedObject _serialized;
         private readonly string _owner;
         private int _pending;
+        private bool _disposed;
 
         public SerializedFieldWriter(Object target, string owner)
         {
@@ -29,6 +30,8 @@ namespace PatrickGamedev.Core.Editor
         public int Changed { get; private set; }
 
         public int Missing { get; private set; }
+
+        public bool IsDisposed => _disposed;
 
         public void Bool(string path, bool value)
         {
@@ -136,6 +139,7 @@ namespace PatrickGamedev.Core.Editor
 
         public bool Apply()
         {
+            ThrowIfDisposed();
             var applied = _pending > 0;
             if (applied)
             {
@@ -147,8 +151,36 @@ namespace PatrickGamedev.Core.Editor
             return applied;
         }
 
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            _disposed = true;
+            if (_pending > 0)
+            {
+                SetupLog.Warn(_owner + ": disposed with " + _pending + " changes not applied");
+                _pending = 0;
+            }
+            _serialized.Dispose();
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (_disposed)
+            {
+                throw new ObjectDisposedException(nameof(SerializedFieldWriter), _owner + ": the writer was disposed");
+            }
+        }
+
         private SerializedProperty Find(string path, SerializedPropertyType expected, SerializedPropertyType alternative = SerializedPropertyType.Generic)
         {
+            ThrowIfDisposed();
+            if (_pending == 0)
+            {
+                _serialized.Update();
+            }
             var property = _serialized.FindProperty(path);
             if (property == null)
             {

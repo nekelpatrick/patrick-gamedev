@@ -14,6 +14,13 @@ namespace TechDemo.Editor
         public const string PropFadeShaderPath = "Packages/com.patrickgamedev.core/Runtime/Rendering/Shaders/OccluderFade.shader";
         public const float LivingCreaseGlow = 0.1f;
         public const float LivingHeatReach = 4f;
+        public const float LivingBreath = 0.2f;
+        public const float LivingHeartSwell = 0.08f;
+        public const float LivingHeave = 0.14f;
+        public const float LivingHeartHeave = 0.08f;
+        public const float CordBreath = -0.05f;
+        public const float CordLag = 0.06f;
+        public const float CrustBreath = 0.24f;
 
         private const string ResourcesRoot = "Assets/TechDemo/Resources/";
         private const string MaterialsFolder = "Assets/TechDemo/Resources/TechDemo/Materials";
@@ -239,15 +246,31 @@ namespace TechDemo.Editor
 
         private static void ApplyFlesh(Material material)
         {
-            material.SetColor("_FleshColor", new Color(0.25f, 0.238f, 0.225f, 1f));
-            material.SetColor("_DarkColor", new Color(0.078f, 0.067f, 0.06f, 1f));
-            material.SetColor("_UmberColor", new Color(0.29f, 0.278f, 0.265f, 1f));
+            material.SetColor("_FleshColor", new Color(0.13f, 0.122f, 0.112f, 1f));
+            material.SetColor("_DarkColor", new Color(0.048f, 0.042f, 0.038f, 1f));
+            material.SetColor("_UmberColor", new Color(0.15f, 0.138f, 0.122f, 1f));
+            material.SetColor("_SacColor", new Color(0.44f, 0.415f, 0.35f, 1f));
+            material.SetColor("_BoneColor", new Color(0.43f, 0.415f, 0.39f, 1f));
+            material.SetColor("_SacDark", new Color(0.12f, 0.106f, 0.092f, 1f));
             material.SetFloat("_CellScale", 4.2f);
             material.SetFloat("_Bump", 2.4f);
             material.SetFloat("_KnotAmount", 0.35f);
+            material.SetFloat("_FibreScale", 7f);
+            material.SetFloat("_FibreDepth", 0.65f);
+            material.SetFloat("_PitDark", 0.85f);
             material.SetFloat("_VeinAmount", 0f);
             material.SetFloat("_HeatReach", LivingHeatReach);
             material.SetFloat("_CreaseGlow", LivingCreaseGlow);
+            ApplyBreath(material, LivingBreath, 0f, LivingHeartSwell);
+        }
+
+        private static void ApplyBreath(Material material, float breath, float lag, float heartSwell)
+        {
+            material.SetFloat("_Breath", breath);
+            material.SetFloat("_BreathLag", lag);
+            material.SetFloat("_HeartSwell", heartSwell);
+            material.SetFloat("_Heave", LivingHeave);
+            material.SetFloat("_HeartHeave", LivingHeartHeave);
         }
 
         private static void ApplyBone(Material material)
@@ -257,43 +280,60 @@ namespace TechDemo.Editor
             material.SetFloat("_VeinAmount", 0f);
             material.SetFloat("_HeatReach", LivingHeatReach);
             material.SetFloat("_CreaseGlow", LivingCreaseGlow);
-            material.SetFloat("_WetSmoothness", 0.22f);
-            material.SetFloat("_DrySmoothness", 0.12f);
-            material.SetColor("_BoneColor", new Color(0.38f, 0.36f, 0.33f, 1f));
+            material.SetFloat("_WetSmoothness", 0.2f);
+            material.SetFloat("_DrySmoothness", 0.1f);
+            material.SetColor("_BoneColor", new Color(0.35f, 0.34f, 0.32f, 1f));
+            material.SetColor("_SacColor", new Color(0.37f, 0.355f, 0.33f, 1f));
+            material.SetColor("_SacDark", new Color(0.12f, 0.11f, 0.1f, 1f));
+            material.SetFloat("_FibreDepth", 0.3f);
+            material.SetFloat("_PitDark", 0.85f);
+            ApplyBreath(material, LivingBreath * 0.5f, 0f, LivingHeartSwell);
         }
 
         private static void ApplySinew(Material material)
         {
-            material.SetColor("_FleshColor", new Color(0.052f, 0.044f, 0.04f, 1f));
-            material.SetColor("_DarkColor", new Color(0.026f, 0.023f, 0.021f, 1f));
-            material.SetColor("_UmberColor", new Color(0.075f, 0.058f, 0.048f, 1f));
+            material.SetColor("_FleshColor", new Color(0.03f, 0.027f, 0.025f, 1f));
+            material.SetColor("_DarkColor", new Color(0.014f, 0.013f, 0.012f, 1f));
+            material.SetColor("_UmberColor", new Color(0.04f, 0.034f, 0.03f, 1f));
+            material.SetColor("_SacColor", new Color(0.05f, 0.045f, 0.04f, 1f));
+            material.SetColor("_SacDark", new Color(0.02f, 0.018f, 0.016f, 1f));
             material.SetFloat("_CellScale", 2.4f);
             material.SetFloat("_KnotAmount", 0.12f);
             material.SetFloat("_CreaseDark", 0f);
             material.SetFloat("_RibFrequency", 4.5f);
             material.SetFloat("_RibDepth", 0.7f);
-            material.SetFloat("_WetSmoothness", 0.24f);
+            material.SetFloat("_FibreScale", 16f);
+            material.SetFloat("_FibreDepth", 0.4f);
+            material.SetFloat("_WetSmoothness", 0.2f);
+            material.SetFloat("_DrySmoothness", 0.1f);
             material.SetFloat("_VeinAmount", 0f);
             material.SetFloat("_HeatReach", LivingHeatReach);
             material.SetFloat("_CreaseGlow", LivingCreaseGlow);
             material.SetFloat("_Sway", 0.06f);
+            ApplyBreath(material, CordBreath, CordLag, LivingHeartSwell * 0.5f);
         }
 
         private static void ApplyCrust(Material material)
         {
-            material.SetColor("_FleshColor", new Color(0.112f, 0.088f, 0.078f, 1f));
-            material.SetColor("_DarkColor", new Color(0.058f, 0.049f, 0.045f, 1f));
-            material.SetColor("_UmberColor", new Color(0.15f, 0.116f, 0.09f, 1f));
+            material.SetColor("_FleshColor", new Color(0.09f, 0.078f, 0.07f, 1f));
+            material.SetColor("_DarkColor", new Color(0.042f, 0.036f, 0.033f, 1f));
+            material.SetColor("_UmberColor", new Color(0.11f, 0.092f, 0.076f, 1f));
+            material.SetColor("_SacColor", new Color(0.3f, 0.275f, 0.225f, 1f));
+            material.SetColor("_BoneColor", new Color(0.29f, 0.28f, 0.26f, 1f));
+            material.SetColor("_SacDark", new Color(0.1f, 0.09f, 0.08f, 1f));
             material.SetFloat("_CellScale", 2.1f);
             material.SetFloat("_KnotAmount", 0.55f);
             material.SetFloat("_RibDepth", 0.3f);
             material.SetFloat("_Bump", 1.7f);
+            material.SetFloat("_FibreScale", 5f);
+            material.SetFloat("_FibreDepth", 0.45f);
+            material.SetFloat("_PitDark", 0.8f);
             material.SetFloat("_WetSmoothness", 0.22f);
             material.SetFloat("_DrySmoothness", 0.11f);
             material.SetFloat("_VeinAmount", 0f);
             material.SetFloat("_HeatReach", LivingHeatReach);
             material.SetFloat("_CreaseGlow", LivingCreaseGlow);
-            material.SetFloat("_HeartSwell", 0.36f);
+            ApplyBreath(material, CrustBreath, 0f, 0.36f);
             material.SetFloat("_HeartHeave", 0.16f);
         }
 

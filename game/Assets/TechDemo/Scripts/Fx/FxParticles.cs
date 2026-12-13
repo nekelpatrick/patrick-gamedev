@@ -278,6 +278,17 @@ namespace TechDemo
             shape.randomDirectionAmount = 1f;
         }
 
+        public static void BoxUp(ParticleSystem system, Vector3 size, Vector3 position, float spread)
+        {
+            var shape = system.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(size.x, size.z, size.y);
+            shape.position = position;
+            shape.rotation = new Vector3(-90f, 0f, 0f);
+            shape.randomDirectionAmount = Mathf.Clamp01(spread);
+        }
+
         public static void Burst(ParticleSystem system, int count)
         {
             var emission = system.emission;

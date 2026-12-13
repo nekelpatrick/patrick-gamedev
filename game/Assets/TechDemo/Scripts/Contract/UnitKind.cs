@@ -13,6 +13,7 @@ namespace TechDemo
         Fundidor,
         Aldeao,
         Aldea,
-        Faminto
+        Faminto,
+        Sobrevivente
     }
 }

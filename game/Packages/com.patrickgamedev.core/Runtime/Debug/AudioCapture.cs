@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Threading;
 using UnityEngine;
 
 namespace PatrickGamedev.Core
@@ -20,6 +21,7 @@ namespace PatrickGamedev.Core
         private float _seconds;
         private int _sampleRate;
         private bool _saved;
+        private double _firstAttachDsp = -1d;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
@@ -59,6 +61,20 @@ namespace PatrickGamedev.Core
             var frames = Math.Ceiling(ClampSeconds(seconds) * (double)Math.Max(1, sampleRate));
             var budgetFrames = Math.Min(MemoryBudgetBytes / BytesPerSample, WavWriter.MaxSamples) / width;
             return (int)(Math.Min(frames, budgetFrames) * width);
+        }
+
+        public static int MissingFrames(double elapsedSeconds, int sampleRate, int recordedFrames, int slackFrames)
+        {
+            if (!(elapsedSeconds > 0d) || sampleRate < 1)
+            {
+                return 0;
+            }
+            var missing = elapsedSeconds * sampleRate - Math.Max(0, recordedFrames) - Math.Max(0, slackFrames);
+            if (!(missing >= 1d))
+            {
+                return 0;
+            }
+            return missing >= int.MaxValue ? int.MaxValue : (int)missing;
         }
 
         private static float ClampSeconds(float seconds)
@@ -126,6 +142,14 @@ namespace PatrickGamedev.Core
                 return false;
             }
             Detach();
+            if (_firstAttachDsp < 0d)
+            {
+                _firstAttachDsp = AudioSettings.dspTime;
+            }
+            else
+            {
+                FillGap();
+            }
             _listener = next;
             _tap = next.gameObject.AddComponent<AudioCaptureTap>();
             _tap.Recorder = _recorder;
@@ -143,11 +167,31 @@ namespace PatrickGamedev.Core
             _listener = null;
         }
 
+        private void FillGap()
+        {
+            if (_recorder == null || _firstAttachDsp < 0d)
+            {
+                return;
+            }
+            var spin = new SpinWait();
+            while (_recorder.ActiveWriters != 0)
+            {
+                spin.SpinOnce();
+            }
+            AudioSettings.GetDSPBufferSize(out var bufferLength, out var bufferCount);
+            var recordedFrames = _recorder.Count / _recorder.Channels;
+            _recorder.Pad(MissingFrames(AudioSettings.dspTime - _firstAttachDsp, _sampleRate, recordedFrames, bufferLength * bufferCount));
+        }
+
         private void Save()
         {
             if (_saved || _recorder == null)
             {
                 return;
+            }
+            if (_tap == null)
+            {
+                FillGap();
             }
             _recorder.Stop();
             Detach();

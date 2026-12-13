@@ -16,15 +16,17 @@ namespace TechDemo
         private const int TendrilSteps = 12;
         private const int CordSteps = 10;
         private const int PathSize = 16;
-        public const float MinFibre = 0.014f;
-        public const float MaxFibre = 0.045f;
-        public const int MinFibres = 6;
-        public const int MaxFibres = 34;
+        public const float MinFibre = 0.038f;
+        public const float MaxFibre = 0.085f;
+        public const int MinFibres = 2;
+        public const int MaxFibres = 8;
+        public const float SacCordShare = 0.22f;
+        public const int CordSides = 5;
         public const float StrandThinning = 0.65f;
         public const int MaxSacs = 8;
         public const float MinSacElevation = 0.25f;
         public const float MaxSacElevation = 1.15f;
-        private const float FibreShare = 0.04f;
+        private const float FibreShare = 0.1f;
         private const float MaxSacSwell = 0.45f;
 
         private static readonly SeededRandom _stream = new SeededRandom(1);
@@ -123,12 +125,17 @@ namespace TechDemo
 
         public static int FibreCount(float size, int detail)
         {
-            return Mathf.Clamp(12 + 5 * Mathf.Clamp(detail, -1, 2) + Mathf.RoundToInt(size * 10f), MinFibres, MaxFibres);
+            return Mathf.Clamp(2 + Mathf.Clamp(detail, -1, 2) + Mathf.RoundToInt(size * 3f), MinFibres, MaxFibres);
         }
 
         public static float FibreRadius(float size)
         {
             return Mathf.Clamp(size * FibreShare, MinFibre, MaxFibre);
+        }
+
+        public static float SacCord(float bud)
+        {
+            return Mathf.Clamp(bud * SacCordShare, MinFibre, MaxFibre);
         }
 
         public static int SacCount(float size, int detail)
@@ -177,11 +184,10 @@ namespace TechDemo
                 var direction = SacDirection(s, spin + rng.Range(-0.3f, 0.3f), rng.Value());
                 _sacAnchors[s] = matCenter + direction * BlightLumps.Radius(direction);
                 _sacFacings[s] = direction;
-                _sacSizes[s] = size * rng.Range(0.24f, 0.4f) * (s == 0 ? 1.25f : 1f);
+                _sacSizes[s] = size * rng.Range(0.3f, 0.46f) * (s == 0 ? 1.25f : 1f);
             }
             mesh.Submesh(black);
-            BlightFibres.Bind(mesh, rng, matCenter, -matLift, FibreCount(size, detail), FibreRadius(size), matSwell, size * 1.2f, 3);
-            var fibre = FibreRadius(size) * 0.85f;
+            BlightFibres.Bind(mesh, rng, matCenter, -matLift, FibreCount(size, detail), FibreRadius(size), matSwell, size * 1.2f, CordSides);
             var poresLeft = pores;
             for (var s = 0; s < sacs; s++)
             {
@@ -199,10 +205,10 @@ namespace TechDemo
                 }
                 var budSwell = Mathf.Min(bud / SwellSpan + matSwell, MaxSacSwell);
                 mesh.Submesh(rng.Value() < deadShare ? dead : living);
-                mesh.Paint(Paint(budSwell, 1f, 0f, 1f));
+                mesh.Paint(Paint(budSwell, 0f, 0f, 1f));
                 top = Mathf.Max(top, BlightLumps.Sac(mesh, budCenter, floor, 2));
                 mesh.Submesh(black);
-                BlightFibres.Bind(mesh, rng, budCenter, floor, rng.Range(1, 3), fibre, budSwell, bud * 1.5f, 3);
+                BlightFibres.Bind(mesh, rng, budCenter, floor, rng.Range(1, 3), SacCord(bud), budSwell, bud * 1.5f, CordSides);
                 if (poresLeft > 0 && s > 0)
                 {
                     var between = (_sacAnchors[s] + _sacAnchors[s - 1]) * 0.5f;
@@ -232,14 +238,15 @@ namespace TechDemo
                 BlightLumps.Begin(seed + 13 * (i + 1), 0.24f, 0.08f);
                 BlightLumps.Lobe(Vector3.zero, budRadii);
                 BlightLumps.Lobe(direction * (bud * 0.35f) + new Vector3(rng.Range(-0.3f, 0.3f), 0f, rng.Range(-0.3f, 0.3f)) * bud, budRadii * rng.Range(0.55f, 0.8f));
-                mesh.Submesh(SacSkin(rng, living, dead, black, deadShare * 0.8f + 0.06f));
-                mesh.Paint(Paint(Mathf.Min(bud / SwellSpan, MaxSacSwell), 1f, 0f, 1f));
+                var skin = SacSkin(rng, living, dead, black, deadShare * 0.8f + 0.06f);
+                mesh.Submesh(skin);
+                mesh.Paint(Paint(Mathf.Min(bud / SwellSpan, MaxSacSwell), skin == black ? 1f : 0f, 0f, 1f));
                 top = Mathf.Max(top, BlightLumps.Sac(mesh, budCenter, -budRadii.y * 0.5f, 2));
             }
             mesh.Submesh(black);
             BlightLumps.Begin(seed + 7, 0f, 0f);
             BlightLumps.Lobe(Vector3.zero, radii * 1.06f);
-            BlightFibres.Bind(mesh, rng, center, -center.y, Mathf.Clamp(count, 2, 5), FibreRadius(lobe * 0.9f), 0.05f, lobe * 1.2f, 3);
+            BlightFibres.Bind(mesh, rng, center, -center.y, Mathf.Clamp(count, 2, 4), FibreRadius(lobe * 0.9f), 0.05f, lobe * 1.2f, CordSides);
             return top;
         }
 
@@ -287,7 +294,7 @@ namespace TechDemo
                 mesh.Submesh(black);
                 BlightLumps.Begin(seed + 7 * (t + 1), 0f, 0f);
                 BlightLumps.Lobe(Vector3.zero, radii * 1.08f);
-                BlightFibres.Bind(mesh, random, tongueCenter, -reach * 0.42f, Mathf.Clamp(Mathf.RoundToInt(lane / 0.3f), 2, 5), MinFibre * 1.2f, SkinSwell, 0.5f, 3);
+                BlightFibres.Bind(mesh, random, tongueCenter, -reach * 0.42f, Mathf.Clamp(Mathf.RoundToInt(lane / 0.5f), 1, 3), MinFibre, SkinSwell, 0.5f, CordSides);
             }
             var sacs = Mathf.Clamp(Mathf.RoundToInt(width * height * 0.7f) + 1, 1, 7);
             for (var s = 0; s < sacs; s++)
@@ -317,10 +324,10 @@ namespace TechDemo
             BlightLumps.Lobe(new Vector3(random.Range(-0.45f, 0.45f), random.Range(0f, 0.35f), random.Range(-0.45f, 0.45f)) * size, radii * random.Range(0.55f, 0.8f));
             var swell = Mathf.Min(size / SwellSpan, MaxSacSwell);
             mesh.Submesh(skin);
-            mesh.Paint(Paint(swell, 1f, 0f, 1f));
+            mesh.Paint(Paint(swell, skin == black ? 1f : 0f, 0f, 1f));
             var top = BlightLumps.Sac(mesh, center, floor, level);
             mesh.Submesh(black);
-            BlightFibres.Bind(mesh, random, center, floor, fibres, FibreRadius(size * 1.5f), swell, size * 1.3f, 3);
+            BlightFibres.Bind(mesh, random, center, floor, fibres, SacCord(size), swell, size * 1.3f, CordSides);
             return top;
         }
 

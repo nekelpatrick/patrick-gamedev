@@ -68,6 +68,8 @@ namespace TechDemo
                     return Characters + "aldea";
                 case UnitKind.Faminto:
                     return Characters + "faminto";
+                case UnitKind.Sobrevivente:
+                    return Characters + "sobrevivente";
                 default:
                     return Characters + "fundidor";
             }

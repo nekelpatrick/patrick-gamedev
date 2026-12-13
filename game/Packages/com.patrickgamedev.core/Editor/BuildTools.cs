@@ -100,8 +100,8 @@ namespace PatrickGamedev.Core.Editor
 
         public static string ReservedFolder(string projectRoot, string output)
         {
-            var root = Path.GetFullPath(projectRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            var target = Path.GetFullPath(Path.IsPathRooted(output) ? output : Path.Combine(root, output)).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var root = Canonical(projectRoot);
+            var target = Canonical(Path.IsPathRooted(output) ? output : Path.Combine(root, output));
             for (var i = 0; i < ReservedFolders.Length; i++)
             {
                 var folder = Path.Combine(root, ReservedFolders[i]);
@@ -111,6 +111,26 @@ namespace PatrickGamedev.Core.Editor
                 }
             }
             return null;
+        }
+
+        public static string Canonical(string path)
+        {
+            var raw = path;
+            if (raw.StartsWith(@"\\?\", StringComparison.Ordinal) || raw.StartsWith(@"\\.\", StringComparison.Ordinal))
+            {
+                raw = raw.Substring(4);
+                if (raw.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase))
+                {
+                    raw = @"\\" + raw.Substring(4);
+                }
+            }
+            var full = Path.GetFullPath(raw);
+            var parts = full.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            for (var i = 1; i < parts.Length; i++)
+            {
+                parts[i] = parts[i].TrimEnd('.', ' ');
+            }
+            return string.Join(Path.DirectorySeparatorChar.ToString(), parts).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         }
 
         private static string[] EnabledScenes()

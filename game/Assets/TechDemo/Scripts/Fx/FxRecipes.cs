@@ -355,14 +355,6 @@ namespace TechDemo
         public static FxPool BoltTrail(Transform parent, FxMaterials m, SeededRandom random)
         {
             var root = FxParticles.Root(parent, "BoltTrail");
-            var tracer = FxParticles.Layer(root, "Tracer", m.Get(FxMaterialKind.Spark, 4f), 16, 0.3f);
-            FxParticles.Start(tracer, 0.14f, 0.18f, 38f, 42f, 0.07f, 0.07f);
-            FxParticles.Tint(tracer, FxPalette.WarmWhite, FxPalette.GoldPale);
-            FxParticles.Cone(tracer, 0f, 0.0001f, Vector3.zero, Vector3.zero);
-            FxParticles.Stretch(tracer, 0.05f, 2f);
-            FxParticles.Colors(tracer, FxParticles.Cool(Color.white, FxPalette.Gold, FxPalette.Ember, 0.4f));
-            FxParticles.Sort(tracer, -20f);
-
             var wisps = FxParticles.Layer(root, "Wisps", m.Get(FxMaterialKind.Smoke), 32, 0.3f);
             FxParticles.Start(wisps, 0.3f, 0.5f, 0.1f, 0.4f, 0.12f, 0.22f);
             FxParticles.Tint(wisps, new Color(0.7f, 0.68f, 0.64f, 0.28f), new Color(0.55f, 0.52f, 0.5f, 0.2f));
@@ -370,7 +362,7 @@ namespace TechDemo
             FxParticles.Grow(wisps, 0.6f, 1.6f);
             FxParticles.Spin(wisps, 1f);
             FxParticles.Colors(wisps, FxParticles.Fade(Color.white, 0.05f, 0.3f));
-            return new FxPool(root, new[] { 1, 5 }, new bool[2], 10, FxOrient.Full, 1.1f, true, random);
+            return new FxPool(root, new[] { 5 }, new bool[1], 10, FxOrient.Full, 1.1f, true, random);
         }
 
         public static FxPool SlagSplash(Transform parent, FxMaterials m, Transform ground, SeededRandom random)
@@ -529,6 +521,42 @@ namespace TechDemo
             FxParticles.Colors(glints, FxParticles.Cool(Color.white, FxPalette.Ember, FxPalette.EmberDeep, 0.4f));
             FxParticles.Sort(glints, -20f);
             return new FxPool(root, new[] { 8, 10, 4 }, new[] { true, true, true }, 10, FxOrient.None, 0f, true, random);
+        }
+
+        public static FxPool GraveSettle(Transform parent, FxMaterials m, Transform ground, SeededRandom random)
+        {
+            var root = FxParticles.Root(parent, "GraveSettle");
+            var clods = FxParticles.Layer(root, "Clods", m.Get(FxMaterialKind.Flake), 48, 1.4f);
+            FxParticles.Rate(clods, 26f, 1.1f);
+            FxParticles.Start(clods, 0.7f, 1.2f, 0.9f, 2.2f, 0.06f, 0.15f);
+            FxParticles.Tint(clods, FxPalette.GraveClod, FxPalette.GraveEarth);
+            FxParticles.BoxUp(clods, new Vector3(1.4f, 0.1f, 3f), new Vector3(0f, 0.3f, 0f), 0.45f);
+            FxParticles.Gravity(clods, 2.4f);
+            FxParticles.Spin(clods, 6f);
+            FxParticles.Collide(clods, ground, 0.15f, 0.7f, 0f);
+            FxParticles.Colors(clods, FxParticles.Fade(Color.white, 0f, 0.8f));
+
+            var sift = FxParticles.Layer(root, "Sift", m.Get(FxMaterialKind.Flake), 64, 1.4f);
+            FxParticles.Rate(sift, 26f, 1.2f);
+            FxParticles.Start(sift, 0.5f, 0.9f, 0.1f, 0.6f, 0.015f, 0.035f);
+            FxParticles.Tint(sift, FxPalette.GraveDust, FxPalette.DustDark);
+            FxParticles.BoxUp(sift, new Vector3(1.2f, 0.05f, 3f), new Vector3(0f, 0.45f, 0f), 1f);
+            FxParticles.Gravity(sift, 1.6f);
+            FxParticles.Spin(sift, 4f);
+            FxParticles.Collide(sift, ground, 0f, 0.9f, 0.5f);
+            FxParticles.Colors(sift, FxParticles.Fade(Color.white, 0f, 0.75f));
+
+            var puffs = FxParticles.Layer(root, "Puffs", m.Get(FxMaterialKind.Dust), 32, 1.4f);
+            FxParticles.Start(puffs, 1.1f, 1.8f, 0.2f, 0.6f, 0.4f, 0.75f);
+            FxParticles.Tint(puffs, FxPalette.Alpha(FxPalette.Dust, 0.42f), FxPalette.Alpha(FxPalette.GraveDust, 0.36f));
+            FxParticles.BoxUp(puffs, new Vector3(1.8f, 0.1f, 3.4f), new Vector3(0f, 0.12f, 0f), 0.6f);
+            FxParticles.Gravity(puffs, 0.12f);
+            FxParticles.Grow(puffs, 0.6f, 1.5f);
+            FxParticles.Spin(puffs, 0.4f);
+            FxParticles.Drag(puffs, 2.2f);
+            FxParticles.Colors(puffs, FxParticles.Fade(Color.white, 0.15f, 0.35f));
+            FxParticles.Sort(puffs, 20f);
+            return new FxPool(root, new[] { 0, 0, 7 }, new[] { true, true, true }, 10, FxOrient.Flat, 0f, true, random);
         }
 
         private static AnimationCurve CleanseCurve()

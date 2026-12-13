@@ -7,14 +7,14 @@ namespace TechDemo
 {
     public sealed class VfxLibrary : MonoBehaviour
     {
-        private const int KindCount = (int)VfxKind.RiseDust + 1;
+        private const int KindCount = (int)VfxKind.GraveSettle + 1;
         private const float LiftBelow = 0.15f;
         private const float HitHeight = 0.9f;
 
         private static readonly VfxKind[] PoolOrder =
         {
             VfxKind.HitSpark, VfxKind.DeathBurst, VfxKind.Dust, VfxKind.RustFlakes, VfxKind.Slash, VfxKind.ClawSlash, VfxKind.Embers, VfxKind.GoldSparks,
-            VfxKind.Blood, VfxKind.RiseDust, VfxKind.BoltTrail, VfxKind.SlagSplash, VfxKind.LevelUp, VfxKind.CleanseRing, VfxKind.MouthCollapse, VfxKind.WolfTransform
+            VfxKind.Blood, VfxKind.RiseDust, VfxKind.GraveSettle, VfxKind.BoltTrail, VfxKind.SlagSplash, VfxKind.LevelUp, VfxKind.CleanseRing, VfxKind.MouthCollapse, VfxKind.WolfTransform
         };
 
         private static readonly VfxKind[] NightOrder = { VfxKind.HitSpark, VfxKind.DeathBurst };
@@ -70,6 +70,7 @@ namespace TechDemo
         private FxMurk _murk;
         private FxCleanseWave _wave;
         private FxCrumble _crumble;
+        private FxCinders _cinders;
         private SeededRandom _random;
         private Transform _ground;
         private float _night;
@@ -106,6 +107,7 @@ namespace TechDemo
                 _goldStream = new FxGoldStream(transform, _materials, _random);
                 _wave = new FxCleanseWave(transform, _materials, _ground, _random);
                 _crumble = new FxCrumble(transform, _materials, _ground, _random);
+                _cinders = new FxCinders(transform, _materials, _ground, _random);
                 if (_murkEnabled)
                 {
                     _murk = new FxMurk(transform, _materials, _random, _murkBodyCount, _murkBankCount, _murkBodyAlpha, _murkBankAlpha, _murkDissolveSeconds, _murkClearInner, _murkClearOuter, _murkClearFloor, _murkFogBlend, _murkNightDim);
@@ -181,6 +183,30 @@ namespace TechDemo
 
             pool.Play(position, direction, scale);
             Light(kind, position, scale, night);
+        }
+
+        public void CharFlake(Vector3 position, Vector3 velocity)
+        {
+            if (_cinders != null)
+            {
+                _cinders.Flake(position, velocity);
+            }
+        }
+
+        public void CharAsh(Vector3 position, Vector3 velocity)
+        {
+            if (_cinders != null)
+            {
+                _cinders.Ash(position, velocity);
+            }
+        }
+
+        public void CharEmber(Vector3 position, Vector3 velocity)
+        {
+            if (_cinders != null)
+            {
+                _cinders.Ember(position, velocity);
+            }
         }
 
         public void GoldStream(Vector3 from, Transform target, int count, Action<int> arrived)
@@ -409,6 +435,8 @@ namespace TechDemo
                     return FxRecipes.MouthCollapse(transform, _materials, _ground, _random);
                 case VfxKind.RiseDust:
                     return FxRecipes.RiseDust(transform, _materials, _ground, _random);
+                case VfxKind.GraveSettle:
+                    return FxRecipes.GraveSettle(transform, _materials, _ground, _random);
                 default:
                     return null;
             }

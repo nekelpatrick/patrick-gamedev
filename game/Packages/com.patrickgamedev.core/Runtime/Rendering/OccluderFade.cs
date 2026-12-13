@@ -6,13 +6,15 @@ namespace PatrickGamedev.Core.Rendering
     public static class OccluderFade
     {
         public const string ShaderName = "PatrickGamedev/OccluderFade";
-        public const string ForwardLightMode = "UniversalForward";
+        public const string ForwardLightMode = "UniversalForwardOnly";
+        public const string DepthNormalsLightMode = "DepthNormalsOnly";
 
         public static readonly int FocusId = Shader.PropertyToID("_OccluderFadeFocus");
         public static readonly int ShapeId = Shader.PropertyToID("_OccluderFadeShape");
 
         private static readonly ShaderTagId LightModeTag = new ShaderTagId("LightMode");
-        private static readonly ShaderTagId ForwardTag = new ShaderTagId(ForwardLightMode);
+        private static readonly ShaderTagId ForwardOnlyTag = new ShaderTagId(ForwardLightMode);
+        private static readonly ShaderTagId ForwardTag = new ShaderTagId("UniversalForward");
 
         public static bool IsOn => Shader.GetGlobalVector(ShapeId).x > OccluderFadeCone.OnThreshold;
 
@@ -28,7 +30,8 @@ namespace PatrickGamedev.Core.Rendering
                 var passes = shader.GetPassCountInSubshader(s);
                 for (var p = 0; p < passes; p++)
                 {
-                    if (shader.FindPassTagValue(s, p, LightModeTag) == ForwardTag)
+                    var lightMode = shader.FindPassTagValue(s, p, LightModeTag);
+                    if (lightMode == ForwardOnlyTag || lightMode == ForwardTag)
                     {
                         return true;
                     }

@@ -16,8 +16,8 @@ namespace TechDemo
         [SerializeField] private float _hitRadius = 0.8f;
         [SerializeField] private float _burnDamage = 30f;
         [SerializeField] private float _splitSeconds = 0.8f;
-        [SerializeField] private float _kneelSeconds = 2.2f;
-        [SerializeField] private float _riseSeconds = 1.5f;
+        [SerializeField] private float _kneelSeconds = 2.6f;
+        [SerializeField] private float _riseSeconds = 2.2f;
         [SerializeField] private float _restSeconds = 4f;
         [SerializeField] private float _walkSpeed = 2.3f;
         [SerializeField] private float _walkRadius = 0.35f;
@@ -33,6 +33,7 @@ namespace TechDemo
         [SerializeField] private float _clearRadius = 2.8f;
         [SerializeField] private float _clearDegrees = 64f;
         [SerializeField] private float _shoveSettled = 1f;
+        [SerializeField] private float _robedClear = 6.2f;
         [SerializeField] private Color _rimColor = new Color(0.74f, 0.82f, 0.94f);
         [SerializeField] private float _rimIntensity = 2.2f;
         [SerializeField] private float _rimRange = 3.4f;
@@ -98,7 +99,7 @@ namespace TechDemo
             _rescue = new SurvivorRescue(spot, _health, _hitRadius, _splitSeconds, _kneelSeconds, _riseSeconds, _restSeconds);
             _position = spot;
             var foot = World(spot);
-            _man = CardFactory.Create(UnitKind.Aldeao, foot, parent, context);
+            _man = CardFactory.Create(UnitKind.Sobrevivente, foot, parent, context);
             _man.name = "Survivor";
             _man.Fearless = true;
             _manTransform = _man.transform;
@@ -195,6 +196,7 @@ namespace TechDemo
                 if (_rescue.Releasing)
                 {
                     ClearTheLine(_rescue.Center);
+                    ClearTheRobed(_rescue.Center);
                 }
             }
             TickRim(stage, deltaTime);
@@ -252,6 +254,7 @@ namespace TechDemo
             if (linger)
             {
                 ClearTheLine(center);
+                ClearTheRobed(center);
             }
             if (_cocoon != null)
             {
@@ -324,6 +327,31 @@ namespace TechDemo
             if (distance > 0.01f)
             {
                 _hero.Knock += offset / distance * StageRing.ShoveSpeed(distance, Roster.GroundFriction);
+            }
+        }
+
+        private void ClearTheRobed(Vector2 center)
+        {
+            if (_roster == null)
+            {
+                return;
+            }
+            var order = _roster.Order;
+            for (var i = 0; i < order.Count; i++)
+            {
+                var unit = order[i];
+                if (unit == null || !unit.Alive || !StageRing.Robed(unit.Kind) || unit.Knock.sqrMagnitude > _shoveSettled * _shoveSettled)
+                {
+                    continue;
+                }
+                var offset = unit.Position - center;
+                var distance = offset.magnitude;
+                if (distance >= _robedClear)
+                {
+                    continue;
+                }
+                var away = distance > 0.01f ? offset / distance : -ToCamera();
+                unit.Knock += away * StageRing.ShoveSpeed(_robedClear - distance, Roster.GroundFriction);
             }
         }
 

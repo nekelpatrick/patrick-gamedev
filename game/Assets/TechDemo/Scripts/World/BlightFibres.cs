@@ -14,6 +14,12 @@ namespace TechDemo
         public const float MaxTilt = 1.05f;
         public const float TailFlex = 0.5f;
         public const float ForkChance = 0.4f;
+        public const float MinHookBend = 30f;
+        public const float MaxHookBend = 95f;
+        public const float BluntTip = 0.42f;
+        public const float KnotSwell = 0.45f;
+        public const float KinkDegrees = 26f;
+        public const float TipStep = 0.3f;
         private const float Tau = Mathf.PI * 2f;
         private const float CarrierRound = 0.9f;
 
@@ -67,6 +73,16 @@ namespace TechDemo
         public static float HookWeight(float t)
         {
             return 0.25f + WorldNoise.Smoothstep(0.3f, 1f, t);
+        }
+
+        public static float HookBend(float curl)
+        {
+            return Mathf.Clamp(Mathf.Abs(curl) * 0.35f, MinHookBend, MaxHookBend);
+        }
+
+        public static float HookTaper(float t)
+        {
+            return t >= 1f ? 0f : Mathf.Lerp(1f, BluntTip, Mathf.Pow(Mathf.Clamp01(t), 0.8f));
         }
 
         public static void Bind(MeshBuilder mesh, SeededRandom random, Vector3 center, float floor, int count, float radius, float swell, float tailLength, int sides)
@@ -145,9 +161,10 @@ namespace TechDemo
             var axis = Vector3.Cross(Vector3.up, heading).normalized;
             var lean = random.Range(0.35f, 0.65f);
             var direction = (Vector3.up * (1f - lean) + heading * lean).normalized;
-            var bend = Mathf.Clamp(Mathf.Abs(curl), 90f, 190f);
-            var step = length / HookSteps;
-            var phase = random.Range(0f, Tau);
+            var bend = HookBend(curl);
+            var step = length / (HookSteps - 1f + TipStep);
+            var knotA = random.Range(1, HookSteps - 2);
+            var knotB = random.Range(3, HookSteps - 1);
             var weightSum = 0f;
             for (var i = 0; i < HookSteps; i++)
             {
@@ -159,19 +176,21 @@ namespace TechDemo
             {
                 var t = (float)i / HookSteps;
                 var flare = 1f + 0.35f * (1f - WorldNoise.Smoothstep(0f, 0.25f, t));
+                var knot = i == knotA || i == knotB ? KnotSwell * random.Range(0.6f, 1f) : random.Range(-0.08f, 0.08f);
                 _points[i] = position;
-                _radii[i] = i == HookSteps ? 0f : radius * flare * Mathf.Pow(1f - t, 0.85f) * (1f + 0.12f * Mathf.Sin(t * 11f + phase));
+                _radii[i] = radius * flare * HookTaper(t) * (1f + knot);
                 _carriers[i] = Vector3.zero;
                 _swell[i] = 0.04f;
-                _flex[i] = Mathf.Pow(t, 1.4f) * 0.9f;
+                _flex[i] = Mathf.Pow(t, 1.6f) * 0.45f;
                 top = Mathf.Max(top, position.y);
                 if (i == HookSteps)
                 {
                     break;
                 }
                 var turn = bend * HookWeight((i + 0.5f) / HookSteps) / Mathf.Max(weightSum, 1e-4f);
-                direction = Quaternion.AngleAxis(turn, axis) * direction;
-                position += direction * step;
+                var kink = Quaternion.AngleAxis(random.Range(-KinkDegrees, KinkDegrees), Vector3.up) * Quaternion.AngleAxis(random.Range(-KinkDegrees, KinkDegrees) * 0.6f, axis);
+                direction = kink * Quaternion.AngleAxis(turn, axis) * direction;
+                position += direction * (i == HookSteps - 1 ? step * TipStep : step);
             }
             EmitPath(mesh, _points, _radii, _carriers, _swell, _flex, HookSteps + 1, sides, length / BlightShapes.TendrilSpan);
             return top - root.y;

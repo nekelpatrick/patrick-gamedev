@@ -10,6 +10,9 @@ namespace TechDemo
         private const int ClipReadbackWidth = 1024;
         private const int GridLimit = 128;
         private const int BlobSize = 64;
+        private const int CharWidth = 192;
+        private const int BurnMapWidth = 48;
+        private const float CharNoise = 6f;
         private const float CropMargin = 0.015f;
 
         public static bool Analyze(Texture2D texture, CardKindAssets assets)
@@ -159,6 +162,93 @@ namespace TechDemo
                 }
             }
             return Upload("Card Blob", pixels, BlobSize, BlobSize);
+        }
+
+        public static Texture2D CharTexture(Texture2D texture, int seed, out CardBurnMap map)
+        {
+            map = null;
+            if (!CanRead(texture))
+            {
+                return null;
+            }
+            int width = Mathf.Min(CharWidth, texture.width);
+            int height = Mathf.Clamp(Mathf.RoundToInt(width * (float)texture.height / texture.width), 16, CharWidth * 3);
+            var readback = ReadBack(texture, width, height);
+            try
+            {
+                var pixels = readback.GetPixelData<Color32>(0);
+                int count = width * height;
+                var solid = new bool[count];
+                var keys = new float[count];
+                for (int i = 0; i < count; i++)
+                {
+                    solid[i] = pixels[i].a >= CardBurn.SourceCutoff * 255f;
+                }
+                CardBurn.Keys(solid, width, height, CharNoise, seed, keys);
+                var output = new Color32[count];
+                for (int i = 0; i < count; i++)
+                {
+                    var source = pixels[i];
+                    float alpha = solid[i] ? CardBurn.Alpha(1f, keys[i]) : 0f;
+                    output[i] = new Color32(source.r, source.g, source.b, (byte)Mathf.RoundToInt(alpha * 255f));
+                }
+                map = BurnMap(solid, keys, width, height);
+                var result = new Texture2D(width, height, TextureFormat.RGBA32, true, false);
+                result.name = "Card Char " + texture.name;
+                result.wrapMode = TextureWrapMode.Clamp;
+                result.filterMode = FilterMode.Bilinear;
+                result.SetPixels32(output);
+                result.Apply(true, true);
+                return result;
+            }
+            finally
+            {
+                Release(readback);
+            }
+        }
+
+        public static Texture2D AshTexture()
+        {
+            var pixels = new Color32[BlobSize * BlobSize];
+            for (int y = 0; y < BlobSize; y++)
+            {
+                float v = (y + 0.5f) / BlobSize;
+                float dy = v * 2f - 1f;
+                for (int x = 0; x < BlobSize; x++)
+                {
+                    float u = (x + 0.5f) / BlobSize;
+                    float dx = u * 2f - 1f;
+                    float radius = Mathf.Sqrt(dx * dx * 0.8f + dy * dy * 1.25f);
+                    float shape = CardBurn.Fbm(u * 4f, v * 4f, 71);
+                    float grain = CardBurn.Fbm(u * 14f, v * 14f, 73);
+                    float body = 1f - Smooth(0.15f, 0.95f, radius + (shape - 0.5f) * 0.55f);
+                    float alpha = body * (0.55f + 0.45f * grain);
+                    byte shade = (byte)Mathf.RoundToInt(Mathf.Lerp(0.7f, 1f, grain) * 255f);
+                    pixels[y * BlobSize + x] = new Color32(shade, shade, shade, (byte)(Mathf.Clamp01(alpha) * 255f));
+                }
+            }
+            return Upload("Card Ash", pixels, BlobSize, BlobSize);
+        }
+
+        private static CardBurnMap BurnMap(bool[] solid, float[] keys, int width, int height)
+        {
+            int step = Mathf.Max(1, width / BurnMapWidth);
+            int mapWidth = Mathf.Max(1, width / step);
+            int mapHeight = Mathf.Max(1, height / step);
+            var mapSolid = new bool[mapWidth * mapHeight];
+            var mapKeys = new float[mapWidth * mapHeight];
+            for (int y = 0; y < mapHeight; y++)
+            {
+                int sy = Mathf.Min(height - 1, y * step + step / 2);
+                for (int x = 0; x < mapWidth; x++)
+                {
+                    int sx = Mathf.Min(width - 1, x * step + step / 2);
+                    int source = sy * width + sx;
+                    mapSolid[y * mapWidth + x] = solid[source];
+                    mapKeys[y * mapWidth + x] = keys[source];
+                }
+            }
+            return new CardBurnMap(mapKeys, mapSolid, mapWidth, mapHeight);
         }
 
         public static void Release(Object asset)

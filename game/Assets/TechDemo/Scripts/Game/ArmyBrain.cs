@@ -54,10 +54,10 @@ namespace TechDemo
         [SerializeField] private float _thinkEvery = 0.25f;
         [SerializeField] private float _headingTurn = 1.6f;
         [SerializeField] private float _stageReach = 7f;
-        [SerializeField] private float _stageRadius = 2.5f;
+        [SerializeField] private float _stageRadius = 4.2f;
         [SerializeField] private float _stageStagger = 0.8f;
         [SerializeField] private float _stageClearDegrees = 62f;
-        [SerializeField] private float _stageRobedRadius = 5.5f;
+        [SerializeField] private float _stageRobedRadius = 6.8f;
 
         private const int StageCapacity = 32;
 

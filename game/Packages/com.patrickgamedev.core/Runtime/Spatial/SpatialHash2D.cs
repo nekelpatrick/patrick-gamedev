@@ -175,7 +175,7 @@ namespace PatrickGamedev.Core
                         continue;
                     }
                     var sqr = (_positions[i] - center).sqrMagnitude;
-                    if (sqr < bestSqr && filter.Accept(i, _positions[i]))
+                    if (Closer(sqr, bestSqr, best) && filter.Accept(i, _positions[i]))
                     {
                         bestSqr = sqr;
                         best = i;
@@ -196,7 +196,7 @@ namespace PatrickGamedev.Core
                             continue;
                         }
                         var sqr = (_positions[i] - center).sqrMagnitude;
-                        if (sqr >= bestSqr || !filter.Accept(i, _positions[i]))
+                        if (!Closer(sqr, bestSqr, best) || !filter.Accept(i, _positions[i]))
                         {
                             continue;
                         }
@@ -206,6 +206,11 @@ namespace PatrickGamedev.Core
                 }
             }
             return best;
+        }
+
+        private static bool Closer(float sqr, float bestSqr, int best)
+        {
+            return best == Empty ? sqr <= bestSqr : sqr < bestSqr;
         }
 
         private bool Wide(float radius)

@@ -15,6 +15,8 @@ namespace TechDemo.Tests
         private const string OutlineShader = "TechDemo/CardOutline";
         private const float LoadTimeout = 30f;
         private const float HangGuard = 120f;
+        private const float RobedClearSeconds = 1f;
+        private const float RingClearSeconds = 2f;
 
         private readonly List<GameObject> _parked = new List<GameObject>();
         private readonly HashSet<GameObject> _before = new HashSet<GameObject>();
@@ -109,7 +111,7 @@ namespace TechDemo.Tests
             Assert.IsNotNull(survivor, "the game made no survivor");
             Assert.AreEqual(SurvivorStage.Held, survivor.Stage, "the villager does not start held");
             Assert.IsNotNull(survivor.Man, "no villager stands in the cocoon");
-            Assert.AreEqual(UnitKind.Aldeao, survivor.Man.Kind, "the held man is not the villager card");
+            Assert.AreEqual(UnitKind.Sobrevivente, survivor.Man.Kind, "the held man is not his own survivor card");
             Assert.IsNotNull(survivor.Cocoon, "no cocoon grew around him");
             var center = survivor.CocoonCenter;
             Assert.AreEqual(1, WorldLayout.RegionAt(new Vector3(center.x, 0f, center.y)), "the cocoon is not in the Aldeia");
@@ -118,8 +120,8 @@ namespace TechDemo.Tests
             Assert.IsTrue(BlightMaterials.Living(renderers[0].sharedMaterial), "the cocoon is not drawn by the living blight");
             yield return null;
             Assert.IsTrue(survivor.Man.Bound, "the held man stands loose in the cocoon");
-            var assets = CardSystem.Ensure(_context).Assets(UnitKind.Aldeao);
-            Assert.IsNotNull(assets.Bound, "the villager has no bound loop, so the held man stands frozen");
+            var assets = CardSystem.Ensure(_context).Assets(UnitKind.Sobrevivente);
+            Assert.IsNotNull(assets.Bound, "the survivor has no bound loop, so the held man stands frozen");
             var tints = assets.TintCount;
             var framed = assets.FramedCount;
             var origin = center + Vector2.down * 1.6f;
@@ -188,8 +190,8 @@ namespace TechDemo.Tests
             Assert.IsNotNull(control, "the game has no commander control");
             var hud = game.GetComponent<GameHud>();
             Assert.IsNotNull(hud, "the game has no hud");
-            var assets = CardSystem.Ensure(_context).Assets(UnitKind.Aldeao);
-            Assert.IsNotNull(assets.Release, "the villager has no release clip, so he takes his hoe back in one frame");
+            var assets = CardSystem.Ensure(_context).Assets(UnitKind.Sobrevivente);
+            Assert.IsNotNull(assets.Release, "the survivor has no release clip, so he takes his hoe back in one frame");
             Assert.IsNotNull(survivor.Rim, "no cold light marks the held man");
             var camera = _context.CameraRig.Camera;
             var view = camera.transform.forward;
@@ -232,6 +234,8 @@ namespace TechDemo.Tests
             var risingFrames = 0;
             var bannerGone = 0;
             var chaplainNearest = float.MaxValue;
+            var armedNearest = float.MaxValue;
+            var armedAt = 0f;
             var start = Vector3.Distance(camera.transform.position, _context.CameraRig.FocusPoint);
             var simulated = 0f;
             var guard = Time.realtimeSinceStartup + HangGuard;
@@ -280,7 +284,19 @@ namespace TechDemo.Tests
                     {
                         bannerGone++;
                     }
+                }
+                if (simulated >= RobedClearSeconds)
+                {
                     chaplainNearest = Mathf.Min(chaplainNearest, NearestKind(UnitKind.Chaplain, man.transform.position));
+                }
+                if (simulated >= RingClearSeconds)
+                {
+                    var armed = Mathf.Min(NearestKind(UnitKind.Templar, man.transform.position), NearestKind(UnitKind.Crossbowman, man.transform.position));
+                    if (armed < armedNearest)
+                    {
+                        armedNearest = armed;
+                        armedAt = simulated;
+                    }
                 }
             }
             Assert.AreEqual(SurvivorStage.Walking, survivor.Stage, "he never rose to walk");
@@ -295,7 +311,11 @@ namespace TechDemo.Tests
             Assert.Less(worstCenter, 0.12f, "the camera kept him " + worstCenter + " of the screen off center while it lingered");
             Assert.Greater(risingFrames, 0, "he never rose");
             Assert.AreEqual(0, bannerGone, "his banner left the screen in " + bannerGone + " of " + risingFrames + " frames of his rise");
-            Assert.GreaterOrEqual(chaplainNearest, 4.5f, "the robed chaplain came within " + chaplainNearest + " m of the kneeling man");
+            Assert.Less(chaplainNearest, float.MaxValue, "no chaplain was measured while he knelt and rose");
+            Assert.GreaterOrEqual(chaplainNearest, 5f, "the robed chaplain came within " + chaplainNearest + " m of the man on his hands and knees");
+            Debug.Log("SurvivorPlayTests: nearest armed man " + armedNearest + " m at " + armedAt + " s, nearest chaplain " + chaplainNearest + " m");
+            Assert.Less(armedNearest, float.MaxValue, "no armed man of the order was measured while he knelt and rose");
+            Assert.GreaterOrEqual(armedNearest, 3f, "an armed man of the order closed to " + armedNearest + " m around the man on his hands and knees, " + armedAt + " s after the blow");
         }
 
         [UnityTest]
@@ -305,6 +325,7 @@ namespace TechDemo.Tests
             var survivor = game.Survivor;
             Assert.IsNotNull(survivor, "the game made no survivor");
             Assert.IsTrue(survivor.Held, "the villager does not start held");
+            var before = game.AliveAllies;
             game.ForceCleanseRegion(survivor.Region);
             var simulated = 0f;
             var guard = Time.realtimeSinceStartup + HangGuard;
@@ -316,6 +337,28 @@ namespace TechDemo.Tests
             Assert.IsFalse(survivor.Held, "the region's cleanse left him in the cocoon");
             Assert.IsFalse(survivor.Burned, "the cleanse counted as the commander's fire");
             Assert.IsFalse(_context.CameraRig.Lingering, "the cleanse's wide reveal was swapped for the close linger");
+            while (game.AliveAllies <= before && simulated < 24f && Time.realtimeSinceStartup < guard)
+            {
+                yield return null;
+                simulated += Time.deltaTime;
+            }
+            Assert.Greater(game.AliveAllies, before, "no villager joined the army after the cleanse");
+            Assert.AreEqual(0, KindCount(UnitKind.Sobrevivente, survivor.Man), "a recruit wears the freed survivor's card");
+            Assert.Greater(KindCount(UnitKind.Aldeao, null) + KindCount(UnitKind.Aldea, null), 0, "the cleanse recruits lost the villager cards");
+        }
+
+        private static int KindCount(UnitKind kind, CardActor except)
+        {
+            var cards = Object.FindObjectsByType<CardActor>();
+            var count = 0;
+            for (var i = 0; i < cards.Length; i++)
+            {
+                if (cards[i] != except && cards[i].Kind == kind && cards[i].isActiveAndEnabled && !cards[i].IsDead)
+                {
+                    count++;
+                }
+            }
+            return count;
         }
 
         [UnityTest]

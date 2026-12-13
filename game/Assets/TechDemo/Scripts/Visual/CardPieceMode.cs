@@ -4,6 +4,7 @@ namespace TechDemo
     {
         Corpse,
         Shard,
-        RustShard
+        RustShard,
+        Char
     }
 }

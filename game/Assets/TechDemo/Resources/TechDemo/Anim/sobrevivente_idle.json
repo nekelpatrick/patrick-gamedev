@@ -1,0 +1,35 @@
+{
+  "name": "sobrevivente_idle",
+  "source": "sobrevivente_idle.mp4",
+  "mode": "loop",
+  "frames": 16,
+  "cols": 4,
+  "rows": 4,
+  "cellWidth": 320,
+  "cellHeight": 320,
+  "fps": 6.737,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 3.0,
+  "endSeconds": 5.375,
+  "matchError": 1.6e-05,
+  "withinLoopError": true,
+  "speed": 1.0,
+  "peakSeconds": null,
+  "anchorDriftPixels": 0.58,
+  "stabilized": true,
+  "heightRange": [
+    739.0,
+    761.0
+  ],
+  "pivot": [
+    0.4957,
+    0.0052
+  ],
+  "cardRect": [
+    0.25,
+    0.0,
+    0.5,
+    1.0
+  ]
+}

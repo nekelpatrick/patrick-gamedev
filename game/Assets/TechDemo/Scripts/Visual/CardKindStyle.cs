@@ -61,6 +61,8 @@ namespace TechDemo
                     return new CardKindStyle(1.65f, 0.9f, 0.85f, 0.45f, 1.15f, 1.0f, 1.0f, 1.55f, 1.25f, 0.75f, 0.3f, false, new Color(0.42f, 0.33f, 0.24f));
                 case UnitKind.Faminto:
                     return new CardKindStyle(1.8f, 0.72f, 0.75f, 0.2f, 1.7f, 0.7f, 1.15f, 0.6f, 1.35f, 0.8f, 0f, true, new Color(0.38f, 0.30f, 0.24f));
+                case UnitKind.Sobrevivente:
+                    return new CardKindStyle(1.75f, 0.9f, 0.85f, 0.45f, 1.0f, 1.0f, 1.0f, 1.5f, 1.2f, 0.85f, 0.3f, false, new Color(0.50f, 0.48f, 0.45f));
                 default:
                     return new CardKindStyle(2.0f, 0.95f, 0.9f, 0.6f, 1.0f, 0.8f, 1.3f, 1.0f, 1.3f, 1.2f, 0.15f, true, new Color(0.42f, 0.20f, 0.10f));
             }

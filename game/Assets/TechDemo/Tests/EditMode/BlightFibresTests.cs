@@ -124,15 +124,62 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void FibreRadius_AnyMass_StaysThinButVisible()
+        public void FibreRadius_AnyMass_ReadsAsCordWithoutSwallowingTheMass()
         {
             for (var size = 0.05f; size < 4f; size += 0.15f)
             {
                 var radius = BlightShapes.FibreRadius(size);
                 Assert.GreaterOrEqual(radius, BlightShapes.MinFibre - 1e-6f);
                 Assert.LessOrEqual(radius, BlightShapes.MaxFibre + 1e-6f);
-                Assert.Less(radius, Mathf.Max(size, 0.3f) * 0.05f);
+                Assert.LessOrEqual(radius, Mathf.Max(size, 0.35f) * 0.11f + 1e-6f);
             }
+        }
+
+        [Test]
+        public void CordWidth_AtThePlayCamera_SpansSixToFourteenPixels()
+        {
+            var pixelsPerMetre = 1080f / (2f * 27f * Mathf.Tan(14f * Mathf.Deg2Rad));
+            Assert.GreaterOrEqual(BlightShapes.MinFibre * 2f * pixelsPerMetre, 6f, "the thinnest cord is a hairline at the game camera");
+            Assert.LessOrEqual(BlightShapes.MaxFibre * 2f * pixelsPerMetre, 14f, "the thickest cord reads as a pipe");
+        }
+
+        [Test]
+        public void SacCord_BiggerSac_BindsWithAThickerCordInsideTheBounds()
+        {
+            Assert.Greater(BlightShapes.SacCord(0.32f), BlightShapes.SacCord(0.2f));
+            for (var bud = 0.02f; bud < 2f; bud += 0.07f)
+            {
+                var cord = BlightShapes.SacCord(bud);
+                Assert.GreaterOrEqual(cord, BlightShapes.MinFibre - 1e-6f);
+                Assert.LessOrEqual(cord, BlightShapes.MaxFibre + 1e-6f);
+            }
+        }
+
+        [Test]
+        public void HookBend_AnyCurl_StaysShortOfAHorn()
+        {
+            for (var curl = -400f; curl <= 400f; curl += 25f)
+            {
+                var bend = BlightFibres.HookBend(curl);
+                Assert.GreaterOrEqual(bend, BlightFibres.MinHookBend);
+                Assert.LessOrEqual(bend, BlightFibres.MaxHookBend);
+            }
+            Assert.Less(BlightFibres.MaxHookBend, 120f, "the root end curls back on itself like a horn");
+        }
+
+        [Test]
+        public void HookTaper_TowardTheTip_NarrowsToABluntBrokenEnd()
+        {
+            Assert.AreEqual(1f, BlightFibres.HookTaper(0f), 1e-5f);
+            Assert.AreEqual(0f, BlightFibres.HookTaper(1f), 1e-5f);
+            var last = 1f;
+            for (var i = 1; i < BlightFibres.HookSteps; i++)
+            {
+                var value = BlightFibres.HookTaper((float)i / BlightFibres.HookSteps);
+                Assert.Less(value, last);
+                last = value;
+            }
+            Assert.GreaterOrEqual(last, BlightFibres.BluntTip, "the root end sharpens to a spike");
         }
 
         [Test]
@@ -173,6 +220,7 @@ namespace TechDemo.Tests
             Assert.Greater(BlightShapes.FibreCount(1.2f, 1), BlightShapes.FibreCount(0.3f, 1));
             Assert.GreaterOrEqual(BlightShapes.FibreCount(0.1f, -1), BlightShapes.MinFibres);
             Assert.LessOrEqual(BlightShapes.FibreCount(5f, 2), BlightShapes.MaxFibres);
+            Assert.LessOrEqual(BlightShapes.MaxFibres, 8, "a mass bound by dozens of hairlines reads as fur, not cord");
         }
 
         [Test]

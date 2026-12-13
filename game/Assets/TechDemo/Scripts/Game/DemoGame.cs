@@ -118,6 +118,7 @@ namespace TechDemo
         private bool _burned;
         private bool _choosing;
         private bool _autoRecruit;
+        private bool _noSpawn;
         private bool _pendingTransform;
         private bool _usedMove;
         private bool _usedAttack;
@@ -220,6 +221,11 @@ namespace TechDemo
             }
             _hud.Build(portraits, Pick);
             _population.Setup(context, _roster, _horde, _combat, _random, transform, start);
+            _noSpawn = film.NoSpawn;
+            for (var r = 0; _noSpawn && r < WorldLayout.RegionCount; r++)
+            {
+                _population.Rest(r);
+            }
             _cleanse.Setup(context, _roster, _combat, _army, _population, _hud);
             var instant = false;
             for (var r = 0; r < WorldLayout.RegionCount; r++)
@@ -1191,7 +1197,7 @@ namespace TechDemo
 
         private void TickWaves(float deltaTime)
         {
-            if (deltaTime <= 0f)
+            if (deltaTime <= 0f || _noSpawn)
             {
                 return;
             }

@@ -31,7 +31,7 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void Bool_SameValue_CountsVerifiedAndNotChanged()
         {
-            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            using var writer = new SerializedFieldWriter(_fixture, "Fixture");
             writer.Bool("_flag", false);
             Assert.AreEqual(1, writer.Verified);
             Assert.AreEqual(0, writer.Changed);
@@ -42,7 +42,7 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void Float_DifferentValue_RecordsChangeAndWritesTarget()
         {
-            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            using var writer = new SerializedFieldWriter(_fixture, "Fixture");
             writer.Float("_distance", 0.55f);
             Assert.IsTrue(writer.Apply());
             Assert.AreEqual(1, writer.Changed);
@@ -53,7 +53,7 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void Float_DifferenceWithinApproximately_CountsNoChange()
         {
-            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            using var writer = new SerializedFieldWriter(_fixture, "Fixture");
             writer.Float("_distance", 50.00001f);
             Assert.IsFalse(writer.Apply());
             Assert.AreEqual(1, writer.Verified);
@@ -63,7 +63,7 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void Int_PropertyIsFloat_CountsMissingAndWarns()
         {
-            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            using var writer = new SerializedFieldWriter(_fixture, "Fixture");
             LogAssert.Expect(LogType.Warning, "DemoSetup: Fixture: field _distance is Float, expected Integer");
             writer.Int("_distance", 3);
             Assert.IsFalse(writer.Apply());
@@ -76,7 +76,7 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void Bool_FieldNotFound_CountsMissingAndWarns()
         {
-            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            using var writer = new SerializedFieldWriter(_fixture, "Fixture");
             LogAssert.Expect(LogType.Warning, "DemoSetup: Fixture: field _absent not found");
             writer.Bool("_absent", true);
             Assert.AreEqual(1, writer.Missing);
@@ -86,7 +86,7 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void Int_EnumField_WritesUnderlyingValue()
         {
-            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            using var writer = new SerializedFieldWriter(_fixture, "Fixture");
             writer.Int("_filter", (int)FilterMode.Trilinear);
             Assert.IsTrue(writer.Apply());
             Assert.AreEqual(FilterMode.Trilinear, _fixture.Filter);
@@ -95,7 +95,7 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void Long_ValueBeyondIntRange_WritesFullValue()
         {
-            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            using var writer = new SerializedFieldWriter(_fixture, "Fixture");
             writer.Long("_id", 5000000000L);
             Assert.IsTrue(writer.Apply());
             Assert.AreEqual(5000000000L, _fixture.Id);
@@ -105,7 +105,7 @@ namespace PatrickGamedev.Core.Tests
         public void Color_DifferentValue_WritesTarget()
         {
             var tint = new Color(0.25f, 0.5f, 0.75f, 1f);
-            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            using var writer = new SerializedFieldWriter(_fixture, "Fixture");
             writer.Color("_tint", tint);
             Assert.IsTrue(writer.Apply());
             Assert.AreEqual(tint, _fixture.Tint);
@@ -114,7 +114,7 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void String_NullOnEmptyField_CountsNoChange()
         {
-            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            using var writer = new SerializedFieldWriter(_fixture, "Fixture");
             writer.String("_label", null);
             Assert.IsFalse(writer.Apply());
             Assert.AreEqual(1, writer.Verified);
@@ -127,7 +127,7 @@ namespace PatrickGamedev.Core.Tests
             var other = ScriptableObject.CreateInstance<SetupFieldFixture>();
             try
             {
-                var writer = new SerializedFieldWriter(_fixture, "Fixture");
+                using var writer = new SerializedFieldWriter(_fixture, "Fixture");
                 writer.ObjectReference("_link", other);
                 Assert.IsTrue(writer.Apply());
                 Assert.AreSame(other, _fixture.Link);
@@ -145,7 +145,7 @@ namespace PatrickGamedev.Core.Tests
             var other = ScriptableObject.CreateInstance<SetupFieldFixture>();
             try
             {
-                var writer = new SerializedFieldWriter(_fixture, "Fixture");
+                using var writer = new SerializedFieldWriter(_fixture, "Fixture");
                 Assert.Throws<System.ArgumentException>(() => writer.ObjectReference("_link", other));
                 Assert.AreEqual(0, writer.Changed);
                 Assert.IsFalse(writer.Apply());
@@ -160,7 +160,7 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void ChangeLines_DemoPipelineValues_MatchDemoFormat()
         {
-            var writer = new SerializedFieldWriter(_fixture, "UniversalRP");
+            using var writer = new SerializedFieldWriter(_fixture, "UniversalRP");
             LogAssert.Expect(LogType.Log, "DemoSetup: UniversalRP._split (0.000, 0.000) -> (0.400, 0.640)");
             LogAssert.Expect(LogType.Log, "DemoSetup: UniversalRP._distance 50 -> 70");
             LogAssert.Expect(LogType.Log, "DemoSetup: UniversalRP: verified 2 fields, changed 2, missing 0");
@@ -174,7 +174,7 @@ namespace PatrickGamedev.Core.Tests
         public void Apply_NothingChanged_ReturnsFalseAndLeavesAssetClean()
         {
             SaveFixture();
-            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            using var writer = new SerializedFieldWriter(_fixture, "Fixture");
             writer.Bool("_flag", false);
             writer.Float("_distance", 50f);
             Assert.IsFalse(writer.Apply());
@@ -185,7 +185,7 @@ namespace PatrickGamedev.Core.Tests
         public void Apply_FieldChanged_ReturnsTrueAndMarksAssetDirty()
         {
             SaveFixture();
-            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            using var writer = new SerializedFieldWriter(_fixture, "Fixture");
             writer.Bool("_flag", true);
             Assert.IsTrue(writer.Apply());
             Assert.IsTrue(EditorUtility.IsDirty(_fixture));
@@ -195,7 +195,7 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void Apply_SecondTimeWithoutNewChanges_ReturnsFalse()
         {
-            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            using var writer = new SerializedFieldWriter(_fixture, "Fixture");
             writer.Float("_distance", 0.55f);
             Assert.IsTrue(writer.Apply());
             Assert.IsFalse(writer.Apply(), "a second Apply with nothing new still reported a change");
@@ -205,11 +205,71 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(3, _fixture.Count);
         }
 
+        [Test]
+        public void Dispose_Twice_DoesNotThrowAndMarksTheWriter()
+        {
+            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            writer.Dispose();
+            writer.Dispose();
+            Assert.IsTrue(writer.IsDisposed);
+        }
+
+        [Test]
+        public void Setters_AfterDispose_ThrowObjectDisposed()
+        {
+            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            writer.Dispose();
+            Assert.Throws<System.ObjectDisposedException>(() => writer.Bool("_flag", true));
+            Assert.Throws<System.ObjectDisposedException>(() => writer.ObjectReference("_link", null));
+            Assert.Throws<System.ObjectDisposedException>(() => writer.Apply());
+            Assert.IsFalse(_fixture.Flag);
+        }
+
+        [Test]
+        public void Dispose_WithUnappliedChange_WarnsAndLeavesTheTarget()
+        {
+            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            writer.Float("_distance", 0.55f);
+            LogAssert.Expect(LogType.Warning, "DemoSetup: Fixture: disposed with 1 changes not applied");
+            writer.Dispose();
+            Assert.AreEqual(50f, _fixture.Distance);
+            Assert.AreEqual(1, SetupLog.Warnings);
+        }
+
+        [Test]
+        public void Dispose_AfterApply_WarnsNothing()
+        {
+            var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            writer.Float("_distance", 0.55f);
+            Assert.IsTrue(writer.Apply());
+            writer.Dispose();
+            Assert.AreEqual(0, SetupLog.Warnings);
+            Assert.AreEqual(0.55f, _fixture.Distance);
+        }
+
         private void SaveFixture()
         {
             TempAssetFolder.Recreate();
             AssetDatabase.CreateAsset(_fixture, TempAssetFolder.Root + "/Fixture.asset");
             EditorUtility.ClearDirty(_fixture);
+        }
+
+        [Test]
+        public void Float_TargetChangedThroughAnotherSerializedObject_WritesOverTheNewValue()
+        {
+            using var writer = new SerializedFieldWriter(_fixture, "Fixture");
+            writer.Float("_distance", 50f);
+            writer.Apply();
+            using (var other = new SerializedObject(_fixture))
+            {
+                other.FindProperty("_distance").floatValue = 10f;
+                other.ApplyModifiedPropertiesWithoutUndo();
+            }
+            var before = SetupLog.Changes;
+            writer.Float("_distance", 50f);
+            writer.Apply();
+            Assert.AreEqual(50f, _fixture.Distance, "the writer compared against its stale copy and skipped the fix");
+            Assert.AreEqual(before + 1, SetupLog.Changes);
         }
     }
 }

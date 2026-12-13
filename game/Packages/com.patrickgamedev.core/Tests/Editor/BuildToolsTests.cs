@@ -58,5 +58,33 @@ namespace PatrickGamedev.Core.Tests
             var root = Path.Combine(Path.GetTempPath(), "BuildToolsProject");
             Assert.AreEqual(Path.Combine(root, "Builds"), BuildTools.DefaultOutput(root));
         }
+
+        [TestCase("Assets /Build")]
+        [TestCase("Assets./Build")]
+        [TestCase("Assets . /Build")]
+        [TestCase("Assets ")]
+        public void ReservedFolder_SegmentWithTrailingSpaceOrDot_IsStillReserved(string relative)
+        {
+            if (Path.DirectorySeparatorChar != '\\')
+            {
+                Assert.Ignore("Windows strips trailing spaces and dots from path segments");
+            }
+            var root = Path.Combine(Path.GetTempPath(), "BuildToolsProject");
+            Assert.AreEqual("Assets", BuildTools.ReservedFolder(root, Path.Combine(root, relative)));
+            Assert.AreEqual("Assets", BuildTools.ReservedFolder(root, relative));
+        }
+
+        [Test]
+        public void ReservedFolder_DevicePathIntoAssets_IsStillReserved()
+        {
+            if (Path.DirectorySeparatorChar != '\\')
+            {
+                Assert.Ignore("device paths are a Windows form");
+            }
+            var root = Path.Combine(Path.GetTempPath(), "BuildToolsProject");
+            Assert.AreEqual("Assets", BuildTools.ReservedFolder(root, @"\\?\" + Path.Combine(root, "Assets", "Build")));
+            Assert.AreEqual("Library", BuildTools.ReservedFolder(root, @"\\.\" + Path.Combine(root, "Library")));
+            Assert.IsNull(BuildTools.ReservedFolder(root, @"\\?\" + Path.Combine(root, "Builds")));
+        }
     }
 }

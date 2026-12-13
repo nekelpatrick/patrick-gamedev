@@ -105,11 +105,13 @@ namespace PatrickGamedev.Core
         {
             var main = system.main;
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, FullTurn);
-            if (spin <= 0f)
+            var rotation = system.rotationOverLifetime;
+            if (!(spin > 0f))
             {
+                rotation.enabled = false;
+                rotation.z = new ParticleSystem.MinMaxCurve(0f);
                 return;
             }
-            var rotation = system.rotationOverLifetime;
             rotation.enabled = true;
             rotation.z = new ParticleSystem.MinMaxCurve(-spin, spin);
         }

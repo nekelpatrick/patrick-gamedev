@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Globalization;
 using System.IO;
 using UnityEngine;
 
@@ -6,6 +7,10 @@ namespace PatrickGamedev.Core
 {
     public sealed class AutoShot : MonoBehaviour
     {
+        public const float MinQuitDelaySeconds = 1f;
+        public const float SettleTimeoutSeconds = 10f;
+        private const float SettlePollSeconds = 0.25f;
+
         private string _folder;
         private float _delay;
         private float _interval;
@@ -41,6 +46,26 @@ namespace PatrickGamedev.Core
             return origin + ShotTime(delay, interval, index);
         }
 
+        public static string ShotPath(string folder, int index)
+        {
+            return Path.Combine(folder, "shot-" + index.ToString("00", CultureInfo.InvariantCulture) + ".png");
+        }
+
+        public static long WrittenBytes(string folder, int count)
+        {
+            var total = 0L;
+            for (var i = 0; i < count; i++)
+            {
+                var file = new FileInfo(ShotPath(folder, i));
+                if (!file.Exists || file.Length == 0)
+                {
+                    return -1L;
+                }
+                total += file.Length;
+            }
+            return total;
+        }
+
         private IEnumerator Start()
         {
             Directory.CreateDirectory(_folder);
@@ -54,13 +79,31 @@ namespace PatrickGamedev.Core
                     yield return null;
                 }
                 yield return new WaitForEndOfFrame();
-                ScreenCapture.CaptureScreenshot(Path.Combine(_folder, $"shot-{i:00}.png"));
+                ScreenCapture.CaptureScreenshot(ShotPath(_folder, i));
             }
             if (_keep)
             {
                 yield break;
             }
-            yield return new WaitForSecondsRealtime(1f);
+            var poll = new WaitForSecondsRealtime(SettlePollSeconds);
+            var started = Time.realtimeSinceStartup;
+            var last = -1L;
+            while (true)
+            {
+                yield return poll;
+                var waited = Time.realtimeSinceStartup - started;
+                var bytes = WrittenBytes(_folder, _count);
+                if (bytes > 0L && bytes == last && waited >= MinQuitDelaySeconds)
+                {
+                    break;
+                }
+                if (waited >= SettleTimeoutSeconds)
+                {
+                    Debug.LogWarning("AutoShot: the shots in " + _folder + " were still missing or growing after " + SettleTimeoutSeconds + " s");
+                    break;
+                }
+                last = bytes;
+            }
             Application.Quit();
         }
     }

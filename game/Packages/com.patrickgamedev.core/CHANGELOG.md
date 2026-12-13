@@ -35,14 +35,55 @@ Notable changes to `com.patrickgamedev.core`, newest first, in the
   no longer reads the next cell. Mipmaps still mix cells, so such atlases import without them.
 - Audio: `BatchSilence`, which zeroes `AudioListener.volume` in a batch-mode editor so test and
   setup runs make no sound. Players keep their audio.
+- Editor: `CellGutter`, in the new `Editor/Textures` folder, clears the texels along the cell edges
+  of an atlas's mips; `ClearMips` runs over every level below the top from `OnPostprocessTexture`.
+  Taken from the tech demo's importer, whose copy and its `.meta` are gone.
+- Procedural: `MeshBuilder.Vertex` and `MeshBuilder.Face` build shapes the builder has no method
+  for, under the same transform and UV scale; `Face` throws on an index outside the vertices.
+- Audio: `SampleRecorder.Pad(frames)` appends silent frames.
 
 ### Changed
 
 - Combat: `AttackStep` holds only `Duration` and `HitAt`. Damage, arc, reach, knockback, lift,
   lunge, hitstop and trauma were this game's values; a game keeps its own and reads them by the
   step index each callback gets.
+- Editor: `SerializedFieldWriter` is `IDisposable` and disposes its `SerializedObject`; setters and
+  `Apply` throw `ObjectDisposedException` after `Dispose`, and disposing with changes not applied
+  warns.
+- Editor: setup runs nest. `SetupRun` is `IDisposable`, each run keeps its own prefix and counts,
+  and a closed run hands its counts to the run around it. `SetupLog.Current` is the innermost open
+  run and `SetupLog.Reset` resets only that run. `Guard` closes runs a step left open, and
+  `ChangesOnSecondRun` inside a run no longer zeroes that run's earlier changes.
+- Rendering: the fade shader's lit and depth-normals passes are tagged `UniversalForwardOnly` and
+  `DepthNormalsOnly`, and `OccluderFade.ForwardLightMode` is `UniversalForwardOnly`, so URP's
+  Deferred path draws swapped props; with `UniversalForward` they drew nothing there.
+  `OccluderFade.IsReady` accepts a pass with either tag.
+- Debug: without `-autoshotKeep`, `AutoShot` quits once every shot file exists and its size held
+  for a 0.25 s poll, at least 1 s and at most 10 s after the last shot, instead of 1 s after it.
 
 ### Fixed
+
+- Procedural: `MeshBuilder.Lathe` and `Link` cap their segments at `MaxSegments` (1024), so a huge
+  count no longer loops for minutes or overflows; `Lathe` ignores a null profile.
+- Spatial: `SpatialHash2D.Nearest` finds a point exactly at the radius, as `Query` does, a radius 0
+  lookup included.
+- Spatial: `CircleObstacles2D.Steer` turns to one side when blocking circles push equally from both
+  sides; the pushes cancelled and the body headed straight into them.
+- Combat: `ChargeMeter` rejects an infinite refill time and a NaN or infinite clock, which froze or
+  corrupted its charges.
+- Fx: `ParticleBuilder.Spin(system, 0)` turns rotation off on a system that had spin, instead of
+  leaving the old range on.
+- Debug: `AudioCapture` pads the recording with silence for the time the scene had no listener, so
+  a WAV that spans a scene change keeps real time.
+- Editor: `CellGutter` no longer empties a mip whose cells are too small to keep an inside texel,
+  so a card no longer vanishes in its smallest mips.
+- Editor: `SetupRun.Guard` fails a step that logs an error, an assert or an exception without
+  throwing; such a step used to count as ok, and a batch run could exit 0 after a partial setup.
+- Editor: `SerializedFieldWriter` reads its target again before the first change of each batch,
+  so a value changed through another `SerializedObject` is no longer skipped as already right.
+- Editor: `BuildTools.ReservedFolder` reads folder names with trailing spaces or dots, and device
+  paths (`\\?\`, `\\.\`), the way Windows resolves them, so such an output inside `Assets` and the
+  other Unity folders is refused. Junctions are still not followed.
 
 - Editor: `SerializedFieldWriter.ObjectReference` throws when a saved asset would point at an
   object that is not an asset, since the asset cannot keep that reference after a reload.

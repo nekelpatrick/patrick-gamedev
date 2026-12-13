@@ -55,6 +55,23 @@ namespace TechDemo
         [SerializeField] private float _shardSettleSeconds = 1.5f;
         [SerializeField] private float _shardThickness = 0.06f;
         [SerializeField] private float _rustCrumbleSeconds = 0.75f;
+        [SerializeField] private bool _charDeaths = true;
+        [SerializeField] private float _charDelay = 0.06f;
+        [SerializeField] private float _charSeconds = 1.75f;
+        [SerializeField] private float _charSmearSeconds = 7f;
+        [SerializeField] private float _charRimBand = 0.045f;
+        [SerializeField] private float _charScorchShare = 0.22f;
+        [SerializeField] private Color _charColor = new Color(0.09f, 0.075f, 0.065f, 1f);
+        [SerializeField] private Color _charHeat = new Color(0.09f, 0.028f, 0.006f, 1f);
+        [SerializeField] private Color _charRim = new Color(1.6f, 0.62f, 0.1f, 1f);
+        [SerializeField] private Color _ashColor = new Color(0.2f, 0.19f, 0.18f, 0.85f);
+        [SerializeField] private float _charFlakes = 90f;
+        [SerializeField] private float _charAshPuffs = 34f;
+        [SerializeField] private float _charEmbers = 16f;
+        [SerializeField] private float _charTumble = 4f;
+        [SerializeField] private float _charBounce = 0.32f;
+        [SerializeField] private float _charFriction = 0.42f;
+        [SerializeField] private float _corpseBounce = 0.16f;
         [SerializeField] private Color _emberColor = new Color(1f, 0.3f, 0.05f, 1f);
         [SerializeField] private float _emberIntensity = 1.15f;
         [SerializeField] private Color _eyeColor = new Color(1f, 0.32f, 0.06f, 1f);
@@ -87,6 +104,10 @@ namespace TechDemo
         private Texture2D _blobTexture;
         private Mesh _blobMesh;
         private PhysicsMaterial _physicsMaterial;
+        private PhysicsMaterial _charPhysics;
+        private Material _ashMaterial;
+        private Texture2D _ashTexture;
+        private CardCharStyle _charStyle;
         private float _night;
         private float _nightShown;
         private bool _cull;
@@ -105,6 +126,40 @@ namespace TechDemo
         public int ActiveCards => _actorCount;
 
         public int ActivePieces => _activeCount;
+
+        public float CharCrumbleSeconds => _charStyle.CrumbleSeconds;
+
+        public int ShownPieces
+        {
+            get
+            {
+                int shown = 0;
+                for (int i = 0; i < _activeCount; i++)
+                {
+                    if (_active[i].ShowsCard)
+                    {
+                        shown++;
+                    }
+                }
+                return shown;
+            }
+        }
+
+        public int CharPieces
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < _activeCount; i++)
+                {
+                    if (_active[i].Mode == CardPieceMode.Char)
+                    {
+                        count++;
+                    }
+                }
+                return count;
+            }
+        }
 
         public int PieceLayer => _pieceLayer;
 
@@ -199,6 +254,11 @@ namespace TechDemo
             launch.y = Mathf.Max(launch.y, _launchUp) + speed * 0.08f;
             var body = assets.BodyCenter;
             var bodyCenter = position + rotation * new Vector3(body.x * mirror, body.y, 0f);
+            if (shatter && _charDeaths && assets.CharMaterial != null && assets.Burn != null)
+            {
+                SpawnChar(assets, rotation, mirror, launch, direction, bodyCenter);
+                return;
+            }
             if (shatter && assets.Layouts != null && assets.Layouts.Length > 0)
             {
                 var layout = assets.Layouts[_random.Range(0, assets.Layouts.Length)];
@@ -264,6 +324,24 @@ namespace TechDemo
             }
             distance = Mathf.Sqrt(best);
             return found;
+        }
+
+        private void SpawnChar(CardKindAssets assets, Quaternion rotation, float mirror, Vector3 launch, Vector3 direction, Vector3 bodyCenter)
+        {
+            var piece = TakePiece();
+            if (piece == null)
+            {
+                return;
+            }
+            var spin = Vector3.Cross(Vector3.up, direction) * (_charTumble * _random.Range(0.7f, 1.2f)) + RandomVector(0.8f);
+            var size = new Vector3(assets.BodySize.x * 0.72f, assets.BodySize.y * 0.9f, _corpseThickness);
+            float mass = (6f + 4f * assets.Height) * assets.Style.Mass;
+            piece.SpawnChar(assets, _charStyle, _charPhysics, _ashMaterial, _random, bodyCenter, rotation, mirror, size, mass, launch, spin, _kickScale, 0.4f + 0.2f * assets.Height, _piecesTakeHits);
+            var vfx = Vfx;
+            if (vfx != null)
+            {
+                vfx.Play(VfxKind.Embers, bodyCenter, Vector3.up, 0.5f + 0.2f * assets.Height);
+            }
         }
 
         private void SpawnShards(CardKindAssets assets, CardShardLayout layout, Material material, Vector3 position, Quaternion rotation, float mirror, Vector3 launch, Vector3 direction, Vector3 bodyCenter)
@@ -401,11 +479,20 @@ namespace TechDemo
             _blobMaterial = BuildContactMaterial("Card Blob", _blobColor, _blobQueue);
             _patchMaterial = BuildContactMaterial("Card Patch", _patchColor, _blobQueue - 1);
             _physicsMaterial = Own(new PhysicsMaterial("Card Piece"));
-            _physicsMaterial.dynamicFriction = 0.65f;
+            _physicsMaterial.dynamicFriction = 0.6f;
             _physicsMaterial.staticFriction = 0.75f;
-            _physicsMaterial.bounciness = 0.08f;
+            _physicsMaterial.bounciness = _corpseBounce;
             _physicsMaterial.frictionCombine = PhysicsMaterialCombine.Average;
-            _physicsMaterial.bounceCombine = PhysicsMaterialCombine.Minimum;
+            _physicsMaterial.bounceCombine = PhysicsMaterialCombine.Maximum;
+            _charPhysics = Own(new PhysicsMaterial("Card Char"));
+            _charPhysics.dynamicFriction = _charFriction;
+            _charPhysics.staticFriction = _charFriction + 0.15f;
+            _charPhysics.bounciness = _charBounce;
+            _charPhysics.frictionCombine = PhysicsMaterialCombine.Average;
+            _charPhysics.bounceCombine = PhysicsMaterialCombine.Maximum;
+            _ashTexture = Own(CardArt.AshTexture());
+            _ashMaterial = BuildContactMaterial("Card Ash", _ashColor, _blobQueue - 1, _ashTexture);
+            _charStyle = new CardCharStyle(_charDelay, _charSeconds, _charSmearSeconds, _charRimBand, _charScorchShare, _charColor, _charHeat, _charRim, _ashColor, _charFlakes, _charAshPuffs, _charEmbers);
             for (int i = 0; i < KindCount; i++)
             {
                 _assets[i] = BuildKind((UnitKind)i);
@@ -559,6 +646,15 @@ namespace TechDemo
 
         private Material BuildContactMaterial(string materialName, Color color, int queue)
         {
+            if (_blobTexture == null)
+            {
+                _blobTexture = Own(CardArt.BlobTexture());
+            }
+            return BuildContactMaterial(materialName, color, queue, _blobTexture);
+        }
+
+        private Material BuildContactMaterial(string materialName, Color color, int queue, Texture2D texture)
+        {
             var template = Resources.Load<Material>(DemoPaths.FxAlphaMaterial);
             if (template == null)
             {
@@ -566,17 +662,13 @@ namespace TechDemo
             }
             var material = Own(new Material(template));
             material.name = materialName;
-            if (_blobTexture == null)
-            {
-                _blobTexture = Own(CardArt.BlobTexture());
-            }
             if (material.HasProperty(BaseMapId))
             {
-                material.SetTexture(BaseMapId, _blobTexture);
+                material.SetTexture(BaseMapId, texture);
             }
             if (material.HasProperty(MainTexId))
             {
-                material.SetTexture(MainTexId, _blobTexture);
+                material.SetTexture(MainTexId, texture);
             }
             if (material.HasProperty(BaseColorId))
             {
@@ -685,8 +777,52 @@ namespace TechDemo
                 layouts[i] = layout;
             }
             assets.Layouts = layouts;
+            if (_charDeaths && textured && material != null && CardBurn.Burns(kind, style.Rust))
+            {
+                BuildChar(assets, kind, texture, material);
+            }
             assets.ReleaseAnalysis();
             return assets;
+        }
+
+        private void BuildChar(CardKindAssets assets, UnitKind kind, Texture2D texture, Material material)
+        {
+            Texture2D charTexture;
+            CardBurnMap map;
+            try
+            {
+                charTexture = CardArt.CharTexture(texture, _seed + 7919 * ((int)kind + 1), out map);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("CardSystem: could not build the " + kind + " char card, it falls in shards. " + exception.Message);
+                return;
+            }
+            if (charTexture == null || map == null || map.Count == 0)
+            {
+                return;
+            }
+            Own(charTexture);
+            var charMaterial = CardKindAssets.SingleSided(material, _owned);
+            charMaterial.name = "Card Char " + kind;
+            charMaterial.SetTexture(BaseMapId, charTexture);
+            var rimMaterial = CardKindAssets.SingleSided(material, _owned);
+            rimMaterial.name = "Card Char Rim " + kind;
+            rimMaterial.SetTexture(BaseMapId, charTexture);
+            if (rimMaterial.HasProperty(BaseColorId))
+            {
+                rimMaterial.SetColor(BaseColorId, _charColor);
+            }
+            if (_emission)
+            {
+                charMaterial.SetTexture(EmissionMapId, null);
+                charMaterial.SetColor(EmissionColorId, Color.black);
+                rimMaterial.SetTexture(EmissionMapId, null);
+                rimMaterial.SetColor(EmissionColorId, _charRim);
+            }
+            assets.CharMaterial = charMaterial;
+            assets.CharRimMaterial = _emission ? rimMaterial : null;
+            assets.Burn = map;
         }
 
         private void BuildFrames(CardKindAssets assets, UnitKind kind)

@@ -718,5 +718,24 @@ namespace PatrickGamedev.Core.Tests
         {
             Assert.Less(Quaternion.Angle(Quaternion.Euler(expected), Quaternion.Euler(actual)), 0.01f);
         }
+
+        [Test]
+        public void Spin_ZeroAfterAPositiveSpin_TurnsRotationOff()
+        {
+            var system = NewLayer();
+            ParticleBuilder.Spin(system, 1.6f);
+            ParticleBuilder.Spin(system, 0f);
+            Assert.IsFalse(system.rotationOverLifetime.enabled);
+            AssertConstant(system.rotationOverLifetime.z, 0f);
+        }
+
+        [Test]
+        public void Spin_NaN_TurnsRotationOff()
+        {
+            var system = NewLayer();
+            ParticleBuilder.Spin(system, 1.6f);
+            ParticleBuilder.Spin(system, float.NaN);
+            Assert.IsFalse(system.rotationOverLifetime.enabled);
+        }
     }
 }

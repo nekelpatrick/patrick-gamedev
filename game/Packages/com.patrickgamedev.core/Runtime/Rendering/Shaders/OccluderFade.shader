@@ -73,7 +73,7 @@ Shader "PatrickGamedev/OccluderFade"
             Name "ForwardLit"
             Tags
             {
-                "LightMode" = "UniversalForward"
+                "LightMode" = "UniversalForwardOnly"
             }
 
             Blend One Zero
@@ -189,7 +189,7 @@ Shader "PatrickGamedev/OccluderFade"
             Name "DepthNormals"
             Tags
             {
-                "LightMode" = "DepthNormals"
+                "LightMode" = "DepthNormalsOnly"
             }
 
             ZWrite On

@@ -120,6 +120,12 @@ namespace TechDemo
 
         public CardShardLayout[] Layouts { get; set; }
 
+        public Material CharMaterial { get; set; }
+
+        public Material CharRimMaterial { get; set; }
+
+        public CardBurnMap Burn { get; set; }
+
         public CardClip Idle { get; set; }
 
         public CardClip Walk { get; set; }

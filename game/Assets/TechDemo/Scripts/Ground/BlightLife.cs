@@ -6,7 +6,7 @@ namespace TechDemo
     {
         public const float BeatPeriod = 1.7f;
         public const float BeatWavelength = 9f;
-        public const float BreathPeriod = 5.5f;
+        public const float BreathPeriod = 7f;
         public const float SnapSeconds = 0.07f;
         public const float RecoverSeconds = 1.35f;
         public const float FlashDecay = 5.5f;
@@ -16,7 +16,7 @@ namespace TechDemo
         public const float DubPhase = 0.34f;
         public const float DubWidth = 0.065f;
         public const float DubStrength = 0.62f;
-        public const float HeaveCap = 0.22f;
+        public const float HeaveCap = 0.3f;
         public const float HeaveReach = 3f;
         public const float SwellPad = 0.6f;
         public const float SwayPeak = 2.6f;

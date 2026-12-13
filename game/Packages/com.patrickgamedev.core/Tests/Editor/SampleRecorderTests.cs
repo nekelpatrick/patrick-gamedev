@@ -173,5 +173,73 @@ namespace PatrickGamedev.Core.Tests
             Assert.LessOrEqual((long)samples * (sizeof(float) + sizeof(short)), AudioCapture.MemoryBudgetBytes);
             Assert.AreEqual(0, samples % channels);
         }
+
+        [Test]
+        public void Pad_AfterAChunk_AppendsSilentFramesInTheChunksChannels()
+        {
+            var recorder = new SampleRecorder(16);
+            recorder.Start();
+            recorder.Write(new[] { 0.5f, 0.5f }, 2);
+            Assert.AreEqual(6, recorder.Pad(3));
+            Assert.AreEqual(8, recorder.Count);
+            var expected = WavWriter.Encode16(new[] { 0.5f, 0.5f, 0f, 0f, 0f, 0f, 0f, 0f }, 8, 2, 8000);
+            CollectionAssert.AreEqual(expected, recorder.ToWav(8000));
+        }
+
+        [Test]
+        public void Pad_OverSamplesOfAnEarlierRecording_WritesZeros()
+        {
+            var recorder = new SampleRecorder(4);
+            recorder.Start();
+            recorder.Write(new[] { 0.9f, 0.9f, 0.9f, 0.9f }, 1);
+            recorder.Start();
+            recorder.Pad(4);
+            CollectionAssert.AreEqual(WavWriter.Encode16(new float[4], 4, 1, 8000), recorder.ToWav(8000));
+        }
+
+        [Test]
+        public void Pad_PastCapacity_KeepsWholeFramesAndStops()
+        {
+            var recorder = new SampleRecorder(7, 2);
+            recorder.Start();
+            Assert.AreEqual(6, recorder.Pad(100));
+            Assert.IsFalse(recorder.Recording);
+            Assert.AreEqual(2, recorder.Channels);
+            Assert.AreEqual(0, recorder.Pad(1));
+        }
+
+        [Test]
+        public void Pad_BeforeStartOrNoFrames_StoresNothing()
+        {
+            var recorder = new SampleRecorder(8);
+            Assert.AreEqual(0, recorder.Pad(2));
+            recorder.Start();
+            Assert.AreEqual(0, recorder.Pad(0));
+            Assert.AreEqual(0, recorder.Pad(-3));
+            Assert.AreEqual(0, recorder.Count);
+            Assert.AreEqual(0, recorder.ActiveWriters);
+        }
+
+        [Test]
+        public void MissingFrames_GapLongerThanTheSlack_ReturnsTheFramesNotRecorded()
+        {
+            Assert.AreEqual(46976, AudioCapture.MissingFrames(2d, 48000, 48000, 1024));
+        }
+
+        [Test]
+        public void MissingFrames_RecordingKeptUp_ReturnsZero()
+        {
+            Assert.AreEqual(0, AudioCapture.MissingFrames(1d, 48000, 47500, 1024));
+            Assert.AreEqual(0, AudioCapture.MissingFrames(1d, 48000, 48000, 0));
+        }
+
+        [Test]
+        public void MissingFrames_NaNTimeOrNoRate_ReturnsZero()
+        {
+            Assert.AreEqual(0, AudioCapture.MissingFrames(double.NaN, 48000, 0, 0));
+            Assert.AreEqual(0, AudioCapture.MissingFrames(-1d, 48000, 0, 0));
+            Assert.AreEqual(0, AudioCapture.MissingFrames(1d, 0, 0, 0));
+            Assert.AreEqual(int.MaxValue, AudioCapture.MissingFrames(double.PositiveInfinity, 48000, 0, 0));
+        }
     }
 }
