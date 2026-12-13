@@ -242,10 +242,45 @@ function Move-QueueItem([string]$Stem, [string]$From, [string]$To) {
     return $target
 }
 
+function Complete-Inflight([string]$Stem) {
+    $mark = Join-Path $inflight ($Stem + '.answered')
+    try {
+        Write-TextFile $mark (Get-Stamp)
+    }
+    catch {
+        Write-DaemonLog ('warning: could not mark ' + $Stem + '.md answered: ' + $_.Exception.Message)
+    }
+    $kept = @()
+    foreach ($ext in @('.md', '.images', '.tries')) {
+        $file = Join-Path $inflight ($Stem + $ext)
+        if (-not (Test-Path -LiteralPath $file)) {
+            continue
+        }
+        try {
+            Remove-Item -LiteralPath $file -Force -ErrorAction Stop
+        }
+        catch {
+            $kept += $file
+        }
+    }
+    if ($kept.Count -gt 0) {
+        Write-DaemonLog ('warning: ' + $Stem + '.md was answered but ' + ($kept -join ', ') + ' could not be removed; the next start drops it without asking again')
+        return $false
+    }
+    Remove-Item -LiteralPath $mark -Force -ErrorAction SilentlyContinue
+    return $true
+}
+
 function Restore-Inflight {
     $left = @(Get-ChildItem -LiteralPath $inflight -Filter '*.md' -File -ErrorAction SilentlyContinue)
     foreach ($item in $left) {
         $stem = [System.IO.Path]::GetFileNameWithoutExtension($item.Name)
+        if (Test-Path -LiteralPath (Join-Path $inflight ($stem + '.answered'))) {
+            if (Complete-Inflight $stem) {
+                Write-DaemonLog ('dropped ' + $stem + '.md after a stop, it was answered already')
+            }
+            continue
+        }
         $back = Move-QueueItem $stem $inflight $queue
         Write-DaemonLog ('back in the queue after a stop: ' + $back + '.md')
     }
@@ -272,7 +307,7 @@ function Invoke-QueuedJob {
     }
     $triesFile = Join-Path $inflight ($stem + '.tries')
     if (Invoke-CodexJob ('queue-' + $stem) $text $images) {
-        Remove-Item -LiteralPath $held, $heldImages, $triesFile -Force -ErrorAction SilentlyContinue
+        $null = Complete-Inflight $stem
         return 'ok'
     }
     $tries = 1

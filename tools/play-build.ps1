@@ -102,14 +102,14 @@ function New-HiddenTwin([string]$ExePath) {
     return (Join-Path $twin (Split-Path -Leaf $ExePath))
 }
 
-function Enter-TwinLock([string]$TwinDir, [int]$Seconds) {
+function Enter-NamedLock([string]$Prefix, [string]$Path, [int]$Seconds) {
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
-        $hash = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($TwinDir.ToLowerInvariant()))
+        $hash = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($Path).TrimEnd('\').ToLowerInvariant()))
     } finally {
         $sha.Dispose()
     }
-    $lock = New-Object System.Threading.Mutex($false, ('Global\pgd-play-twin-' + ([BitConverter]::ToString($hash, 0, 8) -replace '-', '')))
+    $lock = New-Object System.Threading.Mutex($false, ('Global\' + $Prefix + ([BitConverter]::ToString($hash, 0, 8) -replace '-', '')))
     $held = $false
     try {
         $held = $lock.WaitOne([TimeSpan]::FromSeconds($Seconds))
@@ -123,7 +123,7 @@ function Enter-TwinLock([string]$TwinDir, [int]$Seconds) {
     return $lock
 }
 
-function Exit-TwinLock($Lock) {
+function Exit-NamedLock($Lock) {
     if ($Lock) {
         $Lock.ReleaseMutex()
         $Lock.Dispose()
@@ -703,203 +703,212 @@ if ($ClearMute) {
     exit 0
 }
 
-Get-ChildItem -LiteralPath $Out -File | Where-Object { $_.Name -eq 'perf.jsonl' -or $_.Name -eq 'player.log' -or $_.Name -like 'shot-*.png' } | Remove-Item -Force
-
-$inv = [Globalization.CultureInfo]::InvariantCulture
-$argList = New-Object System.Collections.Generic.List[string]
-$argList.AddRange([string[]]@(
-    '-screen-width', "$Width", '-screen-height', "$Height", '-screen-fullscreen', '0',
-    '-logFile', $log,
-    '-perf', $perf, '-perfLabel', $Label, '-perfWarmup', $Warmup.ToString($inv), '-perfSeconds', $Seconds.ToString($inv)
-))
-if ($film) {
-    $argList.AddRange([string[]]@(
-        '-autoshot', $Out, '-autoshotDelay', $Warmup.ToString($inv), '-autoshotInterval', $ShotInterval.ToString($inv),
-        '-autoshotCount', "$Shots"
-    ))
-    $lastDue = $Warmup + ($Shots - 1) * $ShotInterval
-    if ($lastDue + 15 -gt $TimeoutSeconds) {
-        Write-Output ('Warning: the last shot is due ' + $lastDue.ToString('0.0', $inv) + ' s after start, close to -TimeoutSeconds ' + $TimeoutSeconds + '; raise it if the run times out.')
-    }
+$outLock = Enter-NamedLock 'pgd-play-out-' $Out $TimeoutSeconds
+if (-not $outLock) {
+    Write-Output ('Another run still used ' + $Out + ' after ' + $TimeoutSeconds + ' s, so the player was not started and its files were left alone.')
+    exit 7
 }
-else {
-    $argList.Add('-perfQuit')
-    if ($Shots -gt 0) {
-        $interval = [Math]::Max(0.5, ($Seconds - 2) / $Shots)
-        $argList.AddRange([string[]]@(
-            '-autoshot', $Out, '-autoshotDelay', ($Warmup + 1).ToString($inv), '-autoshotInterval', $interval.ToString($inv),
-            '-autoshotCount', "$Shots", '-autoshotKeep'
-        ))
-    }
-}
-foreach ($m in [regex]::Matches($GameArgs, '"([^"]*)"|(\S+)')) {
-    if ($m.Groups[1].Success) { $argList.Add($m.Groups[1].Value) } else { $argList.Add($m.Groups[2].Value) }
-}
-$runExe = $Exe
-$twinNote = ''
-$twinLock = $null
-if (-not $Sound) {
-    $twinDir = (Split-Path -Parent $Exe) + '-hidden'
-    $twinLock = Enter-TwinLock $twinDir $TimeoutSeconds
-    if (-not $twinLock) {
-        Write-Output ('Another run still held ' + $twinDir + ' after ' + $TimeoutSeconds + ' s, so the player was not started.')
-        exit 7
-    }
-    try {
-        $runExe = New-HiddenTwin $Exe
-    } catch {
-        $reason = $_.Exception.Message
-        Exit-TwinLock $twinLock
-        Write-Output ('No linked twin (' + $reason + '), so the player was not started and no mute lands on ' + $Exe + '.')
-        exit 7
-    }
-    $twinNote = 'Started from ' + $runExe + ', a linked twin, so the mute Windows remembers stays off ' + $Exe + '.'
-}
-$commandLine = ((@($runExe) + $argList.ToArray()) | ForEach-Object { ConvertTo-ArgText $_ }) -join ' '
-
-$desktopName = ''
-if (-not $Visible) { $desktopName = 'pgd-play-' + [guid]::NewGuid().ToString('N') }
-$player = New-Object PlayRunner.Player
-$timedOut = $false
-$muted = 0
-$firstSight = ''
-$soundSessions = 0
-$soundMuted = 0
-$exitCode = -1
 try {
-    if (-not $player.Start($runExe, $commandLine, $desktopName, (Split-Path -Parent $runExe))) {
-        Write-Output ($player.Error + '.')
-        exit 5
+    Get-ChildItem -LiteralPath $Out -File | Where-Object { $_.Name -eq 'perf.jsonl' -or $_.Name -eq 'player.log' -or $_.Name -like 'shot-*.png' } | Remove-Item -Force
+
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    $argList = New-Object System.Collections.Generic.List[string]
+    $argList.AddRange([string[]]@(
+        '-screen-width', "$Width", '-screen-height', "$Height", '-screen-fullscreen', '0',
+        '-logFile', $log,
+        '-perf', $perf, '-perfLabel', $Label, '-perfWarmup', $Warmup.ToString($inv), '-perfSeconds', $Seconds.ToString($inv)
+    ))
+    if ($film) {
+        $argList.AddRange([string[]]@(
+            '-autoshot', $Out, '-autoshotDelay', $Warmup.ToString($inv), '-autoshotInterval', $ShotInterval.ToString($inv),
+            '-autoshotCount', "$Shots"
+        ))
+        $lastDue = $Warmup + ($Shots - 1) * $ShotInterval
+        if ($lastDue + 15 -gt $TimeoutSeconds) {
+            Write-Output ('Warning: the last shot is due ' + $lastDue.ToString('0.0', $inv) + ' s after start, close to -TimeoutSeconds ' + $TimeoutSeconds + '; raise it if the run times out.')
+        }
     }
-    if (-not $player.InJob) {
-        Write-Output 'Warning: the player is outside a job object, so an interrupted run can leave it running.'
+    else {
+        $argList.Add('-perfQuit')
+        if ($Shots -gt 0) {
+            $interval = [Math]::Max(0.5, ($Seconds - 2) / $Shots)
+            $argList.AddRange([string[]]@(
+                '-autoshot', $Out, '-autoshotDelay', ($Warmup + 1).ToString($inv), '-autoshotInterval', $interval.ToString($inv),
+                '-autoshotCount', "$Shots", '-autoshotKeep'
+            ))
+        }
     }
-    $clock = [Diagnostics.Stopwatch]::StartNew()
-    $nextMute = 0
-    $waitMs = 5
-    while (-not $player.WaitExit($waitMs)) {
-        if (-not $Sound) {
-            $now = $clock.ElapsedMilliseconds
-            if ($now -ge $nextMute) {
-                $found = 0
-                $already = 0
-                $count = [PlayRunner.Quiet]::MuteProcess([uint32]$player.ProcessId, [ref]$found, [ref]$already)
-                if ($found -gt 0 -and -not $firstSight) {
-                    if ($already -gt 0) { $firstSight = 'Windows had it muted already' } else { $firstSight = 'muted by this script' }
+    foreach ($m in [regex]::Matches($GameArgs, '"([^"]*)"|(\S+)')) {
+        if ($m.Groups[1].Success) { $argList.Add($m.Groups[1].Value) } else { $argList.Add($m.Groups[2].Value) }
+    }
+    $runExe = $Exe
+    $twinNote = ''
+    $twinLock = $null
+    if (-not $Sound) {
+        $twinDir = (Split-Path -Parent $Exe) + '-hidden'
+        $twinLock = Enter-NamedLock 'pgd-play-twin-' $twinDir $TimeoutSeconds
+        if (-not $twinLock) {
+            Write-Output ('Another run still held ' + $twinDir + ' after ' + $TimeoutSeconds + ' s, so the player was not started.')
+            exit 7
+        }
+        try {
+            $runExe = New-HiddenTwin $Exe
+        } catch {
+            $reason = $_.Exception.Message
+            Exit-NamedLock $twinLock
+            Write-Output ('No linked twin (' + $reason + '), so the player was not started and no mute lands on ' + $Exe + '.')
+            exit 7
+        }
+        $twinNote = 'Started from ' + $runExe + ', a linked twin, so the mute Windows remembers stays off ' + $Exe + '.'
+    }
+    $commandLine = ((@($runExe) + $argList.ToArray()) | ForEach-Object { ConvertTo-ArgText $_ }) -join ' '
+
+    $desktopName = ''
+    if (-not $Visible) { $desktopName = 'pgd-play-' + [guid]::NewGuid().ToString('N') }
+    $player = New-Object PlayRunner.Player
+    $timedOut = $false
+    $muted = 0
+    $firstSight = ''
+    $soundSessions = 0
+    $soundMuted = 0
+    $exitCode = -1
+    try {
+        if (-not $player.Start($runExe, $commandLine, $desktopName, (Split-Path -Parent $runExe))) {
+            Write-Output ($player.Error + '.')
+            exit 5
+        }
+        if (-not $player.InJob) {
+            Write-Output 'Warning: the player is outside a job object, so an interrupted run can leave it running.'
+        }
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $nextMute = 0
+        $waitMs = 5
+        while (-not $player.WaitExit($waitMs)) {
+            if (-not $Sound) {
+                $now = $clock.ElapsedMilliseconds
+                if ($now -ge $nextMute) {
+                    $found = 0
+                    $already = 0
+                    $count = [PlayRunner.Quiet]::MuteProcess([uint32]$player.ProcessId, [ref]$found, [ref]$already)
+                    if ($found -gt 0 -and -not $firstSight) {
+                        if ($already -gt 0) { $firstSight = 'Windows had it muted already' } else { $firstSight = 'muted by this script' }
+                    }
+                    if ($count -gt $muted) { $muted = $count }
+                    if ($muted -gt 0) {
+                        $nextMute = $now + 250
+                        $waitMs = 10
+                    }
                 }
-                if ($count -gt $muted) { $muted = $count }
-                if ($muted -gt 0) {
+            }
+            elseif ($soundSessions -eq 0) {
+                $now = $clock.ElapsedMilliseconds
+                if ($now -ge $nextMute) {
+                    $unreadable = 0
+                    $soundMuted = [PlayRunner.Quiet]::PeekProcess([uint32]$player.ProcessId, [ref]$soundSessions, [ref]$unreadable)
                     $nextMute = $now + 250
-                    $waitMs = 10
                 }
             }
-        }
-        elseif ($soundSessions -eq 0) {
-            $now = $clock.ElapsedMilliseconds
-            if ($now -ge $nextMute) {
-                $unreadable = 0
-                $soundMuted = [PlayRunner.Quiet]::PeekProcess([uint32]$player.ProcessId, [ref]$soundSessions, [ref]$unreadable)
-                $nextMute = $now + 250
+            if ($clock.Elapsed.TotalSeconds -gt $TimeoutSeconds) {
+                $player.Kill()
+                $timedOut = $true
+                break
             }
         }
-        if ($clock.Elapsed.TotalSeconds -gt $TimeoutSeconds) {
-            $player.Kill()
-            $timedOut = $true
-            break
-        }
+        $exitCode = $player.ExitCode()
+    } finally {
+        $player.Dispose()
+        Exit-NamedLock $twinLock
     }
-    $exitCode = $player.ExitCode()
+
+    $mode = 'hidden desktop'
+    if ($Visible) { $mode = 'on screen' }
+    $audio = 'muting off, no audio session seen'
+    if ($soundSessions -gt 0) {
+        if ($soundMuted -gt 0) { $audio = 'muting off, but Windows remembers a mute for this exe, so it stayed silent (clear it with -ClearMute)' } else { $audio = 'muting off, sound on' }
+    }
+    if (-not $Sound) {
+        $audio = 'muted audio sessions: ' + $muted
+        if ($firstSight) { $audio += ' (' + $firstSight + ')' }
+    }
+    Write-Output ('Player ran on a ' + $mode + ', ' + $audio + ', exit code ' + $exitCode + '.')
+    if ($twinNote) { Write-Output $twinNote }
+    Write-Output "Run folder: $Out"
+    if ($timedOut) { Write-Output "Timed out after $TimeoutSeconds s; the player was stopped." }
+
+    $graphics = @(Select-String -LiteralPath $log -Pattern 'Version:\s+(Direct3D|Vulkan|OpenGL)' -ErrorAction SilentlyContinue)
+    if ($graphics.Count -gt 0) { Write-Output ('Graphics: ' + $graphics[0].Line.Trim()) }
+
+    $hasPerf = Test-Path -LiteralPath $perf
+    if ($hasPerf) { Get-Content -LiteralPath $perf } else { Write-Output 'No perf.jsonl was written.' }
+
+    $errors = @(Select-String -LiteralPath $log -Pattern 'Exception|error CS|NullReference|Debug:LogError|Assertion failed|Crash!!!' -ErrorAction SilentlyContinue | Where-Object { $_.Line -notmatch '(?i)token|bearer|authorization' })
+    Write-Output ('Player log errors: ' + $errors.Count)
+    $errors | Select-Object -First 5 | ForEach-Object { $_.Line }
+
+    $shotsOk = $true
+    if ($film) {
+        $shotFiles = @(Get-ChildItem -LiteralPath $Out -Filter 'shot-*.png' -File | Where-Object { $_.BaseName -match '^shot-\d+$' } | Sort-Object { [int]($_.BaseName.Substring(5)) })
+        $wanted = '{0}x{1}' -f $Width, $Height
+        $odd = 0
+        foreach ($s in $shotFiles) {
+            if ($s.Length -eq 0) {
+                $shotsOk = $false
+                Write-Output ('Empty: ' + $s.FullName)
+                continue
+            }
+            $size = Get-PngSize $s.FullName
+            if ($size -ne $wanted) {
+                $odd++
+                if ($odd -le 3) { Write-Output ('Warning: {0} is {1}, not the requested {2}.' -f $s.Name, $size, $wanted) }
+            }
+        }
+        if ($odd -gt 3) { Write-Output ('Warning: ' + $odd + ' shots are not ' + $wanted + '.') }
+        if ($shotFiles.Count -gt 0) {
+            Write-Output ('First shot: ' + $shotFiles[0].FullName)
+            Write-Output ('Last shot: ' + $shotFiles[$shotFiles.Count - 1].FullName)
+        }
+        if ($shotFiles.Count -gt 1) {
+            $gapSum = 0.0
+            $gapMin = [double]::MaxValue
+            $gapMax = 0.0
+            for ($i = 1; $i -lt $shotFiles.Count; $i++) {
+                $gap = ($shotFiles[$i].LastWriteTimeUtc - $shotFiles[$i - 1].LastWriteTimeUtc).TotalSeconds
+                $gapSum += $gap
+                if ($gap -lt $gapMin) { $gapMin = $gap }
+                if ($gap -gt $gapMax) { $gapMax = $gap }
+            }
+            $gapMean = $gapSum / ($shotFiles.Count - 1)
+            Write-Output ('Shot spacing by file time: mean {0} s, min {1} s, max {2} s, asked {3} s' -f $gapMean.ToString('0.000', $inv), $gapMin.ToString('0.000', $inv), $gapMax.ToString('0.000', $inv), $ShotInterval.ToString($inv))
+            if ($gapMean -gt 1.5 * $ShotInterval) {
+                Write-Output 'Warning: the shots came slower than asked, so captures cost more than the interval; a smaller -Width and -Height make them cheaper.'
+            }
+        }
+        Write-Output ('Film: {0} of {1} shots, every {2} s from {3} s. GIF: python -I tools\frames-gif.py "{4}"' -f $shotFiles.Count, $Shots, $ShotInterval.ToString($inv), $Warmup.ToString($inv), $Out)
+        if ($shotFiles.Count -ne $Shots) { $shotsOk = $false }
+    }
+    elseif ($Shots -gt 0) {
+        $shotFiles = @(Get-ChildItem -LiteralPath $Out -Filter 'shot-*.png' -File | Sort-Object Name)
+        foreach ($s in $shotFiles) {
+            $size = 'empty'
+            if ($s.Length -gt 0) { $size = Get-PngSize $s.FullName } else { $shotsOk = $false }
+            Write-Output ('{0}  {1}' -f $s.FullName, $size)
+            if ($size -ne 'empty' -and $size -ne ('{0}x{1}' -f $Width, $Height)) {
+                Write-Output ('Warning: {0} is {1}, not the requested {2}x{3}.' -f $s.Name, $size, $Width, $Height)
+            }
+        }
+        Write-Output ('Screenshots: {0} of {1}' -f $shotFiles.Count, $Shots)
+        if ($shotFiles.Count -ne $Shots) { $shotsOk = $false }
+    }
+
+    if ($timedOut) { exit 3 }
+    if (-not $hasPerf) { exit 4 }
+    if ($errors.Count -gt 0) { exit 1 }
+    if ($exitCode -ne 0) {
+        Write-Output ('The player exited with code ' + $exitCode + ', not 0.')
+        exit 9
+    }
+    if (-not $shotsOk) { exit 6 }
+    exit 0
 } finally {
-    $player.Dispose()
-    Exit-TwinLock $twinLock
+    Exit-NamedLock $outLock
 }
-
-$mode = 'hidden desktop'
-if ($Visible) { $mode = 'on screen' }
-$audio = 'muting off, no audio session seen'
-if ($soundSessions -gt 0) {
-    if ($soundMuted -gt 0) { $audio = 'muting off, but Windows remembers a mute for this exe, so it stayed silent (clear it with -ClearMute)' } else { $audio = 'muting off, sound on' }
-}
-if (-not $Sound) {
-    $audio = 'muted audio sessions: ' + $muted
-    if ($firstSight) { $audio += ' (' + $firstSight + ')' }
-}
-Write-Output ('Player ran on a ' + $mode + ', ' + $audio + ', exit code ' + $exitCode + '.')
-if ($twinNote) { Write-Output $twinNote }
-Write-Output "Run folder: $Out"
-if ($timedOut) { Write-Output "Timed out after $TimeoutSeconds s; the player was stopped." }
-
-$graphics = @(Select-String -LiteralPath $log -Pattern 'Version:\s+(Direct3D|Vulkan|OpenGL)' -ErrorAction SilentlyContinue)
-if ($graphics.Count -gt 0) { Write-Output ('Graphics: ' + $graphics[0].Line.Trim()) }
-
-$hasPerf = Test-Path -LiteralPath $perf
-if ($hasPerf) { Get-Content -LiteralPath $perf } else { Write-Output 'No perf.jsonl was written.' }
-
-$errors = @(Select-String -LiteralPath $log -Pattern 'Exception|error CS|NullReference|Debug:LogError|Assertion failed|Crash!!!' -ErrorAction SilentlyContinue | Where-Object { $_.Line -notmatch '(?i)token|bearer|authorization' })
-Write-Output ('Player log errors: ' + $errors.Count)
-$errors | Select-Object -First 5 | ForEach-Object { $_.Line }
-
-$shotsOk = $true
-if ($film) {
-    $shotFiles = @(Get-ChildItem -LiteralPath $Out -Filter 'shot-*.png' -File | Where-Object { $_.BaseName -match '^shot-\d+$' } | Sort-Object { [int]($_.BaseName.Substring(5)) })
-    $wanted = '{0}x{1}' -f $Width, $Height
-    $odd = 0
-    foreach ($s in $shotFiles) {
-        if ($s.Length -eq 0) {
-            $shotsOk = $false
-            Write-Output ('Empty: ' + $s.FullName)
-            continue
-        }
-        $size = Get-PngSize $s.FullName
-        if ($size -ne $wanted) {
-            $odd++
-            if ($odd -le 3) { Write-Output ('Warning: {0} is {1}, not the requested {2}.' -f $s.Name, $size, $wanted) }
-        }
-    }
-    if ($odd -gt 3) { Write-Output ('Warning: ' + $odd + ' shots are not ' + $wanted + '.') }
-    if ($shotFiles.Count -gt 0) {
-        Write-Output ('First shot: ' + $shotFiles[0].FullName)
-        Write-Output ('Last shot: ' + $shotFiles[$shotFiles.Count - 1].FullName)
-    }
-    if ($shotFiles.Count -gt 1) {
-        $gapSum = 0.0
-        $gapMin = [double]::MaxValue
-        $gapMax = 0.0
-        for ($i = 1; $i -lt $shotFiles.Count; $i++) {
-            $gap = ($shotFiles[$i].LastWriteTimeUtc - $shotFiles[$i - 1].LastWriteTimeUtc).TotalSeconds
-            $gapSum += $gap
-            if ($gap -lt $gapMin) { $gapMin = $gap }
-            if ($gap -gt $gapMax) { $gapMax = $gap }
-        }
-        $gapMean = $gapSum / ($shotFiles.Count - 1)
-        Write-Output ('Shot spacing by file time: mean {0} s, min {1} s, max {2} s, asked {3} s' -f $gapMean.ToString('0.000', $inv), $gapMin.ToString('0.000', $inv), $gapMax.ToString('0.000', $inv), $ShotInterval.ToString($inv))
-        if ($gapMean -gt 1.5 * $ShotInterval) {
-            Write-Output 'Warning: the shots came slower than asked, so captures cost more than the interval; a smaller -Width and -Height make them cheaper.'
-        }
-    }
-    Write-Output ('Film: {0} of {1} shots, every {2} s from {3} s. GIF: python -I tools\frames-gif.py "{4}"' -f $shotFiles.Count, $Shots, $ShotInterval.ToString($inv), $Warmup.ToString($inv), $Out)
-    if ($shotFiles.Count -ne $Shots) { $shotsOk = $false }
-}
-elseif ($Shots -gt 0) {
-    $shotFiles = @(Get-ChildItem -LiteralPath $Out -Filter 'shot-*.png' -File | Sort-Object Name)
-    foreach ($s in $shotFiles) {
-        $size = 'empty'
-        if ($s.Length -gt 0) { $size = Get-PngSize $s.FullName } else { $shotsOk = $false }
-        Write-Output ('{0}  {1}' -f $s.FullName, $size)
-        if ($size -ne 'empty' -and $size -ne ('{0}x{1}' -f $Width, $Height)) {
-            Write-Output ('Warning: {0} is {1}, not the requested {2}x{3}.' -f $s.Name, $size, $Width, $Height)
-        }
-    }
-    Write-Output ('Screenshots: {0} of {1}' -f $shotFiles.Count, $Shots)
-    if ($shotFiles.Count -ne $Shots) { $shotsOk = $false }
-}
-
-if ($timedOut) { exit 3 }
-if (-not $hasPerf) { exit 4 }
-if ($errors.Count -gt 0) { exit 1 }
-if ($exitCode -ne 0) {
-    Write-Output ('The player exited with code ' + $exitCode + ', not 0.')
-    exit 9
-}
-if (-not $shotsOk) { exit 6 }
-exit 0

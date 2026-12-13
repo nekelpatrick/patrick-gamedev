@@ -302,8 +302,32 @@ function Add-UnityLicenseStatusRow {
         } else {
             Add-DoctorRow 'Unity license' 'WARN' "$products, not signed in (Patrick: unity auth login)"
         }
-    } else {
+    } elseif ($null -eq $code) {
         Add-UnityLicenseRow -LicenseFiles $LicenseFiles -ClientLog $ClientLog
+    } elseif ($code -eq 0) {
+        Add-DoctorRow 'Unity license' 'WARN' 'unity license status gave no readable status, so the license state is unknown'
+    } else {
+        Add-DoctorRow 'Unity license' 'WARN' "unity license status exited $code, so the license state is unknown"
+    }
+}
+
+function Add-MergeDriverRow {
+    param([string]$Driver, [string]$Recursive)
+    if (-not $Driver) {
+        Add-DoctorRow 'UnityYAMLMerge driver' 'WARN' 'not set, run tools/setup-git.ps1'
+        return
+    }
+    if ($Driver -notmatch '^''([A-Za-z]:/[^'']*/UnityYAMLMerge\.exe)'' merge -h -p --force %O %B %A %A$') {
+        Add-DoctorRow 'UnityYAMLMerge driver' 'WARN' "set to a command tools/setup-git.ps1 does not write ($Driver), rerun it"
+        return
+    }
+    $exe = $Matches[1]
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+        Add-DoctorRow 'UnityYAMLMerge driver' 'WARN' "set, but $exe is missing"
+    } elseif ($Recursive -ne 'binary') {
+        Add-DoctorRow 'UnityYAMLMerge driver' 'WARN' "set, but merge.unityyamlmerge.recursive is '$Recursive', not binary; run tools/setup-git.ps1"
+    } else {
+        Add-DoctorRow 'UnityYAMLMerge driver' 'OK' 'set, UnityYAMLMerge.exe found'
     }
 }
 
@@ -583,17 +607,8 @@ if ($hasGit) {
     }
 
     $driver = Get-FirstLine 'git' '-C', $repoRoot, 'config', '--get', 'merge.unityyamlmerge.driver'
-    if (-not $driver) {
-        Add-DoctorRow 'UnityYAMLMerge driver' 'WARN' 'not set, run tools/setup-git.ps1'
-    } elseif ($driver -match '([A-Za-z]:[\\/][^''"]*UnityYAMLMerge\.exe)') {
-        if (Test-Path -LiteralPath $Matches[1]) {
-            Add-DoctorRow 'UnityYAMLMerge driver' 'OK' 'set, UnityYAMLMerge.exe found'
-        } else {
-            Add-DoctorRow 'UnityYAMLMerge driver' 'WARN' "set, but $($Matches[1]) is missing"
-        }
-    } else {
-        Add-DoctorRow 'UnityYAMLMerge driver' 'OK' 'set'
-    }
+    $recursive = Get-FirstLine 'git' '-C', $repoRoot, 'config', '--get', 'merge.unityyamlmerge.recursive'
+    Add-MergeDriverRow -Driver $driver -Recursive $recursive
 }
 
 if (Test-OnPath 'dotnet') {

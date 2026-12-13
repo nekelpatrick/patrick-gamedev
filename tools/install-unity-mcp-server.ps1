@@ -17,7 +17,27 @@ $target = Join-Path $InstallRoot $rid
 $exe = Join-Path $target 'gamedev-mcp-server.exe'
 $versionFile = Join-Path $target 'version'
 
-if ((Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath $versionFile) -and -not $Force) {
+function Test-InstalledExe([string]$Path) {
+    $file = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if (-not $file -or $file.PSIsContainer -or $file.Length -lt 64) {
+        return $false
+    }
+    $head = New-Object byte[] 2
+    $read = 0
+    try {
+        $stream = [IO.File]::OpenRead($Path)
+        try {
+            $read = $stream.Read($head, 0, 2)
+        } finally {
+            $stream.Dispose()
+        }
+    } catch {
+        return $false
+    }
+    return ($read -eq 2 -and $head[0] -eq 0x4D -and $head[1] -eq 0x5A)
+}
+
+if ((Test-InstalledExe $exe) -and (Test-Path -LiteralPath $versionFile -PathType Leaf) -and -not $Force) {
     $current = (Get-Content -LiteralPath $versionFile -Raw).Trim()
     if ($current -eq $Version) {
         Write-Host "gamedev-mcp-server $Version already installed at $exe"

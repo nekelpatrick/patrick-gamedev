@@ -42,6 +42,24 @@ def edge():
     return None
 
 
+def asset_problem(local):
+    root = os.path.normcase(os.path.realpath(ROOT))
+    path = os.path.normcase(os.path.realpath(os.path.join(ROOT, local)))
+    try:
+        inside = path != root and os.path.commonpath([root, path]) == root
+    except ValueError:
+        inside = False
+    if not inside:
+        return "points outside the repo"
+    if not os.path.exists(path):
+        return "is not in the repo"
+    if not os.path.isfile(path):
+        return "is not a file"
+    if os.path.relpath(path, root).split(os.sep)[0] == "artifacts":
+        return "sits in the ignored Artifacts folder"
+    return None
+
+
 def page(slide, css, faces, assets, script):
     def sub(m):
         local = assets.get(m.group(0))
@@ -109,10 +127,10 @@ def main():
             local = assets.get(blob)
             if not local:
                 missing.append(sid + "  " + blob + "  has no entry in assets.json")
-            elif not os.path.exists(os.path.join(ROOT, local)):
-                missing.append(sid + "  " + blob + "  " + local + " is not in the repo")
-            elif local.replace("\\", "/").startswith("Artifacts/"):
-                missing.append(sid + "  " + blob + "  " + local + " sits in the ignored Artifacts folder")
+                continue
+            problem = asset_problem(local)
+            if problem:
+                missing.append(sid + "  " + blob + "  " + local + " " + problem)
     for line in missing:
         print("MISSING  " + line)
     script = MEASURE % (a.safe, H, W)

@@ -26,6 +26,10 @@ if (-not $EditorVersion) {
     if (Test-Path -LiteralPath $versionFile) {
         $line = @(Get-Content -LiteralPath $versionFile) | Where-Object { $_ -match '^m_EditorVersion:' } | Select-Object -First 1
         if ($line) { $EditorVersion = ($line -split ':', 2)[1].Trim() }
+        if (-not $EditorVersion) {
+            Write-Host "$versionFile has no m_EditorVersion value, so the project's docs version is unknown. Pass -EditorVersion."
+            exit 3
+        }
     }
 }
 if (-not $EditorVersion) {
