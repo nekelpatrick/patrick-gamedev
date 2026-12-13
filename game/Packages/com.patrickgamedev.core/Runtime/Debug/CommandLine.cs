@@ -55,7 +55,7 @@ namespace PatrickGamedev.Core
 
         public static float Float(string[] args, string name, float fallback)
         {
-            return float.TryParse(Value(args, name), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : fallback;
+            return float.TryParse(Value(args, name), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && !float.IsNaN(value) && !float.IsInfinity(value) ? value : fallback;
         }
 
         public static int Int(string[] args, string name, int fallback)

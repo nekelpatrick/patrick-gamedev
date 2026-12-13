@@ -8,8 +8,44 @@ Notable changes to `com.patrickgamedev.core`, newest first, in the
 
 ### Added
 
+- Animation, a new module and the first with its own namespace, `PatrickGamedev.Core.Animation`:
+  `AtlasClip` reads a sprite atlas JSON (frames, grid, fps, loop or one-shot, source window, peak
+  and card rect) with the invariant culture and rejects broken data with a message;
+  `AtlasClipMode`; and `AtlasFrames`, pure frame math for atlas cells, card rects, looping clips,
+  one-shot strikes whose peak lands on an impact time, their recovery, and walk rates matched to
+  ground speed. Taken from the tech demo's `CardClip` and `CardFrameMath`, without the card flip,
+  strike pose and mesh code that only that game uses.
 - Audio: `BatchSilence`, which zeroes `AudioListener.volume` in a batch-mode editor so test and
   setup runs make no sound. Players keep their audio.
+
+### Changed
+
+- Combat: `AttackStep` holds only `Duration` and `HitAt`. Damage, arc, reach, knockback, lift,
+  lunge, hitstop and trauma were this game's values; a game keeps its own and reads them by the
+  step index each callback gets.
+
+### Fixed
+
+- Combat: `AttackChain.Tick` gives a step only the time it had left and carries the rest of a long
+  tick into the next step, so a hitch no longer stretches a step, its lunge or the grace window,
+  which now counts from the step's end.
+- Debug: `AudioCapture` holds its buffer and the WAV it writes under `MemoryBudgetBytes` (384 MiB);
+  600 s of 7.1 at 48 kHz needed about 1.38 GB.
+- Debug: `FrameProbe` marks the stats written only after the append succeeds, logs a failed write
+  as an error, and quits under `-perfQuit` either way; a failed write used to leave the player
+  running.
+- Procedural: `MeshBuilder.Lathe` with `smooth` adds one triangle per segment where the profile
+  touches the axis, as the flat path does, instead of a quad whose other half has no area.
+- Telemetry: `RunLog` writes NaN and infinite numbers as `null` and escapes every control
+  character, so each line stays valid JSON.
+- Time: `PhaseClock` rejects a negative, NaN or infinite duration with
+  `ArgumentOutOfRangeException`; NaN froze the clock and a negative duration added time to the
+  next phase.
+- Random: `LatticeNoise.Field` offsets each lookup by a hash of the whole seed, so seeds 997 apart
+  no longer return the same field. Its values change for every seed.
+- Tests: the `BatchSilence` `Apply` tests start from an audible volume and restore it, so
+  `EditorLoad_BatchMode_ListenerIsSilent` checks the editor hook instead of a volume another test
+  left at zero.
 
 ## [0.2.0]
 

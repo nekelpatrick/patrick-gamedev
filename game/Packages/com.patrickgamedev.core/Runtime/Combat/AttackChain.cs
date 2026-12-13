@@ -41,7 +41,7 @@ namespace PatrickGamedev.Core
 
         public void Tick(float now, float deltaTime)
         {
-            if (deltaTime <= 0f)
+            if (!(deltaTime > 0f))
             {
                 return;
             }
@@ -54,46 +54,67 @@ namespace PatrickGamedev.Core
                 }
                 return;
             }
-            _stepTime += deltaTime;
             if (_pressed)
             {
                 _pressed = false;
-                if (_stepTime >= _data[_step].Duration * _data.BufferOpens)
+                if (_stepTime + deltaTime >= _data[_step].Duration * _data.BufferOpens)
                 {
                     _queued = true;
                 }
             }
-            var version = _version;
-            _handler.OnStepTick(_step, _stepTime, deltaTime);
-            if (version != _version)
+            var rest = deltaTime;
+            while (true)
             {
-                return;
-            }
-            var step = _data[_step];
-            if (!_hitFrameReached && _stepTime >= step.HitAt)
-            {
-                _hitFrameReached = true;
-                _handler.OnHitFrame(_step);
-                if (version != _version)
+                var version = _version;
+                var step = _data[_step];
+                var slice = rest;
+                if (_stepTime + rest >= step.Duration)
+                {
+                    slice = Mathf.Max(0f, step.Duration - _stepTime);
+                    _stepTime = Mathf.Max(_stepTime, step.Duration);
+                }
+                else
+                {
+                    _stepTime += rest;
+                }
+                rest -= slice;
+                if (slice > 0f)
+                {
+                    _handler.OnStepTick(_step, _stepTime, slice);
+                    if (version != _version)
+                    {
+                        return;
+                    }
+                }
+                if (!_hitFrameReached && _stepTime >= step.HitAt)
+                {
+                    _hitFrameReached = true;
+                    _handler.OnHitFrame(_step);
+                    if (version != _version)
+                    {
+                        return;
+                    }
+                }
+                if (_stepTime < step.Duration)
+                {
+                    return;
+                }
+                var last = _step >= _data.Count - 1;
+                var next = last ? 0 : _step + 1;
+                if (!_queued)
+                {
+                    _attacking = false;
+                    _nextStep = next;
+                    _graceUntil = last ? float.NegativeInfinity : now - rest + _data.GraceSeconds;
+                    _handler.OnChainEnded(_step);
+                    return;
+                }
+                Begin(next);
+                if (_version != version + 1 || rest <= 0f)
                 {
                     return;
                 }
             }
-            if (_stepTime < step.Duration)
-            {
-                return;
-            }
-            var last = _step >= _data.Count - 1;
-            var next = last ? 0 : _step + 1;
-            if (_queued)
-            {
-                Begin(next);
-                return;
-            }
-            _attacking = false;
-            _nextStep = next;
-            _graceUntil = last ? float.NegativeInfinity : now + _data.GraceSeconds;
-            _handler.OnChainEnded(_step);
         }
 
         public void StartStep(int step)

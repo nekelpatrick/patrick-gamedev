@@ -123,6 +123,34 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(1, SetupLog.Changes);
         }
 
+        [TestCase("/swatch.png.meta")]
+        [TestCase("/Gen/swatch.png.META")]
+        public void WriteBytesIfChanged_MetaPath_ThrowsBeforeWriting(string name)
+        {
+            var path = Root + name;
+            Assert.Throws<ArgumentException>(() => AssetWriter.WriteBytesIfChanged(path, new byte[] { 1, 2, 3 }));
+            Assert.IsFalse(File.Exists(Path.Combine(Directory.GetParent(Application.dataPath).FullName, path)));
+            Assert.AreEqual(0, SetupLog.Changes);
+        }
+
+        [Test]
+        public void EnsureMaterial_PathHoldsAnotherFile_ThrowsAndKeepsIt()
+        {
+            var path = Root + "/Swatch.mat";
+            var disk = AssetWriter.DiskPath(path);
+            var bytes = new byte[] { 7, 7, 7 };
+            File.WriteAllBytes(disk, bytes);
+            try
+            {
+                Assert.Throws<InvalidOperationException>(() => AssetWriter.EnsureMaterial(path, FindShader("Sprites/Default"), null));
+                CollectionAssert.AreEqual(bytes, File.ReadAllBytes(disk));
+            }
+            finally
+            {
+                File.Delete(disk);
+            }
+        }
+
         [Test]
         public void EnsureMaterial_PathWithoutMatExtension_Throws()
         {

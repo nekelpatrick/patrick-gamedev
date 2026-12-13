@@ -45,15 +45,18 @@ namespace PatrickGamedev.Core
         public string ToJsonLines()
         {
             var builder = new StringBuilder(_entries.Count * 48);
-            var run = Escape(_runId);
             for (var i = 0; i < _entries.Count; i++)
             {
                 var entry = _entries[i];
-                builder.Append("{\"run\":\"").Append(run)
-                    .Append("\",\"t\":").Append(entry.Time.ToString("0.###", CultureInfo.InvariantCulture))
-                    .Append(",\"e\":\"").Append(Escape(entry.Name))
-                    .Append("\",\"v\":").Append(entry.Value.ToString("0.###", CultureInfo.InvariantCulture))
-                    .Append("}\n");
+                builder.Append("{\"run\":\"");
+                AppendEscaped(builder, _runId);
+                builder.Append("\",\"t\":");
+                AppendNumber(builder, entry.Time);
+                builder.Append(",\"e\":\"");
+                AppendEscaped(builder, entry.Name);
+                builder.Append("\",\"v\":");
+                AppendNumber(builder, entry.Value);
+                builder.Append("}\n");
             }
             return builder.ToString();
         }
@@ -68,13 +71,54 @@ namespace PatrickGamedev.Core
             File.AppendAllText(path, ToJsonLines(), new UTF8Encoding(false));
         }
 
-        private static string Escape(string text)
+        private static void AppendNumber(StringBuilder builder, float value)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value))
+            {
+                builder.Append("null");
+                return;
+            }
+            builder.Append(value.ToString("0.###", CultureInfo.InvariantCulture));
+        }
+
+        private static void AppendEscaped(StringBuilder builder, string text)
         {
             if (string.IsNullOrEmpty(text))
             {
-                return string.Empty;
+                return;
             }
-            return text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", " ");
+            for (var i = 0; i < text.Length; i++)
+            {
+                var c = text[i];
+                switch (c)
+                {
+                    case '"':
+                        builder.Append("\\\"");
+                        break;
+                    case '\\':
+                        builder.Append("\\\\");
+                        break;
+                    case '\n':
+                        builder.Append("\\n");
+                        break;
+                    case '\r':
+                        builder.Append("\\r");
+                        break;
+                    case '\t':
+                        builder.Append("\\t");
+                        break;
+                    default:
+                        if (c < ' ')
+                        {
+                            builder.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                        }
+                        else
+                        {
+                            builder.Append(c);
+                        }
+                        break;
+                }
+            }
         }
 
         private readonly struct Entry

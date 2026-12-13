@@ -31,8 +31,18 @@ namespace PatrickGamedev.Core
             {
                 return;
             }
-            var voice = _voices[_next];
-            _next = (_next + 1) % _voices.Length;
+            var index = _next;
+            for (var step = 0; step < _voices.Length; step++)
+            {
+                var candidate = (_next + step) % _voices.Length;
+                if (!_voices[candidate].isPlaying)
+                {
+                    index = candidate;
+                    break;
+                }
+            }
+            var voice = _voices[index];
+            _next = (index + 1) % _voices.Length;
             voice.clip = clip;
             voice.volume = volume * Volume;
             voice.pitch = pitch;

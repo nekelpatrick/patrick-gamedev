@@ -9,6 +9,7 @@ namespace PatrickGamedev.Core.Tests
     public class AttackChainTests
     {
         private const float Frame = 1f / 60f;
+        private const float Tolerance = 1e-5f;
 
         private readonly List<Object> _created = new List<Object>();
 
@@ -51,7 +52,7 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(0, chain.Step);
             chain.Tick(1.1f, 0.3f);
             Assert.AreEqual(1, chain.Step);
-            Assert.AreEqual(0f, chain.StepTime);
+            Assert.AreEqual(0.1f, chain.StepTime, Tolerance);
             Assert.IsFalse(chain.IsQueued);
             Assert.AreEqual("start 0, hit 0, start 1", log.Events);
         }
@@ -65,7 +66,7 @@ namespace PatrickGamedev.Core.Tests
             chain.Tick(0f, 0.1f);
             chain.Tick(1.1f, 1.1f);
             chain.Press();
-            chain.Tick(1.4f, 0.3f);
+            chain.Tick(1.3f, 0.2f);
             Assert.AreEqual(1, chain.Step);
             Assert.AreEqual("start 0, hit 0, end 0, start 1", log.Events);
         }
@@ -188,8 +189,38 @@ namespace PatrickGamedev.Core.Tests
             chain.Press();
             chain.Tick(0.4f, 0.4f);
             Assert.AreEqual("start 0", log.Events);
-            chain.Tick(2f, 1.6f);
+            chain.Tick(1.2f, 0.8f);
             Assert.AreEqual("start 0, hit 0, start 1", log.Events);
+        }
+
+        [Test]
+        public void Tick_HitchCrossesQueuedStepEnd_CarriesTheRestIntoTheNextStep()
+        {
+            var log = new AttackChainLog();
+            var chain = new AttackChain(Steps(Timed(1f, 0.6f), Timed(1f, 0.6f)), log);
+            chain.Press();
+            chain.Tick(0f, 0.1f);
+            chain.Press();
+            chain.Tick(0.5f, 0.5f);
+            chain.Tick(1.25f, 0.75f);
+            Assert.AreEqual(1, chain.Step);
+            Assert.AreEqual(1f, log.PreviousStepDeltaSum, Tolerance);
+            Assert.AreEqual(0.25f, chain.StepTime, Tolerance);
+            Assert.AreEqual(0.25f, log.StepDeltaSum, Tolerance);
+        }
+
+        [Test]
+        public void Tick_HitchPastStepEnd_GraceCountsFromTheStepEnd()
+        {
+            var log = new AttackChainLog();
+            var chain = new AttackChain(Steps(Timed(1f, 0.6f), Timed(1f, 0.6f)), log);
+            chain.Press();
+            chain.Tick(0f, 0.1f);
+            chain.Tick(1.3f, 1.3f);
+            chain.Press();
+            chain.Tick(1.4f, 0.1f);
+            Assert.AreEqual(0, chain.Step);
+            Assert.AreEqual("start 0, hit 0, end 0, start 0", log.Events);
         }
 
         [Test]
@@ -210,9 +241,10 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(0.5f, log.LastStepTime);
             Assert.AreEqual(0.5f, log.LastDeltaTime);
             chain.Tick(1.1f, 0.6f);
-            Assert.AreEqual(2, log.StepTicks);
-            Assert.AreEqual(0, log.LastTickStep);
-            Assert.AreEqual(1.1f, log.LastStepTime, 0.0001f);
+            Assert.AreEqual(3, log.StepTicks);
+            Assert.AreEqual(1f, log.PreviousStepDeltaSum, Tolerance);
+            Assert.AreEqual(1, log.LastTickStep);
+            Assert.AreEqual(0.1f, log.LastStepTime, Tolerance);
             Assert.AreEqual(1, chain.Step);
         }
 
@@ -244,7 +276,7 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
-        public void HitFrame_ZeroHitAtFromPressOrQueue_LandsOneTickAfterTheStart()
+        public void HitFrame_ZeroHitAt_FiresInTheFirstTickThatAdvancesTheStep()
         {
             var log = new AttackChainLog();
             var chain = new AttackChain(Steps(Timed(0.28f, 0f), Timed(0.28f, 0f)), log);
@@ -267,7 +299,7 @@ namespace PatrickGamedev.Core.Tests
                 chain.Tick(now, Frame);
             }
             Assert.AreEqual(1, chain.Step);
-            Assert.AreEqual("start 0, hit 0, start 1", log.Events);
+            Assert.AreEqual("start 0, hit 0, start 1, hit 1", log.Events);
             now += Frame;
             chain.Tick(now, Frame);
             Assert.AreEqual("start 0, hit 0, start 1, hit 1", log.Events);
@@ -387,8 +419,8 @@ namespace PatrickGamedev.Core.Tests
 
         private AttackStepData LightLightHeavy()
         {
-            var light = new AttackStep(30f, 140f, 2.6f, 3.5f, 0f, 0.28f, 0.08f, 0.45f, 0.045f, 0f);
-            var heavy = new AttackStep(55f, 140f, 2.6f, 9f, 0f, 0.46f, 0.16f, 0.9f, 0.08f, 0.22f);
+            var light = new AttackStep(0.28f, 0.08f);
+            var heavy = new AttackStep(0.46f, 0.16f);
             return Track(AttackStepData.Create(0.3f, 0.32f, light, light, heavy));
         }
 
@@ -400,7 +432,7 @@ namespace PatrickGamedev.Core.Tests
 
         private static AttackStep Timed(float duration, float hitAt)
         {
-            return new AttackStep(0f, 0f, 0f, 0f, 0f, duration, hitAt, 0f, 0f, 0f);
+            return new AttackStep(duration, hitAt);
         }
 
         private static float TickUntilIdle(AttackChain chain, ref float now)

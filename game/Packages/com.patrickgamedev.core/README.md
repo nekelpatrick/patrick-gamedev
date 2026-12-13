@@ -3,8 +3,8 @@
 Patrick Gamedev Core, version 0.2.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 Code meant for every later game in this workspace: time control, game feel, sound made in code,
-combat timing, 2D spatial queries, procedural meshes and particles, debug capture and telemetry,
-plus editor code for headless Windows builds and setup scripts. Code that only one game needs never
+combat timing, sprite atlas animation, 2D spatial queries, procedural meshes and particles, debug
+capture and telemetry, plus editor code for headless Windows builds and setup scripts. Code that only one game needs never
 goes in here; it stays in that game's own assemblies. New code follows the Unity rules in the
 workspace's `CLAUDE.md` and comes with EditMode tests.
 
@@ -62,7 +62,64 @@ the build or setup code also lists `PatrickGamedev.Core.Editor`. Both are auto-r
 scripts outside any asmdef can use them without a reference. The test assembly is not
 auto-referenced and compiles only when `UNITY_INCLUDE_TESTS` is defined. Runtime types are in the
 `PatrickGamedev.Core` namespace and editor types in `PatrickGamedev.Core.Editor`; the module
-folders below are not namespaces.
+folders below are not namespaces, except Animation, whose types are in
+`PatrickGamedev.Core.Animation`.
+
+## Animation
+
+| Type | What it does | Main entry point |
+|-|-|-|
+| `AtlasClip` | One clip of a sprite atlas, read from the atlas JSON: frame count, grid, playback rate, loop or one-shot, the source window and peak time, and the card rect. It works out every frame's texture scale and offset once. | `TryParse(json, out clip, out error)`, `Cell(index)` |
+| `AtlasClipMode` | `Loop` or `OneShot`. | `AtlasClip.Mode` |
+| `AtlasFrames` | Pure frame math: a cell's scale and offset in the atlas, a card rect fitted into it, the frame of a looping clip at a clock time, the peak frame, the frame of a one-shot whose peak lands on an impact time, its recovery time, and a walk rate matched to ground speed. | `CellScaleOffset`, `FitCell`, `LoopFrame`, `StrikeFrame`, `StrikeRecover`, `StrideRate` |
+
+An atlas is a grid of equal cells filled left to right and top to bottom. Its JSON is one object.
+`AtlasClip` reads the keys below and skips any other key with a valid JSON value, so the extra
+fields an export tool writes (source file, pivot, match error and the like) do no harm.
+
+| Key | Required | Meaning |
+|-|-|-|
+| `frames` | yes | frames in the clip, a whole number from 1 up to `cols` times `rows` |
+| `cols`, `rows` | yes | the grid, whole numbers of 1 or more |
+| `fps` | yes | playback rate, finite and above 0 |
+| `mode` | no, `"loop"` | `"loop"` or `"oneshot"` |
+| `startSeconds`, `endSeconds` | no, 0 and `startSeconds` | the window of the source clip the frames came from; start is 0 or more and end is not before start |
+| `peakSeconds` | no, none | the moment of the strike, inside that window; `null` means none |
+| `cardRect` | no, `[0, 0, 1, 1]` | `[x, y, width, height]` of the card inside each cell, as shares of the cell in texture space (y up from the cell's bottom edge) |
+
+Numbers follow the JSON grammar and are read with the invariant culture, so a machine set to a
+comma decimal reads them the same. `TryParse` returns false, a null clip and a message when the
+text is not a single JSON object, a key it reads appears twice, a required key is missing, a count
+is not a whole number, `frames` is more than the grid holds, the rate is not above 0, the mode is
+unknown, the window is negative or reversed, the peak falls outside the window, or the card rect
+leaves the cell. The constructor runs the same checks and throws `ArgumentException`.
+
+`Cell(index)` and `CellScaleOffset` return scale x, scale y, offset x and offset y, the layout of a
+texture's `_ST` vector, with frame 0 in the top-left cell; an index outside the clip clamps to the
+nearest end. `PeakFrame` is the frame nearest the peak's share of the window, or the middle frame
+when there is no peak or the window is empty.
+
+`LoopFrame` wraps any clock, negative ones included, and returns frame 0 for a NaN or infinite
+clock. `StrikeFrame` plays the frames before the peak over the seconds up to the impact, shows the
+peak frame at the impact, plays the rest over the recovery and then holds the last frame.
+`StrikeRecover` gives the recovery that keeps the windup's seconds per frame, held between a
+minimum and a maximum. `StrideRate` is speed times the clip's cycle seconds over the meters one
+cycle covers, held between a minimum and a maximum; without a cycle it returns the maximum.
+
+```csharp
+if (!AtlasClip.TryParse(atlasJson.text, out var clip, out var error))
+{
+    Debug.LogError(error);
+    return;
+}
+var recover = AtlasFrames.StrikeRecover(clip.Frames, clip.PeakFrame, impactSeconds, 0.16f, 0.4f);
+var frame = clip.IsLoop
+    ? AtlasFrames.LoopFrame(clock, clip.Fps, clip.Frames)
+    : AtlasFrames.StrikeFrame(attackSeconds, clip.Frames, clip.PeakFrame, impactSeconds, recover);
+var st = clip.Cell(frame);
+material.mainTextureScale = new Vector2(st.x, st.y);
+material.mainTextureOffset = new Vector2(st.z, st.w);
+```
 
 ## Audio
 
@@ -107,12 +164,15 @@ music.FadeBed(0f, 3f);
 | `ChargeMeter` | Charges that refill one at a time, each a set number of seconds after the last. | `TryUse(now)`, `Available(now)`, `SecondsToNext(now)` |
 | `ComboCounter` | Counts hits that land within a window of each other and keeps the best count. | `Hit(now)`, `Count(now)`, `Break()` |
 | `AttackChain` | Runs a chain of attack steps with a press buffer and a grace window, and calls a handler when a step starts, on each tick, at the hit frame and when the chain ends. | `Press()`, `Tick(now, deltaTime)` |
-| `AttackStep` | Serialized values for one step: damage, arc, reach, knockback, lift, duration, hit time, lunge, hitstop seconds and shake trauma. | properties such as `HitAt` and `Freeze` |
+| `AttackStep` | Serialized timing for one step: its duration and the time of its hit frame. | `Duration`, `HitAt` |
 | `AttackStepData` | ScriptableObject with the steps, the share of a step after which a press queues the next one, and the grace seconds. | `Create(bufferOpens, graceSeconds, steps)`, or the asset menu Patrick Gamedev > Combat > Attack Step Data |
 | `IAttackChainHandler` | The callbacks a game implements for `AttackChain`. | `OnHitFrame(step)` |
 
-`AttackChain` applies nothing itself: each callback gets the step index, and the game's handler
-reads that step's values from `Data[step]`. A press before the buffer share of a step is dropped.
+`AttackChain` applies nothing itself: each callback gets the step index, and the game keeps its
+own values for each step (damage, reach, hitstop and the like) and looks them up by that index. A
+press before the buffer share of a step is dropped. A tick that runs past the end of a step gives
+that step only the time it had left and carries the rest into the next step, and the grace window
+counts from the step's end.
 
 ## Debug
 
@@ -135,12 +195,12 @@ flag is on the player's command line, so a game adds no code for them.
 | `-perfLabel <name>` | `perf` | the `run` value of each line |
 | `-perfWarmup <s>`, `-perfSeconds <s>` | 5, 20 | seconds skipped, then seconds sampled |
 | `-perfHitchMs <ms>` | 16.7 | frame time that counts as a hitch |
-| `-perfQuit` | off | quit after writing the stats |
+| `-perfQuit` | off | quit after writing the stats, or after logging why they could not be written |
 | `-autoshot <dir>` | off | start `AutoShot`; files are `shot-00.png`, `shot-01.png` and so on |
 | `-autoshotDelay <s>`, `-autoshotInterval <s>`, `-autoshotCount <n>` | 5, 10, 3 | shot n is taken at delay plus n times interval seconds of unscaled time |
 | `-autoshotKeep` | off | keep running; without it the player quits 1 s after the last shot |
 | `-autoaudio <file>` | off | start `AudioCapture` |
-| `-autoaudioSeconds <s>` | 90 | seconds recorded, held between 1 and 600 |
+| `-autoaudioSeconds <s>` | 90 | seconds recorded, held between 1 and 600, and fewer when the buffer and its WAV would pass 384 MiB (about 174 s of 7.1 at 48 kHz) |
 
 ```powershell
 .\MyGame.exe -perf runs\perf.jsonl -perfLabel smoke -perfSeconds 30 -perfQuit

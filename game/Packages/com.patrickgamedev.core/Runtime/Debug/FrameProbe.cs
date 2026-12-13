@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using UnityEngine;
 using UnityEngine.LowLevel;
 using UnityEngine.PlayerLoop;
@@ -39,6 +40,7 @@ namespace PatrickGamedev.Core
         private int _gcLast;
         private bool _gcLastFrame;
         private bool _quit;
+        private bool _finished;
         private bool _written;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -150,7 +152,7 @@ namespace PatrickGamedev.Core
         private void Update()
         {
             var now = Time.unscaledTime;
-            if (_written || now < _start)
+            if (_finished || _written || now < _start)
             {
                 return;
             }
@@ -187,10 +189,17 @@ namespace PatrickGamedev.Core
             {
                 return;
             }
-            Write();
-            if (_quit)
+            _finished = true;
+            try
             {
-                Application.Quit();
+                Write();
+            }
+            finally
+            {
+                if (_quit)
+                {
+                    Application.Quit();
+                }
             }
         }
 
@@ -205,7 +214,6 @@ namespace PatrickGamedev.Core
             {
                 return;
             }
-            _written = true;
             var log = new RunLog(20 + MaxHitches);
             log.Begin(_label);
             var now = Time.unscaledTime;
@@ -230,7 +238,16 @@ namespace PatrickGamedev.Core
             {
                 log.Mark(_hitchGc[i] ? "hitch_gc_ms" : "hitch_ms", _hitchTimes[i], _hitchMs[i]);
             }
-            log.AppendTo(_path);
+            try
+            {
+                log.AppendTo(_path);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
+            {
+                UnityEngine.Debug.LogError($"FrameProbe: could not write {_path}: {e.Message}");
+                return;
+            }
+            _written = true;
         }
 
         public static bool PacedToRefresh(float averageMs, double refreshHz)

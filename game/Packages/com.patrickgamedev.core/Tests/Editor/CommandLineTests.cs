@@ -34,6 +34,16 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(7f, CommandLine.Float(Args, "-name", 7f));
         }
 
+        [TestCase("NaN")]
+        [TestCase("Infinity")]
+        [TestCase("-Infinity")]
+        [TestCase("1e40")]
+        public void Float_NotFinite_FallsBack(string text)
+        {
+            var args = new[] { "game.exe", "-perfSeconds", text };
+            Assert.AreEqual(3f, CommandLine.Float(args, "-perfSeconds", 3f));
+        }
+
         [Test]
         public void Int_ValidText_Parses()
         {

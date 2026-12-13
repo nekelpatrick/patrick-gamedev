@@ -45,6 +45,10 @@ namespace PatrickGamedev.Core
             var samples = new float[SampleCount(seconds, sampleRate)];
             for (var p = 0; p < ratios.Length; p++)
             {
+                if (baseHz * ratios[p] >= sampleRate * 0.5f)
+                {
+                    continue;
+                }
                 var step = 2.0 * Math.PI * baseHz * ratios[p] / sampleRate;
                 var decay = decayPerSecond * ratios[p];
                 for (var i = 0; i < samples.Length; i++)

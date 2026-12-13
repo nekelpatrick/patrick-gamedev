@@ -157,6 +157,25 @@ namespace PatrickGamedev.Core.Tests
             }
         }
 
+        [Test]
+        public void Lathe_SmoothProfileTouchingTheAxis_EmitsNoDegenerateTriangles()
+        {
+            var builder = new MeshBuilder();
+            builder.Begin(1);
+            builder.Lathe(new[] { new Vector2(0f, 0f), new Vector2(0.6f, 0.5f), new Vector2(0f, 1.2f) }, 8, true, 0f);
+            var mesh = Build(builder, "spindle");
+            var vertices = mesh.vertices;
+            var triangles = mesh.triangles;
+            Assert.AreEqual(2 * 8 * 3, triangles.Length);
+            for (var i = 0; i < triangles.Length; i += 3)
+            {
+                var a = vertices[triangles[i]];
+                var area = Vector3.Cross(vertices[triangles[i + 1]] - a, vertices[triangles[i + 2]] - a).magnitude;
+                Assert.Greater(area, Tolerance, "triangle " + i / 3 + " has no area");
+            }
+            AssertFacesPointAwayFrom(mesh, new Vector3(0f, 0.6f, 0f));
+        }
+
         [TestCase(91)]
         [TestCase(92)]
         [TestCase(-7)]

@@ -9,6 +9,7 @@ namespace PatrickGamedev.Core
         public const int MaxSides = 32;
         public const int MaxUInt16Vertices = 65000;
         private const float DefaultUvScale = 0.5f;
+        private const float PoleRadius = 1e-4f;
         private const float Tau = Mathf.PI * 2f;
 
         private static readonly Vector3[] _ico = BuildIco();
@@ -324,16 +325,28 @@ namespace PatrickGamedev.Core
                 {
                     continue;
                 }
+                var lowerPole = profile[j].x < PoleRadius;
+                var upperPole = profile[j + 1].x < PoleRadius;
+                if (lowerPole && upperPole)
+                {
+                    continue;
+                }
                 for (var k = 0; k < segments; k++)
                 {
                     var a = baseIndex + j * stride + k;
                     var b = baseIndex + (j + 1) * stride + k;
-                    list.Add(a);
-                    list.Add(b);
-                    list.Add(b + 1);
-                    list.Add(a);
-                    list.Add(b + 1);
-                    list.Add(a + 1);
+                    if (!upperPole)
+                    {
+                        list.Add(a);
+                        list.Add(b);
+                        list.Add(b + 1);
+                    }
+                    if (!lowerPole)
+                    {
+                        list.Add(a);
+                        list.Add(b + 1);
+                        list.Add(a + 1);
+                    }
                 }
             }
         }
@@ -444,11 +457,11 @@ namespace PatrickGamedev.Core
                     var upper0 = new Vector3(p1.x * c0, p1.y, p1.x * s0);
                     var upper1 = new Vector3(p1.x * c1, p1.y, p1.x * s1);
                     var lower1 = new Vector3(p0.x * c1, p0.y, p0.x * s1);
-                    if (p0.x < 1e-4f)
+                    if (p0.x < PoleRadius)
                     {
                         Triangle(lower0, upper0, upper1);
                     }
-                    else if (p1.x < 1e-4f)
+                    else if (p1.x < PoleRadius)
                     {
                         Triangle(lower0, upper0, lower1);
                     }

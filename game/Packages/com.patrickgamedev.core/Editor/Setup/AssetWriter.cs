@@ -12,6 +12,7 @@ namespace PatrickGamedev.Core.Editor
         private const string AssetsRoot = "Assets";
         private const string PackagesRoot = "Packages";
         private const string MaterialExtension = ".mat";
+        private const string MetaExtension = ".meta";
 
         public static bool EnsureFolder(string folder)
         {
@@ -66,6 +67,10 @@ namespace PatrickGamedev.Core.Editor
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
+                if (File.Exists(DiskPath(path)))
+                {
+                    throw new InvalidOperationException(path + " exists but does not load as a material, so setup will not overwrite it");
+                }
                 material = CreateMaterial(path, shader);
             }
             var before = EditorJsonUtility.ToJson(material);
@@ -199,6 +204,10 @@ namespace PatrickGamedev.Core.Editor
             if (!inAssets && !IsInPackages(normalized))
             {
                 throw new ArgumentException(path + " is outside Assets/ and Packages/");
+            }
+            if (normalized.EndsWith(MetaExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException(path + " is a .meta file, which only Unity writes");
             }
             var segments = normalized.Split('/');
             for (var i = 0; i < segments.Length; i++)

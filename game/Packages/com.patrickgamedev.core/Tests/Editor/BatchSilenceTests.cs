@@ -6,12 +6,22 @@ namespace PatrickGamedev.Core.Tests
 {
     public class BatchSilenceTests
     {
+        private const float AudibleVolume = 0.5f;
+
         [Test]
         public void Apply_NotSilent_LeavesTheVolumeAlone()
         {
             var before = AudioListener.volume;
-            BatchSilence.Apply(false);
-            Assert.AreEqual(before, AudioListener.volume);
+            try
+            {
+                AudioListener.volume = AudibleVolume;
+                BatchSilence.Apply(false);
+                Assert.AreEqual(AudibleVolume, AudioListener.volume);
+            }
+            finally
+            {
+                AudioListener.volume = before;
+            }
         }
 
         [Test]
@@ -20,15 +30,13 @@ namespace PatrickGamedev.Core.Tests
             var before = AudioListener.volume;
             try
             {
+                AudioListener.volume = AudibleVolume;
                 BatchSilence.Apply(true);
                 Assert.AreEqual(0f, AudioListener.volume);
             }
             finally
             {
-                if (!Application.isBatchMode)
-                {
-                    AudioListener.volume = before;
-                }
+                AudioListener.volume = before;
             }
         }
 

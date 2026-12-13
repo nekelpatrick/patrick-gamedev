@@ -12,12 +12,14 @@ namespace PatrickGamedev.Core.Tests
         public float LastStepTime { get; private set; }
         public float LastDeltaTime { get; private set; }
         public float StepDeltaSum { get; private set; }
+        public float PreviousStepDeltaSum { get; private set; }
 
         public string Events => string.Join(", ", _events);
 
         public void OnStepStarted(int step)
         {
             _events.Add("start " + step);
+            PreviousStepDeltaSum = StepDeltaSum;
             StepDeltaSum = 0f;
         }
 

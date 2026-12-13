@@ -14,7 +14,15 @@ namespace PatrickGamedev.Core
             {
                 throw new ArgumentException("A phase clock needs at least one phase.", nameof(durations));
             }
-            _durations = (float[])durations.Clone();
+            var copy = (float[])durations.Clone();
+            for (var i = 0; i < copy.Length; i++)
+            {
+                if (!(copy[i] >= 0f) || float.IsInfinity(copy[i]))
+                {
+                    throw new ArgumentOutOfRangeException(nameof(durations), copy[i], "Each phase duration must be finite and zero or more.");
+                }
+            }
+            _durations = copy;
         }
 
         public int PhaseCount => _durations.Length;

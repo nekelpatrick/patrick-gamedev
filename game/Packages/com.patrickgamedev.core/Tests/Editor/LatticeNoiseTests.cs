@@ -137,29 +137,14 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(0.5915652f, LatticeNoise.Fbm(6.459375f, 8.028125f, 3, 0, 0, 13), Tolerance);
         }
 
-        [Test]
-        public void Field_AnyPoint_MatchesDemoFormula()
-        {
-            var points = new[] { new Vector3(0.3f, -1.2f, 2.5f), new Vector3(-4.1f, 0.7f, 0f), new Vector3(10f, 3.3f, -7.9f) };
-            var seeds = new[] { 0, 17, -42, 996 };
-            foreach (var point in points)
-            {
-                foreach (var seed in seeds)
-                {
-                    var s = (seed % 997) * 0.6180339f;
-                    var a = Mathf.PerlinNoise(point.x * 1.3f + s + 31.7f, point.y * 1.3f + 17.3f);
-                    var b = Mathf.PerlinNoise(point.y * 1.1f + 7.1f, point.z * 1.1f + s + 53.9f);
-                    var c = Mathf.PerlinNoise(point.z * 1.7f + s + 91.3f, point.x * 1.7f + 3.3f);
-                    Assert.AreEqual((a + b + c) / 3f, LatticeNoise.Field(point, seed), Tolerance);
-                }
-            }
-        }
-
-        [Test]
-        public void Field_Seeds997Apart_ReturnSameValue()
+        [TestCase(5, 5 + 997)]
+        [TestCase(0, 997)]
+        [TestCase(-5, -5 - 997)]
+        [TestCase(123, 123 + 997 * 1000)]
+        public void Field_Seeds997Apart_ReturnDifferentValues(int seed, int other)
         {
             var point = new Vector3(1.7f, -0.4f, 3.2f);
-            Assert.AreEqual(LatticeNoise.Field(point, 5), LatticeNoise.Field(point, 5 + 997));
+            Assert.AreNotEqual(LatticeNoise.Field(point, seed), LatticeNoise.Field(point, other));
         }
     }
 }

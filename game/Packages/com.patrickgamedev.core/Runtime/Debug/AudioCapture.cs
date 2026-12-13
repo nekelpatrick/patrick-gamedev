@@ -9,6 +9,8 @@ namespace PatrickGamedev.Core
     {
         public const float DefaultSeconds = 90f;
         public const float MaxSeconds = 600f;
+        public const long MemoryBudgetBytes = 384L * 1024 * 1024;
+        private const int BytesPerSample = sizeof(float) + sizeof(short);
         private const float ListenerPollSeconds = 0.25f;
 
         private SampleRecorder _recorder;
@@ -53,8 +55,10 @@ namespace PatrickGamedev.Core
 
         public static int Capacity(float seconds, int sampleRate, int channels)
         {
+            var width = Math.Max(1, channels);
             var frames = Math.Ceiling(ClampSeconds(seconds) * (double)Math.Max(1, sampleRate));
-            return (int)Math.Min(frames * Math.Max(1, channels), WavWriter.MaxSamples);
+            var budgetFrames = Math.Min(MemoryBudgetBytes / BytesPerSample, WavWriter.MaxSamples) / width;
+            return (int)(Math.Min(frames, budgetFrames) * width);
         }
 
         private static float ClampSeconds(float seconds)

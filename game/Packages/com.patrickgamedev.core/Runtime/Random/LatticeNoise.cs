@@ -11,6 +11,7 @@ namespace PatrickGamedev.Core
         private const uint LowBits = 0xFFFFFFu;
         private const float HalfOpenDivisor = 16777216f;
         private const int OctaveSeedStep = 31;
+        private const float SeedOffsetRange = 256f;
 
         public static float Hash(int x, int seed)
         {
@@ -87,11 +88,15 @@ namespace PatrickGamedev.Core
 
         public static float Field(Vector3 point, int seed)
         {
-            var s = (seed % 997) * 0.6180339f;
-            var a = Mathf.PerlinNoise(point.x * 1.3f + s + 31.7f, point.y * 1.3f + 17.3f);
-            var b = Mathf.PerlinNoise(point.y * 1.1f + 7.1f, point.z * 1.1f + s + 53.9f);
-            var c = Mathf.PerlinNoise(point.z * 1.7f + s + 91.3f, point.x * 1.7f + 3.3f);
+            var a = Mathf.PerlinNoise(point.x * 1.3f + SeedOffset(seed, 0) + 31.7f, point.y * 1.3f + SeedOffset(seed, 1) + 17.3f);
+            var b = Mathf.PerlinNoise(point.y * 1.1f + SeedOffset(seed, 2) + 7.1f, point.z * 1.1f + SeedOffset(seed, 3) + 53.9f);
+            var c = Mathf.PerlinNoise(point.z * 1.7f + SeedOffset(seed, 4) + 91.3f, point.x * 1.7f + SeedOffset(seed, 5) + 3.3f);
             return (a + b + c) / 3f;
+        }
+
+        private static float SeedOffset(int seed, int axis)
+        {
+            return Hash(seed, axis) * SeedOffsetRange;
         }
 
         private static uint Mix(uint h)

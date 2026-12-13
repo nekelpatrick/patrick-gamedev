@@ -165,10 +165,13 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual((int)AudioCapture.DefaultSeconds * 48000 * 2, AudioCapture.Capacity(float.NaN, 48000, 2));
         }
 
-        [Test]
-        public void Capacity_HugeRateAndChannels_StaysWithinTheWavLimit()
+        [TestCase(AudioCapture.MaxSeconds, 48000, 8)]
+        [TestCase(float.PositiveInfinity, int.MaxValue, 8)]
+        public void Capacity_LongMultichannelCapture_FitsTheMemoryBudget(float seconds, int sampleRate, int channels)
         {
-            Assert.AreEqual(WavWriter.MaxSamples, AudioCapture.Capacity(float.PositiveInfinity, int.MaxValue, 8));
+            var samples = AudioCapture.Capacity(seconds, sampleRate, channels);
+            Assert.LessOrEqual((long)samples * (sizeof(float) + sizeof(short)), AudioCapture.MemoryBudgetBytes);
+            Assert.AreEqual(0, samples % channels);
         }
     }
 }

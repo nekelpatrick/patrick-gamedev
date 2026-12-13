@@ -26,13 +26,13 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void Create_SourceArrayEditedAfterwards_KeepsTheOriginalSteps()
         {
-            var steps = new[] { new AttackStep(1f, 0f, 0f, 0f, 0f, 0.5f, 0.1f, 0f, 0f, 0f) };
+            var steps = new[] { new AttackStep(0.5f, 0.1f) };
             var data = AttackStepData.Create(0.5f, 0.2f, steps);
             try
             {
-                steps[0] = new AttackStep(9f, 0f, 0f, 0f, 0f, 2f, 1f, 0f, 0f, 0f);
+                steps[0] = new AttackStep(2f, 1f);
                 Assert.AreEqual(1, data.Count);
-                Assert.AreEqual(1f, data[0].Damage);
+                Assert.AreEqual(0.1f, data[0].HitAt);
                 Assert.AreEqual(0.5f, data[0].Duration);
                 Assert.AreEqual(0.5f, data.BufferOpens);
                 Assert.AreEqual(0.2f, data.GraceSeconds);

@@ -74,6 +74,14 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void Partials_RatioAboveNyquist_IsLeftOut()
+        {
+            var clean = SfxSynth.Partials(500f, new[] { 1f }, new[] { 1f }, 0.1f, 2f, Rate);
+            var folded = SfxSynth.Partials(500f, new[] { 1f, 9f }, new[] { 1f, 1f }, 0.1f, 2f, Rate);
+            CollectionAssert.AreEqual(clean, folded);
+        }
+
+        [Test]
         public void Partials_MismatchedArrays_Throw()
         {
             Assert.Throws<System.ArgumentException>(() => SfxSynth.Partials(220f, new[] { 1f, 2f }, new[] { 1f }, 0.1f, 1f, Rate));

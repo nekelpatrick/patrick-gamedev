@@ -40,5 +40,14 @@ namespace PatrickGamedev.Core.Tests
         {
             Assert.Throws<ArgumentException>(() => new PhaseClock(new float[0]));
         }
+
+        [TestCase(-1f)]
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        [TestCase(float.NegativeInfinity)]
+        public void Constructor_NegativeOrNonFiniteDuration_Throws(float duration)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new PhaseClock(new[] { 1f, duration, 2f }));
+        }
     }
 }

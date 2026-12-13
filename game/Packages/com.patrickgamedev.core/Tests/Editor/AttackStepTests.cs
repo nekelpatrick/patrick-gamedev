@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 
 namespace PatrickGamedev.Core.Tests
@@ -5,19 +8,23 @@ namespace PatrickGamedev.Core.Tests
     public class AttackStepTests
     {
         [Test]
-        public void Constructor_TenDistinctNumbers_EachLandsInItsOwnProperty()
+        public void Constructor_DurationAndHitAt_EachLandsInItsOwnProperty()
         {
-            var step = new AttackStep(90f, 160f, 3f, 5f, 10f, 0.4f, 0.14f, 1.1f, 0.09f, 0.3f);
-            Assert.AreEqual(90f, step.Damage);
-            Assert.AreEqual(160f, step.Arc);
-            Assert.AreEqual(3f, step.Reach);
-            Assert.AreEqual(5f, step.Knock);
-            Assert.AreEqual(10f, step.Lift);
+            var step = new AttackStep(0.4f, 0.14f);
             Assert.AreEqual(0.4f, step.Duration);
             Assert.AreEqual(0.14f, step.HitAt);
-            Assert.AreEqual(1.1f, step.Lunge);
-            Assert.AreEqual(0.09f, step.Freeze);
-            Assert.AreEqual(0.3f, step.Trauma);
+        }
+
+        [Test]
+        public void Fields_CoreAttackStep_HoldOnlyDurationAndHitAt()
+        {
+            var names = new List<string>();
+            foreach (var field in typeof(AttackStep).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                names.Add(field.Name);
+            }
+            names.Sort(StringComparer.Ordinal);
+            CollectionAssert.AreEqual(new[] { "_duration", "_hitAt" }, names);
         }
     }
 }
