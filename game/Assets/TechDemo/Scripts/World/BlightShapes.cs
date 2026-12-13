@@ -16,10 +16,25 @@ namespace TechDemo
         private const int TendrilSteps = 12;
         private const int CordSteps = 10;
         private const int PathSize = 16;
+        public const float MinFibre = 0.014f;
+        public const float MaxFibre = 0.045f;
+        public const int MinFibres = 6;
+        public const int MaxFibres = 34;
+        public const float StrandThinning = 0.65f;
+        public const int MaxSacs = 8;
+        public const float MinSacElevation = 0.25f;
+        public const float MaxSacElevation = 1.15f;
+        private const float FibreShare = 0.04f;
+        private const float MaxSacSwell = 0.45f;
 
+        private static readonly SeededRandom _stream = new SeededRandom(1);
+        private static readonly Vector3[] _sacAnchors = new Vector3[MaxSacs];
+        private static readonly Vector3[] _sacFacings = new Vector3[MaxSacs];
+        private static readonly float[] _sacSizes = new float[MaxSacs];
         private static readonly Vector3[] _grid = new Vector3[(MaxColumns + 1) * (MaxRows + 1)];
         private static readonly Vector3[] _path = new Vector3[PathSize + 1];
         private static readonly float[] _radii = new float[PathSize + 1];
+        private static readonly Vector3[] _spine = new Vector3[PathSize + 1];
         private static readonly List<Vector4> _pores = new List<Vector4>(64);
 
         public static int PoreCount => _pores.Count;
@@ -106,65 +121,147 @@ namespace TechDemo
             }
         }
 
-        public static float Cluster(MeshBuilder mesh, SeededRandom random, Vector3 center, float size, int seed, int detail, int living, int dead, int black, float deadShare, int pores)
+        public static int FibreCount(float size, int detail)
         {
-            mesh.Submesh(living);
-            var baseRadii = new Vector3(random.Range(1f, 1.2f), random.Range(0.24f, 0.34f), random.Range(0.95f, 1.15f)) * size;
-            var baseCenter = center + new Vector3(0f, -baseRadii.y * 0.2f, 0f);
-            Nodule(mesh, baseCenter, baseRadii, seed, 0.24f, 0.6f, Mathf.Min(detail, 1));
-            var height = baseRadii.y * 0.8f;
-            var budDetail = detail >= 2 ? 0 : -1;
-            var lobeDetail = Mathf.Max(-1, detail - 1);
+            return Mathf.Clamp(12 + 5 * Mathf.Clamp(detail, -1, 2) + Mathf.RoundToInt(size * 10f), MinFibres, MaxFibres);
+        }
+
+        public static float FibreRadius(float size)
+        {
+            return Mathf.Clamp(size * FibreShare, MinFibre, MaxFibre);
+        }
+
+        public static int SacCount(float size, int detail)
+        {
+            if (size < 0.4f)
+            {
+                return 2 + Mathf.Clamp(detail, 0, 1);
+            }
+            return Mathf.Clamp(3 + Mathf.RoundToInt(size * 2.5f) + Mathf.Clamp(detail, 0, 2), 3, MaxSacs);
+        }
+
+        public static Vector3 SacDirection(int index, float spin, float rise)
+        {
+            var azimuth = spin + index * 2.39996323f;
+            var elevation = Mathf.Lerp(MinSacElevation, MaxSacElevation, Mathf.Clamp01(rise));
+            var ring = Mathf.Cos(elevation);
+            return new Vector3(Mathf.Cos(azimuth) * ring, Mathf.Sin(elevation), Mathf.Sin(azimuth) * ring);
+        }
+
+        public static float Cluster(MeshBuilder mesh, Vector3 center, float size, int seed, int detail, int living, int dead, int black, float deadShare, int pores)
+        {
+            var rng = Stream(seed);
             var small = size < 0.4f;
-            var top = Buds(mesh, random, baseCenter, baseRadii, seed + 7, living, dead, black, deadShare, 0.4f, budDetail, small ? 0.4f : 0.6f);
-            height = Mathf.Max(height, top - center.y);
-            var lobes = Mathf.Clamp(Mathf.RoundToInt(size * 3f) + random.Range(1, 3), 2, small ? 3 : 5);
-            var turn = random.Range(0f, Tau);
-            var poresLeft = pores;
+            var matRadii = new Vector3(size * rng.Range(0.95f, 1.15f), size * rng.Range(0.34f, 0.46f), size * rng.Range(0.85f, 1.05f));
+            var matLift = matRadii.y * 0.3f;
+            var matCenter = center + Vector3.up * matLift;
+            BlightLumps.Begin(seed + 3, 0.4f, 0.2f);
+            BlightLumps.Lobe(Vector3.zero, matRadii);
+            var lobes = small ? 1 : rng.Range(2, 5);
+            var turn = rng.Range(0f, Tau);
             for (var k = 0; k < lobes; k++)
             {
-                var angle = turn + (k + random.Range(-0.3f, 0.3f)) * Tau / lobes;
-                var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                var reach = random.Range(0.2f, 0.62f) * size;
-                var radius = random.Range(0.3f, 0.48f) * size;
-                var share = reach / (size * 1.1f);
-                var rise = Mathf.Sqrt(Mathf.Max(0f, 1f - share * share)) * baseRadii.y * 0.75f;
-                var lobeCenter = center + outward * reach + Vector3.up * (rise - radius * 0.1f);
-                var lobeRadii = new Vector3(radius * random.Range(0.85f, 1.15f), radius * random.Range(0.62f, 0.92f), radius * random.Range(0.85f, 1.15f));
-                mesh.Submesh(Pick(random, living, dead, black, deadShare * 0.5f));
-                Nodule(mesh, lobeCenter, lobeRadii, seed + 31 * (k + 1), 0.22f, 0.5f, lobeDetail);
-                top = Buds(mesh, random, lobeCenter, lobeRadii, seed + 97 * (k + 1), living, dead, black, deadShare, -0.25f, budDetail, small ? 0.75f : 1f);
-                height = Mathf.Max(height, top - center.y);
-                if (poresLeft > 0 && k % 2 == 0)
+                var angle = turn + (k + rng.Range(-0.3f, 0.3f)) * Tau / lobes;
+                var lobe = size * rng.Range(0.5f, 0.75f);
+                var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (size * rng.Range(0.35f, 0.65f)) + Vector3.up * (size * rng.Range(-0.05f, 0.12f));
+                BlightLumps.Lobe(offset, new Vector3(lobe, lobe * rng.Range(0.45f, 0.7f), lobe * rng.Range(0.85f, 1.15f)));
+            }
+            var matSwell = Mathf.Min(size / SwellSpan, MaxSacSwell) * 0.6f;
+            mesh.Submesh(rng.Value() < deadShare * 0.5f ? dead : living);
+            mesh.Paint(Paint(matSwell, 1f, 0f, 1f));
+            var top = BlightLumps.Sac(mesh, matCenter, -matLift, detail >= 2 && !small ? 3 : 2);
+            var sacs = SacCount(size, detail);
+            var spin = rng.Range(0f, Tau);
+            for (var s = 0; s < sacs; s++)
+            {
+                var direction = SacDirection(s, spin + rng.Range(-0.3f, 0.3f), rng.Value());
+                _sacAnchors[s] = matCenter + direction * BlightLumps.Radius(direction);
+                _sacFacings[s] = direction;
+                _sacSizes[s] = size * rng.Range(0.24f, 0.4f) * (s == 0 ? 1.25f : 1f);
+            }
+            mesh.Submesh(black);
+            BlightFibres.Bind(mesh, rng, matCenter, -matLift, FibreCount(size, detail), FibreRadius(size), matSwell, size * 1.2f, 3);
+            var fibre = FibreRadius(size) * 0.85f;
+            var poresLeft = pores;
+            for (var s = 0; s < sacs; s++)
+            {
+                var bud = _sacSizes[s];
+                var facing = _sacFacings[s];
+                var budCenter = _sacAnchors[s] + facing * (bud * rng.Range(0.05f, 0.3f));
+                var budRadii = new Vector3(bud * rng.Range(0.9f, 1.2f), bud * rng.Range(0.65f, 0.9f), bud * rng.Range(0.9f, 1.2f));
+                var floor = center.y - budCenter.y;
+                BlightLumps.Begin(seed + 101 * (s + 1), 0.3f, 0.14f);
+                BlightLumps.Lobe(Vector3.zero, budRadii);
+                BlightLumps.Lobe(new Vector3(rng.Range(-0.5f, 0.5f), rng.Range(0f, 0.3f), rng.Range(-0.5f, 0.5f)) * bud, budRadii * rng.Range(0.55f, 0.8f));
+                if (rng.Value() < 0.5f)
                 {
-                    var between = angle + Tau / lobes * 0.5f;
-                    var crevice = center + new Vector3(Mathf.Cos(between), 0f, Mathf.Sin(between)) * (reach * 0.95f) + Vector3.up * Mathf.Max(0.08f, rise * 0.55f);
-                    AddPore(crevice, radius * random.Range(0.18f, 0.28f));
+                    BlightLumps.Lobe(new Vector3(rng.Range(-0.5f, 0.5f), rng.Range(-0.1f, 0.2f), rng.Range(-0.5f, 0.5f)) * bud, budRadii * rng.Range(0.45f, 0.65f));
+                }
+                var budSwell = Mathf.Min(bud / SwellSpan + matSwell, MaxSacSwell);
+                mesh.Submesh(rng.Value() < deadShare ? dead : living);
+                mesh.Paint(Paint(budSwell, 1f, 0f, 1f));
+                top = Mathf.Max(top, BlightLumps.Sac(mesh, budCenter, floor, 2));
+                mesh.Submesh(black);
+                BlightFibres.Bind(mesh, rng, budCenter, floor, rng.Range(1, 3), fibre, budSwell, bud * 1.5f, 3);
+                if (poresLeft > 0 && s > 0)
+                {
+                    var between = (_sacAnchors[s] + _sacAnchors[s - 1]) * 0.5f;
+                    AddPore(between + Vector3.up * (bud * 0.2f), bud * rng.Range(0.35f, 0.5f));
                     poresLeft--;
                 }
             }
             mesh.Submesh(living);
-            return height;
+            return top - center.y;
         }
 
-        public static float Buds(MeshBuilder mesh, SeededRandom random, Vector3 center, Vector3 radii, int seed, int living, int dead, int black, float deadShare, float lowest, int detail, float share)
+        public static float Buds(MeshBuilder mesh, Vector3 center, Vector3 radii, int seed, int living, int dead, int black, float deadShare, float lowest, int detail, float share)
         {
+            var rng = Stream(seed);
             var lobe = Mathf.Max(radii.x, radii.z);
-            var count = Mathf.Max(1, Mathf.RoundToInt(BlightBuds.Count(lobe, random.Value()) * Mathf.Clamp01(share)));
-            var spin = random.Range(0f, Tau);
+            var count = Mathf.Max(1, Mathf.RoundToInt(BlightBuds.Count(lobe, rng.Value()) * Mathf.Clamp01(share)));
+            var spin = rng.Range(0f, Tau);
             var top = center.y;
             for (var i = 0; i < count; i++)
             {
-                var direction = BlightBuds.Direction(i, count, lowest, spin + random.Range(-0.35f, 0.35f), random.Range(-0.08f, 0.08f));
-                var ratio = BlightBuds.Ratio(i, count, random.Value());
+                var direction = BlightBuds.Direction(i, count, lowest, spin + rng.Range(-0.35f, 0.35f), rng.Range(-0.08f, 0.08f));
+                var ratio = BlightBuds.Ratio(i, count, rng.Value());
                 var bud = lobe * ratio;
                 var surface = new Vector3(direction.x * radii.x, direction.y * radii.y, direction.z * radii.z) * BlightBuds.Sink(ratio);
                 var budCenter = center + surface;
-                mesh.Submesh(Pick(random, living, dead, black, deadShare * 0.8f + 0.06f));
-                Nodule(mesh, budCenter, new Vector3(bud, bud * random.Range(0.75f, 1f), bud), seed + 13 * i, 0.2f, 0.15f, detail);
-                top = Mathf.Max(top, budCenter.y + bud);
+                var budRadii = new Vector3(bud, bud * rng.Range(0.7f, 0.95f), bud);
+                BlightLumps.Begin(seed + 13 * (i + 1), 0.24f, 0.08f);
+                BlightLumps.Lobe(Vector3.zero, budRadii);
+                BlightLumps.Lobe(direction * (bud * 0.35f) + new Vector3(rng.Range(-0.3f, 0.3f), 0f, rng.Range(-0.3f, 0.3f)) * bud, budRadii * rng.Range(0.55f, 0.8f));
+                mesh.Submesh(SacSkin(rng, living, dead, black, deadShare * 0.8f + 0.06f));
+                mesh.Paint(Paint(Mathf.Min(bud / SwellSpan, MaxSacSwell), 1f, 0f, 1f));
+                top = Mathf.Max(top, BlightLumps.Sac(mesh, budCenter, -budRadii.y * 0.5f, 2));
             }
+            mesh.Submesh(black);
+            BlightLumps.Begin(seed + 7, 0f, 0f);
+            BlightLumps.Lobe(Vector3.zero, radii * 1.06f);
+            BlightFibres.Bind(mesh, rng, center, -center.y, Mathf.Clamp(count, 2, 5), FibreRadius(lobe * 0.9f), 0.05f, lobe * 1.2f, 3);
             return top;
+        }
+
+        public static float Hook(MeshBuilder mesh, SeededRandom random, Vector3 root, Vector3 heading, float length, float radius, float curl, int sides)
+        {
+            return BlightFibres.Hook(mesh, random, root, heading, length, radius, curl, Mathf.Clamp(sides, 4, 6));
+        }
+
+        private static SeededRandom Stream(int seed)
+        {
+            _stream.Reseed(seed);
+            return _stream;
+        }
+
+        private static int SacSkin(SeededRandom random, int living, int dead, int black, float deadShare)
+        {
+            var roll = random.Value();
+            if (roll < deadShare)
+            {
+                return dead;
+            }
+            return roll < deadShare + 0.15f ? black : living;
         }
 
         public static void Sheet(MeshBuilder mesh, SeededRandom random, Vector3 foot, Vector3 normal, float width, float height, int seed, int living, int dead, int black, float deadShare, int detail)
@@ -178,50 +275,64 @@ namespace TechDemo
             var along = new Vector3(-normal.z, 0f, normal.x);
             var tongues = Mathf.Clamp(Mathf.RoundToInt(width / 1.2f), 1, 6);
             var lane = width / tongues;
-            mesh.Submesh(living);
             for (var t = 0; t < tongues; t++)
             {
                 var x = (t + 0.5f + random.Range(-0.15f, 0.15f)) * lane - width * 0.5f;
                 var reach = height * random.Range(0.6f, 1f);
                 var skin = random.Range(0.13f, 0.2f);
                 var tongueCenter = foot + along * x + Vector3.up * (reach * 0.42f) + normal * (skin * 0.25f);
-                Nodule(mesh, tongueCenter, Oriented(along, normal, lane * random.Range(0.5f, 0.64f), reach * 0.58f, skin), seed + 101 * (t + 1), 0.34f, 1f, Mathf.Max(0, detail + 1), SkinSwell);
+                var radii = Oriented(along, normal, lane * random.Range(0.5f, 0.64f), reach * 0.58f, skin);
+                mesh.Submesh(living);
+                Nodule(mesh, tongueCenter, radii, seed + 101 * (t + 1), 0.34f, 1f, Mathf.Max(0, detail + 1), SkinSwell);
+                mesh.Submesh(black);
+                BlightLumps.Begin(seed + 7 * (t + 1), 0f, 0f);
+                BlightLumps.Lobe(Vector3.zero, radii * 1.08f);
+                BlightFibres.Bind(mesh, random, tongueCenter, -reach * 0.42f, Mathf.Clamp(Mathf.RoundToInt(lane / 0.3f), 2, 5), MinFibre * 1.2f, SkinSwell, 0.5f, 3);
             }
-            var columns = Mathf.Clamp(Mathf.RoundToInt(width / 0.36f), 2, 14);
-            var rows = Mathf.Clamp(Mathf.RoundToInt(height / 0.32f), 2, 10);
-            var cell = width / columns;
-            var rise = height / rows;
-            for (var r = 0; r < rows; r++)
+            var sacs = Mathf.Clamp(Mathf.RoundToInt(width * height * 0.7f) + 1, 1, 7);
+            for (var s = 0; s < sacs; s++)
             {
-                var y01 = (r + 0.5f) / rows;
-                for (var c = 0; c < columns; c++)
+                var y01 = random.Value();
+                y01 *= y01 * 0.85f;
+                if (random.Value() > BlightBuds.Climb(y01, random.Value()))
                 {
-                    var edge = Mathf.Abs((c + 0.5f) / columns * 2f - 1f);
-                    var keep = BlightBuds.Climb(Mathf.Clamp01(y01 + edge * edge * 0.45f), random.Value());
-                    if (random.Value() > keep)
-                    {
-                        continue;
-                    }
-                    var x = (c + 0.5f + random.Range(-0.35f, 0.35f)) * cell - width * 0.5f;
-                    var y = (r + 0.5f + random.Range(-0.3f, 0.3f)) * rise;
-                    var bud = Mathf.Max(cell, rise) * random.Range(0.6f, 0.9f) * Mathf.Lerp(1.1f, 0.7f, y01);
-                    var depth = bud * random.Range(0.5f, 0.75f);
-                    var budCenter = foot + along * x + Vector3.up * y + normal * (0.08f + depth * 0.3f);
-                    mesh.Submesh(Pick(random, living, dead, black, deadShare));
-                    Nodule(mesh, budCenter, Oriented(along, normal, bud, bud * random.Range(0.8f, 1.05f), depth), seed + 17 * (r * columns + c), 0.24f, 0.1f, detail);
+                    continue;
                 }
+                var x = random.Range(-0.45f, 0.45f) * width;
+                var bud = random.Range(0.14f, 0.26f) * Mathf.Lerp(1.15f, 0.7f, y01);
+                var depth = bud * random.Range(0.55f, 0.8f);
+                var rise = y01 * height + bud * 0.6f;
+                var center = foot + along * x + Vector3.up * rise + normal * (0.08f + depth * 0.5f);
+                var radii = Oriented(along, normal, bud, bud * random.Range(0.8f, 1.05f), depth);
+                BoundSac(mesh, random, center, radii, -rise, seed + 17 * (s + 1), SacSkin(random, living, dead, black, deadShare), black, detail >= 0 ? 2 : 1, 2);
             }
             mesh.Submesh(living);
         }
 
-        public static float Sleeve(MeshBuilder mesh, SeededRandom random, Vector3 foot, float postRadius, float height, int seed, int detail)
+        public static float BoundSac(MeshBuilder mesh, SeededRandom random, Vector3 center, Vector3 radii, float floor, int seed, int skin, int black, int level, int fibres)
         {
+            BlightLumps.Begin(seed, 0.26f, 0.09f);
+            BlightLumps.Lobe(Vector3.zero, radii);
+            var size = Mathf.Max(radii.x, radii.z);
+            BlightLumps.Lobe(new Vector3(random.Range(-0.45f, 0.45f), random.Range(0f, 0.35f), random.Range(-0.45f, 0.45f)) * size, radii * random.Range(0.55f, 0.8f));
+            var swell = Mathf.Min(size / SwellSpan, MaxSacSwell);
+            mesh.Submesh(skin);
+            mesh.Paint(Paint(swell, 1f, 0f, 1f));
+            var top = BlightLumps.Sac(mesh, center, floor, level);
+            mesh.Submesh(black);
+            BlightFibres.Bind(mesh, random, center, floor, fibres, FibreRadius(size * 1.5f), swell, size * 1.3f, 3);
+            return top;
+        }
+
+        public static float Sleeve(MeshBuilder mesh, SeededRandom random, Vector3 foot, float postRadius, float height, int seed, int detail, out float girth)
+        {
+            girth = postRadius;
             if (height < 0.2f)
             {
                 return 0f;
             }
             var reach = height * random.Range(0.7f, 1f);
-            var girth = postRadius + random.Range(0.12f, 0.18f);
+            girth = postRadius + random.Range(0.12f, 0.18f);
             Nodule(mesh, foot + Vector3.up * (reach * 0.4f), new Vector3(girth * random.Range(0.95f, 1.1f), reach * 0.56f, girth * random.Range(0.95f, 1.1f)), seed, 0.34f, 1f, detail, SkinSwell);
             if (reach > 1.1f)
             {
@@ -246,17 +357,18 @@ namespace TechDemo
                 return;
             }
             heading.Normalize();
+            radius *= StrandThinning;
             var position = new Vector3(start.x, 0f, start.z);
             var step = length / StrandSteps;
-            var curl = random.Range(-0.25f, 0.25f);
+            var curl = random.Range(-0.3f, 0.3f);
             for (var i = 0; i <= StrandSteps; i++)
             {
                 var t = (float)i / StrandSteps;
-                var r = i == StrandSteps ? 0f : radius * Mathf.Pow(1f - t * 0.92f, 1.1f) * random.Range(0.85f, 1.15f);
-                var lift = start.y * (1f - WorldNoise.Smoothstep(0f, 0.3f, t));
+                var r = i == StrandSteps ? 0f : radius * Mathf.Pow(1f - t * 0.92f, 1.4f) * random.Range(0.85f, 1.15f);
+                var lift = start.y * (1f - WorldNoise.Smoothstep(0f, 0.14f, t));
                 _path[i] = new Vector3(position.x, lift + r * 0.3f, position.z);
                 _radii[i] = r;
-                heading = Quaternion.Euler(0f, (curl + random.Range(-0.45f, 0.45f)) * 30f, 0f) * heading;
+                heading = Quaternion.Euler(0f, (curl + random.Range(-0.6f, 0.6f)) * 30f, 0f) * heading;
                 position += heading * step;
             }
             Tube(mesh, _path, _radii, StrandSteps + 1, Mathf.Clamp(sides, 4, 10), 0.08f, length / TendrilSpan, 0f, 0.45f, false);
@@ -317,6 +429,17 @@ namespace TechDemo
 
         public static float Tendril(MeshBuilder mesh, SeededRandom random, Vector3 root, Vector3 heading, float length, float radius, float curl, int sides)
         {
+            if (!TendrilPath(random, root, heading, length, radius, curl, out var top))
+            {
+                return 0f;
+            }
+            Tube(mesh, _path, _radii, TendrilSteps + 1, Mathf.Clamp(sides, 4, 12), 0.04f, length / TendrilSpan, 0f, 1f, false);
+            return top;
+        }
+
+        private static bool TendrilPath(SeededRandom random, Vector3 root, Vector3 heading, float length, float radius, float curl, out float rise)
+        {
+            rise = 0f;
             heading.y = 0f;
             if (heading.sqrMagnitude < 1e-6f)
             {
@@ -325,7 +448,7 @@ namespace TechDemo
             heading.Normalize();
             if (length < 0.1f || radius < 0.004f)
             {
-                return 0f;
+                return false;
             }
             var axis = Vector3.Cross(Vector3.up, heading).normalized;
             var lean = random.Range(0.12f, 0.42f);
@@ -360,8 +483,59 @@ namespace TechDemo
                 axis = spin * axis;
                 position += direction * step;
             }
-            Tube(mesh, _path, _radii, TendrilSteps + 1, Mathf.Clamp(sides, 4, 12), 0.04f, length / TendrilSpan, 0f, 1f, false);
-            return top - root.y;
+            rise = top - root.y;
+            return true;
+        }
+
+        public static float Bundle(MeshBuilder mesh, SeededRandom random, Vector3 root, Vector3 heading, float length, float radius, float curl, int strands, int sides)
+        {
+            var count = Mathf.Clamp(strands, 2, 5);
+            var spread = radius * 0.62f;
+            var strand = radius * BundleStrandShare(count);
+            if (!TendrilPath(random, root, heading, length, spread, curl, out var top))
+            {
+                return 0f;
+            }
+            for (var i = 0; i <= TendrilSteps; i++)
+            {
+                _spine[i] = _path[i];
+            }
+            var turns = random.Range(1.3f, 2.4f) * (random.Value() < 0.5f ? -1f : 1f);
+            var phase = random.Range(0f, Tau);
+            var wobble = random.Range(0f, 10f);
+            var right = Vector3.zero;
+            for (var k = 0; k < count; k++)
+            {
+                for (var i = 0; i <= TendrilSteps; i++)
+                {
+                    var t = (float)i / TendrilSteps;
+                    var tangent = _spine[Mathf.Min(TendrilSteps, i + 1)] - _spine[Mathf.Max(0, i - 1)];
+                    tangent = tangent.sqrMagnitude > 1e-10f ? tangent.normalized : Vector3.up;
+                    if (i == 0)
+                    {
+                        right = Vector3.Cross(Vector3.up, tangent);
+                        if (right.sqrMagnitude < 1e-6f)
+                        {
+                            right = Vector3.right;
+                        }
+                    }
+                    right -= tangent * Vector3.Dot(right, tangent);
+                    right = right.sqrMagnitude > 1e-8f ? right.normalized : Vector3.right;
+                    var up = Vector3.Cross(tangent, right);
+                    var angle = phase + Tau * k / count + t * turns * Tau;
+                    var reach = spread * Mathf.Pow(1f - t, 0.72f);
+                    _path[i] = _spine[i] + (right * Mathf.Cos(angle) + up * Mathf.Sin(angle)) * reach;
+                    var bulge = 1f + 0.2f * Mathf.Sin(t * 11f + wobble + k * 2.1f);
+                    _radii[i] = i == TendrilSteps ? 0f : strand * Mathf.Pow(1f - t, 0.6f) * bulge;
+                }
+                Tube(mesh, _path, _radii, TendrilSteps + 1, Mathf.Clamp(sides, 4, 12), 0.04f, length / TendrilSpan, 0f, 1f, false);
+            }
+            return top;
+        }
+
+        public static float BundleStrandShare(int strands)
+        {
+            return Mathf.Clamp(strands, 2, 5) <= 2 ? 0.62f : 0.52f;
         }
 
         public static void Cord(MeshBuilder mesh, SeededRandom random, Vector3 from, Vector3 to, float radius, float sag, int sides)
@@ -409,7 +583,19 @@ namespace TechDemo
             Tube(mesh, _path, _radii, PathSize + 1, 5, 0.06f, height / TendrilSpan, 0f, 0.12f, false);
         }
 
-        public static void Spiral(MeshBuilder mesh, SeededRandom random, Vector3 foot, float postRadius, float height, float radius)
+        public static float SpiralRing(float postRadius, float radius, float girth, float sleeve, float height)
+        {
+            var ring = postRadius + radius * 0.7f;
+            if (sleeve <= 0.01f || girth <= postRadius)
+            {
+                return ring;
+            }
+            var v = (height - sleeve * 0.4f) / (sleeve * 0.56f);
+            var bulge = Mathf.Sqrt(Mathf.Max(0f, 1f - v * v));
+            return Mathf.Max(ring, postRadius + (girth - postRadius) * bulge * 1.1f + radius * 0.6f);
+        }
+
+        public static void Spiral(MeshBuilder mesh, SeededRandom random, Vector3 foot, float postRadius, float height, float radius, float girth, float sleeve)
         {
             if (height < 0.2f || radius < 0.005f)
             {
@@ -422,21 +608,11 @@ namespace TechDemo
             {
                 var t = (float)i / PathSize;
                 var angle = start + direction * turns * Tau * t;
-                var ring = postRadius + radius * 0.7f;
+                var ring = SpiralRing(postRadius, radius, girth, sleeve, t * height);
                 _path[i] = foot + new Vector3(Mathf.Cos(angle) * ring, t * height, Mathf.Sin(angle) * ring);
                 _radii[i] = i == PathSize ? 0f : radius * (1f - t * 0.7f);
             }
             Tube(mesh, _path, _radii, PathSize + 1, 5, 0.06f, height / TendrilSpan, 0f, 0.1f, false);
-        }
-
-        private static int Pick(SeededRandom random, int living, int dead, int black, float deadShare)
-        {
-            var roll = random.Value();
-            if (roll < deadShare)
-            {
-                return dead;
-            }
-            return roll < deadShare + 0.3f ? black : living;
         }
 
         private static Vector3 Displace(Vector3 direction, Vector3 radii, int seed, float lump)

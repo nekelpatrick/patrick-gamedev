@@ -8,7 +8,7 @@ Shader "TechDemo/CardOutline"
         _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.4
         _Grid ("Atlas Grid", Vector) = (1, 1, 0, 0)
         _SeenColor ("Seen Through Walls", Color) = (0.86, 0.82, 0.72, 0.85)
-        _SeenFill ("Seen Through Fill", Color) = (0.86, 0.82, 0.72, 0.35)
+        _SeenFill ("Seen Through Fill", Color) = (0.05, 0.045, 0.04, 0.35)
     }
 
     SubShader
@@ -155,14 +155,25 @@ Shader "TechDemo/CardOutline"
             #pragma multi_compile_instancing
 
             static const float SeenPull = 0.6;
+            static const float SeenKnee = 0.5;
 
-            OutlineVaryings SeenVert(OutlineAttributes input)
+            struct SeenVaryings
             {
-                OutlineVaryings output = (OutlineVaryings)0;
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                float height : TEXCOORD1;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            SeenVaryings SeenVert(OutlineAttributes input)
+            {
+                SeenVaryings output = (SeenVaryings)0;
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_TRANSFER_INSTANCE_ID(input, output);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.height = positionWS.y;
                 float3 toCamera = GetCameraPositionWS() - positionWS;
                 positionWS += toCamera * (SeenPull / max(length(toCamera), SeenPull + 0.001));
                 output.positionCS = TransformWorldToHClip(positionWS);
@@ -170,10 +181,11 @@ Shader "TechDemo/CardOutline"
                 return output;
             }
 
-            half4 SeenFrag(OutlineVaryings input) : SV_Target
+            half4 SeenFrag(SeenVaryings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                clip(input.height - SeenKnee);
                 half2 masks = OutlineMasks(input.uv);
                 clip(max(masks.x, masks.y) - _Cutoff);
                 return masks.x >= _Cutoff ? _SeenFill : _SeenColor;

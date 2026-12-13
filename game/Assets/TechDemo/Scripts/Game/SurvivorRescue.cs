@@ -41,6 +41,28 @@ namespace TechDemo
 
         public float Split01 => Stage == SurvivorStage.Splitting ? Mathf.Clamp01(StageTime / _splitSeconds) : (Stage == SurvivorStage.Held ? 0f : 1f);
 
+        public float ReleaseSeconds => _splitSeconds + _kneelSeconds + _riseSeconds;
+
+        public bool Releasing => Stage == SurvivorStage.Splitting || Stage == SurvivorStage.Kneeling || Stage == SurvivorStage.Rising;
+
+        public float Release01
+        {
+            get
+            {
+                switch (Stage)
+                {
+                    case SurvivorStage.Splitting:
+                        return Mathf.Clamp01(StageTime / ReleaseSeconds);
+                    case SurvivorStage.Kneeling:
+                        return Mathf.Clamp01((_splitSeconds + StageTime) / ReleaseSeconds);
+                    case SurvivorStage.Rising:
+                        return Mathf.Clamp01((_splitSeconds + _kneelSeconds + StageTime) / ReleaseSeconds);
+                    default:
+                        return -1f;
+                }
+            }
+        }
+
         public float Kneel
         {
             get

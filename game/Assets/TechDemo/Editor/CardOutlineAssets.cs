@@ -13,7 +13,7 @@ namespace TechDemo.Editor
         public const string MaterialAssetPath = "Assets/TechDemo/Resources/" + CardOutline.MaterialPath + ".mat";
 
         public static readonly Color SeenEdge = new Color(0.86f, 0.82f, 0.72f, 0.85f);
-        public static readonly Color SeenFill = new Color(0.86f, 0.82f, 0.72f, 0.35f);
+        public static readonly Color SeenFill = new Color(0.05f, 0.045f, 0.04f, 0.35f);
 
         private const string Tag = "CardOutlineAssets: ";
 

@@ -33,6 +33,52 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void Obstacles_EnableOne_BlocksOnlyThatOneAndIgnoresBadIndices()
+        {
+            var set = new ObstacleSet(new Bounds(Vector3.zero, Vector3.one * 100f));
+            set.Add(Vector3.zero, 1.5f);
+            set.Add(new Vector3(10f, 0f, 0f), 1.5f);
+            set.Disable(0, 2);
+            set.EnableOne(1, 1.5f);
+            Assert.IsFalse(set.Blocked(new Vector3(0.3f, 0f, 0f), 0.4f), "a grave still buried blocks the way");
+            Assert.IsTrue(set.Blocked(new Vector3(10.3f, 0f, 0f), 0.4f), "a raised grave does not block");
+            Assert.DoesNotThrow(() => set.EnableOne(-1, 1.5f));
+            Assert.DoesNotThrow(() => set.EnableOne(5, 1.5f));
+            Assert.IsFalse(set.Blocked(new Vector3(0.3f, 0f, 0f), 0.4f));
+        }
+
+        [Test]
+        public void WanderLeash_FarFromHome_GivesUpTheChase()
+        {
+            var home = new Vector2(10f, 0f);
+            Assert.IsFalse(WanderLeash.MayChase(new Vector2(40f, 0f), home, 24f));
+            Assert.IsFalse(WanderLeash.KeepsTarget(new Vector2(40f, 0f), home, new Vector2(42f, 0f), 16f, 24f), "a wanderer dragged 30 m from home still chases a target 2 m away");
+        }
+
+        [Test]
+        public void WanderLeash_NearHomeAndTarget_KeepsTheChase()
+        {
+            var home = new Vector2(10f, 0f);
+            Assert.IsTrue(WanderLeash.MayChase(new Vector2(20f, 0f), home, 24f));
+            Assert.IsTrue(WanderLeash.KeepsTarget(new Vector2(20f, 0f), home, new Vector2(30f, 0f), 16f, 24f));
+            Assert.IsFalse(WanderLeash.KeepsTarget(new Vector2(20f, 0f), home, new Vector2(40f, 0f), 16f, 24f), "a target past the chase leash is kept");
+        }
+
+        [Test]
+        public void SpawnBudget_AtTheAliveCap_HoldsAtMostOneSpawn()
+        {
+            Assert.AreEqual(1f, DemoGame.SpawnBudget(0.5f, 1f, 14f, true), 1e-5f, "credit piled up at the cap and would release a burst when slots free");
+            Assert.AreEqual(0.6f, DemoGame.SpawnBudget(0.5f, 0.1f / 14f, 14f, true), 1e-5f);
+        }
+
+        [Test]
+        public void SpawnBudget_BelowTheCap_AccruesUpToFour()
+        {
+            Assert.AreEqual(4f, DemoGame.SpawnBudget(3.5f, 1f, 14f, false), 1e-5f);
+            Assert.AreEqual(1.2f, DemoGame.SpawnBudget(0.5f, 0.05f, 14f, false), 1e-5f);
+        }
+
+        [Test]
         public void ChunkPool_ActiveAtCursor_TakesTheNextFreeSlot()
         {
             var pool = MakePool(4);

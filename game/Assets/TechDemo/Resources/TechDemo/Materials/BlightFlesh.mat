@@ -28,8 +28,9 @@ Material:
     - _Ash: 0
     - _Bone: 0
     - _Breath: 0.2
-    - _Bump: 1.2
-    - _CellScale: 1.7
+    - _Bump: 2.4
+    - _CellScale: 4.2
+    - _CreaseDark: 0.6
     - _CreaseGlow: 0.1
     - _DrySmoothness: 0.14
     - _FlashGlow: 1.4
@@ -38,7 +39,7 @@ Material:
     - _HeartSwell: 0.3
     - _HeatReach: 4
     - _Heave: 0.07
-    - _KnotAmount: 0.8
+    - _KnotAmount: 0.35
     - _ReachMax: 0.75
     - _RecoilPush: 0.35
     - _RibDepth: 0.8
@@ -54,9 +55,9 @@ Material:
     - _AshColor: {r: 0.34, g: 0.33, b: 0.32, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _BoneColor: {r: 0.42, g: 0.4, b: 0.37, a: 1}
-    - _DarkColor: {r: 0.074, g: 0.062, b: 0.057, a: 1}
-    - _FleshColor: {r: 0.15, g: 0.118, b: 0.104, a: 1}
-    - _UmberColor: {r: 0.2, g: 0.158, b: 0.128, a: 1}
+    - _DarkColor: {r: 0.078, g: 0.067, b: 0.06, a: 1}
+    - _FleshColor: {r: 0.25, g: 0.238, b: 0.225, a: 1}
+    - _UmberColor: {r: 0.29, g: 0.278, b: 0.265, a: 1}
     - _VeinColor: {r: 0.62, g: 0.075, b: 0.03, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

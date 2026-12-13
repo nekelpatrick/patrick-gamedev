@@ -22,6 +22,8 @@ namespace TechDemo
         private const float WallGap = 3.5f;
         private const float OffSideGrace = 5f;
         private const float SurvivorDetour = 30f;
+        private const float WatchRadius = 3f;
+        private const float WatchDegrees = 72f;
 
         private readonly Roster _roster;
         private readonly DemoGame _game;
@@ -110,6 +112,10 @@ namespace TechDemo
             {
                 _attack = true;
                 _move = (nearest.Position - position).normalized * 0.35f;
+                return;
+            }
+            if (WatchRelease(position, self.Radius))
+            {
                 return;
             }
             if (_retreat)
@@ -222,6 +228,19 @@ namespace TechDemo
                 return true;
             }
             Head(position, cocoon + Vector2.right * (strike * 0.8f), radius, 0.4f);
+            return true;
+        }
+
+        private bool WatchRelease(Vector2 position, float radius)
+        {
+            var survivor = _game.Survivor;
+            if (survivor == null || !survivor.Releasing || !survivor.Lingered)
+            {
+                return false;
+            }
+            var forward = CardView.Forward;
+            var spot = StageRing.Spot(survivor.ManPosition, new Vector2(-forward.x, -forward.z), position, WatchRadius, WatchDegrees);
+            Head(position, spot, radius, 0.5f);
             return true;
         }
 

@@ -533,6 +533,7 @@ namespace TechDemo.Editor
             {
                 material.shader = shader;
             }
+            BlightAssets.ResetMaterialState(material);
             ApplyShaderDefaults(material, shader);
             var grassAlbedo = FindTexture("grass_albedo");
             var grassHeight = FindTexture("grass_height");
@@ -643,12 +644,26 @@ namespace TechDemo.Editor
                 Debug.Log(Tag + (exists ? "updated " : "created ") + BladeTexturePath);
             }
             var importer = AssetImporter.GetAtPath(BladeTexturePath) as TextureImporter;
-            if (importer != null && ConfigureBladeImporter(importer))
+            if (importer == null)
+            {
+                AssetDatabase.ImportAsset(BladeTexturePath, ImportAssetOptions.ForceSynchronousImport);
+                importer = AssetImporter.GetAtPath(BladeTexturePath) as TextureImporter;
+            }
+            if (importer == null)
+            {
+                throw new InvalidOperationException(Tag + "no texture importer for " + BladeTexturePath);
+            }
+            if (ConfigureBladeImporter(importer))
             {
                 importer.SaveAndReimport();
                 Debug.Log(Tag + "configured import settings of " + BladeTexturePath);
             }
-            return AssetDatabase.LoadAssetAtPath<Texture2D>(BladeTexturePath);
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(BladeTexturePath);
+            if (texture == null)
+            {
+                throw new InvalidOperationException(Tag + BladeTexturePath + " did not import as a texture");
+            }
+            return texture;
         }
 
         private static bool ConfigureBladeImporter(TextureImporter importer)

@@ -32,6 +32,30 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void MaterialReset_DriftedState_ReturnsToTheShaderState()
+        {
+            var shader = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Shader>(TechDemo.Editor.BlightAssets.ShaderPath);
+            Assert.IsNotNull(shader, "the blight shader is missing");
+            var material = new UnityEngine.Material(shader);
+            try
+            {
+                material.renderQueue = 3000;
+                material.EnableKeyword("_STRAY_KEYWORD");
+                material.SetShaderPassEnabled("ShadowCaster", false);
+                material.SetOverrideTag("StrayTag", "Stray");
+                TechDemo.Editor.BlightAssets.ResetMaterialState(material);
+                Assert.AreEqual(shader.renderQueue, material.renderQueue, "the queue stayed overridden");
+                Assert.AreEqual(0, material.shaderKeywords.Length, "a stray keyword survived");
+                Assert.IsTrue(material.GetShaderPassEnabled("ShadowCaster"), "the shadow pass stayed off");
+                Assert.AreEqual(string.Empty, material.GetTag("StrayTag", false, string.Empty), "the override tag survived");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(material);
+            }
+        }
+
+        [Test]
         public void HeartSwell_Crust_MovesFarEnoughToReadAtTheCamera()
         {
             var material = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Material>("Assets/TechDemo/Resources/" + BlightMaterials.CrustPath + ".mat");

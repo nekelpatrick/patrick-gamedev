@@ -707,6 +707,10 @@ namespace TechDemo
             assets.WalkCells = Cells(assets.Walk, walkMesh);
             assets.AttackCells = Cells(assets.Attack, attackMesh);
             assets.BoundCells = Cells(assets.Bound, boundMesh);
+            assets.Release = FrameClip(assets, kind, CardClipLibrary.ReleaseName, out var releaseMask, out var releaseMesh);
+            assets.ReleaseMask = releaseMask;
+            assets.ReleaseMesh = releaseMesh;
+            assets.ReleaseCells = Cells(assets.Release, releaseMesh);
         }
 
         private Mesh[] Cells(CardClip clip, Mesh framed)
@@ -773,7 +777,7 @@ namespace TechDemo
             mesh = beyond ? Own(CardMeshes.Framed(assets.PivotU, assets.Width, assets.Height, minU, assets.MinU, assets.MaxU, maxU, topV, _normalWrap, _normalUpBottom, _normalUpTop)) : assets.CardMesh;
             if (ember != null)
             {
-                mask = Own(CardArt.MaskTexture("Card Glow " + kind + " " + clipName, ember, emberWidth, emberHeight, assets.Style.GlowFloor, assets.Traits.GlowCut));
+                mask = Own(CardArt.MaskTexture("Card Glow " + kind + " " + clipName, ember, emberWidth, emberHeight, assets.Style.GlowFloor, assets.Traits.GlowCut, false));
             }
             return clip;
         }

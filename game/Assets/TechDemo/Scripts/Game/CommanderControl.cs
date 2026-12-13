@@ -272,6 +272,7 @@ namespace TechDemo
         {
             next.gameObject.SetActive(true);
             next.ResetForReuse();
+            next.SetFlashShare(_heroFlashShare);
             previous.gameObject.SetActive(false);
             _roster.Retune(_unit, kind, tuning, next);
             if (_state == CommanderState.Down)
@@ -296,6 +297,7 @@ namespace TechDemo
             _state = CommanderState.Free;
             _stateTime = 0f;
             unit.Invulnerable = false;
+            unit.StunTimer = 0f;
             unit.Health = unit.MaxHealth * _riseHealth;
             unit.LastHurt = Time.time;
             unit.Card.SetTint(Color.white);

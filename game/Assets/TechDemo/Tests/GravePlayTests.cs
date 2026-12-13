@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using PatrickGamedev.Core;
+using PatrickGamedev.Core.Rendering;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
@@ -143,8 +144,8 @@ namespace TechDemo.Tests
             yield return null;
             yield return null;
             var commander = _context.Game.Commander;
-            var focus = Shader.GetGlobalVector("_TD_PropFadeFocus");
-            var shape = Shader.GetGlobalVector("_TD_PropFadeShape");
+            var focus = Shader.GetGlobalVector(OccluderFade.FocusId);
+            var shape = Shader.GetGlobalVector(OccluderFade.ShapeId);
             Assert.Less(Vector3.Distance(new Vector3(focus.x, focus.y, focus.z), commander.position + Vector3.up * 1.1f), 0.5f, "the fade does not follow the commander");
             Assert.Greater(focus.w, 1f, "the fade cone is too narrow to clear the commander's ring");
             Assert.AreEqual(1f, shape.x, 1e-4f, "the fade is off while the commander stands");
@@ -196,9 +197,9 @@ namespace TechDemo.Tests
                 quad.SetActive(false);
                 var bare = Shoot(camera, target, image);
                 quad.SetActive(true);
-                Shader.SetGlobalVector("_TD_PropFadeShape", Vector4.zero);
+                Shader.SetGlobalVector(OccluderFade.ShapeId, Vector4.zero);
                 var solid = Shoot(camera, target, image);
-                Shader.SetGlobalVector("_TD_PropFadeShape", shapeGlobal);
+                Shader.SetGlobalVector(OccluderFade.ShapeId, shapeGlobal);
                 var faded = Shoot(camera, target, image);
                 var covered = 0;
                 var cleared = 0;
@@ -219,7 +220,7 @@ namespace TechDemo.Tests
             finally
             {
                 data.renderPostProcessing = post;
-                Shader.SetGlobalVector("_TD_PropFadeShape", shapeGlobal);
+                Shader.SetGlobalVector(OccluderFade.ShapeId, shapeGlobal);
                 Object.Destroy(quad);
                 Object.Destroy(material);
                 Object.Destroy(image);
@@ -230,11 +231,11 @@ namespace TechDemo.Tests
 
         private static Vector4 PlaceBetween(Transform prop, Camera camera)
         {
-            var focusGlobal = Shader.GetGlobalVector("_TD_PropFadeFocus");
+            var focusGlobal = Shader.GetGlobalVector(OccluderFade.FocusId);
             var eye = camera.transform.position;
             var point = Vector3.Lerp(eye, new Vector3(focusGlobal.x, focusGlobal.y, focusGlobal.z), 0.6f);
             prop.SetPositionAndRotation(point, Quaternion.LookRotation(point - eye));
-            return Shader.GetGlobalVector("_TD_PropFadeShape");
+            return Shader.GetGlobalVector(OccluderFade.ShapeId);
         }
 
         private static Color32[] Shoot(Camera camera, RenderTexture target, Texture2D image)

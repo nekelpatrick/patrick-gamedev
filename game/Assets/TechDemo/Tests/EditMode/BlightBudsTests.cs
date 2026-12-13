@@ -6,7 +6,7 @@ namespace TechDemo.Tests
     public sealed class BlightBudsTests
     {
         [Test]
-        public void Count_AnyLobeAndRoll_StaysBetweenTenAndTwenty()
+        public void Count_AnyLobeAndRoll_StaysBetweenThreeAndSix()
         {
             for (var i = 0; i <= 40; i++)
             {
@@ -26,7 +26,7 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void Ratio_AnyBud_StaysBetweenAFifthAndTwoFifthsOfTheLobe()
+        public void Ratio_AnyBud_StaysBetweenAThirdAndHalfOfTheLobe()
         {
             for (var count = 1; count <= BlightBuds.MaxBuds; count++)
             {
@@ -58,7 +58,7 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void Direction_TwentyBuds_NeverStackOnOneAnother()
+        public void Direction_MostBuds_NeverStackOnOneAnother()
         {
             var count = BlightBuds.MaxBuds;
             var directions = new Vector3[count];

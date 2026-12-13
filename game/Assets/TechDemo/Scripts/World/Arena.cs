@@ -1,3 +1,4 @@
+using PatrickGamedev.Core.Rendering;
 using UnityEngine;
 
 namespace TechDemo
@@ -36,9 +37,6 @@ namespace TechDemo
         [SerializeField] private float _propFadeKeep = 0.2f;
         [SerializeField] private float _propFadeInner = 0.55f;
         [SerializeField] private float _propFadeMargin = 0.7f;
-
-        private static readonly int PropFadeFocusId = Shader.PropertyToID("_TD_PropFadeFocus");
-        private static readonly int PropFadeShapeId = Shader.PropertyToID("_TD_PropFadeShape");
 
         private readonly float[] _beaconAt = new float[WorldLayout.RegionCount];
         private DemoContext _context;
@@ -148,7 +146,7 @@ namespace TechDemo
 
         private void OnDestroy()
         {
-            Shader.SetGlobalVector(PropFadeShapeId, Vector4.zero);
+            OccluderFade.Clear();
             if (_kit != null)
             {
                 _kit.Release();
@@ -444,12 +442,10 @@ namespace TechDemo
             }
             if (_commander == null)
             {
-                Shader.SetGlobalVector(PropFadeShapeId, Vector4.zero);
+                OccluderFade.Clear();
                 return;
             }
-            var focus = _commander.position + Vector3.up * _propFadeHeight;
-            Shader.SetGlobalVector(PropFadeFocusId, new Vector4(focus.x, focus.y, focus.z, _propFadeRadius));
-            Shader.SetGlobalVector(PropFadeShapeId, new Vector4(1f, 1f - _propFadeKeep, _propFadeInner, _propFadeMargin));
+            OccluderFade.Feed(_commander.position + Vector3.up * _propFadeHeight, new OccluderFadeCone(_propFadeRadius, _propFadeKeep, _propFadeInner, _propFadeMargin));
         }
 
         private void FixedUpdate()

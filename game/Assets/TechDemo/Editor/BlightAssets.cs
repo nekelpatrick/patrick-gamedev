@@ -11,7 +11,7 @@ namespace TechDemo.Editor
     public static class BlightAssets
     {
         public const string ShaderPath = "Assets/TechDemo/Shaders/BlightFlesh.shader";
-        public const string PropFadeShaderPath = "Assets/TechDemo/Shaders/PropFade.shader";
+        public const string PropFadeShaderPath = "Packages/com.patrickgamedev.core/Runtime/Rendering/Shaders/OccluderFade.shader";
         public const float LivingCreaseGlow = 0.1f;
         public const float LivingHeatReach = 4f;
 
@@ -183,6 +183,7 @@ namespace TechDemo.Editor
             {
                 material.shader = shader;
             }
+            ResetMaterialState(material);
             ApplyShaderDefaults(material, shader);
             preset(material);
             material.enableInstancing = true;
@@ -198,6 +199,39 @@ namespace TechDemo.Editor
             }
         }
 
+        public static void ResetMaterialState(Material material)
+        {
+            material.renderQueue = -1;
+            material.shaderKeywords = Array.Empty<string>();
+            using (var serialized = new SerializedObject(material))
+            {
+                var tags = serialized.FindProperty("stringTagMap");
+                var tagNames = new List<string>();
+                if (tags != null && tags.isArray)
+                {
+                    for (int i = 0; i < tags.arraySize; i++)
+                    {
+                        var first = tags.GetArrayElementAtIndex(i).FindPropertyRelative("first");
+                        if (first != null)
+                        {
+                            tagNames.Add(first.stringValue);
+                        }
+                    }
+                }
+                for (int i = 0; i < tagNames.Count; i++)
+                {
+                    material.SetOverrideTag(tagNames[i], string.Empty);
+                }
+                serialized.Update();
+                var passes = serialized.FindProperty("disabledShaderPasses");
+                if (passes != null && passes.isArray && passes.arraySize > 0)
+                {
+                    passes.ClearArray();
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
+        }
+
         private static void ApplyPropFade(Material material)
         {
             material.SetFloat("_Smoothness", 0.1f);
@@ -205,6 +239,12 @@ namespace TechDemo.Editor
 
         private static void ApplyFlesh(Material material)
         {
+            material.SetColor("_FleshColor", new Color(0.25f, 0.238f, 0.225f, 1f));
+            material.SetColor("_DarkColor", new Color(0.078f, 0.067f, 0.06f, 1f));
+            material.SetColor("_UmberColor", new Color(0.29f, 0.278f, 0.265f, 1f));
+            material.SetFloat("_CellScale", 4.2f);
+            material.SetFloat("_Bump", 2.4f);
+            material.SetFloat("_KnotAmount", 0.35f);
             material.SetFloat("_VeinAmount", 0f);
             material.SetFloat("_HeatReach", LivingHeatReach);
             material.SetFloat("_CreaseGlow", LivingCreaseGlow);
@@ -224,11 +264,12 @@ namespace TechDemo.Editor
 
         private static void ApplySinew(Material material)
         {
-            material.SetColor("_FleshColor", new Color(0.13f, 0.1f, 0.09f, 1f));
-            material.SetColor("_DarkColor", new Color(0.064f, 0.054f, 0.05f, 1f));
-            material.SetColor("_UmberColor", new Color(0.17f, 0.132f, 0.106f, 1f));
+            material.SetColor("_FleshColor", new Color(0.052f, 0.044f, 0.04f, 1f));
+            material.SetColor("_DarkColor", new Color(0.026f, 0.023f, 0.021f, 1f));
+            material.SetColor("_UmberColor", new Color(0.075f, 0.058f, 0.048f, 1f));
             material.SetFloat("_CellScale", 2.4f);
-            material.SetFloat("_KnotAmount", 0.35f);
+            material.SetFloat("_KnotAmount", 0.12f);
+            material.SetFloat("_CreaseDark", 0f);
             material.SetFloat("_RibFrequency", 4.5f);
             material.SetFloat("_RibDepth", 0.7f);
             material.SetFloat("_WetSmoothness", 0.24f);

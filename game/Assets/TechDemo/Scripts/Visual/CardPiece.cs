@@ -15,6 +15,7 @@ namespace TechDemo
         private const float PatchGrowRate = 2.5f;
         private const float PatchWidth = 1.2f;
         private const float PatchLength = 1.1f;
+        private const float FaceLimitDegrees = 60f;
 
         private readonly GameObject _host;
         private readonly Transform _transform;
@@ -146,6 +147,7 @@ namespace TechDemo
             {
                 return false;
             }
+            _meshTransform.rotation = CardFrameMath.FaceLimit(_transform.rotation, CardView.ToCamera, FaceLimitDegrees);
             if (!_sinking)
             {
                 if (!_landed && Lands(Age - _flightStart, position.y, _body.linearVelocity.y))

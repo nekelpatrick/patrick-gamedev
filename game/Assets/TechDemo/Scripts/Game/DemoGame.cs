@@ -13,6 +13,7 @@ namespace TechDemo
         private const float ObstacleRefreshEvery = 2f;
         private const float MapRetryEvery = 1f;
         private const float ShareEvery = 0.25f;
+        private const float MaxSpawnBudget = 4f;
 
         private static readonly Plane Ground = new Plane(Vector3.up, Vector3.zero);
         private static readonly UnitKind[] RecruitKinds = { UnitKind.Templar, UnitKind.Crossbowman, UnitKind.Chaplain };
@@ -238,7 +239,7 @@ namespace TechDemo
             }
             InitMouths();
             _survivor = gameObject.AddComponent<CocoonSurvivor>();
-            _survivor.Setup(context, _roster, _combat, _hud, transform, _cleanse.IsCleansed(_survivor.Region));
+            _survivor.Setup(context, _roster, _combat, _hud, transform, _hero, _cleanse.IsCleansed(_survivor.Region));
             var startRegion = WorldLayout.RegionAt(World(start));
             _population.Populate(startRegion, true);
             var horde = CommandLine.Int("-horde", 0);
@@ -1220,13 +1221,19 @@ namespace TechDemo
                 _spawnBudget = 0f;
                 return;
             }
-            _spawnBudget = Mathf.Min(_spawnBudget + deltaTime * _spawnPerSecond, 4f);
+            _spawnBudget = SpawnBudget(_spawnBudget, deltaTime, _spawnPerSecond, AliveEnemies >= _maxAlive);
             while (_spawnBudget >= 1f && _queued > 0 && AliveEnemies < _maxAlive)
             {
                 _spawnBudget -= 1f;
                 _queued--;
                 SpawnEnemy(NextKind(region), region);
             }
+        }
+
+        public static float SpawnBudget(float budget, float deltaTime, float perSecond, bool atCap)
+        {
+            var next = Mathf.Min(budget + deltaTime * perSecond, MaxSpawnBudget);
+            return atCap ? Mathf.Min(next, 1f) : next;
         }
 
         private void StartWave(int region)

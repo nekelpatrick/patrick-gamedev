@@ -41,8 +41,9 @@ namespace TechDemo
         [SerializeField] private float _revealBack = 7f;
         [SerializeField] private float _revealIn = 0.8f;
         [SerializeField] private float _revealOut = 1.1f;
-        [SerializeField] private float _lingerPull = 0.85f;
-        [SerializeField] private float _lingerIn = 8f;
+        [SerializeField] private float _lingerPull = 1f;
+        [SerializeField] private float _lingerDistance = 18f;
+        [SerializeField] private float _lingerBreak = 12f;
         [SerializeField] private float _stillDistance = 19f;
         [SerializeField] private float _stillHeight = 0.6f;
 
@@ -65,6 +66,10 @@ namespace TechDemo
         private float _reveal;
         private float _revealPullNow;
         private float _revealBackNow;
+        private float _revealFadeIn;
+        private float _revealFadeOut;
+        private bool _lingering;
+        private Vector3 _lingerFrom;
         private bool _zoomSet;
         private bool _explicitTarget;
         private bool _built;
@@ -74,9 +79,13 @@ namespace TechDemo
 
         public Vector3 FocusPoint => _focus;
 
+        public Transform Target => _target;
+
         public bool Still => _still;
 
-        public bool Lingering => _revealStart >= 0f && _revealBackNow < 0f;
+        public bool Lingering => _revealStart >= 0f && _lingering;
+
+        public float LingerWeight => _lingering ? _reveal : 0f;
 
         public Vector3 LingerPoint => _revealPoint;
 
@@ -203,6 +212,10 @@ namespace TechDemo
             }
 
             var step = Mathf.Min(Time.unscaledDeltaTime, MaxStep);
+            if (_lingering && _target != null)
+            {
+                BreakLinger(_target.position);
+            }
             _reveal = RevealWeight();
             if (_target != null)
             {
@@ -229,7 +242,8 @@ namespace TechDemo
                 }
             }
 
-            var distanceGoal = Mathf.Lerp(_distance, _zoomedOutDistance, _zoom) + _revealBackNow * _reveal;
+            var normalDistance = Mathf.Lerp(_distance, _zoomedOutDistance, _zoom);
+            var distanceGoal = _lingering ? Mathf.Lerp(normalDistance, Mathf.Min(normalDistance, _lingerDistance), _reveal) : normalDistance + _revealBackNow * _reveal;
             FxSpring.Step(ref _currentDistance, ref _distanceVelocity, distanceGoal, _zoomFrequency, step);
             FxSpring.Step(ref _kick, ref _kickVelocity, Vector3.zero, _kickFrequency, step);
             _shake.Tick(step);
@@ -273,7 +287,11 @@ namespace TechDemo
             }
 
             var goal = _target.position + Vector3.up * _targetHeight + _lookAhead;
-            if (_reveal > 0f)
+            if (_reveal > 0f && _lingering)
+            {
+                goal = LingerMath.Toward(goal, _revealPoint, _revealPullNow, _reveal);
+            }
+            else if (_reveal > 0f)
             {
                 var shift = _revealPoint - goal;
                 shift.y = 0f;
@@ -297,18 +315,29 @@ namespace TechDemo
             if (t >= _revealSeconds)
             {
                 _revealStart = -1f;
+                _lingering = false;
                 return 0f;
             }
 
-            var fadeIn = Mathf.Min(_revealIn, _revealSeconds * 0.35f);
-            var fadeOut = Mathf.Min(_revealOut, _revealSeconds * 0.4f);
-            if (t < fadeIn)
+            var rising = t < _revealFadeIn ? t / _revealFadeIn : 1f;
+            var left = _revealSeconds - t;
+            var falling = left < _revealFadeOut ? left / _revealFadeOut : 1f;
+            return Ease(Mathf.Min(rising, falling));
+        }
+
+        private void BreakLinger(Vector3 commander)
+        {
+            if (_revealStart < 0f)
             {
-                return Ease(t / fadeIn);
+                return;
             }
 
-            var left = _revealSeconds - t;
-            return left < fadeOut ? Ease(left / fadeOut) : 1f;
+            if (!LingerMath.Breaks(commander, _lingerFrom, _lingerBreak))
+            {
+                return;
+            }
+
+            _revealSeconds = LingerMath.CutSeconds(Time.unscaledTime - _revealStart, _revealSeconds, _revealFadeIn, _revealFadeOut);
         }
 
         private static float Ease(float t)
@@ -371,7 +400,7 @@ namespace TechDemo
                 return;
             }
 
-            Hold(point, seconds, _revealPull, _revealBack);
+            Hold(point, seconds, _revealPull, _revealBack, false);
         }
 
         public void Linger(Vector3 point, float seconds)
@@ -381,15 +410,19 @@ namespace TechDemo
                 return;
             }
 
-            Hold(point, seconds, _lingerPull, -_lingerIn);
+            _lingerFrom = _target != null ? _target.position : point;
+            Hold(point, seconds, _lingerPull, 0f, true);
         }
 
-        private void Hold(Vector3 point, float seconds, float pull, float back)
+        private void Hold(Vector3 point, float seconds, float pull, float back, bool linger)
         {
             _revealPoint = point;
             _revealPullNow = pull;
             _revealBackNow = back;
+            _lingering = linger;
             _revealSeconds = Mathf.Max(0.5f, seconds);
+            _revealFadeIn = Mathf.Min(_revealIn, _revealSeconds * 0.35f);
+            _revealFadeOut = Mathf.Min(_revealOut, _revealSeconds * 0.4f);
             _revealStart = Time.unscaledTime;
         }
     }

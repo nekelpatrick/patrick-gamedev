@@ -127,7 +127,7 @@ namespace TechDemo
                 BlightShapes.Nodule(mesh, center, radii, random.Range(0, 100000), 0.24f, 0.55f, 1);
                 if (!bone)
                 {
-                    BlightShapes.Buds(mesh, random, center, radii, random.Range(0, 100000), Living, Dead, Black, 0.08f, -0.2f, 0, 1f);
+                    BlightShapes.Buds(mesh, center, radii, random.Range(0, 100000), Living, Dead, Black, 0.08f, -0.2f, 0, 1f);
                 }
                 if (k % 3 == 1 && pores < HeartPores)
                 {
@@ -148,7 +148,7 @@ namespace TechDemo
                     BlightShapes.Roots(mesh, _curls, root + Vector3.up * (0.2f * scale), -outward, _curls.Range(1.8f, 3f) * scale, _curls.Range(0.04f, 0.06f) * scale, 2);
                     continue;
                 }
-                BlightShapes.Tendril(mesh, _curls, root, -outward, _curls.Range(1.4f, 2.6f) * scale, _curls.Range(0.08f, 0.13f) * scale, _curls.Range(150f, 320f), 8);
+                BlightShapes.Hook(mesh, _curls, root, -outward, _curls.Range(1.4f, 2.6f) * scale, _curls.Range(0.08f, 0.13f) * scale, _curls.Range(150f, 320f), 8);
             }
             Finish(kit, parent, mesh, mouth, new Vector3(1.9f * scale, 0.6f * scale, 1.9f * scale), 0f, 1f, 0f, 0f, true);
         }
@@ -453,7 +453,7 @@ namespace TechDemo
                     local.y = t > 0f ? spread.y * random.Range(0.85f, 1f) : 0f;
                     s = size * random.Range(0.5f, 0.78f);
                 }
-                var top = BlightShapes.Cluster(mesh, random, local, s, random.Range(0, 100000), c == 0 ? detail : Mathf.Max(0, detail - 1), living, Dead, Black, deadShare, c == 0 ? pores : 0);
+                var top = BlightShapes.Cluster(mesh, local, s, random.Range(0, 100000), c == 0 ? detail : Mathf.Max(0, detail - 1), living, Dead, Black, deadShare, c == 0 ? pores : 0);
                 height = Mathf.Max(height, local.y + top);
                 reach = Mathf.Max(reach, new Vector2(local.x, local.z).magnitude + s * 1.3f);
             }
@@ -490,7 +490,7 @@ namespace TechDemo
                     reach = Mathf.Max(reach, size * 1.15f + length * 0.6f);
                     continue;
                 }
-                var top = BlightShapes.Tendril(mesh, _curls, root, heading, length, size * _curls.Range(0.07f, 0.11f), _curls.Range(120f, 310f), 7);
+                var top = BlightShapes.Hook(mesh, _curls, root, heading, length, size * _curls.Range(0.07f, 0.11f), _curls.Range(120f, 310f), 7);
                 height = Mathf.Max(height, root.y + top);
                 reach = Mathf.Max(reach, size + length * 0.6f);
             }

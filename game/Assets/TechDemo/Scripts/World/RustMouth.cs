@@ -29,7 +29,7 @@ namespace TechDemo
         private const float RestEmberRate = 4f;
         private const float DangerEmberRate = 14f;
         private const float RestSmokeRate = 3.2f;
-        private const float LightShare = 0.7f;
+        private const float LightShare = 0.4f;
 
         private static readonly Vector2[] _profile =
         {
@@ -556,8 +556,8 @@ namespace TechDemo
         {
             var mesh = kit.Mesh;
             var sinew = BlightMaterials.Sinew(kit.Materials);
-            var flesh = BlightMaterials.Flesh(kit.Materials);
-            var materials = ArenaMaterials.Set(sinew != null ? sinew : kit.Materials.IronBlack, flesh != null ? flesh : kit.Materials.ThornRust);
+            var crust = BlightMaterials.Crust(kit.Materials);
+            var materials = ArenaMaterials.Set(sinew != null ? sinew : kit.Materials.IronBlack, crust != null ? crust : kit.Materials.ThornRust);
             var parent = kit.Group("Thorns", host);
             var ring = Mathf.RoundToInt(8f * _scale);
             var outer = _scale > 1.1f ? 5 : 0;
@@ -576,36 +576,25 @@ namespace TechDemo
                 var foot = Center + outward * distance + Vector3.up * (SurfaceHeight(distance / _scale) * _scale - 0.15f);
                 mesh.Begin(2);
                 mesh.Tile(1f);
-                var count = inner ? random.Range(1, 3) : 1;
-                var tallest = 0f;
                 var bulb = (inner ? 0.42f : 0.55f) * _scale;
-                mesh.Submesh(1);
-                var bulbCenter = new Vector3(0f, 0.05f * _scale, 0f);
-                var bulbRadii = new Vector3(bulb, bulb * 0.55f, bulb * 0.9f);
-                BlightShapes.Nodule(mesh, bulbCenter, bulbRadii, random.Range(0, 100000), 0.28f, 0.6f, 1);
-                var lumpAngle = random.Range(0f, Tau);
-                var lumpCenter = bulbCenter + new Vector3(Mathf.Cos(lumpAngle), 0f, Mathf.Sin(lumpAngle)) * (bulb * 0.75f);
-                BlightShapes.Nodule(mesh, lumpCenter, bulbRadii * random.Range(0.6f, 0.8f), random.Range(0, 100000), 0.36f, 0.6f, 0);
-                BlightShapes.Buds(mesh, random, bulbCenter, bulbRadii, random.Range(0, 100000), 1, 1, 0, 0f, 0f, 0, 1f);
-                mesh.Submesh(0);
-                var rooted = inner && (g & 1) == 1;
-                for (var j = 0; j < count; j++)
+                var tallest = BlightShapes.Cluster(mesh, Vector3.zero, bulb * (inner ? 1f : 1.1f), random.Range(0, 100000), 1, 1, 1, 0, 0.05f, 0);
+                if (inner)
                 {
-                    var local = new Vector3(random.Range(-0.4f, 0.4f), 0f, random.Range(-0.4f, 0.4f)) * _scale;
-                    var fang = inner && j == 0 && random.Value() < 0.6f;
-                    var heading = Quaternion.Euler(0f, random.Range(-35f, 35f), 0f) * (fang ? -outward : outward);
-                    var length = (inner ? random.Range(1.5f, 4.4f) : random.Range(3.2f, 5.6f)) * _scale * (fang ? 0.9f : 1f);
-                    var radius = (inner ? random.Range(0.13f, 0.2f) : random.Range(0.18f, 0.26f)) * _scale;
-                    var curl = fang ? random.Range(150f, 320f) : random.Range(40f, 260f);
-                    if (rooted)
+                    mesh.Submesh(0);
+                    var heading = Quaternion.Euler(0f, random.Range(-35f, 35f), 0f) * outward;
+                    var local = new Vector3(random.Range(-0.3f, 0.3f), 0f, random.Range(-0.3f, 0.3f)) * _scale;
+                    var radius = random.Range(0.13f, 0.2f) * _scale;
+                    if ((g & 1) == 1)
                     {
                         BlightShapes.Cord(mesh, random, local - heading * (bulb * 0.9f) + Vector3.up * (bulb * 0.2f), local + heading * (bulb * 1.1f), radius * 0.3f, -bulb * 0.7f, 5);
-                        BlightShapes.Roots(mesh, random, local + heading * (bulb * 1.1f), heading, length * 0.8f, radius * 0.38f, 2);
-                        tallest = Mathf.Max(tallest, bulb);
-                        continue;
+                        BlightShapes.Roots(mesh, random, local + heading * (bulb * 1.1f), heading, random.Range(1.2f, 3.5f) * _scale, radius * 0.38f, 2);
                     }
-                    var top = BlightShapes.Tendril(mesh, random, local, heading, length, radius, curl, 8);
-                    tallest = Mathf.Max(tallest, top);
+                    else if (random.Value() < 0.6f)
+                    {
+                        var fang = Quaternion.Euler(0f, random.Range(-35f, 35f), 0f) * -outward;
+                        var root = local + Vector3.up * (bulb * 0.25f);
+                        tallest = Mathf.Max(tallest, root.y + BlightShapes.Hook(mesh, random, root, fang, random.Range(1.2f, 2.4f) * _scale, radius * 0.65f, random.Range(120f, 190f), 5));
+                    }
                 }
                 var thorn = kit.Piece("Mouth Thorns", parent, foot, Quaternion.identity, mesh.ToMesh("Mouth Thorns"), materials, true, false);
                 _thornList.Add(thorn.transform);

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PatrickGamedev.Core.Rendering;
 using UnityEngine;
 
 namespace TechDemo
@@ -23,7 +24,7 @@ namespace TechDemo
         public const int DecalKinds = 3;
 
         public const string PropFadePath = DemoPaths.Materials + "PropFade";
-        public const string PropFadeShaderName = "TechDemo/PropFade";
+        public const string PropFadeShaderName = OccluderFade.ShaderName;
 
         private const string DecalMaterialPath = DemoPaths.Materials + "Decal";
         private const string ThornMaterialPath = DemoPaths.Materials + "RustThorn";
@@ -31,12 +32,13 @@ namespace TechDemo
 
         private readonly List<Object> _created = new List<Object>(48);
         private Material _litTemplate;
+        private OccluderFadeSwap _fade;
 
         private ArenaMaterials()
         {
         }
 
-        public int FadedCount { get; private set; }
+        public int FadedCount => _fade != null ? _fade.Count : 0;
 
         public Material Stone { get; private set; }
         public Material StoneDark { get; private set; }
@@ -94,6 +96,11 @@ namespace TechDemo
                 ArenaKit.Free(_created[i]);
             }
             _created.Clear();
+            if (_fade != null)
+            {
+                _fade.Release();
+                _fade = null;
+            }
         }
 
         public static Material[] Set(Material a)
@@ -214,33 +221,23 @@ namespace TechDemo
         private void LoadFade()
         {
             var template = Resources.Load<Material>(PropFadePath);
-            var shader = template != null ? template.shader : null;
-            if (shader == null || !shader.isSupported)
+            _fade = new OccluderFadeSwap(template != null ? template.shader : null, LitShaderName);
+            if (!_fade.Usable)
             {
                 return;
             }
-            Fade(WoodBlack, shader);
-            Fade(WoodCharred, shader);
-            Fade(WoodCold, shader);
-            Fade(WoodDark, shader);
-            Fade(Daub, shader);
-            Fade(DaubCold, shader);
-            Fade(Thatch, shader);
-            Fade(ThatchCold, shader);
-            Fade(StoneDark, shader);
-            Fade(StoneCold, shader);
-            Fade(StoneChar, shader);
-            Fade(Banner, shader);
-        }
-
-        private void Fade(Material material, Shader shader)
-        {
-            if (material == null || material.shader == null || material.shader.name != LitShaderName || !_created.Contains(material))
-            {
-                return;
-            }
-            material.shader = shader;
-            FadedCount++;
+            WoodBlack = _fade.FadeOf(WoodBlack);
+            WoodCharred = _fade.FadeOf(WoodCharred);
+            WoodCold = _fade.FadeOf(WoodCold);
+            WoodDark = _fade.FadeOf(WoodDark);
+            Daub = _fade.FadeOf(Daub);
+            DaubCold = _fade.FadeOf(DaubCold);
+            Thatch = _fade.FadeOf(Thatch);
+            ThatchCold = _fade.FadeOf(ThatchCold);
+            StoneDark = _fade.FadeOf(StoneDark);
+            StoneCold = _fade.FadeOf(StoneCold);
+            StoneChar = _fade.FadeOf(StoneChar);
+            Banner = _fade.FadeOf(Banner);
         }
 
         private T Keep<T>(T item) where T : Object

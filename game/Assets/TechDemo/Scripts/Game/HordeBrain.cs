@@ -39,6 +39,7 @@ namespace TechDemo
         [SerializeField] private float _wanderAggro = 8f;
         [SerializeField] private float _wanderHurtAggro = 16f;
         [SerializeField] private float _wanderLeash = 16f;
+        [SerializeField] private float _homeLeash = 24f;
         [SerializeField] private float _wanderRadius = 4.5f;
         [SerializeField] private float _wanderShare = 0.45f;
         [SerializeField] private float _wanderMinSeconds = 3f;
@@ -261,8 +262,12 @@ namespace TechDemo
 
         private Unit Notice(Unit unit, List<Unit> order, Unit commander, bool commanderDown, float now)
         {
+            if (!WanderLeash.MayChase(unit.Position, unit.Home, _homeLeash))
+            {
+                return null;
+            }
             var current = unit.HasTarget ? unit.Target : null;
-            if (current != null && !(current == commander && commanderDown) && (current.Position - unit.Position).sqrMagnitude <= _wanderLeash * _wanderLeash)
+            if (current != null && !(current == commander && commanderDown) && WanderLeash.KeepsTarget(unit.Position, unit.Home, current.Position, _wanderLeash, _homeLeash))
             {
                 return current;
             }

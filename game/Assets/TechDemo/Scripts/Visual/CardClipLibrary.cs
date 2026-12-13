@@ -10,6 +10,7 @@ namespace TechDemo
         public const string WalkName = "walk";
         public const string AttackName = "attack";
         public const string BoundName = "bound";
+        public const string ReleaseName = "release";
 
         private static readonly Dictionary<string, CardClip> Cache = new Dictionary<string, CardClip>(48);
 

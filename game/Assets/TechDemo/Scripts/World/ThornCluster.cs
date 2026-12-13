@@ -23,7 +23,7 @@ namespace TechDemo
                     BlightShapes.Roots(mesh, random, root + outward * (0.6f * size), outward, length, random.Range(0.04f, 0.07f) * size, 2);
                     continue;
                 }
-                BlightShapes.Tendril(mesh, random, root, outward, length, random.Range(0.1f, 0.22f) * size, random.Range(40f, 290f), 8);
+                BlightShapes.Hook(mesh, random, root, outward, length, random.Range(0.1f, 0.18f) * size, random.Range(100f, 190f), 5);
             }
             for (var i = 0; i < 2; i++)
             {
@@ -33,7 +33,7 @@ namespace TechDemo
                 BlightShapes.Cord(mesh, random, from, to, random.Range(0.06f, 0.1f) * size, 0.2f, 6);
             }
             BlightShapes.ClearPores();
-            BlightShapes.Cluster(mesh, random, new Vector3(0f, -0.05f, 0f), 0.95f * size, seed + 3, 1, 1, 2, 1, 0.18f, 0);
+            BlightShapes.Cluster(mesh, new Vector3(0f, -0.05f, 0f), 0.95f * size, seed + 3, 1, 1, 2, 0, 0.18f, 0);
             for (var i = 0; i < 3; i++)
             {
                 var a = random.Range(0f, Mathf.PI * 2f);

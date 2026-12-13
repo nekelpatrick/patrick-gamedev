@@ -155,7 +155,7 @@ namespace TechDemo
                 var root = new Vector3(x, -0.1f, random.Range(-1f, 1f));
                 var heading = new Vector3(random.Range(-0.6f, 0.6f), 0f, random.Range(-1f, 0.25f));
                 var length = random.Range(3.8f, WallHeight + 0.6f) * height;
-                BlightShapes.Tendril(mesh, random, root, heading, length, random.Range(0.22f, 0.36f), random.Range(60f, 170f), 9);
+                BlightShapes.Bundle(mesh, random, root, heading, length, random.Range(0.26f, 0.4f), random.Range(40f, 120f), 3, 6);
             }
             for (var i = 0; i < 7; i++)
             {
@@ -188,7 +188,7 @@ namespace TechDemo
                 var center = new Vector3(-half + (i + 0.5f) * (SegmentWidth / 3f) + random.Range(-0.4f, 0.4f), -0.2f, random.Range(-0.6f, 0.6f));
                 var radii = new Vector3(random.Range(1.2f, 1.7f), random.Range(0.55f, 0.85f), random.Range(0.95f, 1.3f));
                 BlightShapes.Nodule(mesh, center, radii, random.Range(0, 100000), 0.3f, 0.6f, 1);
-                BlightShapes.Buds(mesh, random, center, radii, random.Range(0, 100000), 1, 1, 0, 0f, 0.1f, 0, 1f);
+                BlightShapes.Buds(mesh, center, radii, random.Range(0, 100000), 1, 1, 0, 0f, 0.1f, 0, 1f);
                 mesh.Submesh(1);
             }
             for (var i = 0; i < 4; i++)

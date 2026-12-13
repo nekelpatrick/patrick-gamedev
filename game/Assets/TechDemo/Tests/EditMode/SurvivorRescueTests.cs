@@ -114,6 +114,45 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void Release01_HeldOrWalking_IsOff()
+        {
+            var rescue = NewRescue();
+            Assert.AreEqual(-1f, rescue.Release01, 1e-5f, "a held man already plays his release");
+            Assert.IsFalse(rescue.Releasing);
+            rescue.Release();
+            Run(rescue, Split + Kneel + Rise + 0.3f);
+            Assert.AreEqual(SurvivorStage.Walking, rescue.Stage);
+            Assert.AreEqual(-1f, rescue.Release01, 1e-5f, "a walking man still plays his release");
+            Assert.IsFalse(rescue.Releasing);
+        }
+
+        [Test]
+        public void Release01_AcrossSplitKneelAndRise_RunsOnceFromZeroToOne()
+        {
+            var rescue = NewRescue();
+            rescue.Release();
+            Assert.IsTrue(rescue.Releasing);
+            Assert.AreEqual(0f, rescue.Release01, 1e-5f);
+            Assert.AreEqual(Split + Kneel + Rise, rescue.ReleaseSeconds, 1e-5f);
+            var last = 0f;
+            var elapsed = 0f;
+            for (var i = 0; i < 200 && rescue.Releasing; i++)
+            {
+                rescue.Tick(0.05f);
+                elapsed += 0.05f;
+                if (!rescue.Releasing)
+                {
+                    break;
+                }
+                Assert.GreaterOrEqual(rescue.Release01, last, "the release runs backwards at " + elapsed + " s");
+                Assert.AreEqual(elapsed / rescue.ReleaseSeconds, rescue.Release01, 0.05f, "the release drifts from the clock at " + elapsed + " s");
+                last = rescue.Release01;
+            }
+            Assert.Greater(last, 0.95f, "he leaves the release before its last frames");
+            Assert.AreEqual(SurvivorStage.Walking, rescue.Stage);
+        }
+
+        [Test]
         public void Arrive_AtCamp_RestsThenLeavesThenGoes()
         {
             var rescue = NewRescue();

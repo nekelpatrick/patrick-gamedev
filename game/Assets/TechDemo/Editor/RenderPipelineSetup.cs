@@ -171,8 +171,7 @@ namespace TechDemo.Editor
 
             if (!string.IsNullOrEmpty(current))
             {
-                RenderSetupLog.Warn("rendering layer " + index + " is " + current + ", expected " + CardLayerName + "; left unchanged, the card fill light reaches those renderers");
-                return;
+                throw new System.InvalidOperationException("rendering layer " + index + " is " + current + ", expected " + CardLayerName + "; the card fill light would reach those renderers");
             }
 
             if (RenderingLayerMask.GetRenderingLayerCount() <= index)
@@ -190,7 +189,7 @@ namespace TechDemo.Editor
             }
             else
             {
-                RenderSetupLog.Warn("could not name rendering layer " + index + " " + CardLayerName + "; the card fill light stays off");
+                throw new System.InvalidOperationException("could not name rendering layer " + index + " " + CardLayerName + "; the card fill light would stay off");
             }
         }
 

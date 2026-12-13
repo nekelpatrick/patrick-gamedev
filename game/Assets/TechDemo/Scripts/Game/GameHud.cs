@@ -91,6 +91,8 @@ namespace TechDemo
         private float _bannerTime;
         private float _bannerLength;
         private float _choiceAlpha;
+        private string _bannerText;
+        private string _bannerHeld;
         private bool _bannerShowing;
         private bool _choiceOpen;
         private bool _controlsLearned;
@@ -98,6 +100,13 @@ namespace TechDemo
         private float _shownControlsAlpha = 1f;
 
         public HudMap Map => _map;
+
+        public string ShownBanner => _bannerShowing ? _bannerText : null;
+
+        public void HoldBanner(string text, bool hold)
+        {
+            _bannerHeld = hold ? text : null;
+        }
 
         public void Build(Texture[] portraits, Action<int> onPick)
         {
@@ -327,7 +336,7 @@ namespace TechDemo
             _bannerQueue[slot] = text;
             _bannerLight[slot] = light;
             _bannerCount++;
-            if (_bannerShowing)
+            if (_bannerShowing && !BannerHold.Holds(_bannerText, _bannerHeld))
             {
                 _bannerLength = Mathf.Min(_bannerLength, Mathf.Max(_bannerTime + _bannerFadeOut, _bannerMinSeconds));
             }
@@ -370,6 +379,7 @@ namespace TechDemo
         private void ShowBanner(string text, bool light)
         {
             _banner.text = text;
+            _bannerText = text;
             _banner.color = light ? GamePalette.Gold : GamePalette.Bone;
             _bannerTime = 0f;
             _bannerLength = _bannerCount > 0 ? _bannerMinSeconds : _bannerSeconds;
@@ -384,7 +394,7 @@ namespace TechDemo
             {
                 return;
             }
-            _bannerTime += unscaledDelta;
+            _bannerTime = BannerHold.Time(_bannerTime + unscaledDelta, _bannerLength, _bannerFadeIn, _bannerFadeOut, BannerHold.Holds(_bannerText, _bannerHeld));
             var fadeIn = Mathf.Clamp01(_bannerTime / Mathf.Max(0.01f, _bannerFadeIn));
             var fadeOut = Mathf.Clamp01((_bannerLength - _bannerTime) / Mathf.Max(0.01f, _bannerFadeOut));
             _bannerGroup.alpha = Mathf.Min(fadeIn, fadeOut);

@@ -72,6 +72,11 @@ namespace TechDemo
 
         public static Texture2D MaskTexture(string textureName, float[] values, int width, int height, float floor, float cut)
         {
+            return MaskTexture(textureName, values, width, height, floor, cut, true);
+        }
+
+        public static Texture2D MaskTexture(string textureName, float[] values, int width, int height, float floor, float cut, bool mips)
+        {
             var pixels = new Color32[width * height];
             float top = Mathf.Min(1f, cut + 0.35f);
             for (int i = 0; i < pixels.Length; i++)
@@ -84,7 +89,7 @@ namespace TechDemo
                 byte value = (byte)(Mathf.Clamp01(Mathf.Max(raw, floor)) * 255f);
                 pixels[i] = new Color32(value, value, value, 255);
             }
-            return Upload(textureName, pixels, width, height);
+            return Upload(textureName, pixels, width, height, mips);
         }
 
         public static Texture2D CrackTexture(string textureName, Vector2[] seeds, float aspect, float[] ember, int emberWidth, int emberHeight, int width, int height, float floor)
@@ -263,12 +268,17 @@ namespace TechDemo
 
         private static Texture2D Upload(string textureName, Color32[] pixels, int width, int height)
         {
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, true, true);
+            return Upload(textureName, pixels, width, height, true);
+        }
+
+        private static Texture2D Upload(string textureName, Color32[] pixels, int width, int height, bool mips)
+        {
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, mips, true);
             texture.name = textureName;
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.filterMode = FilterMode.Bilinear;
             texture.SetPixels32(pixels);
-            texture.Apply(true, true);
+            texture.Apply(mips, true);
             return texture;
         }
 

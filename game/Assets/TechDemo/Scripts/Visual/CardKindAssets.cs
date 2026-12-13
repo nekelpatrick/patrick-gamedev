@@ -7,7 +7,7 @@ namespace TechDemo
     {
         private const int TintSteps = 24;
         private const int WhiteKey = TintSteps | (TintSteps << 6) | (TintSteps << 12);
-        private const int ClipSlots = 4;
+        private const int ClipSlots = 5;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
         private static readonly int GridId = Shader.PropertyToID("_Grid");
@@ -128,6 +128,8 @@ namespace TechDemo
 
         public CardClip Bound { get; set; }
 
+        public CardClip Release { get; set; }
+
         public Texture2D IdleMask { get; set; }
 
         public Texture2D WalkMask { get; set; }
@@ -135,6 +137,8 @@ namespace TechDemo
         public Texture2D AttackMask { get; set; }
 
         public Texture2D BoundMask { get; set; }
+
+        public Texture2D ReleaseMask { get; set; }
 
         public Mesh IdleMesh { get; set; }
 
@@ -144,6 +148,8 @@ namespace TechDemo
 
         public Mesh BoundMesh { get; set; }
 
+        public Mesh ReleaseMesh { get; set; }
+
         public Mesh[] IdleCells { get; set; }
 
         public Mesh[] WalkCells { get; set; }
@@ -151,6 +157,8 @@ namespace TechDemo
         public Mesh[] AttackCells { get; set; }
 
         public Mesh[] BoundCells { get; set; }
+
+        public Mesh[] ReleaseCells { get; set; }
 
         public bool HasFrames => Idle != null || Walk != null || Attack != null;
 
@@ -166,6 +174,7 @@ namespace TechDemo
             Framed(source, Walk);
             Framed(source, Attack);
             Framed(source, Bound);
+            Framed(source, Release);
         }
 
         public void WarmOutlines()
@@ -174,6 +183,7 @@ namespace TechDemo
             Outline(Walk);
             Outline(Attack);
             Outline(Bound);
+            Outline(Release);
         }
 
         public Mesh Cell(CardClip clip, int index)
@@ -196,6 +206,10 @@ namespace TechDemo
                 else if (ReferenceEquals(clip, Bound))
                 {
                     cells = BoundCells;
+                }
+                else if (ReferenceEquals(clip, Release))
+                {
+                    cells = ReleaseCells;
                 }
             }
             if (cells == null || cells.Length == 0)
@@ -306,6 +320,10 @@ namespace TechDemo
                 {
                     mesh = BoundMesh;
                 }
+                else if (ReferenceEquals(clip, Release))
+                {
+                    mesh = ReleaseMesh;
+                }
             }
             return mesh != null ? mesh : CardMesh;
         }
@@ -328,7 +346,11 @@ namespace TechDemo
             {
                 return AttackMask;
             }
-            return ReferenceEquals(clip, Bound) ? BoundMask : null;
+            if (ReferenceEquals(clip, Bound))
+            {
+                return BoundMask;
+            }
+            return ReferenceEquals(clip, Release) ? ReleaseMask : null;
         }
 
         public void SetBaseEmission(Color color)

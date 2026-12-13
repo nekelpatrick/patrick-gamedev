@@ -9,7 +9,7 @@ namespace TechDemo
         private const float CellSize = 1.6f;
         private const float MaxRadius = 0.9f;
         private const float Gravity = 26f;
-        private const float GroundFriction = 22f;
+        internal const float GroundFriction = 22f;
         private const float AirFriction = 3.5f;
         private const float SeparationRate = 14f;
         private const float EdgeMargin = 1.4f;

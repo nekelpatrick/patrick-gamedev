@@ -30,6 +30,7 @@ Material:
     - _Breath: 0.2
     - _Bump: 1.7
     - _CellScale: 2.1
+    - _CreaseDark: 0.6
     - _CreaseGlow: 0.1
     - _DrySmoothness: 0.11
     - _FlashGlow: 1.4

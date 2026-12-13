@@ -53,8 +53,18 @@ namespace TechDemo
         [SerializeField] private float _arrivalBoost = 1.35f;
         [SerializeField] private float _thinkEvery = 0.25f;
         [SerializeField] private float _headingTurn = 1.6f;
+        [SerializeField] private float _stageReach = 7f;
+        [SerializeField] private float _stageRadius = 2.5f;
+        [SerializeField] private float _stageStagger = 0.8f;
+        [SerializeField] private float _stageClearDegrees = 62f;
+        [SerializeField] private float _stageRobedRadius = 5.5f;
+
+        private const int StageCapacity = 32;
 
         private readonly Stack<Light> _lanterns = new Stack<Light>(8);
+        private readonly Unit[] _staged = new Unit[StageCapacity];
+        private readonly Vector2[] _stageSpots = new Vector2[StageCapacity];
+        private int _stagedCount;
         private DemoGame _game;
         private Roster _roster;
         private Combat _combat;
@@ -155,6 +165,14 @@ namespace TechDemo
                 _healSparkTimer = _healSparkEvery;
                 healSpark = true;
             }
+            var survivor = _game != null ? _game.Survivor : null;
+            var staging = survivor != null && survivor.Releasing;
+            if (!staging)
+            {
+                _stagedCount = 0;
+            }
+            var stageCenter = staging ? survivor.ManPosition : Vector2.zero;
+            var toCamera = new Vector2(-CardView.Forward.x, -CardView.Forward.z);
             for (var i = 0; i < order.Count; i++)
             {
                 var unit = order[i];
@@ -163,7 +181,8 @@ namespace TechDemo
                     continue;
                 }
                 var home = night ? CampSlot(unit.Slot, allies, beacon, ring, now, unit) : MarchSlot(unit.Slot, allies, commander.Position, now, unit);
-                StepAlly(unit, home, leash, engage, leashLimit, deltaTime);
+                var staged = staging && StageSpot(unit, stageCenter, toCamera, ref home);
+                StepAlly(unit, home, leash, engage, leashLimit, deltaTime, staged, stageCenter);
                 if (unit.Kind == UnitKind.Chaplain)
                 {
                     Heal(unit, commander, commanderDown, deltaTime, healSpark, _healRadius, _healPerSecond, 0.35f);
@@ -297,7 +316,51 @@ namespace TechDemo
             return _roster.Clamp(camp + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * (radius + sway) + unit.Offset * 0.5f);
         }
 
-        private void StepAlly(Unit unit, Vector2 home, Vector2 leash, float engage, float leashLimit, float deltaTime)
+        private bool StageSpot(Unit unit, Vector2 center, Vector2 toCamera, ref Vector2 home)
+        {
+            for (var i = 0; i < _stagedCount; i++)
+            {
+                if (_staged[i] == unit)
+                {
+                    home = _stageSpots[i];
+                    return true;
+                }
+            }
+            var reach = StageRing.Robed(unit.Kind) ? _stageReach * 2f : _stageReach;
+            if (_stagedCount >= _staged.Length || (unit.Position - center).sqrMagnitude > reach * reach)
+            {
+                return false;
+            }
+            var radius = StageRing.Radius(unit.Kind, _stagedCount, _stageRadius, _stageStagger, _stageRobedRadius);
+            var spot = _roster.Clamp(StageRing.Spot(center, toCamera, unit.Position, radius, _stageClearDegrees));
+            _staged[_stagedCount] = unit;
+            _stageSpots[_stagedCount] = spot;
+            _stagedCount++;
+            home = spot;
+            return true;
+        }
+
+        private void StepStaged(Unit unit, Vector2 spot, Vector2 center, float speed, float deltaTime)
+        {
+            var target = unit.HasTarget ? unit.Target : null;
+            if (target != null && unit.Kind != UnitKind.Aldea && unit.AttackCooldown <= 0f)
+            {
+                var reach = unit.Kind == UnitKind.Crossbowman ? unit.Tuning.Reach : unit.Tuning.Reach + unit.Radius + target.Radius;
+                if ((target.Position - unit.Position).sqrMagnitude <= reach * reach)
+                {
+                    unit.Skill = 0;
+                    StartWindup(unit, target);
+                    return;
+                }
+            }
+            UnitMotion.Approach(_roster, unit, spot, speed, 0.2f, deltaTime);
+            if (unit.Move.sqrMagnitude < 0.2f)
+            {
+                UnitMotion.Turn(unit, StageRing.Watch(center, unit.Position, _heading), deltaTime);
+            }
+        }
+
+        private void StepAlly(Unit unit, Vector2 home, Vector2 leash, float engage, float leashLimit, float deltaTime, bool staged, Vector2 stageCenter)
         {
             unit.AttackCooldown -= deltaTime;
             unit.SkillCooldown -= deltaTime;
@@ -333,6 +396,11 @@ namespace TechDemo
                 return;
             }
             var speed = unit.Speed * (unit.Arriving || unit.Returning ? _arrivalBoost : 1f);
+            if (staged)
+            {
+                StepStaged(unit, home, stageCenter, speed, deltaTime);
+                return;
+            }
             if (unit.Kind == UnitKind.Aldea)
             {
                 Tend(unit, home, speed, deltaTime);

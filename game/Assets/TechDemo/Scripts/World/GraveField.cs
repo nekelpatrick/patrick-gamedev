@@ -46,6 +46,7 @@ namespace TechDemo
         private float[] _heapStart = new float[0];
         private bool[] _heapDone = new bool[0];
         private float[] _obstacleRadii = new float[0];
+        private int[] _obstacleOf = new int[0];
         private Vector3[] _rest;
         private Vector3[] _restNormals;
         private Vector3[] _work;
@@ -116,10 +117,6 @@ namespace TechDemo
                 var arrival = instant ? 0f : GraveMath.Arrival(reach, waveSeconds, Flat(_heapCenters[h] - mouth));
                 _heapStart[h] = GraveMath.BodyStart(arrival);
             }
-            if (_obstacleTo > _obstacleFrom)
-            {
-                _kit.Obstacles.Enable(_obstacleFrom, _obstacleTo, _obstacleRadii);
-            }
             if (instant)
             {
                 Finish();
@@ -168,6 +165,10 @@ namespace TechDemo
                 {
                     _dusted[g] = true;
                     Dust(_centers[g]);
+                    if (g < _obstacleOf.Length)
+                    {
+                        _kit.Obstacles.EnableOne(_obstacleOf[g], ObstacleRadius);
+                    }
                 }
                 if (since >= end)
                 {
@@ -222,6 +223,10 @@ namespace TechDemo
                 Pose(g, end);
                 _settled[g] = true;
                 _dusted[g] = true;
+            }
+            if (_obstacleTo > _obstacleFrom)
+            {
+                _kit.Obstacles.Enable(_obstacleFrom, _obstacleTo, _obstacleRadii);
             }
             var decals = _kit.Decals;
             for (var h = 0; h < _heapItems.Count; h++)
@@ -448,9 +453,12 @@ namespace TechDemo
             }
             var obstacles = _kit.Obstacles;
             _obstacleFrom = obstacles.Count;
+            _obstacleOf = new int[count];
             for (var g = 0; g < count; g++)
             {
+                var before = obstacles.Count;
                 obstacles.Add(_centers[g], ObstacleRadius);
+                _obstacleOf[g] = obstacles.Count > before ? before : -1;
             }
             _obstacleTo = obstacles.Count;
             obstacles.Disable(_obstacleFrom, _obstacleTo);

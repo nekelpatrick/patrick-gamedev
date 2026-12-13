@@ -97,7 +97,7 @@ namespace TechDemo
         [SerializeField] private float _strikeMinLead = 0.05f;
         [SerializeField] private Vector2 _strikeRecover = new Vector2(0.16f, 0.4f);
         [SerializeField] private float _strikeHoldSeconds = 0.08f;
-        [SerializeField] private float _kneelDrop = 0.3f;
+        [SerializeField] private float _kneelSquash = 0.32f;
         [SerializeField] private float _kneelLean = 7f;
         [SerializeField] private float _boundDegrees = 4.5f;
         [SerializeField] private float _boundShift = 0.025f;
@@ -207,10 +207,17 @@ namespace TechDemo
         private Vector3 _lieRoot;
         private float _kneel;
         private float _bound;
+        private float _release = -1f;
 
         public UnitKind Kind { get; private set; }
 
         public bool Bound => _bound > 0.001f;
+
+        public bool ShowsRelease => _release >= 0f && _assets != null && _assets.Release != null && ReferenceEquals(_clip, _assets.Release);
+
+        public int ShownCell => _cell;
+
+        public Vector3 PoseOffset => _poseOffset;
 
         public bool Fearless { get; set; }
 
@@ -307,6 +314,20 @@ namespace TechDemo
         public void SetBound(float amount)
         {
             _bound = Mathf.Clamp01(amount);
+        }
+
+        public void SetRelease(float progress)
+        {
+            if (progress < 0f)
+            {
+                if (_release >= 0f)
+                {
+                    _loopFromStart = true;
+                }
+                _release = -1f;
+                return;
+            }
+            _release = Mathf.Clamp01(progress);
         }
 
         public void PlayAttack(Vector3 direction)
@@ -558,6 +579,7 @@ namespace TechDemo
             _lift = 0f;
             _kneel = 0f;
             _bound = 0f;
+            _release = -1f;
             Fearless = false;
             _attackTime = -1f;
             _strikeLead = -1f;
@@ -770,6 +792,7 @@ namespace TechDemo
                 _attackTime = -1f;
             }
             int cell = 0;
+            bool releaseFrames = clip != null && ReferenceEquals(clip, _assets.Release);
             if (clip == null || striking)
             {
                 _loopClip = null;
@@ -778,6 +801,12 @@ namespace TechDemo
                     _loopFromStart = true;
                     cell = AtlasFrames.StrikeFrame(_attackTime, clip.Frames, clip.PeakFrame, _strikeLead, _strikeRecoverSeconds);
                 }
+            }
+            else if (releaseFrames)
+            {
+                _loopClip = null;
+                _loopFromStart = true;
+                cell = CardFrameMath.ProgressFrame(_release, clip.Frames);
             }
             else
             {
@@ -792,9 +821,9 @@ namespace TechDemo
             {
                 roll -= _liftLeanDegrees * _hitSide * Mathf.Clamp01(_lift / 1.2f);
             }
-            if (_kneel > 0.001f)
+            if (_kneel > 0.001f && !releaseFrames)
             {
-                offset.y -= _kneel * _kneelDrop * Height;
+                scaleY *= 1f - _kneel * _kneelSquash;
                 roll -= _kneelLean * _kneel * width;
             }
             if (_bound > 0.001f)
@@ -1240,17 +1269,18 @@ namespace TechDemo
             var yaw = Quaternion.Slerp(Quaternion.Euler(0f, _lieYaw, 0f), CardView.Yaw, turn);
             var legsRotation = yaw * Quaternion.Euler(legsPitch, 0f, 0f) * Quaternion.Euler(0f, _lieTwist * lying, 0f) * Quaternion.Euler(0f, 0f, roll);
             float scaleY = (1f - squash) * Mathf.Lerp(1f, Stretch(), legs);
+            float mirror = CardFrameMath.FlipScale(CardFrameMath.RiseFacing(_lieMirror, _facingTarget, turn), _facingTarget, MinWidth);
             var feet = rootPosition + offset;
             feet.y += LieRest() * lying + jolt;
             _poseOffset = feet - rootPosition;
             _poseRotation = legsRotation;
-            _poseMirror = _lieMirror;
+            _poseMirror = mirror >= 0f ? 1f : -1f;
             SetPatch(legs < 0.6f);
             if (!visible)
             {
                 return;
             }
-            var scale = new Vector3(_lieMirror, scaleY, 1f);
+            var scale = new Vector3(mirror, scaleY, 1f);
             _card.SetPositionAndRotation(feet, legsRotation);
             _card.localScale = scale;
             if (_split)
@@ -1261,7 +1291,7 @@ namespace TechDemo
             float share = _assets.HipHeight / Mathf.Max(0.01f, Height);
             float upright = Mathf.Clamp01(share * Mathf.Cos(legsPitch * Mathf.Deg2Rad) + (1f - share) * Mathf.Cos((legsPitch + bend) * Mathf.Deg2Rad));
             _shadow.SetPositionAndRotation(feet + CardView.LightFlat * (_shadowOffset * upright), CardView.ShadowYaw * _shadowLean);
-            _shadow.localScale = new Vector3(_lieMirror * CardView.ShadowMirror, Mathf.Max(0.02f, upright) * (1f - squash), 1f);
+            _shadow.localScale = new Vector3(mirror * CardView.ShadowMirror, Mathf.Max(0.02f, upright) * (1f - squash), 1f);
             var along = legsRotation * Vector3.up;
             float reach = Height * 0.5f * lying;
             _blob.SetPositionAndRotation(new Vector3(feet.x + along.x * reach, rootPosition.y + _blobHeight, feet.z + along.z * reach), yaw);
@@ -1273,7 +1303,7 @@ namespace TechDemo
             _rising = false;
             SetSplit(false);
             SetPatch(false);
-            _facing = _lieMirror;
+            _facing = _facingTarget >= 0f ? 1f : -1f;
             _forcePose = true;
         }
 
@@ -1282,6 +1312,10 @@ namespace TechDemo
             if (striking)
             {
                 return _assets.Attack;
+            }
+            if (_release >= 0f && _assets.Release != null)
+            {
+                return _assets.Release;
             }
             if (_bound > 0.001f && _assets.Bound != null)
             {

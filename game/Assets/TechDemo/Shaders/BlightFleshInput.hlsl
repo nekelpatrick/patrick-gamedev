@@ -38,6 +38,7 @@ half _RecoilPush;
 half _Heave;
 half _HeartHeave;
 half _CreaseGlow;
+half _CreaseDark;
 CBUFFER_END
 
 struct BlightLifeState
@@ -150,6 +151,15 @@ BlightLifeState BlightDeform(inout float3 positionWS, float3 normalWS, float4 co
     return state;
 }
 
+float BlightFold(float3 positionWS, float3 normalWS)
+{
+    float3 dpdx = ddx(positionWS);
+    float3 dpdy = ddy(positionWS);
+    float spread = dot(dpdx, dpdx) + dot(dpdy, dpdy);
+    float bend = dot(ddx(normalWS), dpdx) + dot(ddy(normalWS), dpdy);
+    return saturate(-bend / max(spread, 1e-8) * 0.1);
+}
+
 float3 BlightBumpNormal(float3 positionWS, float3 normalWS, float height, float strength)
 {
     float3 dpdx = ddx(positionWS);
@@ -188,18 +198,21 @@ void InitializeBlightSurface(float3 restWS, float3 positionWS, float3 normalWS, 
     float veinPatch = smoothstep(0.42, 0.72, BlightNoise3(p * 0.33 + 3.7));
     float vein = veinCore * veinPatch * _VeinAmount * (1.0 - bone) * (1.0 - flex * 0.4);
     float rigid = 1.0 - flex;
+    float fold = BlightFold(positionWS, normalize(normalWS)) * rigid * saturate(color.r * 4.0 + 0.25);
 
     float swollen = saturate(color.r * 1.6 + (lumps - 0.45) * 1.4);
-    float cyst = smoothstep(0.86, 0.95, BlightNoise3(p * 2.9 + 57.0)) * (1.0 - bone) * rigid * saturate(swollen * 1.5);
+    float cyst = smoothstep(0.91, 0.97, BlightNoise3(restWS * 3.2 + 57.0)) * (1.0 - bone) * rigid * saturate(swollen * 1.5);
     half3 flesh = lerp(_DarkColor.rgb, _FleshColor.rgb, (half)saturate(broad * 1.25 - 0.2 + swollen * 0.35));
     flesh = lerp(flesh, _UmberColor.rgb, (half)(smoothstep(0.45, 0.85, cellB) * 0.55));
     flesh *= (half)lerp(0.55, 1.08, saturate(lumps * 1.3));
     flesh *= (half)lerp(1.0, lerp(0.5, 1.12, rib), ribbed);
     flesh *= (half)(0.9 + 0.2 * fine);
     float near = saturate(life.w * 1.6);
+    flesh = lerp(flesh, _DarkColor.rgb, (half)(near * 0.75));
     flesh = lerp(flesh, _DarkColor.rgb * 0.7h, (half)(vein * 0.6 + crease * 0.35));
+    flesh *= (half)(1.0 - fold * _CreaseDark);
     flesh = lerp(flesh, _DarkColor.rgb * 0.45h, (half)(cyst * 0.7));
-    flesh = lerp(flesh, _VeinColor.rgb * 0.3h, (half)(cyst * near * 0.85));
+    flesh = lerp(flesh, _VeinColor.rgb * 0.3h, (half)(cyst * near * near * 0.6));
     half3 boneAlbedo = _BoneColor.rgb * (half)lerp(0.72, 1.08, fine) * (half)lerp(0.8, 1.05, lumps);
     half3 albedo = lerp(flesh, boneAlbedo, (half)bone) * _BaseColor.rgb;
 
@@ -212,7 +225,7 @@ void InitializeBlightSurface(float3 restWS, float3 positionWS, float3 normalWS, 
     float heat = life.x;
     float flash = life.y;
     half3 emission = _VeinColor.rgb * (half)(vein * rigid * (_VeinGlow * (0.03 + 0.4 * near) + flash * _FlashGlow));
-    emission += _VeinColor.rgb * (half)(cyst * (_VeinGlow * (0.04 + 0.6 * near + 3.2 * heat) + flash * _FlashGlow));
+    emission += _VeinColor.rgb * (half)(cyst * (_VeinGlow * (0.04 + 0.6 * near * near + 3.2 * heat) + flash * _FlashGlow));
     emission += _VeinColor.rgb * (half)(crease * rigid * (1.0 - bone) * flash * _FlashGlow * 0.12);
 
     albedo = BlightGloomShade(albedo, restWS.z, (half)_BlightGloomFlesh.x);
@@ -228,7 +241,7 @@ void InitializeBlightSurface(float3 restWS, float3 positionWS, float3 normalWS, 
     surface.smoothness = smoothness;
     surface.normalTS = half3(0.0h, 0.0h, 1.0h);
     surface.emission = emission;
-    surface.occlusion = (half)lerp(0.55, 1.0, saturate(lumps * 1.4 + bone * 0.4));
+    surface.occlusion = (half)(lerp(0.55, 1.0, saturate(lumps * 1.4 + bone * 0.4)) * (1.0 - fold * _CreaseDark * 0.4));
     surface.alpha = 1.0h;
     surface.clearCoatMask = 0.0h;
     surface.clearCoatSmoothness = 0.0h;

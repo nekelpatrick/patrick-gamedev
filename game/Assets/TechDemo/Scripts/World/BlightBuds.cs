@@ -4,10 +4,10 @@ namespace TechDemo
 {
     public static class BlightBuds
     {
-        public const int MinBuds = 10;
-        public const int MaxBuds = 20;
-        public const float MinRatio = 0.2f;
-        public const float MaxRatio = 0.4f;
+        public const int MinBuds = 3;
+        public const int MaxBuds = 6;
+        public const float MinRatio = 0.3f;
+        public const float MaxRatio = 0.5f;
         public const float SmallLobe = 0.12f;
         public const float LargeLobe = 0.6f;
         private const float Golden = 2.39996323f;

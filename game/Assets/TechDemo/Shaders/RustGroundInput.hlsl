@@ -448,7 +448,7 @@ void InitializeRustGroundSurfaceData(float3 positionWS, out SurfaceData outSurfa
     half poreBeat = (half)(0.25 + 0.75 * beat);
     half pore = poreCore * poreOn * poreBed * rust * poreBeat * (0.45h + 0.55h * saturate(poreZone * 2.0h));
 
-    half rimGlow = closeMouth * rust * alive * (0.2h + 0.8h * beat) * crackLine * (0.35h + 0.65h * crackFade) * 0.5h;
+    half rimGlow = closeMouth * rust * alive * (0.2h + 0.8h * beat) * crackLine * (0.35h + 0.65h * crackFade) * 0.2h;
     half front = (half)saturate(1.0 - edge / 0.05) * rust * (1.0h - veinMask) * saturate(youth * 2.0h);
     half youthGlow = youth * rust * (half)saturate(1.0 - edge / 0.15) * alive;
 

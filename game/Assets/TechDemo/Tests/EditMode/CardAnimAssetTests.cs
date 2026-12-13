@@ -25,7 +25,24 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void AnimImport_EveryAtlas_ImportsAsAClampedCutoutWithoutMips()
+        public void GlowMask_ForAClipAtlas_HasNoMipsSoCellsDoNotBleed()
+        {
+            var clipMask = CardArt.MaskTexture("Clip Mask Test", new float[64], 8, 8, 0f, 0f, false);
+            var cardMask = CardArt.MaskTexture("Card Mask Test", new float[64], 8, 8, 0f, 0f);
+            try
+            {
+                Assert.AreEqual(1, clipMask.mipmapCount);
+                Assert.Greater(cardMask.mipmapCount, 1);
+            }
+            finally
+            {
+                CardArt.Release(clipMask);
+                CardArt.Release(cardMask);
+            }
+        }
+
+        [Test]
+        public void AnimImport_EveryAtlas_ImportsAsAClampedCutoutWithBoxMips()
         {
             foreach (var path in AtlasPaths())
             {
@@ -33,8 +50,10 @@ namespace TechDemo.Tests
                 var atlas = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
                 Assert.IsNotNull(importer, path);
                 Assert.IsNotNull(atlas, path);
-                Assert.IsFalse(importer.mipmapEnabled, path + " mipmaps");
-                Assert.AreEqual(1, atlas.mipmapCount, path + " has mips, so far cards read the cells beside theirs");
+                Assert.IsTrue(importer.mipmapEnabled, path + " has no mips, so its edges crawl when the camera moves");
+                Assert.Greater(atlas.mipmapCount, 1, path + " imported without mips");
+                Assert.AreEqual(TextureImporterMipFilter.BoxFilter, importer.mipmapFilter, path);
+                Assert.IsTrue(importer.mipMapsPreserveCoverage, path + " loses its cutout coverage in the small mips");
                 Assert.IsTrue(importer.sRGBTexture, path + " sRGB");
                 Assert.IsTrue(importer.alphaIsTransparency, path + " alpha is transparency");
                 Assert.AreEqual(TextureWrapMode.Clamp, importer.wrapMode, path);
@@ -45,11 +64,51 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void CellGutter_MipOfASixColumnAtlas_ClearsOnlyTheTexelsAtCellEdges()
+        {
+            const int width = 400;
+            const int cols = 6;
+            var cleared = 0;
+            for (var x = 0; x < width; x++)
+            {
+                var span = (float)width / cols;
+                var cell = (x + 0.5f) / span;
+                var distance = Mathf.Abs(cell - Mathf.Round(cell)) * span;
+                Assert.AreEqual(distance < 1f, CellGutter.Cleared(x, width, cols, 1f), "texel " + x);
+                if (CellGutter.Cleared(x, width, cols, 1f))
+                {
+                    cleared++;
+                }
+            }
+            Assert.That(cleared, Is.InRange(cols + 1, (cols + 1) * 2), "the gutter is not one or two texels at each cell edge");
+            Assert.IsFalse(CellGutter.Cleared(33, width, cols, 1f), "a texel in the middle of a cell was cleared");
+        }
+
+        [Test]
+        public void CellGutter_Clear_MakesEdgeTexelsTransparentAndKeepsTheRest()
+        {
+            const int width = 12;
+            const int height = 8;
+            var pixels = new Color32[width * height];
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                pixels[i] = new Color32(200, 100, 50, 255);
+            }
+            var count = CellGutter.Clear(pixels, width, height, 3, 2, 1f);
+            Assert.Greater(count, 0);
+            Assert.AreEqual(0, pixels[0].a, "the corner texel kept its alpha");
+            Assert.AreEqual(0, pixels[4 * width + 2].a, "the texel on the row boundary kept its alpha");
+            Assert.AreEqual(0, pixels[2 * width + 4].a, "the texel on the column boundary kept its alpha");
+            Assert.AreEqual(255, pixels[2 * width + 2].a, "a texel inside a cell was cleared");
+            Assert.AreEqual(0, CellGutter.Clear(null, width, height, 3, 2, 1f));
+        }
+
+        [Test]
         public void AnimClips_EveryAtlas_IsNamedForAKindAndAClip()
         {
             foreach (var path in AtlasPaths())
             {
-                Assert.IsTrue(KnownClip(Path.GetFileNameWithoutExtension(path)), path + " matches no <kind>_<idle|walk|attack|bound> name, so no card loads it");
+                Assert.IsTrue(KnownClip(Path.GetFileNameWithoutExtension(path)), path + " matches no <kind>_<idle|walk|attack|bound|release> name, so no card loads it");
             }
         }
 
@@ -144,6 +203,159 @@ namespace TechDemo.Tests
             }
         }
 
+        [Test]
+        public void VillagerBound_Loop_HeadNeverJumpsBetweenCells()
+        {
+            var stem = ResourcesRoot + DemoPaths.AnimClip(UnitKind.Aldeao, CardClipLibrary.BoundName);
+            Assert.IsTrue(AtlasClip.TryParse(File.ReadAllText(stem + ".json"), out var clip, out var error), error);
+            Assert.AreEqual(AtlasClipMode.Loop, clip.Mode, "the bound clip does not loop");
+            var atlas = LoadSource(stem + ".png");
+            try
+            {
+                var pixels = atlas.GetPixels32();
+                var worst = 0f;
+                var at = -1;
+                var previous = HeadPoint(pixels, atlas, clip, clip.Frames - 1);
+                for (var i = 0; i < clip.Frames; i++)
+                {
+                    var head = HeadPoint(pixels, atlas, clip, i);
+                    var step = Vector2.Distance(head, previous);
+                    if (step > worst)
+                    {
+                        worst = step;
+                        at = i;
+                    }
+                    previous = head;
+                }
+                Assert.Less(worst, 0.06f, "his head jumps " + worst + " of a cell into cell " + at + ", a snap");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(atlas);
+            }
+        }
+
+        [Test]
+        public void VillagerRelease_Clip_StartsBoundAndEndsOnTheCardPoseWithTheHoe()
+        {
+            var releaseStem = ResourcesRoot + DemoPaths.AnimClip(UnitKind.Aldeao, CardClipLibrary.ReleaseName);
+            var boundStem = ResourcesRoot + DemoPaths.AnimClip(UnitKind.Aldeao, CardClipLibrary.BoundName);
+            Assert.IsTrue(AtlasClip.TryParse(File.ReadAllText(releaseStem + ".json"), out var release, out var error), error);
+            Assert.IsTrue(AtlasClip.TryParse(File.ReadAllText(boundStem + ".json"), out var bound, out error), error);
+            var whole = new AtlasClip(1, 1, 1, 1f, AtlasClipMode.Loop, 0f, 0f, float.NaN, AtlasClip.FullCell);
+            Assert.AreEqual(AtlasClipMode.OneShot, release.Mode, "the release is not a one-shot");
+            Assert.GreaterOrEqual(release.Frames, 16, "the release has too few cells to read as a kneel and a rise");
+            Assert.AreEqual(bound.CardRect, release.CardRect, "the release frames his card unlike the bound loop");
+            var releaseAtlas = LoadSource(releaseStem + ".png");
+            var boundAtlas = LoadSource(boundStem + ".png");
+            var cardArt = LoadSource(CardPath(Path.GetFileName(releaseStem)));
+            try
+            {
+                var releasePixels = releaseAtlas.GetPixels32();
+                var first = Extent(releasePixels, releaseAtlas, release, 0);
+                var last = Extent(releasePixels, releaseAtlas, release, release.Frames - 1);
+                var held = Extent(boundAtlas.GetPixels32(), boundAtlas, bound, 0);
+                var card = Extent(cardArt.GetPixels32(), cardArt, whole, 0);
+                Assert.AreEqual(held.z, first.z, 0.04f, "the release does not open on the bound pose, his right edge moves");
+                Assert.AreEqual(held.w, first.w, 0.04f, "the release does not open on the bound pose, his head height moves");
+                Assert.AreEqual(card.y, last.y, 0.03f, "the release ends with his feet off the card's ground line");
+                Assert.AreEqual(card.w, last.w, 0.05f, "the release ends at another height than his card");
+                Assert.AreEqual(card.z, last.z, 0.06f, "the release does not end holding the hoe where his card holds it");
+                Assert.Greater(last.z, first.z + 0.1f, "the release never puts the hoe in his hands");
+                var lowest = 1f;
+                for (var i = 0; i < release.Frames; i++)
+                {
+                    var extent = Extent(releasePixels, releaseAtlas, release, i);
+                    lowest = Mathf.Min(lowest, extent.w);
+                    Assert.AreEqual(card.y, extent.y, 0.03f, "frame " + i + " of the release floats or sinks off the card's ground line");
+                }
+                Assert.Less(lowest, card.w * 0.75f, "he never gets down on his knees");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(releaseAtlas);
+                UnityEngine.Object.DestroyImmediate(boundAtlas);
+                UnityEngine.Object.DestroyImmediate(cardArt);
+            }
+        }
+
+        private static Vector4 Extent(Color32[] pixels, Texture2D atlas, AtlasClip clip, int frame)
+        {
+            var width = atlas.width / clip.Cols;
+            var height = atlas.height / clip.Rows;
+            var x0 = (frame % clip.Cols) * width;
+            var y0 = atlas.height - (frame / clip.Cols + 1) * height;
+            var minX = width;
+            var maxX = -1;
+            var minY = height;
+            var maxY = -1;
+            for (var row = 0; row < height; row++)
+            {
+                var line = (y0 + row) * atlas.width + x0;
+                for (var column = 0; column < width; column++)
+                {
+                    if (pixels[line + column].a > 128)
+                    {
+                        minX = Mathf.Min(minX, column);
+                        maxX = Mathf.Max(maxX, column);
+                        minY = Mathf.Min(minY, row);
+                        maxY = Mathf.Max(maxY, row);
+                    }
+                }
+            }
+            if (maxX < minX)
+            {
+                return Vector4.zero;
+            }
+            var rect = clip.CardRect;
+            return new Vector4(
+                AtlasFrames.CellToCard(minX / (float)width, rect.x, rect.z),
+                AtlasFrames.CellToCard(minY / (float)height, rect.y, rect.w),
+                AtlasFrames.CellToCard((maxX + 1) / (float)width, rect.x, rect.z),
+                AtlasFrames.CellToCard((maxY + 1) / (float)height, rect.y, rect.w));
+        }
+
+        private static Vector2 HeadPoint(Color32[] pixels, Texture2D atlas, AtlasClip clip, int frame)
+        {
+            var width = atlas.width / clip.Cols;
+            var height = atlas.height / clip.Rows;
+            var x0 = (frame % clip.Cols) * width;
+            var y0 = atlas.height - (frame / clip.Cols + 1) * height;
+            var band = Mathf.Max(2, height / 12);
+            var top = -1;
+            for (var row = height - 1; row >= 0 && top < 0; row--)
+            {
+                var line = (y0 + row) * atlas.width + x0;
+                for (var column = 0; column < width; column++)
+                {
+                    if (pixels[line + column].a > 128)
+                    {
+                        top = row;
+                        break;
+                    }
+                }
+            }
+            if (top < 0)
+            {
+                return Vector2.zero;
+            }
+            var sum = 0f;
+            var count = 0;
+            for (var row = top; row > top - band && row >= 0; row--)
+            {
+                var line = (y0 + row) * atlas.width + x0;
+                for (var column = 0; column < width; column++)
+                {
+                    if (pixels[line + column].a > 128)
+                    {
+                        sum += column;
+                        count++;
+                    }
+                }
+            }
+            return new Vector2(sum / Mathf.Max(1, count) / width, top / (float)height);
+        }
+
         private static Texture2D LoadSource(string path)
         {
             var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
@@ -229,7 +441,7 @@ namespace TechDemo.Tests
 
         private static bool KnownClip(string stem)
         {
-            var names = new[] { CardClipLibrary.IdleName, CardClipLibrary.WalkName, CardClipLibrary.AttackName, CardClipLibrary.BoundName };
+            var names = new[] { CardClipLibrary.IdleName, CardClipLibrary.WalkName, CardClipLibrary.AttackName, CardClipLibrary.BoundName, CardClipLibrary.ReleaseName };
             foreach (UnitKind kind in Enum.GetValues(typeof(UnitKind)))
             {
                 foreach (var name in names)

@@ -86,6 +86,7 @@ namespace TechDemo.Editor
                 RenderSetupLog.Change("scene root set to one GameObject " + RootName + " with TechDemoBootstrap");
             }
 
+            changed |= NormalizeBootstrap(scene.GetRootGameObjects()[0]);
             changed |= ApplySceneLighting(lighting);
             if (changed)
             {
@@ -116,6 +117,37 @@ namespace TechDemo.Editor
                 && root.transform.childCount == 0
                 && root.GetComponents<Component>().Length == 2
                 && root.GetComponent<TechDemoBootstrap>() != null;
+        }
+
+        public static bool NormalizeBootstrap(GameObject root)
+        {
+            var changed = false;
+            if (!root.activeSelf)
+            {
+                root.SetActive(true);
+                changed = true;
+                RenderSetupLog.Change(RootName + " set active");
+            }
+
+            var bootstrap = root.GetComponent<TechDemoBootstrap>();
+            if (bootstrap != null && !bootstrap.enabled)
+            {
+                bootstrap.enabled = true;
+                changed = true;
+                RenderSetupLog.Change("TechDemoBootstrap enabled");
+            }
+
+            var transform = root.transform;
+            if (transform.localPosition != Vector3.zero || transform.localRotation != Quaternion.identity || transform.localScale != Vector3.one)
+            {
+                transform.localPosition = Vector3.zero;
+                transform.localRotation = Quaternion.identity;
+                transform.localScale = Vector3.one;
+                changed = true;
+                RenderSetupLog.Change(RootName + " transform reset");
+            }
+
+            return changed;
         }
 
         private static bool ApplySceneLighting(LightingSettings lighting)
@@ -181,7 +213,7 @@ namespace TechDemo.Editor
             var same = current.Length == wanted.Count;
             for (var i = 0; same && i < wanted.Count; i++)
             {
-                same = current[i].path == wanted[i].path && current[i].enabled == wanted[i].enabled;
+                same = current[i].path == wanted[i].path && current[i].enabled == wanted[i].enabled && current[i].guid.ToString() == AssetDatabase.AssetPathToGUID(wanted[i].path);
             }
 
             if (same)

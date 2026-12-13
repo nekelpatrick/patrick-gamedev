@@ -171,6 +171,134 @@ namespace TechDemo.Tests
         }
 
         [UnityTest]
+        public IEnumerator Survivor_Released_NobodyStandsBetweenTheCameraAndHimWhileHeKneels()
+        {
+            var game = _context.Game;
+            var warmGuard = Time.realtimeSinceStartup + HangGuard;
+            while (!game.Warmed && Time.realtimeSinceStartup < warmGuard)
+            {
+                yield return null;
+            }
+            Assert.IsTrue(game.Warmed, "the card prewarm never finished");
+            var survivor = game.Survivor;
+            Assert.IsNotNull(survivor, "the game made no survivor");
+            var army = game.GetComponent<ArmyBrain>();
+            Assert.IsNotNull(army, "the game has no army brain");
+            var control = game.GetComponent<CommanderControl>();
+            Assert.IsNotNull(control, "the game has no commander control");
+            var hud = game.GetComponent<GameHud>();
+            Assert.IsNotNull(hud, "the game has no hud");
+            var assets = CardSystem.Ensure(_context).Assets(UnitKind.Aldeao);
+            Assert.IsNotNull(assets.Release, "the villager has no release clip, so he takes his hoe back in one frame");
+            Assert.IsNotNull(survivor.Rim, "no cold light marks the held man");
+            var camera = _context.CameraRig.Camera;
+            var view = camera.transform.forward;
+            var toCamera = new Vector2(-view.x, -view.z).normalized;
+            var across = new Vector2(toCamera.y, -toCamera.x);
+            var center = survivor.CocoonCenter;
+            var hero = control.Unit;
+            hero.Invulnerable = true;
+            hero.Knock = Vector2.zero;
+            hero.Position = center + toCamera * 1.6f + across * 0.15f;
+            army.Recruit(UnitKind.Templar, center + toCamera * 1.4f - across * 0.6f, false);
+            army.Recruit(UnitKind.Templar, center + toCamera * 2.2f + across * 0.4f, false);
+            army.Recruit(UnitKind.Crossbowman, center + toCamera * 1.8f - across * 0.5f, false);
+            army.Recruit(UnitKind.Templar, center + toCamera * 2.6f - across * 0.1f, false);
+            army.Recruit(UnitKind.Chaplain, center + across * 1.5f, false);
+            yield return null;
+            yield return null;
+            Assert.AreSame(game.Commander, _context.CameraRig.Target, "the camera does not follow the commander, as it does in the game");
+            Assert.Greater(Blockers(camera, survivor, UnitKind.Commander), 0, "the test did not put the commander in front of him, so it proves nothing");
+            Assert.Greater(Blockers(camera, survivor), 1, "the test placed no ally in front of him, so it proves nothing");
+            var origin = center + Vector2.down * 1.6f;
+            var strikes = 0;
+            while (survivor.Held && strikes < 30)
+            {
+                game.StrikeSurvivor(origin, Vector2.up, 2.6f, 140f, 30f);
+                strikes++;
+                yield return null;
+            }
+            Assert.IsFalse(survivor.Held, "the strikes never opened the cocoon");
+            Assert.IsTrue(survivor.Lingered, "a blow freed him but the game did not linger on him");
+            var kneelFrames = 0;
+            var blockedFrames = 0;
+            var heroFrames = 0;
+            var lowest = 0f;
+            var plainFrames = 0;
+            var lastCell = -1;
+            var closest = float.MaxValue;
+            var worstCenter = 0f;
+            var centeredFrames = 0;
+            var risingFrames = 0;
+            var bannerGone = 0;
+            var chaplainNearest = float.MaxValue;
+            var start = Vector3.Distance(camera.transform.position, _context.CameraRig.FocusPoint);
+            var simulated = 0f;
+            var guard = Time.realtimeSinceStartup + HangGuard;
+            while (survivor.Stage != SurvivorStage.Walking && simulated < 12f && Time.realtimeSinceStartup < guard)
+            {
+                yield return null;
+                simulated += Time.deltaTime;
+                var stage = survivor.Stage;
+                if (stage != SurvivorStage.Splitting && stage != SurvivorStage.Kneeling && stage != SurvivorStage.Rising)
+                {
+                    continue;
+                }
+                var man = survivor.Man;
+                lowest = Mathf.Min(lowest, man.PoseOffset.y);
+                if (man.ShowsRelease)
+                {
+                    lastCell = man.ShownCell;
+                }
+                else
+                {
+                    plainFrames++;
+                }
+                if (stage == SurvivorStage.Kneeling)
+                {
+                    kneelFrames++;
+                    if (Blockers(camera, survivor) > 0)
+                    {
+                        blockedFrames++;
+                    }
+                    if (Blockers(camera, survivor, UnitKind.Commander) > 0)
+                    {
+                        heroFrames++;
+                    }
+                    closest = Mathf.Min(closest, Vector3.Distance(camera.transform.position, _context.CameraRig.FocusPoint));
+                    if (_context.CameraRig.LingerWeight > 0.95f)
+                    {
+                        centeredFrames++;
+                        var seen = camera.WorldToViewportPoint(man.transform.position + Vector3.up * 0.8f);
+                        worstCenter = Mathf.Max(worstCenter, Mathf.Abs(seen.x - 0.5f));
+                    }
+                }
+                if (stage == SurvivorStage.Rising)
+                {
+                    risingFrames++;
+                    if (hud.ShownBanner != GameText.SurvivorFreed)
+                    {
+                        bannerGone++;
+                    }
+                    chaplainNearest = Mathf.Min(chaplainNearest, NearestKind(UnitKind.Chaplain, man.transform.position));
+                }
+            }
+            Assert.AreEqual(SurvivorStage.Walking, survivor.Stage, "he never rose to walk");
+            Assert.Greater(kneelFrames, 0, "he never knelt");
+            Assert.AreEqual(0, heroFrames, "the commander stood between the camera and him in " + heroFrames + " of " + kneelFrames + " kneeling frames");
+            Assert.AreEqual(0, blockedFrames, "someone stood between the camera and him in " + blockedFrames + " of " + kneelFrames + " kneeling frames");
+            Assert.GreaterOrEqual(lowest, -0.02f, "his card sank " + (-lowest) + " m into the ground");
+            Assert.AreEqual(0, plainFrames, "he dropped out of his release clip mid-release");
+            Assert.GreaterOrEqual(lastCell, assets.Release.Frames - 3, "he left the release at cell " + lastCell + ", before it put the hoe in his hands");
+            Assert.Less(closest, start - 3f, "the camera did not ease in for the kneel");
+            Assert.Greater(centeredFrames, 0, "the linger never reached full weight while he knelt");
+            Assert.Less(worstCenter, 0.12f, "the camera kept him " + worstCenter + " of the screen off center while it lingered");
+            Assert.Greater(risingFrames, 0, "he never rose");
+            Assert.AreEqual(0, bannerGone, "his banner left the screen in " + bannerGone + " of " + risingFrames + " frames of his rise");
+            Assert.GreaterOrEqual(chaplainNearest, 4.5f, "the robed chaplain came within " + chaplainNearest + " m of the kneeling man");
+        }
+
+        [UnityTest]
         public IEnumerator Survivor_RegionCleansed_ReleasesHim()
         {
             var game = _context.Game;
@@ -220,6 +348,44 @@ namespace TechDemo.Tests
         }
 
         [UnityTest]
+        public IEnumerator Commander_BecomesWolfAndMan_KeepsTheHeroFlashShare()
+        {
+            yield return null;
+            yield return null;
+            var control = _context.Game.GetComponent<CommanderControl>();
+            Assert.IsNotNull(control, "the game has no commander control");
+            var share = control.Unit.Card.FlashShare;
+            Assert.Less(share, 1f, "the hero's card flashes full white from the start");
+            control.BecomeWolf(false);
+            Assert.IsTrue(control.IsWolf, "the commander did not become the wolf");
+            Assert.AreEqual(share, control.Unit.Card.FlashShare, 1e-4f, "the wolf's card lost the hero's flash share");
+            control.BecomeMan(false);
+            Assert.IsFalse(control.IsWolf, "the commander did not become a man again");
+            Assert.AreEqual(share, control.Unit.Card.FlashShare, 1e-4f, "the man's card lost the hero's flash share after the change back");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Commander_RisesFromDown_ShedsTheStunHeCarried()
+        {
+            yield return null;
+            yield return null;
+            var control = _context.Game.GetComponent<CommanderControl>();
+            Assert.IsNotNull(control, "the game has no commander control");
+            _context.Game.CommanderDowned(Vector2.right);
+            yield return null;
+            Assert.IsTrue(control.IsDown, "the commander did not go down");
+            control.Unit.StunTimer = 30f;
+            var deadline = Time.realtimeSinceStartup + 20f;
+            while (control.IsDown && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            Assert.IsFalse(control.IsDown, "the commander never rose");
+            Assert.Less(control.Unit.StunTimer, 1f, "he rose still carrying the stun from before his fall");
+        }
+
+        [UnityTest]
         public IEnumerator Commander_Down_GreysWithoutMakingAMaterialMidPlay()
         {
             yield return null;
@@ -263,6 +429,81 @@ namespace TechDemo.Tests
             }
             Assert.Greater(soldiers, 0, "no templar to compare with");
             Assert.That(card.FlashShare, Is.InRange(0.3f, 0.55f), "the commander's hit flash still blows his card out to white");
+        }
+
+        private static int Blockers(Camera camera, CocoonSurvivor survivor)
+        {
+            return Blockers(camera, survivor, null);
+        }
+
+        private static int Blockers(Camera camera, CocoonSurvivor survivor, UnitKind? only)
+        {
+            var man = survivor.Man;
+            var manFoot = man.transform.position;
+            var manDepth = camera.WorldToScreenPoint(manFoot).z;
+            var manRect = ScreenRect(camera, manFoot, man.Height);
+            var cards = Object.FindObjectsByType<CardActor>();
+            var count = 0;
+            for (var i = 0; i < cards.Length; i++)
+            {
+                var card = cards[i];
+                if (card == man || !card.isActiveAndEnabled || card.IsDead || !Blocks(card.Kind))
+                {
+                    continue;
+                }
+                if (only.HasValue && Hero(only.Value) != Hero(card.Kind))
+                {
+                    continue;
+                }
+                var foot = card.transform.position;
+                if ((foot - manFoot).sqrMagnitude > 64f || camera.WorldToScreenPoint(foot).z >= manDepth)
+                {
+                    continue;
+                }
+                if (ScreenRect(camera, foot, card.Height).Overlaps(manRect))
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        private static bool Blocks(UnitKind kind)
+        {
+            return Hero(kind) || kind == UnitKind.Templar || kind == UnitKind.Crossbowman || kind == UnitKind.Chaplain || kind == UnitKind.Aldeao || kind == UnitKind.Aldea;
+        }
+
+        private static bool Hero(UnitKind kind)
+        {
+            return kind == UnitKind.Commander || kind == UnitKind.Wolf;
+        }
+
+        private static float NearestKind(UnitKind kind, Vector3 position)
+        {
+            var cards = Object.FindObjectsByType<CardActor>();
+            var nearest = float.MaxValue;
+            for (var i = 0; i < cards.Length; i++)
+            {
+                var card = cards[i];
+                if (card.Kind != kind || !card.isActiveAndEnabled || card.IsDead)
+                {
+                    continue;
+                }
+                var offset = card.transform.position - position;
+                offset.y = 0f;
+                nearest = Mathf.Min(nearest, offset.magnitude);
+            }
+            return nearest;
+        }
+
+        private static Rect ScreenRect(Camera camera, Vector3 foot, float height)
+        {
+            var right = camera.transform.right;
+            right.y = 0f;
+            var half = right.normalized * (height * 0.22f);
+            var low = camera.WorldToScreenPoint(foot - half);
+            var high = camera.WorldToScreenPoint(foot + half + Vector3.up * height);
+            return Rect.MinMaxRect(Mathf.Min(low.x, high.x), Mathf.Min(low.y, high.y), Mathf.Max(low.x, high.x), Mathf.Max(low.y, high.y));
         }
 
         private static MeshRenderer Outline(CardActor card)

@@ -66,6 +66,17 @@ namespace TechDemo
             }
         }
 
+        public void EnableOne(int index, float radius)
+        {
+            if (index < 0 || index >= _items.Count)
+            {
+                return;
+            }
+            var item = _items[index];
+            item.y = Mathf.Max(0f, radius);
+            _items[index] = item;
+        }
+
         public bool Blocked(Vector3 point, float margin)
         {
             for (var i = 0; i < _items.Count; i++)

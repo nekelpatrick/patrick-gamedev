@@ -50,7 +50,7 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void CardOutline_SeenThrough_FillsAFaintBoneSilhouetteWithASolidEdge()
+        public void CardOutline_SeenThrough_FillsAFaintDarkSilhouetteWithABoneEdge()
         {
             var material = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(Editor.CardOutlineAssets.MaterialAssetPath);
             Assert.IsNotNull(material, "the outline material is missing");
@@ -59,7 +59,8 @@ namespace TechDemo.Tests
             Assert.That(fill.a, Is.InRange(0.25f, 0.45f), "the hidden body fill is not a faint silhouette");
             Assert.Greater(edge.a, fill.a + 0.3f, "the hidden edge does not read over its fill");
             Assert.Less(Chroma(edge), 0.18f, "the hidden edge is a coloured line, not bone: " + edge);
-            Assert.Less(Chroma(fill), 0.18f, "the hidden fill is coloured, not bone: " + fill);
+            Assert.Less(Chroma(fill), 0.18f, "the hidden fill is coloured: " + fill);
+            Assert.Less(fill.grayscale, 0.12f, "the hidden fill is pale, so it outshines what hides him: " + fill);
             Assert.Greater(edge.grayscale, 0.7f, "the hidden edge is too dark to find the commander");
         }
     }

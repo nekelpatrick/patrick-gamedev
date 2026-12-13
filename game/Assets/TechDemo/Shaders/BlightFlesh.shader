@@ -34,6 +34,7 @@ Shader "TechDemo/BlightFlesh"
         _Heave ("Mass Breath", Float) = 0.07
         _HeartHeave ("Mass Heartbeat", Float) = 0.14
         _CreaseGlow ("Crease Heartbeat Glow", Float) = 0.45
+        _CreaseDark ("Fold Darkening", Range(0, 1)) = 0.6
     }
 
     SubShader

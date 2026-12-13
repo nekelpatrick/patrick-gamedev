@@ -16,6 +16,8 @@ namespace TechDemo
 
         public static float Pitch { get; private set; } = 40f;
 
+        public static Vector3 ToCamera { get; private set; } = CardFrameMath.ToCamera(Vector3.forward, 40f);
+
         public static float ShadowRoll { get; private set; } = 1f;
 
         public static float ShadowMirror { get; private set; } = 1f;
@@ -37,6 +39,7 @@ namespace TechDemo
                     Yaw = Quaternion.LookRotation(flat, Vector3.up);
                 }
                 Pitch = Mathf.Asin(Mathf.Clamp(-forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+                ToCamera = CardFrameMath.ToCamera(Forward, Pitch);
             }
             var direction = light != null ? light.forward : fallbackLight;
             var lightFlat = new Vector3(direction.x, 0f, direction.z);
@@ -60,6 +63,7 @@ namespace TechDemo
             Forward = Vector3.forward;
             LightFlat = Vector3.forward;
             Pitch = 40f;
+            ToCamera = CardFrameMath.ToCamera(Vector3.forward, 40f);
             ShadowRoll = 1f;
             ShadowMirror = 1f;
             Frame = -1;
