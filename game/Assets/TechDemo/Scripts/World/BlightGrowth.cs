@@ -16,9 +16,13 @@ namespace TechDemo
         private const int VeinCap = 34;
         private const int SparseCount = 8;
         private const float ShadowSize = 0.55f;
+        private const int HeartPores = 2;
+        private const int LipPores = 1;
 
-        private static readonly Color _poreColor = new Color(0.62f, 0.15f, 0.028f, 1f);
+        private static readonly Color _poreColor = new Color(0.34f, 0.07f, 0.014f, 1f);
         private static readonly List<Vector3> _placed = new List<Vector3>(512);
+        private static SeededRandom _curls;
+        private static Vector3 _climb;
 
         private static readonly Vector3[] _hosts =
         {
@@ -53,6 +57,8 @@ namespace TechDemo
             MassCount = 0;
             var parent = kit.Group("Blight Growth", kit.DynamicRoot);
             var random = new SeededRandom(kit.Seed + 7331);
+            _curls = new SeededRandom(kit.Seed + 991);
+            _climb = Vector3.zero;
             Reserve(kit);
             for (var region = 0; region < WorldLayout.RegionCount; region++)
             {
@@ -101,21 +107,33 @@ namespace TechDemo
             BlightShapes.ClearPores();
             var count = Mathf.RoundToInt(7f * scale) + 2;
             var turn = random.Range(0f, Tau);
+            var pores = 0;
             for (var k = 0; k < count; k++)
             {
                 var angle = turn + (k + random.Range(-0.25f, 0.25f)) * Tau / count;
+                var bone = k % 4 == 0;
                 var distance = random.Range(0.75f, 1.6f) * scale;
-                var radius = random.Range(0.3f, 0.52f) * scale;
+                var radius = random.Range(0.3f, 0.52f) * scale * (bone ? 0.5f : 1f);
                 var center = new Vector3(Mathf.Cos(angle) * distance, 0.03f - radius * 0.2f, Mathf.Sin(angle) * distance);
-                mesh.Submesh(k % 3 == 0 ? Living : Black);
+                mesh.Submesh(bone ? Dead : Living);
                 BlightShapes.Nodule(mesh, center, new Vector3(radius, radius * random.Range(0.6f, 0.85f), radius * random.Range(0.85f, 1.1f)), random.Range(0, 100000), 0.3f, 0.55f, 1);
-                if (k % 3 == 1)
+                if (k % 3 == 1 && pores < HeartPores)
                 {
                     var gap = angle + Tau / count * 0.5f;
-                    BlightShapes.AddPore(new Vector3(Mathf.Cos(gap) * distance * 0.85f, 0.16f, Mathf.Sin(gap) * distance * 0.85f), random.Range(0.2f, 0.3f) * scale);
+                    BlightShapes.AddPore(new Vector3(Mathf.Cos(gap) * distance * 0.85f, 0.16f, Mathf.Sin(gap) * distance * 0.85f), random.Range(0.13f, 0.2f) * scale);
+                    pores++;
                 }
             }
-            Finish(kit, parent, mesh, mouth, new Vector3(1.9f * scale, 0.6f * scale, 1.9f * scale), 0f, 1f, 0f, 0f);
+            mesh.Submesh(Black);
+            var coils = Mathf.RoundToInt(5f * scale);
+            for (var k = 0; k < coils; k++)
+            {
+                var angle = turn + (k + _curls.Range(-0.3f, 0.3f)) * Tau / coils;
+                var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                var root = outward * (_curls.Range(0.5f, 1.3f) * scale);
+                BlightShapes.Tendril(mesh, _curls, root, -outward, _curls.Range(1.4f, 2.6f) * scale, _curls.Range(0.08f, 0.13f) * scale, _curls.Range(150f, 320f), 8);
+            }
+            Finish(kit, parent, mesh, mouth, new Vector3(1.9f * scale, 0.6f * scale, 1.9f * scale), 0f, 1f, 0f, 0f, true);
         }
 
         private static void MouthRing(ArenaKit kit, Transform parent, SeededRandom random, int region)
@@ -125,6 +143,7 @@ namespace TechDemo
             var grow = Mathf.Lerp(1f, scale, 0.7f);
             var lip = Mathf.RoundToInt(11f * scale);
             var turn = random.Range(0f, Tau);
+            var pores = 0;
             for (var k = 0; k < lip; k++)
             {
                 var angle = turn + (k + random.Range(-0.3f, 0.3f)) * Tau / lip;
@@ -135,7 +154,9 @@ namespace TechDemo
                 var foot = mouth + new Vector3(Mathf.Cos(angle) * distance, height, Mathf.Sin(angle) * distance);
                 var tangent = new Vector3(-Mathf.Sin(angle), 0f, Mathf.Cos(angle));
                 _placed.Add(new Vector3(foot.x, foot.z, size));
-                Mass(kit, parent, random, foot, size, 2, tangent * (size * 1.1f), facing > 0.5f ? 2 : 1, 0.04f, k % 3 == 0 ? 1 : 0, 0, Vector3.zero, 2f, facing > 0.6f ? 0.8f : 0f, k % 4 == 0 ? 0.25f : 0f);
+                var pore = k % 3 == 0 && pores < LipPores ? 1 : 0;
+                pores += pore;
+                Mass(kit, parent, random, foot, size, 2, tangent * (size * 1.1f), facing > 0.5f ? 2 : 1, 0.04f, pore, 0, Vector3.zero, 2f, facing > 0.6f ? 0.8f : 0f, k % 4 == 0 ? 0.25f : 0f);
             }
             var outer = Mathf.RoundToInt(8f * scale);
             var turnOuter = random.Range(0f, Tau);
@@ -153,7 +174,7 @@ namespace TechDemo
                 }
                 _placed.Add(new Vector3(foot.x, foot.z, size * 1.1f));
                 var clusters = random.Value() < 0.5f ? 3 : 2;
-                Mass(kit, parent, random, foot, size, clusters, outward * (size * 1.3f), facing > 0.5f ? 2 : 1, 0.06f, random.Value() < 0.3f ? 1 : 0, random.Range(2, 4), outward, distance, 0f, 0f);
+                Mass(kit, parent, random, foot, size, clusters, outward * (size * 1.3f), facing > 0.5f ? 2 : 1, 0.06f, 0, random.Range(2, 4), outward, distance, 0f, 0f);
             }
         }
 
@@ -205,8 +226,7 @@ namespace TechDemo
                     var clusters = near > 0.55f ? random.Range(2, 4) : random.Range(1, 3);
                     var detail = near > 0.65f ? 2 : (near > 0.3f ? 1 : 0);
                     var dead = Mathf.Lerp(0.42f, 0.05f, near);
-                    var pores = rel < 9f && random.Value() < 0.45f ? 1 : 0;
-                    Mass(kit, parent, random, foot, size, clusters, radial * (size * 1.4f), detail, dead, pores, random.Range(1, 3), radial, distance, 0f, 0f);
+                    Mass(kit, parent, random, foot, size, clusters, radial * (size * 1.4f), detail, dead, 0, random.Range(1, 3), radial, distance, 0f, 0f);
                     placed++;
                 }
             }
@@ -229,7 +249,9 @@ namespace TechDemo
                         continue;
                     }
                     _placed.Add(new Vector3(foot.x, foot.z, size));
+                    _climb = -outward;
                     Mass(kit, parent, random, foot, size, 2, new Vector3(-outward.z, 0f, outward.x) * (size * 1.5f), 1, 0.25f, 0, random.Range(2, 4), outward, MouthDistance(foot), 0f, 0f);
+                    _climb = Vector3.zero;
                 }
             }
             for (var i = 0; i < _carts.Length; i++)
@@ -245,7 +267,9 @@ namespace TechDemo
                     continue;
                 }
                 _placed.Add(new Vector3(foot.x, foot.z, size));
+                _climb = along;
                 Mass(kit, parent, random, foot, size, 3, along * (size * 1.8f) + Vector3.up * 0.55f, 1, 0.2f, 0, random.Range(2, 4), side, MouthDistance(foot), 0f, 0f);
+                _climb = Vector3.zero;
             }
             for (var i = 0; i < _stems.Length; i++)
             {
@@ -258,7 +282,9 @@ namespace TechDemo
                 }
                 _placed.Add(new Vector3(foot.x, foot.z, size));
                 var turn = random.Range(0f, Tau);
+                _climb = new Vector3(stem.x - foot.x, 0f, stem.y - foot.z);
                 Mass(kit, parent, random, foot, size, 2, new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn)) * (size * 1.2f), 1, 0.3f, 0, random.Range(2, 4), Vector3.zero, MouthDistance(foot), 0f, 0f);
+                _climb = Vector3.zero;
             }
         }
 
@@ -282,7 +308,7 @@ namespace TechDemo
                 }
                 _placed.Add(new Vector3(foot.x, foot.z, size));
                 var turn = random.Range(0f, Tau);
-                Mass(kit, parent, random, foot, size, random.Range(1, 3), new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn)) * (size * 1.3f), 1, 0.16f, random.Value() < 0.04f ? 1 : 0, random.Range(3, 5), Vector3.zero, MouthDistance(foot), 0f, 0f);
+                Mass(kit, parent, random, foot, size, random.Range(1, 3), new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn)) * (size * 1.3f), 1, 0.16f, 0, random.Range(3, 5), Vector3.zero, MouthDistance(foot), 0f, 0f);
             }
         }
 
@@ -301,7 +327,7 @@ namespace TechDemo
                     }
                     _placed.Add(new Vector3(foot.x, foot.z, size));
                     var south = new Vector3(random.Range(-0.5f, 0.5f), 0f, -1f);
-                    Mass(kit, parent, random, foot, size, 2, new Vector3(size * 1.5f, 0f, 0f), 1, 0.12f, random.Value() < 0.12f ? 1 : 0, 2, south, MouthDistance(foot), 0f, 0f);
+                    Mass(kit, parent, random, foot, size, 2, new Vector3(size * 1.5f, 0f, 0f), 1, 0.12f, 0, 2, south, MouthDistance(foot), 0f, 0f);
                 }
             }
         }
@@ -369,15 +395,27 @@ namespace TechDemo
                 var start = heading * (size * random.Range(0.55f, 0.85f)) + Vector3.up * (size * 0.22f);
                 BlightShapes.Strand(mesh, random, start, heading, random.Range(1.6f, 3.8f) * Mathf.Max(0.7f, size * 1.4f), random.Range(0.045f, 0.09f) * Mathf.Max(0.8f, size * 1.6f), 6);
             }
+            var tendrils = Coils(pulseDistance);
+            for (var k = 0; k < tendrils; k++)
+            {
+                var angle = _curls.Range(0f, Tau);
+                var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                var root = outward * (size * _curls.Range(0.25f, 0.7f)) + Vector3.up * (size * 0.12f);
+                var heading = _climb.sqrMagnitude > 0.01f ? Vector3.Lerp(outward, _climb.normalized, 0.75f) : (away.sqrMagnitude > 0.01f ? Vector3.Lerp(outward, away.normalized, 0.5f) : outward);
+                var length = size * _curls.Range(1.7f, 3.3f) * (pulseDistance < 10f ? 1.3f : 1f);
+                var top = BlightShapes.Tendril(mesh, _curls, root, heading, length, size * _curls.Range(0.07f, 0.11f), _curls.Range(120f, 310f), 7);
+                height = Mathf.Max(height, root.y + top);
+                reach = Mathf.Max(reach, size + length * 0.6f);
+            }
             var level = Mathf.Lerp(1f, 0.45f, WorldNoise.Smoothstep(3f, 16f, pulseDistance));
-            var mass = Finish(kit, parent, mesh, foot, new Vector3(reach, height, reach), pulseDistance, level, crumble, volume);
+            var mass = Finish(kit, parent, mesh, foot, new Vector3(reach, height, reach), pulseDistance, level, crumble, volume, false);
             if (size < ShadowSize)
             {
                 mass.SetShadows(false);
             }
         }
 
-        private static ThornMass Finish(ArenaKit kit, Transform parent, MeshBuilder mesh, Vector3 foot, Vector3 extent, float pulseDistance, float level, float crumble, float volume)
+        private static ThornMass Finish(ArenaKit kit, Transform parent, MeshBuilder mesh, Vector3 foot, Vector3 extent, float pulseDistance, float level, float crumble, float volume, bool crust)
         {
             var shape = mesh.ToMesh("Blight Mass");
             Mesh glow = null;
@@ -386,7 +424,8 @@ namespace TechDemo
                 glow = BlightShapes.PoreMesh(mesh, kit.CardFacing, "Blight Pores");
             }
             var materials = kit.Materials;
-            var set = ArenaMaterials.Set(materials.Tumor, materials.TumorDead, materials.TumorBlack);
+            var skin = crust ? BlightMaterials.Crust(materials) : BlightMaterials.Flesh(materials);
+            var set = ArenaMaterials.Set(skin, BlightMaterials.Bone(materials), BlightMaterials.Sinew(materials));
             var mass = ThornMass.Create(kit, "Blight Mass", parent, foot, shape, set, extent, 0f, glow, _poreColor * level, false, volume, crumble);
             mass.MakeGrowth(pulseDistance);
             kit.Clusters.Add(mass);
@@ -432,6 +471,19 @@ namespace TechDemo
             var dx = foot.x - mouth.x;
             var dz = foot.z - mouth.z;
             return Mathf.Sqrt(dx * dx + dz * dz);
+        }
+
+        private static int Coils(float pulseDistance)
+        {
+            if (pulseDistance < 10f)
+            {
+                return _curls.Range(2, 4);
+            }
+            if (pulseDistance < 20f)
+            {
+                return _curls.Range(1, 3);
+            }
+            return _curls.Value() < 0.35f ? 1 : 0;
         }
 
         private static float MouthScale(int region)

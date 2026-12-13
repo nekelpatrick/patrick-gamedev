@@ -5,7 +5,6 @@ namespace TechDemo
 {
     public sealed class CardActor : MonoBehaviour
     {
-        private const float HalfPi = Mathf.PI * 0.5f;
         private const float ReferenceHeight = 1.8f;
         private const float MinWidth = 0.03f;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -85,6 +84,18 @@ namespace TechDemo
         [SerializeField] private float _riseStaggerDegrees = 14f;
         [SerializeField] private float _riseStaggerShift = 0.16f;
         [SerializeField] private float _riseDustScale = 1f;
+        [SerializeField] private float _walkStartSpeed = 0.45f;
+        [SerializeField] private float _walkStopSpeed = 0.2f;
+        [SerializeField] private float _walkCycleMeters = 2.4f;
+        [SerializeField] private float _walkRateMin = 0.4f;
+        [SerializeField] private float _walkRateMax = 5f;
+        [SerializeField] private float _frameRateVariety = 0.06f;
+        [SerializeField] private float _framedMotion = 0.25f;
+        [SerializeField] private float _framedLean = 0.5f;
+        [SerializeField] private float _framedAttackPose = 0.3f;
+        [SerializeField] private float _strikeMinLead = 0.05f;
+        [SerializeField] private Vector2 _strikeRecover = new Vector2(0.16f, 0.4f);
+        [SerializeField] private float _strikeHoldSeconds = 0.08f;
 
         private CardSystem _system;
         private CardKindAssets _assets;
@@ -104,6 +115,16 @@ namespace TechDemo
         private MeshRenderer _shadowRenderer;
         private MeshRenderer _blobRenderer;
         private MaterialPropertyBlock _block;
+        private CardClip _clip;
+        private CardClip _loopClip;
+        private int _cell = -1;
+        private bool _loopFromStart;
+        private float _clipClock;
+        private float _clipPhase;
+        private float _clipRate = 1f;
+        private bool _walking;
+        private float _strikeLead = -1f;
+        private float _strikeRecoverSeconds;
         private Material _material;
         private Color _baseColor = Color.white;
         private Color _variety = Color.white;
@@ -210,6 +231,11 @@ namespace TechDemo
             _breathPhase = _system.NextRandom() * Mathf.PI * 2f;
             _breathRate = Mathf.PI * 2f / Mathf.Lerp(2.4f, 3.4f, _system.NextRandom());
             _variety = PickVariety();
+            if (_assets.HasFrames)
+            {
+                _clipPhase = _system.NextRandom();
+                _clipRate = 1f + (_system.NextRandom() * 2f - 1f) * _frameRateVariety;
+            }
             EnsureParts();
             _cardFilter.sharedMesh = _assets.CardMesh;
             _torsoFilter.sharedMesh = _assets.UpperMesh;
@@ -255,6 +281,11 @@ namespace TechDemo
 
         public void PlayAttack(Vector3 direction)
         {
+            PlayAttack(direction, -1f);
+        }
+
+        public void PlayAttack(Vector3 direction, float impactSeconds)
+        {
             if (_dead || _lying || _rising)
             {
                 return;
@@ -274,6 +305,13 @@ namespace TechDemo
             }
             _attackSide = Mathf.Abs(screenX) > 0.2f ? (screenX > 0f ? 1f : -1f) : _facingTarget;
             _attackTime = 0f;
+            _strikeLead = -1f;
+            var clip = _built && impactSeconds >= 0f ? _assets.Attack : null;
+            if (clip != null)
+            {
+                _strikeLead = Mathf.Max(_strikeMinLead, impactSeconds);
+                _strikeRecoverSeconds = CardFrameMath.StrikeRecover(clip.Frames, clip.PeakFrame, _strikeLead, _strikeRecover.x, _strikeRecover.y);
+            }
         }
 
         public void PlayHit(Vector3 direction, float strength)
@@ -311,6 +349,7 @@ namespace TechDemo
             }
             _dead = true;
             _attackTime = -1f;
+            _strikeLead = -1f;
             _hitTime = -1f;
             _flash = 0f;
             _flashTime = -1f;
@@ -321,6 +360,7 @@ namespace TechDemo
                 _torsoRenderer.SetPropertyBlock(null);
                 _blockActive = false;
             }
+            ClearFrame();
             SetVisible(false);
             _system.SpawnDeath(_assets, _material, _root.position + _poseOffset, _poseRotation, _poseMirror, impulse, shatter || _style.Rust, _facingTarget);
             _lying = false;
@@ -339,7 +379,7 @@ namespace TechDemo
             if (!ReferenceEquals(material, _material))
             {
                 _material = material;
-                _cardRenderer.sharedMaterial = material;
+                _cardRenderer.sharedMaterial = _clip != null ? _assets.Framed(material, _clip) : material;
                 if (_split)
                 {
                     _torsoRenderer.sharedMaterial = material;
@@ -380,11 +420,13 @@ namespace TechDemo
                 _lying = true;
                 _rising = false;
                 _attackTime = -1f;
+                _strikeLead = -1f;
                 _hitTime = -1f;
                 _twitchTime = -1f;
                 _twitchWait = Range(_lyingTwitchInterval);
                 _lift = 0f;
                 _hidden = false;
+                Unframe();
                 SetSplit(false);
                 SetPatch(true);
                 SetVisible(true);
@@ -424,10 +466,12 @@ namespace TechDemo
             _riseTime = 0f;
             _riseLength = seconds > 0.25f ? seconds : _riseSeconds;
             _attackTime = -1f;
+            _strikeLead = -1f;
             _hitTime = -1f;
             _twitchTime = -1f;
             _lift = 0f;
             _hidden = false;
+            Unframe();
             SetSplit(true);
             SetPatch(true);
             SetVisible(true);
@@ -448,9 +492,15 @@ namespace TechDemo
             _dead = false;
             _lift = 0f;
             _attackTime = -1f;
+            _strikeLead = -1f;
             _hitTime = -1f;
             _flash = 0f;
             _flashTime = -1f;
+            _clip = null;
+            _loopClip = null;
+            _loopFromStart = false;
+            _cell = -1;
+            _walking = false;
             _speed = 0f;
             _maxSpeed = 1f;
             _speed01 = 0f;
@@ -497,6 +547,9 @@ namespace TechDemo
             _blockActive = false;
             _split = false;
             _cardFilter.sharedMesh = _assets.CardMesh;
+            _shadowFilter.sharedMesh = _assets.CardMesh;
+            _shadowRenderer.sharedMaterial = _assets.BaseMaterial;
+            _shadowRenderer.SetPropertyBlock(null);
             _patch = false;
             _hidden = false;
             _blobRenderer.sharedMaterial = _system.BlobMaterial;
@@ -584,11 +637,22 @@ namespace TechDemo
             {
                 _facing = Mathf.MoveTowards(_facing, shown, dt * 2f / Mathf.Max(0.01f, _turnSeconds));
             }
-            float width = Mathf.Sin(_facing * HalfPi);
-            if (width > -MinWidth && width < MinWidth)
+            float width = CardFrameMath.FlipScale(_facing, shown, MinWidth);
+            if (_attackTime >= 0f)
             {
-                width = shown >= 0f ? MinWidth : -MinWidth;
+                _attackTime += dt;
+                if (_strikeLead >= 0f && _attackTime >= _strikeLead + _strikeRecoverSeconds + _strikeHoldSeconds)
+                {
+                    _attackTime = -1f;
+                    _strikeLead = -1f;
+                }
             }
+            bool striking = _attackTime >= 0f && _strikeLead >= 0f;
+            _walking = CardFrameMath.Walking(_walking, _speed, _walkStartSpeed, _walkStopSpeed);
+            var clip = PickClip(striking);
+            bool walkFrames = clip != null && ReferenceEquals(clip, _assets.Walk);
+            bool fitted = clip != null && (striking || walkFrames || !_walking);
+            float motion = fitted ? _framedMotion : 1f;
             float turnSquash = 1f - _turnSquash * (1f - Mathf.Abs(width));
             float heightScale = Height / ReferenceHeight;
             float stride = _strideLength * heightScale * _style.Stride * (1f + 1.4f * _speed01);
@@ -600,29 +664,48 @@ namespace TechDemo
             float wave = Mathf.Sin(_phase * Mathf.PI);
             float step = Mathf.Abs(wave);
             float hop = Mathf.Clamp01((_speed01 - 0.55f) * 2.2f);
-            float bob = (_walkBob + _runHop * hop * _style.Hop) * heightScale * _style.Bob * gait * step;
+            float bob = (_walkBob + _runHop * hop * _style.Hop) * heightScale * _style.Bob * gait * step * motion;
             float land = 1f - step;
             land *= land;
             land *= land;
-            float footSquash = _footSquash * _style.Squash * gait * land;
+            float footSquash = _footSquash * _style.Squash * gait * land * motion;
             _breathClock += dt * _breathRate * (1f + 1.3f * _fear);
-            float breath = _breathAmount * _style.Breath * idle * Mathf.Sin(_breathClock + _breathPhase);
+            float breath = _breathAmount * _style.Breath * idle * Mathf.Sin(_breathClock + _breathPhase) * motion;
             float scaleX = 1f + footSquash * 0.5f;
             float scaleY = (1f + breath) * (1f - footSquash) * turnSquash;
-            float roll = _lean + _swayDegrees * _style.Sway * gait * wave + _idleSwayDegrees * idle * Mathf.Sin(_breathClock * 0.41f + _breathPhase * 1.7f) - _traits.Hunch * width;
+            float lean = walkFrames ? _lean * _framedLean : _lean;
+            float roll = lean + (_swayDegrees * _style.Sway * gait * wave + _idleSwayDegrees * idle * Mathf.Sin(_breathClock * 0.41f + _breathPhase * 1.7f)) * motion - _traits.Hunch * width;
             var offset = Vector3.zero;
             if (_traits.Gait == CardGait.Shamble)
             {
-                ShamblePose(dt, gait, idle, heightScale, ref offset, ref roll, ref scaleY, ref bob);
+                ShamblePose(dt, gait * motion, idle * motion, heightScale, ref offset, ref roll, ref scaleY, ref bob);
             }
             else if (_traits.Gait == CardGait.Wary)
             {
                 WaryPose(time, idle, ref offset, ref roll, ref scaleX, ref scaleY);
             }
-            if (_attackTime >= 0f)
+            if (striking)
             {
-                _attackTime += dt;
-                AttackPose(heightScale, ref offset, ref roll, ref scaleX, ref scaleY);
+                float poseTime = CardFrameMath.StrikePoseTime(_attackTime, _strikeLead, _strikeRecoverSeconds, WindupSeconds() + LungeSeconds(), RecoverSeconds());
+                AttackPose(poseTime, _framedAttackPose, heightScale, ref offset, ref roll, ref scaleX, ref scaleY);
+            }
+            else if (_attackTime >= 0f && !AttackPose(_attackTime, 1f, heightScale, ref offset, ref roll, ref scaleX, ref scaleY))
+            {
+                _attackTime = -1f;
+            }
+            int cell = 0;
+            if (clip == null || striking)
+            {
+                _loopClip = null;
+                if (striking)
+                {
+                    _loopFromStart = true;
+                    cell = CardFrameMath.StrikeFrame(_attackTime, clip.Frames, clip.PeakFrame, _strikeLead, _strikeRecoverSeconds);
+                }
+            }
+            else
+            {
+                cell = AdvanceLoop(clip, dt);
             }
             if (_hitTime >= 0f)
             {
@@ -649,6 +732,7 @@ namespace TechDemo
                 float shrink = 1f / (1f + (_lift + bob) * _blobLift);
                 _blob.SetPositionAndRotation(new Vector3(rootPosition.x + offset.x, rootPosition.y + _blobHeight, rootPosition.z + offset.z), Quaternion.identity);
                 _blob.localScale = new Vector3(_assets.BlobWidth * shrink, 1f, _assets.BlobDepth * shrink);
+                ShowFrame(clip, cell);
             }
             if (_blockDirty)
             {
@@ -859,17 +943,30 @@ namespace TechDemo
             scaleY *= 1f - 0.05f * s;
         }
 
-        private void AttackPose(float heightScale, ref Vector3 offset, ref float roll, ref float scaleX, ref float scaleY)
+        private float WindupSeconds()
         {
-            float pace = _style.AttackPace;
+            return Mathf.Max(0.01f, _windupSeconds * _style.AttackPace);
+        }
+
+        private float LungeSeconds()
+        {
+            return Mathf.Max(0.01f, _lungeSeconds * _style.AttackPace * _traits.LungeSnap);
+        }
+
+        private float RecoverSeconds()
+        {
+            return Mathf.Max(0.01f, _recoverSeconds * _style.AttackPace);
+        }
+
+        private bool AttackPose(float t, float amount, float heightScale, ref Vector3 offset, ref float roll, ref float scaleX, ref float scaleY)
+        {
             float reach = _traits.LungeReach;
-            float windup = Mathf.Max(0.01f, _windupSeconds * pace);
-            float lunge = Mathf.Max(0.01f, _lungeSeconds * pace * _traits.LungeSnap);
-            float recover = Mathf.Max(0.01f, _recoverSeconds * pace);
-            float leanScale = 0.7f + 0.3f * reach;
+            float windup = WindupSeconds();
+            float lunge = LungeSeconds();
+            float recover = RecoverSeconds();
+            float leanScale = (0.7f + 0.3f * reach) * amount;
             float windupLean = _windupLean * leanScale;
             float lungeLean = _lungeLean * leanScale;
-            float t = _attackTime;
             float push;
             float lean;
             float squash;
@@ -900,13 +997,15 @@ namespace TechDemo
             }
             else
             {
-                _attackTime = -1f;
-                return;
+                return false;
             }
-            offset += _attackDirection * (push * _lungeDistance * reach * heightScale);
+            squash *= amount;
+            stretch *= amount;
+            offset += _attackDirection * (push * _lungeDistance * reach * heightScale * amount);
             roll += lean * _attackSide;
             scaleX *= (1f + squash * 0.5f) * (1f + stretch);
             scaleY *= (1f - squash) * (1f - stretch * 0.45f);
+            return true;
         }
 
         private void HitPose(float heightScale, ref Vector3 offset, ref float roll, ref float scaleX, ref float scaleY)
@@ -1088,6 +1187,79 @@ namespace TechDemo
             _forcePose = true;
         }
 
+        private CardClip PickClip(bool striking)
+        {
+            if (striking)
+            {
+                return _assets.Attack;
+            }
+            if (_walking && _assets.Walk != null)
+            {
+                return _assets.Walk;
+            }
+            return _assets.Idle;
+        }
+
+        private int AdvanceLoop(CardClip clip, float dt)
+        {
+            if (!ReferenceEquals(clip, _loopClip))
+            {
+                _loopClip = clip;
+                _clipClock = _loopFromStart ? 0f : _clipPhase * clip.Seconds;
+                _loopFromStart = false;
+            }
+            float rate = _clipRate;
+            if (ReferenceEquals(clip, _assets.Walk))
+            {
+                rate *= CardFrameMath.StrideRate(_speed, clip.Seconds, _walkCycleMeters * Height / ReferenceHeight, _walkRateMin, _walkRateMax);
+            }
+            _clipClock = Mathf.Repeat(_clipClock + dt * rate, clip.Seconds);
+            return CardFrameMath.LoopFrame(_clipClock, clip.Fps, clip.Frames);
+        }
+
+        private void ShowFrame(CardClip clip, int cell)
+        {
+            if (clip == null)
+            {
+                Unframe();
+                return;
+            }
+            if (ReferenceEquals(clip, _clip) && cell == _cell)
+            {
+                return;
+            }
+            if (!ReferenceEquals(clip, _clip))
+            {
+                _clip = clip;
+                _cardRenderer.sharedMaterial = _assets.Framed(_material, clip);
+                _shadowRenderer.sharedMaterial = _assets.Framed(_assets.BaseMaterial, clip);
+            }
+            _cell = cell;
+            var mesh = _assets.Cell(clip, cell);
+            _cardFilter.sharedMesh = mesh;
+            _shadowFilter.sharedMesh = mesh;
+        }
+
+        private void Unframe()
+        {
+            ClearFrame();
+        }
+
+        private void ClearFrame()
+        {
+            _loopClip = null;
+            if (_clip == null)
+            {
+                return;
+            }
+            _clip = null;
+            _cell = -1;
+            _cardRenderer.sharedMaterial = _material;
+            _shadowRenderer.sharedMaterial = _assets.BaseMaterial;
+            _cardFilter.sharedMesh = _split ? _assets.LowerMesh : _assets.CardMesh;
+            _shadowFilter.sharedMesh = _assets.CardMesh;
+        }
+
         private void ApplyBlock()
         {
             _blockDirty = false;
@@ -1106,6 +1278,17 @@ namespace TechDemo
                 return;
             }
             _block.Clear();
+            ShadeBlock(flashing);
+            _cardRenderer.SetPropertyBlock(_block);
+            if (_split)
+            {
+                _torsoRenderer.SetPropertyBlock(_block);
+            }
+            _blockActive = true;
+        }
+
+        private void ShadeBlock(bool flashing)
+        {
             if (_assets.Emission)
             {
                 var emission = _assets.BaseEmission;
@@ -1125,22 +1308,14 @@ namespace TechDemo
                 }
                 emission.a = 1f;
                 _block.SetColor(EmissionColorId, emission);
+                return;
             }
-            else
-            {
-                float boost = 1f + _flashBoost * _flash;
-                float r = Mathf.Lerp(1f, _flashTint.r, _flash) * boost;
-                float g = Mathf.Lerp(1f, _flashTint.g, _flash) * boost;
-                float b = Mathf.Lerp(1f, _flashTint.b, _flash) * boost;
-                var color = new Color(_baseColor.r * r + _glow.r * 0.35f, _baseColor.g * g + _glow.g * 0.35f, _baseColor.b * b + _glow.b * 0.35f, _baseColor.a);
-                _block.SetColor(BaseColorId, color);
-            }
-            _cardRenderer.SetPropertyBlock(_block);
-            if (_split)
-            {
-                _torsoRenderer.SetPropertyBlock(_block);
-            }
-            _blockActive = true;
+            float boost = 1f + _flashBoost * _flash;
+            float r = Mathf.Lerp(1f, _flashTint.r, _flash) * boost;
+            float g = Mathf.Lerp(1f, _flashTint.g, _flash) * boost;
+            float b = Mathf.Lerp(1f, _flashTint.b, _flash) * boost;
+            var color = new Color(_baseColor.r * r + _glow.r * 0.35f, _baseColor.g * g + _glow.g * 0.35f, _baseColor.b * b + _glow.b * 0.35f, _baseColor.a);
+            _block.SetColor(BaseColorId, color);
         }
 
         private void SetSplit(bool on)

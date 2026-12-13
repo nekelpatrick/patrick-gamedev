@@ -30,6 +30,7 @@ namespace TechDemo.Editor
             RenderMaterialSetup.Run();
             AssetDatabase.SaveAssets();
             Guard("RustGroundAssets.Ensure", RustGroundAssets.Ensure, failures);
+            Guard("BlightAssets.Ensure", BlightAssets.Ensure, failures);
             Guard("VfxAssets.Ensure", VfxAssets.Ensure, failures);
             AssetDatabase.SaveAssets();
             RenderSceneSetup.Run();

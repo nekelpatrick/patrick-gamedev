@@ -442,7 +442,7 @@ namespace TechDemo
             unit.Action = UnitAction.Windup;
             unit.ActionTime = 0f;
             UnitMotion.FaceNow(unit, target.Position);
-            unit.Card.PlayAttack(new Vector3(unit.Facing.x, 0f, unit.Facing.y));
+            unit.Card.PlayAttack(new Vector3(unit.Facing.x, 0f, unit.Facing.y), unit.Tuning.Windup);
         }
 
         private void StepAction(Unit unit, float deltaTime)

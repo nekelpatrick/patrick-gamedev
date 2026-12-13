@@ -7,18 +7,25 @@ namespace TechDemo
     {
         private const int TintSteps = 24;
         private const int WhiteKey = TintSteps | (TintSteps << 6) | (TintSteps << 12);
+        private const int ClipSlots = 3;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
         private static readonly int CullId = Shader.PropertyToID("_Cull");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        private static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
 
         private readonly Material[] _tintMaterials;
         private readonly Color[] _tintColors;
         private readonly int[] _tintKeys;
         private readonly Material[] _pieceSources;
         private readonly Material[] _pieceMaterials;
+        private readonly Material[] _framedSources;
+        private readonly CardClip[] _framedClips;
+        private readonly Material[] _framedMaterials;
         private readonly List<Object> _owned;
         private int _tintCount;
         private int _pieceCount;
+        private int _framedCount;
 
         public CardKindAssets(UnitKind kind, CardKindStyle style, int tintCapacity, List<Object> owned)
         {
@@ -31,6 +38,9 @@ namespace TechDemo
             _tintKeys = new int[tintCapacity];
             _pieceSources = new Material[tintCapacity + 4];
             _pieceMaterials = new Material[tintCapacity + 4];
+            _framedSources = new Material[(tintCapacity + 1) * ClipSlots];
+            _framedClips = new CardClip[(tintCapacity + 1) * ClipSlots];
+            _framedMaterials = new Material[(tintCapacity + 1) * ClipSlots];
             _owned = owned;
         }
 
@@ -104,6 +114,147 @@ namespace TechDemo
 
         public CardShardLayout[] Layouts { get; set; }
 
+        public CardClip Idle { get; set; }
+
+        public CardClip Walk { get; set; }
+
+        public CardClip Attack { get; set; }
+
+        public Texture2D IdleMask { get; set; }
+
+        public Texture2D WalkMask { get; set; }
+
+        public Texture2D AttackMask { get; set; }
+
+        public Mesh IdleMesh { get; set; }
+
+        public Mesh WalkMesh { get; set; }
+
+        public Mesh AttackMesh { get; set; }
+
+        public Mesh[] IdleCells { get; set; }
+
+        public Mesh[] WalkCells { get; set; }
+
+        public Mesh[] AttackCells { get; set; }
+
+        public bool HasFrames => Idle != null || Walk != null || Attack != null;
+
+        public Mesh Cell(CardClip clip, int index)
+        {
+            Mesh[] cells = null;
+            if (clip != null)
+            {
+                if (ReferenceEquals(clip, Idle))
+                {
+                    cells = IdleCells;
+                }
+                else if (ReferenceEquals(clip, Walk))
+                {
+                    cells = WalkCells;
+                }
+                else if (ReferenceEquals(clip, Attack))
+                {
+                    cells = AttackCells;
+                }
+            }
+            if (cells == null || cells.Length == 0)
+            {
+                return Framed(clip);
+            }
+            return cells[Mathf.Clamp(index, 0, cells.Length - 1)];
+        }
+
+        public int CellIndex(CardClip clip, Mesh mesh)
+        {
+            if (clip == null || mesh == null)
+            {
+                return -1;
+            }
+            for (int i = 0; i < clip.Frames; i++)
+            {
+                if (ReferenceEquals(Cell(clip, i), mesh))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        public Material Framed(Material source, CardClip clip)
+        {
+            if (source == null || clip == null || clip.Atlas == null)
+            {
+                return source;
+            }
+            for (int i = 0; i < _framedCount; i++)
+            {
+                if (ReferenceEquals(_framedSources[i], source) && ReferenceEquals(_framedClips[i], clip))
+                {
+                    return _framedMaterials[i];
+                }
+            }
+            if (_framedCount == _framedMaterials.Length)
+            {
+                return source;
+            }
+            var material = new Material(source);
+            material.name = source.name;
+            if (material.HasProperty(BaseMapId))
+            {
+                material.SetTexture(BaseMapId, clip.Atlas);
+            }
+            if (HasMask && material.HasProperty(EmissionMapId))
+            {
+                var mask = Mask(clip);
+                material.SetTexture(EmissionMapId, mask != null ? mask : Texture2D.blackTexture);
+            }
+            _owned.Add(material);
+            _framedSources[_framedCount] = source;
+            _framedClips[_framedCount] = clip;
+            _framedMaterials[_framedCount] = material;
+            _framedCount++;
+            return material;
+        }
+
+        public Mesh Framed(CardClip clip)
+        {
+            Mesh mesh = null;
+            if (clip != null)
+            {
+                if (ReferenceEquals(clip, Idle))
+                {
+                    mesh = IdleMesh;
+                }
+                else if (ReferenceEquals(clip, Walk))
+                {
+                    mesh = WalkMesh;
+                }
+                else if (ReferenceEquals(clip, Attack))
+                {
+                    mesh = AttackMesh;
+                }
+            }
+            return mesh != null ? mesh : CardMesh;
+        }
+
+        public Texture2D Mask(CardClip clip)
+        {
+            if (clip == null)
+            {
+                return null;
+            }
+            if (ReferenceEquals(clip, Idle))
+            {
+                return IdleMask;
+            }
+            if (ReferenceEquals(clip, Walk))
+            {
+                return WalkMask;
+            }
+            return ReferenceEquals(clip, Attack) ? AttackMask : null;
+        }
+
         public void SetBaseEmission(Color color)
         {
             BaseEmission = color;
@@ -115,6 +266,10 @@ namespace TechDemo
             for (int i = 0; i < _tintCount; i++)
             {
                 _tintMaterials[i].SetColor(EmissionColorId, color);
+            }
+            for (int i = 0; i < _framedCount; i++)
+            {
+                _framedMaterials[i].SetColor(EmissionColorId, color);
             }
         }
 

@@ -7,39 +7,62 @@ namespace TechDemo
     public static class CardArt
     {
         private const int ReadbackWidth = 512;
+        private const int ClipReadbackWidth = 1024;
         private const int GridLimit = 128;
         private const int BlobSize = 64;
+        private const float CropMargin = 0.015f;
 
         public static bool Analyze(Texture2D texture, CardKindAssets assets)
         {
             assets.Analyzed = false;
-            if (texture == null || texture.width < 8 || texture.height < 8 || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+            if (!CanRead(texture))
             {
                 return false;
             }
             int width = Mathf.Clamp(texture.width / 2, 16, ReadbackWidth);
             int height = Mathf.Clamp(Mathf.RoundToInt(width * (float)texture.height / texture.width), 16, ReadbackWidth * 2);
-            var target = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            var previous = RenderTexture.active;
-            Texture2D readback = null;
+            var readback = ReadBack(texture, width, height);
             try
             {
-                Graphics.Blit(texture, target);
-                RenderTexture.active = target;
-                readback = new Texture2D(width, height, TextureFormat.RGBA32, false, false);
-                readback.ReadPixels(new Rect(0f, 0f, width, height), 0, 0, false);
                 Measure(readback.GetPixelData<Color32>(0), width, height, assets);
             }
             finally
             {
-                RenderTexture.active = previous;
-                RenderTexture.ReleaseTemporary(target);
-                if (readback != null)
-                {
-                    Release(readback);
-                }
+                Release(readback);
             }
             return assets.Analyzed;
+        }
+
+        public static bool MeasureClip(CardClip clip, bool withEmber, out float minU, out float maxU, out float maxV, out float[] ember, out int emberWidth, out int emberHeight)
+        {
+            minU = 0f;
+            maxU = 1f;
+            maxV = 1f;
+            ember = null;
+            emberWidth = 0;
+            emberHeight = 0;
+            var atlas = clip != null ? clip.Atlas : null;
+            if (!CanRead(atlas))
+            {
+                return false;
+            }
+            int width = Mathf.Min(atlas.width, ClipReadbackWidth);
+            int height = Mathf.Max(1, Mathf.RoundToInt(width * (float)atlas.height / atlas.width));
+            var readback = ReadBack(atlas, width, height);
+            try
+            {
+                var pixels = readback.GetPixelData<Color32>(0);
+                Span(pixels, width, height, clip, out minU, out maxU, out maxV);
+                if (withEmber && maxU > minU)
+                {
+                    ember = EmberMap(pixels, width, height, out emberWidth, out emberHeight, out _);
+                }
+            }
+            finally
+            {
+                Release(readback);
+            }
+            return true;
         }
 
         public static Texture2D MaskTexture(string textureName, float[] values, int width, int height, float floor)
@@ -155,6 +178,89 @@ namespace TechDemo
             return t * t * (3f - 2f * t);
         }
 
+        private static bool CanRead(Texture2D texture)
+        {
+            return texture != null && texture.width >= 8 && texture.height >= 8 && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+        }
+
+        private static Texture2D ReadBack(Texture2D texture, int width, int height)
+        {
+            var target = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var previous = RenderTexture.active;
+            var readback = new Texture2D(width, height, TextureFormat.RGBA32, false, false);
+            try
+            {
+                Graphics.Blit(texture, target);
+                RenderTexture.active = target;
+                readback.ReadPixels(new Rect(0f, 0f, width, height), 0, 0, false);
+                return readback;
+            }
+            catch
+            {
+                Release(readback);
+                throw;
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+            }
+        }
+
+        private static void Span(NativeArray<Color32> pixels, int width, int height, CardClip clip, out float minU, out float maxU, out float maxV)
+        {
+            int cols = clip.Cols;
+            int rows = clip.Rows;
+            float cellWidth = (float)width / cols;
+            float cellHeight = (float)height / rows;
+            float low = 1f;
+            float high = 0f;
+            float top = 0f;
+            for (int y = 0; y < height; y++)
+            {
+                int band = Mathf.Min(rows - 1, (int)(y / cellHeight));
+                int row = rows - 1 - band;
+                float rise = (y + 1 - band * cellHeight) / cellHeight;
+                int start = y * width;
+                for (int x = 0; x < width; x++)
+                {
+                    if (pixels[start + x].a <= 127)
+                    {
+                        continue;
+                    }
+                    int col = Mathf.Min(cols - 1, (int)(x / cellWidth));
+                    if (row * cols + col >= clip.Frames)
+                    {
+                        continue;
+                    }
+                    float left = (x - col * cellWidth) / cellWidth;
+                    if (left < low)
+                    {
+                        low = left;
+                    }
+                    float right = (x + 1 - col * cellWidth) / cellWidth;
+                    if (right > high)
+                    {
+                        high = right;
+                    }
+                    if (rise > top)
+                    {
+                        top = rise;
+                    }
+                }
+            }
+            if (high <= low)
+            {
+                minU = 1f;
+                maxU = 0f;
+                maxV = 0f;
+                return;
+            }
+            minU = Mathf.Max(0f, low - CropMargin);
+            maxU = Mathf.Min(1f, high + CropMargin);
+            maxV = Mathf.Min(1f, top + CropMargin);
+        }
+
         private static Texture2D Upload(string textureName, Color32[] pixels, int width, int height)
         {
             var texture = new Texture2D(width, height, TextureFormat.RGBA32, true, true);
@@ -214,8 +320,8 @@ namespace TechDemo
                 return;
             }
             float invWidth = 1f / width;
-            assets.MinU = Mathf.Max(0f, minX * invWidth - 0.015f);
-            assets.MaxU = Mathf.Min(1f, (maxX + 1) * invWidth + 0.015f);
+            assets.MinU = Mathf.Max(0f, minX * invWidth - CropMargin);
+            assets.MaxU = Mathf.Min(1f, (maxX + 1) * invWidth + CropMargin);
             if (feetCount > 0)
             {
                 float mean = (float)feetSum / feetCount + 0.5f;
@@ -257,10 +363,18 @@ namespace TechDemo
 
         private static void BuildEmber(NativeArray<Color32> pixels, int width, int height, CardKindAssets assets, int opaque)
         {
-            int maskWidth = Mathf.Max(1, width / 2);
-            int maskHeight = Mathf.Max(1, height / 2);
+            assets.Ember = EmberMap(pixels, width, height, out int maskWidth, out int maskHeight, out float total);
+            assets.EmberWidth = maskWidth;
+            assets.EmberHeight = maskHeight;
+            assets.EmberCoverage = total / Mathf.Max(1f, opaque * 0.25f);
+        }
+
+        private static float[] EmberMap(NativeArray<Color32> pixels, int width, int height, out int maskWidth, out int maskHeight, out float total)
+        {
+            maskWidth = Mathf.Max(1, width / 2);
+            maskHeight = Mathf.Max(1, height / 2);
             var ember = new float[maskWidth * maskHeight];
-            float total = 0f;
+            total = 0f;
             for (int my = 0; my < maskHeight; my++)
             {
                 for (int mx = 0; mx < maskWidth; mx++)
@@ -283,10 +397,7 @@ namespace TechDemo
                     total += best;
                 }
             }
-            assets.Ember = ember;
-            assets.EmberWidth = maskWidth;
-            assets.EmberHeight = maskHeight;
-            assets.EmberCoverage = total / Mathf.Max(1f, opaque * 0.25f);
+            return ember;
         }
 
         private static float EmberValue(Color32 color)

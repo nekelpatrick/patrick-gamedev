@@ -11,11 +11,13 @@ namespace TechDemo
         private const int StateDone = 4;
         private const float CrackSeconds = 0.36f;
         private const float SinkSeconds = 1.2f;
-        private const float SwellAmount = 0.05f;
+
+        private static MaterialPropertyBlock _ashBlock;
 
         private readonly ArenaKit _kit;
         private readonly GameObject _root;
         private readonly Transform _transform;
+        private readonly Renderer _body;
         private readonly Vector3 _home;
         private readonly Quaternion _homeRotation;
         private readonly Collider _collider;
@@ -41,6 +43,11 @@ namespace TechDemo
             _kit = kit;
             _root = root;
             _transform = root.transform;
+            _body = root.GetComponent<MeshRenderer>();
+            if (_body != null && !BlightMaterials.Living(_body.sharedMaterial))
+            {
+                _body = null;
+            }
             _home = _transform.position;
             _homeRotation = _transform.rotation;
             _collider = collider;
@@ -145,13 +152,12 @@ namespace TechDemo
 
         private void Throb()
         {
-            var beat = WorldLayout.Pulse(Time.time, _pulseDistance);
-            if (_glow != null)
+            if (_glow == null)
             {
-                _kit.Tint(_glow, _glowColor * (0.25f + 0.75f * beat * beat));
+                return;
             }
-            var throb = beat * beat * beat * SwellAmount;
-            _transform.localScale = new Vector3(1f + throb, 1f + throb * 0.6f, 1f + throb);
+            var beat = BlightLife.Wave(Time.time, _pulseDistance);
+            _kit.Tint(_glow, _glowColor * (0.2f + 0.8f * beat));
         }
 
         private void BeginCrack()
@@ -163,11 +169,30 @@ namespace TechDemo
             {
                 context.Vfx.Play(_growth ? VfxKind.Dust : VfxKind.RustFlakes, _home + Vector3.up * (_extent.y * 0.5f), Vector3.up, Mathf.Max(_growth ? 0.6f : 1f, _extent.x * 0.6f));
             }
+            if (context.Rust != null)
+            {
+                context.Rust.Scorch(_home, Mathf.Max(0.6f, Mathf.Max(_extent.x, _extent.z) * 0.8f));
+            }
+        }
+
+        private void Ash(float amount)
+        {
+            if (_body == null)
+            {
+                return;
+            }
+            if (_ashBlock == null)
+            {
+                _ashBlock = new MaterialPropertyBlock();
+            }
+            _ashBlock.SetFloat(BlightMaterials.AshId, amount);
+            _body.SetPropertyBlock(_ashBlock);
         }
 
         private void Shake()
         {
             var ramp = Mathf.Clamp01(_time / CrackSeconds);
+            Ash(ramp * 0.55f);
             var amount = 0.03f + 0.06f * ramp;
             var offset = new Vector3(Mathf.Sin(_time * 71f + _seed), 0f, Mathf.Sin(_time * 53f + _seed * 1.7f)) * amount;
             var wobble = Quaternion.Euler(Mathf.Sin(_time * 47f + _seed) * 1.6f * ramp, 0f, Mathf.Sin(_time * 59f + _seed * 0.6f) * 1.6f * ramp);
@@ -211,6 +236,7 @@ namespace TechDemo
             var depth = _extent.y * (1f - _stump) * eased;
             var rotation = _homeRotation * Quaternion.Euler(_tilt * eased);
             _transform.SetPositionAndRotation(_home - Vector3.up * depth, rotation);
+            Ash(0.55f + 0.45f * Mathf.Clamp01(t * 2f));
             if (_growth)
             {
                 var shrink = 1f - 0.7f * eased;

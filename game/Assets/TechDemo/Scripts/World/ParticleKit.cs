@@ -141,6 +141,76 @@ namespace TechDemo
             return system;
         }
 
+        public static ParticleSystem AshSmoke(Transform parent, Material material)
+        {
+            if (material == null)
+            {
+                return null;
+            }
+            var system = Begin(parent, "Ash Smoke", Vector3.zero, material, out var host, out var renderer);
+            var main = system.main;
+            main.duration = 5f;
+            main.loop = true;
+            main.prewarm = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.9f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.9f, 1.8f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.2f, 0.19f, 0.185f, 0.75f), new Color(0.3f, 0.29f, 0.28f, 0.6f));
+            main.gravityModifier = -0.035f;
+            main.maxParticles = 220;
+            var emission = system.emission;
+            emission.rateOverTime = 0f;
+            Cone(system, 35f, 0.6f);
+            var fade = system.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(new Color(0.75f, 0.72f, 0.7f), 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0.5f, 0.55f), new GradientAlphaKey(0f, 1f) });
+            fade.color = new ParticleSystem.MinMaxGradient(gradient);
+            Grow(system, 0.5f, 1.2f, 2.1f);
+            Spin(system, 0.45f);
+            Turbulence(system, 0.3f, 0.45f);
+            Drift(system, new Vector3(0.3f, 0.1f, 0.12f));
+            renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            renderer.sortMode = ParticleSystemSortMode.None;
+            renderer.maxParticleSize = 0.8f;
+            host.SetActive(true);
+            return system;
+        }
+
+        public static ParticleSystem AshFlecks(Transform parent, Material material)
+        {
+            if (material == null)
+            {
+                return null;
+            }
+            var system = Begin(parent, "Ash Flecks", Vector3.zero, material, out var host, out var renderer);
+            var main = system.main;
+            main.duration = 5f;
+            main.loop = true;
+            main.prewarm = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 3.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 2.2f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.09f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.16f, 0.155f, 0.15f, 1f), new Color(0.42f, 0.4f, 0.38f, 1f));
+            main.gravityModifier = 0.05f;
+            main.maxParticles = 320;
+            var emission = system.emission;
+            emission.rateOverTime = 0f;
+            Cone(system, 50f, 0.7f);
+            Fade(system, new Color(0.9f, 0.88f, 0.86f), Color.white, new Color(0.8f, 0.8f, 0.8f), 0.04f, 0.5f, 1f);
+            Spin(system, 3f);
+            Turbulence(system, 0.8f, 0.9f);
+            Drift(system, new Vector3(0.25f, 0.2f, 0.1f));
+            renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            renderer.sortMode = ParticleSystemSortMode.None;
+            host.SetActive(true);
+            return system;
+        }
+
         public static void SetRate(ParticleSystem system, float rate)
         {
             if (system == null)

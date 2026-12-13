@@ -58,6 +58,8 @@ Material:
     m_Ints: []
     m_Floats:
     - _BlightSmoothness: 0.2
+    - _BlightWet: 0.34
+    - _BurnFlash: 1
     - _CharAmount: 0.85
     - _CleanseCap: 1.15
     - _CrackScale: 3.2
@@ -91,7 +93,7 @@ Material:
     - _Threshold: 0.3
     - _TintScale: 0.045
     - _TrailLength: 5
-    - _VeinGlow: 0.85
+    - _VeinGlow: 0.6
     - _VeinReach: 64
     - _VeinWidth: 0.24
     m_Colors:
@@ -127,6 +129,6 @@ Material:
     - _RustYoungColor: {r: 0.52, g: 0.35, b: 0.25, a: 1}
     - _StainColor: {r: 1.06, g: 0.94, b: 0.86, a: 1}
     - _Valley: {r: -32, g: 40, b: 3, a: 0}
-    - _VeinColor: {r: 0.95, g: 0.3, b: 0.06, a: 1}
+    - _VeinColor: {r: 0.72, g: 0.11, b: 0.035, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -9,6 +9,7 @@ namespace TechDemo
         public const string Materials = "TechDemo/Materials/";
         public const string Fx = "TechDemo/Fx/";
         public const string Decals = "TechDemo/Decals/";
+        public const string Anim = "TechDemo/Anim/";
 
         public const string CardMaterial = Materials + "Card";
         public const string StoneMaterial = Materials + "Stone";
@@ -70,6 +71,11 @@ namespace TechDemo
                 default:
                     return Characters + "fundidor";
             }
+        }
+
+        public static string AnimClip(UnitKind kind, string clip)
+        {
+            return Anim + CharacterTexture(kind).Substring(Characters.Length) + "_" + clip;
         }
     }
 }

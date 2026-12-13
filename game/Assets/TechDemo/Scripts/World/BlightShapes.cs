@@ -6,14 +6,19 @@ namespace TechDemo
 {
     public static class BlightShapes
     {
+        public const float SwellSpan = 0.9f;
+        public const float TendrilSpan = 6f;
         private const float Tau = Mathf.PI * 2f;
         private const int MaxColumns = 16;
         private const int MaxRows = 11;
         private const int StrandSteps = 9;
+        private const int TendrilSteps = 12;
+        private const int CordSteps = 10;
+        private const int PathSize = 16;
 
         private static readonly Vector3[] _grid = new Vector3[(MaxColumns + 1) * (MaxRows + 1)];
-        private static readonly Vector3[] _path = new Vector3[StrandSteps + 1];
-        private static readonly float[] _radii = new float[StrandSteps + 1];
+        private static readonly Vector3[] _path = new Vector3[PathSize + 1];
+        private static readonly float[] _radii = new float[PathSize + 1];
         private static readonly List<Vector4> _pores = new List<Vector4>(64);
 
         public static int PoreCount => _pores.Count;
@@ -48,8 +53,14 @@ namespace TechDemo
             return mesh.ToMesh(name);
         }
 
+        public static Color Paint(float swell, float flesh, float span, float rigid)
+        {
+            return new Color(Mathf.Clamp01(swell), Mathf.Clamp01(flesh), Mathf.Clamp01(span), Mathf.Clamp01(rigid));
+        }
+
         public static void Nodule(MeshBuilder mesh, Vector3 center, Vector3 radii, int seed, float lump, float sink, int detail)
         {
+            mesh.Paint(Paint(Mathf.Max(radii.x, Mathf.Max(radii.y, radii.z)) / SwellSpan, 1f, 0f, 1f));
             var columns = detail >= 2 ? MaxColumns : (detail == 1 ? 11 : 8);
             var rows = detail >= 2 ? MaxRows : (detail == 1 ? 8 : 6);
             var stride = columns + 1;
@@ -132,7 +143,7 @@ namespace TechDemo
                 {
                     var between = angle + Tau / lobes * 0.5f;
                     var crevice = center + new Vector3(Mathf.Cos(between), 0f, Mathf.Sin(between)) * (reach * 0.95f) + Vector3.up * Mathf.Max(0.08f, rise * 0.55f);
-                    AddPore(crevice, radius * random.Range(0.32f, 0.55f));
+                    AddPore(crevice, radius * random.Range(0.2f, 0.32f));
                     poresLeft--;
                 }
             }
@@ -171,7 +182,82 @@ namespace TechDemo
                 heading = Quaternion.Euler(0f, (curl + random.Range(-0.45f, 0.45f)) * 30f, 0f) * heading;
                 position += heading * step;
             }
-            Tube(mesh, _path, _radii, StrandSteps + 1, Mathf.Clamp(sides, 4, 10));
+            Tube(mesh, _path, _radii, StrandSteps + 1, Mathf.Clamp(sides, 4, 10), 0.08f, length / TendrilSpan, 0f, 0.45f, false);
+        }
+
+        public static float Tendril(MeshBuilder mesh, SeededRandom random, Vector3 root, Vector3 heading, float length, float radius, float curl, int sides)
+        {
+            heading.y = 0f;
+            if (heading.sqrMagnitude < 1e-6f)
+            {
+                heading = Vector3.forward;
+            }
+            heading.Normalize();
+            if (length < 0.1f || radius < 0.004f)
+            {
+                return 0f;
+            }
+            var axis = Vector3.Cross(Vector3.up, heading).normalized;
+            var lean = random.Range(0.12f, 0.42f);
+            var direction = (Vector3.up * (1f - lean) + heading * lean).normalized;
+            var step = length / TendrilSteps;
+            var twist = random.Range(-18f, 18f) / TendrilSteps;
+            var wobble = random.Range(0f, 10f);
+            var weightSum = 0f;
+            for (var i = 0; i < TendrilSteps; i++)
+            {
+                var mid = (i + 0.5f) / TendrilSteps;
+                weightSum += 0.25f + 2.2f * mid * mid;
+            }
+            var position = root;
+            var top = root.y;
+            for (var i = 0; i <= TendrilSteps; i++)
+            {
+                var t = (float)i / TendrilSteps;
+                var bulge = 1f + 0.18f * Mathf.Sin(t * 13f + wobble) * (1f - t);
+                _path[i] = position;
+                _radii[i] = i == TendrilSteps ? 0f : radius * Mathf.Pow(1f - t, 0.72f) * bulge;
+                top = Mathf.Max(top, position.y);
+                if (i == TendrilSteps)
+                {
+                    break;
+                }
+                var middle = (i + 0.5f) / TendrilSteps;
+                var turn = curl * (0.25f + 2.2f * middle * middle) / weightSum;
+                direction = Quaternion.AngleAxis(turn, axis) * direction;
+                var spin = Quaternion.AngleAxis(twist + Mathf.Sin(middle * 7f + wobble) * 5f, Vector3.up);
+                direction = spin * direction;
+                axis = spin * axis;
+                position += direction * step;
+            }
+            Tube(mesh, _path, _radii, TendrilSteps + 1, Mathf.Clamp(sides, 4, 12), 0.04f, length / TendrilSpan, 0f, 1f, false);
+            return top - root.y;
+        }
+
+        public static void Cord(MeshBuilder mesh, SeededRandom random, Vector3 from, Vector3 to, float radius, float sag, int sides)
+        {
+            var span = to - from;
+            var length = span.magnitude;
+            if (length < 0.2f || radius < 0.005f)
+            {
+                return;
+            }
+            var side = Vector3.Cross(Vector3.up, span / length);
+            if (side.sqrMagnitude < 1e-6f)
+            {
+                side = Vector3.right;
+            }
+            side.Normalize();
+            var wobble = random.Range(0f, 10f);
+            var drift = random.Range(-0.3f, 0.3f);
+            for (var i = 0; i <= CordSteps; i++)
+            {
+                var t = (float)i / CordSteps;
+                var hang = 4f * t * (1f - t);
+                _path[i] = Vector3.Lerp(from, to, t) + Vector3.down * (sag * hang) + side * (drift * hang + Mathf.Sin(t * 9f + wobble) * radius * 0.6f);
+                _radii[i] = radius * (0.72f + 0.4f * Mathf.Abs(Mathf.Sin(t * 8.5f + wobble))) * (1f - 0.25f * Mathf.Abs(t - 0.5f));
+            }
+            Tube(mesh, _path, _radii, CordSteps + 1, Mathf.Clamp(sides, 4, 10), 0.1f, length / TendrilSpan, 0f, 0.55f, true);
         }
 
         private static int Pick(SeededRandom random, int living, int dead, int black, float deadShare)
@@ -209,12 +295,19 @@ namespace TechDemo
             return normal.normalized;
         }
 
-        private static void Tube(MeshBuilder mesh, Vector3[] points, float[] radii, int count, int sides)
+        private static void Tube(MeshBuilder mesh, Vector3[] points, float[] radii, int count, int sides, float swell, float span, float flexFrom, float flexTo, bool belly)
         {
             var start = mesh.VertexCount;
             var stride = sides + 1;
             var right = Vector3.zero;
             var along = 0f;
+            var total = 0f;
+            for (var i = 1; i < count; i++)
+            {
+                total += (points[i] - points[i - 1]).magnitude;
+            }
+            total = Mathf.Max(total, 1e-4f);
+            var scale = Mathf.Max(mesh.UvScale, 1e-4f);
             for (var i = 0; i < count; i++)
             {
                 var tangent = points[Mathf.Min(count - 1, i + 1)] - points[Mathf.Max(0, i - 1)];
@@ -234,12 +327,16 @@ namespace TechDemo
                 {
                     along += (points[i] - points[i - 1]).magnitude;
                 }
+                var t = along / total;
+                var bend = belly ? Mathf.Sin(t * Mathf.PI) : Mathf.Pow(t, 1.3f);
+                var flex = Mathf.Lerp(flexFrom, flexTo, bend);
+                mesh.Paint(Paint(swell, 1f, span, 1f - flex));
                 var girth = Tau * Mathf.Max(radii[i], 0.02f);
                 for (var k = 0; k <= sides; k++)
                 {
                     var angle = (k == sides ? 0f : (float)k / sides) * Tau;
                     var radial = right * Mathf.Cos(angle) + up * Mathf.Sin(angle);
-                    mesh.Vertex(points[i] + radial * radii[i], radial, new Vector2((float)k / sides * girth, along));
+                    mesh.Vertex(points[i] + radial * radii[i], radial, new Vector2((float)k / sides * girth, along / scale));
                 }
             }
             for (var i = 0; i < count - 1; i++)

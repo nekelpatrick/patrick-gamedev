@@ -9,6 +9,7 @@
 #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/DebugMipmapStreamingMacros.hlsl"
 #include "RustGroundNoise.hlsl"
 #include "RustGroundVeins.hlsl"
+#include "BlightLife.hlsl"
 
 CBUFFER_START(UnityPerMaterial)
 float4 _RustMask_TexelSize;
@@ -70,6 +71,8 @@ half _CleanseCap;
 half _MarginStart;
 half _MarginRamp;
 half _BlightSmoothness;
+half _BlightWet;
+half _BurnFlash;
 half _StrandAmount;
 half _StrandBump;
 half _PoreGlow;
@@ -111,9 +114,9 @@ void RustGroundRingVisual(float x, float width, half strength, half lick, half c
         albedo = lerp(albedo, _BurnColor.rgb * 0.4h, scorched * strength * 0.85h);
         smoothness *= 1.0h - scorched * strength * 0.8h;
         half heat = band * (0.3h + 0.7h * lick);
-        half3 flame = lerp(_CleanseColor.rgb * 0.6h, lerp(_CleanseColor.rgb, half3(1.0h, 0.82h, 0.52h), 0.4h) * 1.15h, (half)smoothstep(0.45, 0.9, heat));
+        half3 flame = lerp(_CleanseColor.rgb * 0.6h, lerp(_CleanseColor.rgb, half3(1.0h, 0.82h, 0.52h), 0.15h) * 1.15h, (half)smoothstep(0.45, 0.9, heat));
         glow += flame * (heat * 0.85h * strength);
-        glow += _CleanseColor.rgb * (0.7h * trail * trail * strength * (0.15h + 0.85h * cracks) * (0.45h + 0.55h * lick));
+        glow += _CleanseColor.rgb * (0.3h * trail * trail * trail * strength * cracks * (0.45h + 0.55h * lick));
     }
 }
 
@@ -194,8 +197,8 @@ void InitializeRustGroundSurfaceData(float3 positionWS, out SurfaceData outSurfa
     float mouthDistance = distance(xz, mouth.xy);
     float rel = max(mouthDistance - mouth.z, 0.0);
     half alive = (half)saturate(mouth.w);
-    float pulse = 0.5 + 0.5 * sin(6.2831853 * (time / max(_Pulse.y, 0.1) - mouthDistance / max(_Pulse.z, 0.1)));
-    half beat = (half)(pulse * pulse * pulse);
+    float heartPhase = frac(time / max(_Pulse.y, 0.1) - mouthDistance / max(_Pulse.z, 0.1));
+    half beat = (half)saturate(BlightHeart(heartPhase));
     half near = (half)(1.0 - smoothstep(0.0, 20.0, rel));
     half thick = (half)saturate(0.3 + (macro - 0.5) * 1.1 + (broad - 0.5) * 0.5 + near * near * 0.8 + (depth - 0.6h) * 0.9h);
 
@@ -205,7 +208,8 @@ void InitializeRustGroundSurfaceData(float3 positionWS, out SurfaceData outSurfa
     half crackLine = (half)(1.0 - smoothstep(_CrackWidth * 0.4 - crackAA, _CrackWidth + crackAA, cells.y));
 
     float2 warp = float2(RustFbm(xz * 0.31 + 1.7), RustFbm(xz * 0.31 + 9.2)) - 0.5;
-    half tendril = (half)smoothstep(0.8, 0.96, RustRidge(xz * 0.95 + warp * 2.4));
+    float2 wriggle = float2(sin(time * 0.9 + xz.y * 0.7), cos(time * 0.8 + xz.x * 0.6)) * (0.28 * youth);
+    half tendril = (half)smoothstep(0.8, 0.96, RustRidge(xz * 0.95 + warp * 2.4 + wriggle));
     half blot = (half)smoothstep(0.32, 0.72, noiseA);
     float threshold = max(0.9 - 0.4 * blot - 0.7 * max(tendril, crackLine * 0.8h), 0.06);
     float edge = coverage + (edgeNoise - 0.5) * 0.08 - threshold;
@@ -333,6 +337,13 @@ void InitializeRustGroundSurfaceData(float3 positionWS, out SurfaceData outSurfa
     smoothness = lerp(smoothness, _IronSmoothness, veinMask);
     occlusion *= 1.0h - veinSoak * 0.25h;
 
+    half breath = (half)(0.78 + 0.22 * BlightBreath(positionWS, time));
+    half wetSkin = living * rust * (half)smoothstep(0.35, 0.75, noiseA) * (1.0h - crackLine * 0.6h) * (1.0h - veinMask) * breath;
+    smoothness = lerp(smoothness, _BlightWet, wetSkin);
+    half growRim = youth * rust * (half)saturate(1.0 - edge / 0.2) * (1.0h - veinMask);
+    albedo = lerp(albedo, _BlightDarkColor.rgb * 0.6h, growRim * 0.65h);
+    smoothness = lerp(smoothness, _BlightWet, growRim * 0.85h);
+
     half flicker = (half)(0.8 + 0.4 * RustValueNoise(xz * 0.85 + time * 0.35));
 
     float2 poreGrid = xz * 1.7;
@@ -340,15 +351,15 @@ void InitializeRustGroundSurfaceData(float3 positionWS, out SurfaceData outSurfa
     float2 poreHash = RustHash22(poreCell + 71.0);
     float poreDistance = length(poreGrid - poreCell - 0.25 - poreHash * 0.5);
     half poreZone = alive * saturate(closeMouth * 1.3h + nearMouth * 0.2h + veinHalo * (half)exp(-rel / _PoreReach) * 0.6h);
-    half poreChance = lerp(0.003h, 0.26h, poreZone);
+    half poreChance = lerp(0.0005h, 0.05h, poreZone);
     half poreOn = (half)step(1.0 - poreChance, RustHash21(poreCell + 13.0));
-    float poreSize = lerp(0.06, 0.13, poreHash.y) * (0.55 + 0.45 * poreZone);
+    float poreSize = lerp(0.05, 0.1, poreHash.y) * (0.55 + 0.45 * poreZone);
     half poreCore = (half)smoothstep(poreSize, poreSize * 0.15, poreDistance);
     half poreBed = saturate(crackLine * 1.4h + (half)veinSoak * 0.8h + 0.12h);
     half poreBeat = (half)(0.25 + 0.75 * beat);
     half pore = poreCore * poreOn * poreBed * rust * poreBeat * (0.45h + 0.55h * saturate(poreZone * 2.0h));
 
-    half rimGlow = closeMouth * rust * alive * (0.25h + 0.75h * beat) * crackLine * (0.35h + 0.65h * crackFade) * 0.9h;
+    half rimGlow = closeMouth * rust * alive * (0.2h + 0.8h * beat) * crackLine * (0.35h + 0.65h * crackFade) * 0.5h;
     half front = (half)saturate(1.0 - edge / 0.05) * rust * (1.0h - veinMask) * saturate(youth * 2.0h);
     half youthGlow = youth * rust * (half)saturate(1.0 - edge / 0.15) * alive;
 
@@ -363,15 +374,17 @@ void InitializeRustGroundSurfaceData(float3 positionWS, out SurfaceData outSurfa
     half speckHeat = max((half)smoothstep(0.55, 1.0, burn) * (1.0h - rust), scorch * 0.15h);
     half specks = (half)smoothstep(speckSize, speckSize * 0.25, speckDistance) * speckOn * speckTwinkle * (half)(0.4 + 0.6 * speckHash.x) * speckHeat;
 
-    half3 poreColor = lerp(_EmberColor.rgb, _EmberColor.rgb * half3(1.15h, 1.9h, 2.4h), poreCore * poreCore);
-    half3 emission = poreColor * (pore * _PoreGlow * 2.4h * flicker);
+    half3 poreColor = lerp(_EmberColor.rgb, _EmberColor.rgb * half3(1.1h, 1.35h, 1.5h), poreCore * poreCore);
+    half3 emission = poreColor * (pore * _PoreGlow * 1.3h * flicker);
     emission += _EmberColor.rgb * ((rimGlow + front * _EmberFront * 0.6h + youthGlow * 0.06h + specks * 1.1h) * flicker);
 
     half veinHeat = alive * (half)exp(-rel / 4.5) * (0.12h + 0.88h * beat);
     half breaks = (half)smoothstep(0.3, 0.62, RustValueNoise(xz * 0.8 + 13.0));
     emission += _VeinColor.rgb * (veinCover * veinHeat * _VeinGlow * vein.core * breaks);
-    half bead = (half)pow(pulse, 24.0);
-    emission += _VeinColor.rgb * (veinCover * vein.core * alive * bead * (half)exp(-rel / 20.0) * 0.25h);
+    half bead = beat * beat;
+    emission += _VeinColor.rgb * (veinCover * vein.core * alive * bead * (half)exp(-rel / 6.0) * 0.3h);
+    half fireFlash = (half)BlightFireFlash(xz, time, max(_BlightSense.w, 0.5)) * (0.2h + 0.8h * nearMouth);
+    emission += _VeinColor.rgb * ((veinCover * vein.core + crackLine * rust * 0.3h) * fireFlash * _BurnFlash);
 
     if (rings)
     {

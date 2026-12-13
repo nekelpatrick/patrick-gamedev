@@ -217,6 +217,37 @@ namespace TechDemo.Tests
             Assert.IsNotNull(ActiveCard(_context.Game.Commander), "the commander vanished");
         }
 
+        [UnityTest]
+        public IEnumerator Blight_OnPlay_SensesTheLivingAndTakesTheFire()
+        {
+            var clock = Shader.GetGlobalVector("_BlightClock").x;
+            yield return null;
+            yield return null;
+            Assert.Greater(Shader.GetGlobalVector("_BlightSense").x, 0f, "the blight senses no living unit");
+            Assert.Greater(Shader.GetGlobalVector("_BlightClock").x, clock, "the blight clock does not run");
+            var mouths = Shader.GetGlobalVectorArray("_BlightMouths");
+            var beating = 0;
+            for (var i = 0; i < mouths.Length; i++)
+            {
+                if (mouths[i].w > 0f)
+                {
+                    beating++;
+                }
+            }
+            Assert.Greater(beating, 0, "no mouth drives the heartbeat");
+            var burnAt = Time.time;
+            _context.Rust.Scorch(_context.Game.Commander.position, 1.5f);
+            yield return null;
+            yield return null;
+            var fire = Shader.GetGlobalVectorArray("_BlightFire");
+            var lit = false;
+            for (var i = 0; i < fire.Length; i++)
+            {
+                lit |= fire[i].z > 0f && fire[i].w >= burnAt - 0.01f;
+            }
+            Assert.IsTrue(lit, "a scorch never reached the flesh shader");
+        }
+
         private void Park()
         {
             _parked.Clear();

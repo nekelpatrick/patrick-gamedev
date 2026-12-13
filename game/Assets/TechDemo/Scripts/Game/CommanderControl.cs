@@ -339,7 +339,7 @@ namespace TechDemo
             _queued = false;
             Aim(input);
             var unit = _unit;
-            unit.Card.PlayAttack(new Vector3(unit.Facing.x, 0f, unit.Facing.y));
+            unit.Card.PlayAttack(new Vector3(unit.Facing.x, 0f, unit.Facing.y), steps[_step].HitAt);
             var heavy = _step == steps.Length - 1;
             _combat.Sound(SfxKind.Swing, unit.World, heavy ? 0.9f : 0.65f, 0.04f);
         }

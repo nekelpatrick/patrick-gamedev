@@ -29,6 +29,7 @@ namespace TechDemo
         private const float RestEmberRate = 4f;
         private const float DangerEmberRate = 14f;
         private const float RestSmokeRate = 3.2f;
+        private const float LightShare = 0.7f;
 
         private static readonly Vector2[] _profile =
         {
@@ -37,11 +38,11 @@ namespace TechDemo
             new Vector2(4.1f, -0.06f)
         };
 
-        private static readonly Color _coreColor = new Color(1.45f, 0.34f, 0.055f, 1f);
-        private static readonly Color _heartColor = new Color(2.1f, 0.82f, 0.2f, 1f);
+        private static readonly Color _coreColor = new Color(0.5f, 0.1f, 0.018f, 1f);
+        private static readonly Color _heartColor = new Color(0.85f, 0.26f, 0.05f, 1f);
         private static readonly Color _hazeColor = new Color(0.8f, 0.2f, 0.04f, 1f);
-        private static readonly Color _rootColor = new Color(1.05f, 0.25f, 0.04f, 1f);
-        private static readonly Color _lightColor = new Color(1f, 0.42f, 0.16f);
+        private static readonly Color _rootColor = new Color(0.42f, 0.085f, 0.015f, 1f);
+        private static readonly Color _lightColor = new Color(1f, 0.32f, 0.12f);
         private static readonly List<Vector4> _blobs = new List<Vector4>(192);
         private static readonly List<int> _blobBands = new List<int>(192);
         private static readonly List<Transform> _thornList = new List<Transform>(16);
@@ -122,11 +123,11 @@ namespace TechDemo
             mouth.BuildRoots(kit, name, host, random);
             mouth.BuildThorns(kit, host, random);
             mouth.BuildCollapseRocks(kit, host, seed);
-            mouth._intensity = kit.MouthIntensity * scale;
+            mouth._intensity = kit.MouthIntensity * scale * LightShare;
             mouth._seed = random.Range(0f, 100f);
-            mouth._light = kit.PointLight("Mouth Light", host, center + Vector3.up * (1.1f * scale), _lightColor, mouth._intensity, kit.MouthRange * scale, false);
-            mouth._core = kit.Glow(host, center + Vector3.up * 0.1f, Quaternion.Euler(90f, 0f, 0f), FloorRadius * 1.3f * scale, _coreColor);
-            mouth._heart = kit.Glow(host, center + Vector3.up * 0.14f, Quaternion.Euler(90f, 0f, 0f), FloorRadius * 0.5f * scale, _heartColor);
+            mouth._light = kit.PointLight("Mouth Light", host, center + Vector3.up * (1.8f * scale), _lightColor, mouth._intensity, kit.MouthRange * scale, false);
+            mouth._core = kit.Glow(host, center + Vector3.up * 0.1f, Quaternion.Euler(90f, 0f, 0f), FloorRadius * 1.05f * scale, _coreColor);
+            mouth._heart = kit.Glow(host, center + Vector3.up * 0.14f, Quaternion.Euler(90f, 0f, 0f), FloorRadius * 0.32f * scale, _heartColor);
             mouth._haze = null;
             mouth._embers = ParticleKit.Embers(host, center + Vector3.up * 0.2f, 0.8f * scale, RestEmberRate * scale, FloorRadius * 0.85f * scale, 1.3f, materials.FxEmber);
             mouth._smoke = ParticleKit.Smoke(host, center + Vector3.up * 0.6f, 1.6f * scale, RestSmokeRate * scale, new Color(0.12f, 0.085f, 0.065f, 0.55f), materials.FxSmoke);
@@ -244,10 +245,10 @@ namespace TechDemo
         private void TickOpen(float time, float night)
         {
             var danger = 1f - _health;
-            var beat = WorldLayout.Pulse(time, 0f);
+            var beat = BlightLife.Wave(time, 0f);
             var flicker = Mathf.PerlinNoise(time * 4.3f, _seed);
             var tremor = danger * 0.24f * (0.5f + 0.5f * Mathf.Sin(time * 23f + _seed));
-            var level = (0.5f + 0.42f * beat * beat + 0.16f * flicker + tremor) * (1f + 0.6f * danger) * Mathf.Lerp(1f, 1.3f, night);
+            var level = (0.5f + 0.45f * beat + 0.12f * flicker + tremor) * (1f + 0.6f * danger) * Mathf.Lerp(1f, 1.3f, night);
             Apply(level);
             ApplyRoots(time, Mathf.Lerp(1f, 1.25f, night) * (1f + 0.4f * danger));
             var rate = Mathf.Lerp(RestEmberRate, DangerEmberRate, danger) * _scale;
@@ -427,8 +428,8 @@ namespace TechDemo
                 {
                     continue;
                 }
-                var beat = WorldLayout.Pulse(time, _bandDistance[b]);
-                Tint(band, _rootColor * (strength * (0.2f + 0.8f * beat * beat)));
+                var beat = BlightLife.Wave(time, _bandDistance[b]);
+                Tint(band, _rootColor * (strength * (0.15f + 0.85f * beat)));
             }
         }
 
@@ -496,6 +497,7 @@ namespace TechDemo
                 var length = random.Range(4.6f, 7.6f) * _scale;
                 var rootRadius = random.Range(0.2f, 0.34f) * _scale;
                 var heading = Quaternion.Euler(0f, random.Range(-20f, 20f), 0f) * outward;
+                mesh.Paint(BlightShapes.Paint(0.35f, 1f, 0f, 1f));
                 ThornShapes.Root(mesh, random, outward * startDistance, heading, length, rootRadius, rise, random.Range(1, 3));
                 var points = ThornShapes.PathCount;
                 for (var p = 1; p < points - 1; p++)
@@ -506,17 +508,21 @@ namespace TechDemo
                     {
                         continue;
                     }
-                    if ((p + r) % 3 != 0)
+                    if ((p + r) % 4 != 0)
                     {
                         continue;
                     }
                     var t = (float)p / (points - 1);
-                    var size = rootRadius * Mathf.Lerp(1.5f, 0.9f, t) + 0.12f;
+                    var size = rootRadius * Mathf.Lerp(0.8f, 0.45f, t) + 0.05f;
                     _blobs.Add(new Vector4(point.x, point.z, size, Mathf.Lerp(1f, 0.45f, t)));
                     _blobBands.Add(Mathf.Clamp(Mathf.FloorToInt((distance - firstBand) / bandWidth), 0, Bands - 1));
                 }
             }
-            var rootMaterial = kit.Materials.TumorBlack != null ? kit.Materials.TumorBlack : kit.Materials.IronBlack;
+            var rootMaterial = BlightMaterials.Sinew(kit.Materials);
+            if (rootMaterial == null)
+            {
+                rootMaterial = kit.Materials.IronBlack;
+            }
             var rootObject = kit.Piece(name + " Roots", host, Center, Quaternion.identity, mesh.ToMesh(name + " Roots"), ArenaMaterials.Set(rootMaterial), true, false);
             _roots = rootObject.transform;
             _rootsHome = _roots.position;
@@ -549,7 +555,9 @@ namespace TechDemo
         private void BuildThorns(ArenaKit kit, Transform host, SeededRandom random)
         {
             var mesh = kit.Mesh;
-            var materials = ArenaMaterials.Set(kit.Materials.IronBlack, kit.Materials.ThornRust);
+            var sinew = BlightMaterials.Sinew(kit.Materials);
+            var flesh = BlightMaterials.Flesh(kit.Materials);
+            var materials = ArenaMaterials.Set(sinew != null ? sinew : kit.Materials.IronBlack, flesh != null ? flesh : kit.Materials.ThornRust);
             var parent = kit.Group("Thorns", host);
             var ring = Mathf.RoundToInt(8f * _scale);
             var outer = _scale > 1.1f ? 5 : 0;
@@ -570,17 +578,20 @@ namespace TechDemo
                 mesh.Tile(1f);
                 var count = inner ? random.Range(2, 4) : random.Range(1, 3);
                 var tallest = 0f;
+                var bulb = (inner ? 0.42f : 0.55f) * _scale;
+                mesh.Submesh(1);
+                BlightShapes.Nodule(mesh, new Vector3(0f, 0.05f * _scale, 0f), new Vector3(bulb, bulb * 0.55f, bulb * 0.9f), random.Range(0, 100000), 0.35f, 0.6f, 1);
+                mesh.Submesh(0);
                 for (var j = 0; j < count; j++)
                 {
-                    var local = new Vector3(random.Range(-0.5f, 0.5f), 0f, random.Range(-0.5f, 0.5f)) * _scale;
+                    var local = new Vector3(random.Range(-0.4f, 0.4f), 0f, random.Range(-0.4f, 0.4f)) * _scale;
                     var fang = inner && j == 0 && random.Value() < 0.6f;
-                    var lean = fang ? -outward * random.Range(0.45f, 0.85f) + Vector3.up : outward * random.Range(0.2f, 0.7f) + Vector3.up;
-                    lean += new Vector3(random.Range(-0.2f, 0.2f), 0f, random.Range(-0.2f, 0.2f));
-                    var length = (inner ? random.Range(2f, 4.2f) : random.Range(4.2f, 6.2f)) * _scale * (fang ? 0.85f : 1f);
-                    var thickness = (inner ? random.Range(0.16f, 0.28f) : random.Range(0.26f, 0.36f)) * _scale;
-                    mesh.Submesh(j % 2);
-                    ThornShapes.Thorn(mesh, random, local, lean, length, thickness, random.Range(15f, 55f) * (fang ? 1.4f : 1f), random.Range(1, 4));
-                    tallest = Mathf.Max(tallest, length);
+                    var heading = Quaternion.Euler(0f, random.Range(-35f, 35f), 0f) * (fang ? -outward : outward);
+                    var length = (inner ? random.Range(2.2f, 4f) : random.Range(3.8f, 5.6f)) * _scale * (fang ? 0.9f : 1f);
+                    var radius = (inner ? random.Range(0.13f, 0.2f) : random.Range(0.18f, 0.26f)) * _scale;
+                    var curl = fang ? random.Range(170f, 300f) : random.Range(90f, 230f);
+                    var top = BlightShapes.Tendril(mesh, random, local, heading, length, radius, curl, 8);
+                    tallest = Mathf.Max(tallest, top);
                 }
                 var thorn = kit.Piece("Mouth Thorns", parent, foot, Quaternion.identity, mesh.ToMesh("Mouth Thorns"), materials, true, false);
                 _thornList.Add(thorn.transform);

@@ -332,7 +332,7 @@ namespace TechDemo
                         unit.LiftSpeed = _famintoHop;
                         unit.Quiet = true;
                         unit.Card.SetGlow(GamePalette.NoGlow);
-                        unit.Card.PlayAttack(new Vector3(unit.Heading.x, 0f, unit.Heading.y));
+                        unit.Card.PlayAttack(new Vector3(unit.Heading.x, 0f, unit.Heading.y), _famintoLungeSeconds * 0.5f);
                     }
                     return;
                 case UnitAction.Recover:
@@ -402,7 +402,7 @@ namespace TechDemo
                         unit.Lift = 0.01f;
                         unit.LiftSpeed = _lungeHop;
                         unit.Quiet = true;
-                        unit.Card.PlayAttack(new Vector3(unit.Heading.x, 0f, unit.Heading.y));
+                        unit.Card.PlayAttack(new Vector3(unit.Heading.x, 0f, unit.Heading.y), _lungeSeconds * 0.5f);
                     }
                     return;
                 case UnitAction.Recover:
@@ -616,7 +616,7 @@ namespace TechDemo
             unit.Action = UnitAction.Windup;
             unit.ActionTime = 0f;
             UnitMotion.FaceNow(unit, target.Position);
-            unit.Card.PlayAttack(new Vector3(unit.Facing.x, 0f, unit.Facing.y));
+            unit.Card.PlayAttack(new Vector3(unit.Facing.x, 0f, unit.Facing.y), unit.Tuning.Windup);
             if (heavy)
             {
                 unit.Card.SetGlow(GamePalette.Telegraph * 0.4f);

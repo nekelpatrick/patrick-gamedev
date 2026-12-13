@@ -26,6 +26,8 @@ Shader "TechDemo/RustGround"
         _BlightDarkColor("Blight Dark Color", Color) = (0.1, 0.082, 0.074, 1)
         _CrustDeadColor("Dead Crust Color", Color) = (0.6, 0.565, 0.52, 1)
         _BlightSmoothness("Blight Smoothness", Range(0, 1)) = 0.2
+        _BlightWet("Blight Wet Sheen", Range(0, 1)) = 0.34
+        _BurnFlash("Burn Vein Flash", Float) = 1
         _StrandAmount("Strand Amount", Range(0, 1)) = 1
         _StrandBump("Strand Bump", Range(0, 0.2)) = 0.025
         _PoreGlow("Pore Glow", Range(0, 4)) = 1
@@ -46,8 +48,8 @@ Shader "TechDemo/RustGround"
         _IronSmoothness("Iron Smoothness", Range(0, 1)) = 0.14
         _VeinWidth("Vein Half Width", Float) = 0.24
         _VeinReach("Vein Reach", Float) = 64
-        _VeinGlow("Vein Glow", Float) = 0.85
-        [HDR] _VeinColor("Vein Color", Color) = (0.95, 0.3, 0.06, 1)
+        _VeinGlow("Vein Glow", Float) = 0.6
+        [HDR] _VeinColor("Vein Color", Color) = (0.72, 0.11, 0.035, 1)
         [HDR] _EmberColor("Ember Color", Color) = (0.8, 0.22, 0.045, 1)
         [HDR] _CleanseColor("Cleanse Color", Color) = (1, 0.7, 0.28, 1)
         _CleanseCap("Cleanse Cap", Float) = 1.15

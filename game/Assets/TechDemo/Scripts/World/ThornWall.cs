@@ -13,7 +13,7 @@ namespace TechDemo
         private const float Depth = 1.6f;
         private const float Stump = 0.24f;
 
-        private static readonly Color _glowColor = new Color(0.95f, 0.23f, 0.04f, 1f);
+        private static readonly Color _glowColor = new Color(0.38f, 0.075f, 0.016f, 1f);
         private static readonly Color _lightColor = new Color(1f, 0.42f, 0.16f);
 
         private readonly ArenaKit _kit;
@@ -50,7 +50,16 @@ namespace TechDemo
             var xs = new float[count];
             var random = new SeededRandom(kit.Seed * 13 + index * 977 + 5);
             var materials = kit.Materials;
-            var crust = materials.Tumor != null ? materials.Tumor : materials.ThornRust;
+            var sinew = BlightMaterials.Sinew(materials);
+            var crust = BlightMaterials.Flesh(materials);
+            if (sinew == null)
+            {
+                sinew = materials.IronBlack;
+            }
+            if (crust == null)
+            {
+                crust = materials.ThornRust;
+            }
             for (var s = 0; s < count; s++)
             {
                 var x = -HalfSpan + (s + 0.5f) * SegmentWidth;
@@ -61,7 +70,7 @@ namespace TechDemo
                 var foot = new Vector3(x, 0f, z);
                 var mesh = BuildSegment(kit.Mesh, random, edge, height);
                 var extent = new Vector3(SegmentWidth * 0.5f, WallHeight * height, Depth);
-                segments[s] = ThornMass.Create(kit, "Thorn Segment", group, foot, mesh, ArenaMaterials.Set(materials.IronBlack, crust), extent, side ? Stump : 0f, null, Color.black, true, 0f, 0f);
+                segments[s] = ThornMass.Create(kit, "Thorn Segment", group, foot, mesh, ArenaMaterials.Set(sinew, crust), extent, side ? Stump : 0f, null, Color.black, true, 0f, 0f);
                 if (side)
                 {
                     var inner = Mathf.Sign(x) * (Mathf.Abs(x) - SegmentWidth * 0.5f + 0.6f);
@@ -139,46 +148,51 @@ namespace TechDemo
             mesh.Begin(2);
             mesh.Tile(1.1f);
             var half = SegmentWidth * 0.5f;
-            var big = edge ? 5 : 8;
+            var big = edge ? 5 : 7;
             for (var i = 0; i < big; i++)
             {
                 var x = -half + (i + 0.5f) * (SegmentWidth / big) + random.Range(-0.3f, 0.3f);
-                var root = new Vector3(x, 0f, random.Range(-1.1f, 1.1f));
-                var lean = new Vector3(random.Range(-0.45f, 0.45f), 1f, random.Range(-0.8f, 0.35f));
-                var length = random.Range(3.4f, WallHeight) * height;
-                ThornShapes.Thorn(mesh, random, root, lean, length, random.Range(0.26f, 0.44f), random.Range(14f, 48f), random.Range(3, 6));
+                var root = new Vector3(x, -0.1f, random.Range(-1f, 1f));
+                var heading = new Vector3(random.Range(-0.6f, 0.6f), 0f, random.Range(-1f, 0.25f));
+                var length = random.Range(3.8f, WallHeight + 0.6f) * height;
+                BlightShapes.Tendril(mesh, random, root, heading, length, random.Range(0.22f, 0.36f), random.Range(60f, 170f), 9);
             }
-            for (var i = 0; i < 6; i++)
+            for (var i = 0; i < 7; i++)
             {
                 var root = new Vector3(random.Range(-half, half), 0f, random.Range(-1.3f, 1.3f));
                 var facing = random.Value() < 0.7f ? -1f : 1f;
-                var lean = new Vector3(random.Range(-0.6f, 0.6f), random.Range(0.35f, 0.8f), facing);
-                ThornShapes.Thorn(mesh, random, root, lean, random.Range(1.6f, 3.2f), random.Range(0.16f, 0.26f), random.Range(10f, 34f), 2);
+                var heading = new Vector3(random.Range(-0.5f, 0.5f), 0f, facing);
+                BlightShapes.Tendril(mesh, random, root, heading, random.Range(1.4f, 2.8f), random.Range(0.1f, 0.17f), random.Range(150f, 300f), 7);
             }
-            for (var i = 0; i < 9; i++)
+            for (var i = 0; i < 6; i++)
             {
-                var from = new Vector3(-half - 0.6f, random.Range(0.2f, 1.6f), random.Range(-1.4f, 1.4f));
-                var to = new Vector3(half + 0.6f, random.Range(0.2f, 1.6f), random.Range(-1.4f, 1.4f));
-                ThornShapes.Bramble(mesh, random, from, to, random.Range(0.12f, 0.2f), random.Range(0.1f, 0.45f), random.Range(6, 10));
-            }
-            for (var i = 0; i < 5; i++)
-            {
-                var from = new Vector3(-half - 0.4f, random.Range(1.6f, 3.8f) * height, random.Range(-1f, 1f));
-                var to = new Vector3(half + 0.4f, random.Range(1.6f, 3.8f) * height, random.Range(-1f, 1f));
-                ThornShapes.Bramble(mesh, random, from, to, random.Range(0.08f, 0.13f), random.Range(0.3f, 0.8f), random.Range(5, 9));
+                var from = new Vector3(-half - 0.6f, random.Range(0.25f, 1.5f), random.Range(-1.4f, 1.4f));
+                var to = new Vector3(half + 0.6f, random.Range(0.25f, 1.5f), random.Range(-1.4f, 1.4f));
+                BlightShapes.Cord(mesh, random, from, to, random.Range(0.1f, 0.17f), random.Range(0.1f, 0.4f), 7);
             }
             for (var i = 0; i < 4; i++)
             {
-                var from = new Vector3(random.Range(-half, half), -0.2f, random.Range(-1.2f, 0.6f));
-                var to = new Vector3(from.x + random.Range(-2.6f, 2.6f), random.Range(2.4f, 4.8f) * height, random.Range(-0.8f, 1f));
-                ThornShapes.Bramble(mesh, random, from, to, random.Range(0.1f, 0.16f), 0.15f, random.Range(4, 7));
+                var from = new Vector3(-half - 0.4f, random.Range(1.8f, 3.8f) * height, random.Range(-1f, 1f));
+                var to = new Vector3(half + 0.4f, random.Range(1.8f, 3.8f) * height, random.Range(-1f, 1f));
+                BlightShapes.Cord(mesh, random, from, to, random.Range(0.07f, 0.12f), random.Range(0.3f, 0.9f), 6);
             }
-            ThornShapes.Barbs(mesh, random, new Vector3(0f, 0f, -1.1f), half, 14, 0.5f, 1.6f);
+            for (var i = 0; i < 3; i++)
+            {
+                var from = new Vector3(random.Range(-half, half), -0.2f, random.Range(-1.2f, 0.6f));
+                var to = new Vector3(from.x + random.Range(-2.6f, 2.6f), random.Range(2.4f, 4.6f) * height, random.Range(-0.8f, 1f));
+                BlightShapes.Cord(mesh, random, from, to, random.Range(0.09f, 0.15f), 0.2f, 6);
+            }
             mesh.Submesh(1);
             for (var i = 0; i < 3; i++)
             {
-                var center = new Vector3(-half + (i + 0.5f) * (SegmentWidth / 3f) + random.Range(-0.4f, 0.4f), -0.25f, random.Range(-0.6f, 0.6f));
-                mesh.Rock(center, new Vector3(random.Range(1.3f, 1.9f), random.Range(0.5f, 0.85f), random.Range(1f, 1.4f)), random.Range(0, 100000), 0.45f, 0.6f);
+                var center = new Vector3(-half + (i + 0.5f) * (SegmentWidth / 3f) + random.Range(-0.4f, 0.4f), -0.2f, random.Range(-0.6f, 0.6f));
+                BlightShapes.Nodule(mesh, center, new Vector3(random.Range(1.2f, 1.7f), random.Range(0.55f, 0.85f), random.Range(0.95f, 1.3f)), random.Range(0, 100000), 0.38f, 0.6f, 1);
+            }
+            for (var i = 0; i < 4; i++)
+            {
+                var center = new Vector3(random.Range(-half, half), random.Range(0.2f, 0.7f), random.Range(-1.2f, 0.4f));
+                var size = random.Range(0.3f, 0.55f);
+                BlightShapes.Nodule(mesh, center, new Vector3(size, size * random.Range(0.7f, 1f), size), random.Range(0, 100000), 0.3f, 0.3f, 0);
             }
             return mesh.ToMesh("Thorn Segment");
         }

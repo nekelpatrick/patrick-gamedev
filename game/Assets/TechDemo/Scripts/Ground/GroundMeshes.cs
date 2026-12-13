@@ -98,6 +98,26 @@ namespace TechDemo
             return mesh;
         }
 
+        public static Mesh Tendrils(MeshBuilder builder, int seed, string name)
+        {
+            var random = new SeededRandom(seed);
+            builder.Begin(1);
+            builder.Tile(1f);
+            BlightShapes.Nodule(builder, new Vector3(0f, -0.05f, 0f), new Vector3(0.2f, 0.1f, 0.18f), seed, 0.35f, 0.6f, 0);
+            int count = random.Range(2, 5);
+            float turn = random.Range(0f, Mathf.PI * 2f);
+            for (int i = 0; i < count; i++)
+            {
+                float angle = turn + i * Mathf.PI * 2f / count + random.Range(-0.5f, 0.5f);
+                var heading = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                var root = heading * random.Range(0.02f, 0.12f) + Vector3.down * 0.06f;
+                float length = i == 0 ? random.Range(0.95f, 1.35f) : random.Range(0.45f, 0.95f);
+                float radius = random.Range(0.045f, 0.075f) * (i == 0 ? 1.25f : 1f);
+                BlightShapes.Tendril(builder, random, root, heading, length, radius, random.Range(110f, 290f), 6);
+            }
+            return builder.ToMesh(name);
+        }
+
         public static Mesh Thorns(int seed, string name)
         {
             const int Spikes = 5;

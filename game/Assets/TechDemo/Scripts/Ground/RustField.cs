@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -7,6 +8,8 @@ namespace TechDemo
     {
         public const string TuftMaterialPath = DemoPaths.Materials + "GrassTuft";
         public const string ThornMaterialPath = DemoPaths.Materials + "RustThorn";
+        public const string AshSmokeMaterialPath = DemoPaths.Materials + "FxSmoke";
+        public const string AshFleckMaterialPath = DemoPaths.Materials + "FxFlake";
         private const int ThornVariants = 3;
         private const int MouthSlots = 4;
 
@@ -61,13 +64,17 @@ namespace TechDemo
         [SerializeField] private float _tuftMinHeight = 0.4f;
         [SerializeField] private float _tuftMaxHeight = 0.8f;
         [SerializeField] private bool _ironThorns = true;
-        [SerializeField] private float _thornSpacing = 1.5f;
-        [SerializeField] private float _thornMinSize = 0.55f;
-        [SerializeField] private float _thornMaxSize = 1.2f;
-        [SerializeField] private float _thornNearReach = 15f;
-        [SerializeField] private float _thornFarDensity = 0.1f;
+        [SerializeField] private float _thornSpacing = 2.3f;
+        [SerializeField] private float _thornMinSize = 0.7f;
+        [SerializeField] private float _thornMaxSize = 1.45f;
+        [SerializeField] private float _thornNearReach = 16f;
+        [SerializeField] private float _thornFarDensity = 0.035f;
         [SerializeField] private float _mouthClearLimit = 4f;
         [SerializeField] private Color _fallbackColor = new Color(0.24f, 0.13f, 0.09f, 1f);
+        [SerializeField] private float _reachRange = 4f;
+        [SerializeField] private float _flinchReach = 3f;
+        [SerializeField] private int _ashPuffs = 4;
+        [SerializeField] private int _ashFlecks = 14;
 
         private DemoContext _context;
         private RustGrid _grid;
@@ -92,6 +99,10 @@ namespace TechDemo
         private Vector4 _strengths;
         private Vector4 _ringMinZ;
         private Vector4 _ringMaxZ;
+        private BlightSense _sense;
+        private ParticleSystem _ashSmoke;
+        private ParticleSystem _ashFleckSystem;
+        private ParticleSystem.EmitParams _ashParams;
 
         public float Coverage => _grid != null ? _grid.Coverage : 0f;
 
@@ -116,10 +127,12 @@ namespace TechDemo
             _grid = new RustGrid(area, _resolution, Settings());
             _grid.Take(new Vector2(WorldLayout.Camp.x, WorldLayout.Camp.z), WorldLayout.CampRadius);
             _veinGlow = new float[WorldLayout.RegionCount];
+            _sense = new BlightSense(_reachRange, _flinchReach);
             CreateMask();
             CreateGround(area);
             CreateTufts(area);
             CreateThorns(area);
+            CreateAsh();
             for (int i = 0; i < WorldLayout.RegionCount; i++)
             {
                 AddMouth(WorldLayout.MouthPosition(i), WorldLayout.MouthRadius(i));
@@ -134,9 +147,10 @@ namespace TechDemo
             if (_rustShader)
             {
                 PushLayout();
-                PushMouths();
                 PushPulse();
             }
+            PushMouths();
+            _sense.Push(Time.time);
         }
 
         public float RustAt(Vector3 position)
@@ -211,6 +225,25 @@ namespace TechDemo
             }
             _grid.BurnPatch(center.x, center.z, radius);
             _mapDirty = true;
+            Scorch(center, radius);
+        }
+
+        public void Scorch(Vector3 center, float radius)
+        {
+            if (_sense == null)
+            {
+                return;
+            }
+            _sense.Burn(center, radius, Time.time);
+            EmitAsh(center, radius);
+        }
+
+        internal void Sense(List<Unit> living)
+        {
+            if (_sense != null)
+            {
+                _sense.Track(living);
+            }
         }
 
         public void ClearGrass(Vector3 center, float radius)
@@ -252,9 +285,9 @@ namespace TechDemo
             }
             UpdateVeins(deltaTime);
             RefreshMap(Time.unscaledDeltaTime);
+            PushRings();
             if (_rustShader)
             {
-                PushRings();
                 PushPulse();
             }
         }
@@ -270,6 +303,7 @@ namespace TechDemo
                 _obstaclesApplied = true;
                 ApplyObstacles();
             }
+            _sense.Push(Time.time);
             if (_tufts != null)
             {
                 _tufts.Render(Time.time, Time.deltaTime);
@@ -408,13 +442,47 @@ namespace TechDemo
             for (int i = 0; i < count; i++)
             {
                 Vector3 mouth = WorldLayout.MouthPosition(i);
-                _material.SetVector(MouthIds[i], new Vector4(mouth.x, mouth.z, WorldLayout.MouthRadius(i), _veinGlow[i]));
+                float radius = WorldLayout.MouthRadius(i);
+                _sense.SetMouth(i, mouth, radius, _veinGlow[i]);
+                if (_rustShader)
+                {
+                    _material.SetVector(MouthIds[i], new Vector4(mouth.x, mouth.z, radius, _veinGlow[i]));
+                }
             }
         }
 
         private void PushPulse()
         {
-            _material.SetVector(PulseId, new Vector4(Time.time, WorldLayout.PulsePeriod, WorldLayout.PulseWavelength, 0f));
+            _material.SetVector(PulseId, new Vector4(Time.time, BlightLife.BeatPeriod, BlightLife.BeatWavelength, 0f));
+        }
+
+        private void CreateAsh()
+        {
+            _ashSmoke = ParticleKit.AshSmoke(transform, Resources.Load<Material>(AshSmokeMaterialPath));
+            _ashFleckSystem = ParticleKit.AshFlecks(transform, Resources.Load<Material>(AshFleckMaterialPath));
+            _ashParams = new ParticleSystem.EmitParams();
+            _ashParams.applyShapeToPosition = true;
+        }
+
+        private void EmitAsh(Vector3 center, float radius)
+        {
+            float spread = Mathf.Clamp(radius, 0.4f, 4f);
+            int puffs = Mathf.Clamp(Mathf.RoundToInt(_ashPuffs * (0.5f + spread * 0.35f)), 1, 10);
+            int flecks = Mathf.Clamp(Mathf.RoundToInt(_ashFlecks * (0.5f + spread * 0.35f)), 2, 40);
+            if (_ashSmoke != null)
+            {
+                for (int i = 0; i < puffs; i++)
+                {
+                    Vector2 offset = Random.insideUnitCircle * (spread * 0.6f);
+                    _ashParams.position = new Vector3(center.x + offset.x, 0.25f, center.z + offset.y);
+                    _ashSmoke.Emit(_ashParams, 1);
+                }
+            }
+            if (_ashFleckSystem != null)
+            {
+                _ashParams.position = new Vector3(center.x, 0.2f, center.z);
+                _ashFleckSystem.Emit(_ashParams, flecks);
+            }
         }
 
         private void UpdateVeins(float deltaTime)
@@ -436,10 +504,7 @@ namespace TechDemo
             if (changed)
             {
                 _mapDirty = true;
-                if (_rustShader)
-                {
-                    PushMouths();
-                }
+                PushMouths();
             }
         }
 
@@ -495,23 +560,29 @@ namespace TechDemo
             {
                 return;
             }
-            var template = Resources.Load<Material>(ThornMaterialPath);
+            var template = Resources.Load<Material>(BlightMaterials.SinewPath);
+            bool living = template != null && template.shader != null && template.shader.isSupported;
+            if (!living)
+            {
+                template = Resources.Load<Material>(ThornMaterialPath);
+            }
             if (template == null)
             {
                 template = Resources.Load<Material>(DemoPaths.IronMaterial);
             }
             if (template == null || template.shader == null || !template.shader.isSupported)
             {
-                Debug.LogWarning("RustField: " + ThornMaterialPath + " is missing, iron thorns are off");
+                Debug.LogWarning("RustField: " + BlightMaterials.SinewPath + " is missing, the tendril field is off");
                 return;
             }
             _thornMaterial = new Material(template);
-            _thornMaterial.name = "RustThorn Runtime";
+            _thornMaterial.name = "Blight Tendrils Runtime";
             _thornMaterial.enableInstancing = true;
             _thornMeshes = new Mesh[ThornVariants];
+            var builder = living ? new MeshBuilder() : null;
             for (int i = 0; i < ThornVariants; i++)
             {
-                _thornMeshes[i] = GroundMeshes.Thorns(_seed + 101 * (i + 1), "RustThorns" + i);
+                _thornMeshes[i] = living ? GroundMeshes.Tendrils(builder, _seed + 101 * (i + 1), "BlightTendrils" + i) : GroundMeshes.Thorns(_seed + 101 * (i + 1), "RustThorns" + i);
             }
             _thorns = new RustThorns(_grid, area, _thornMaterial, _thornMeshes, _thornSpacing, _thornMinSize, _thornMaxSize, _seed + 23, _thornNearReach, _thornFarDensity);
         }
@@ -561,14 +632,22 @@ namespace TechDemo
             for (int i = 0; i < RustGrid.MaxRings; i++)
             {
                 float strength = _grid.RingVisual(i, out Vector4 ring, out Vector2 clip);
+                _sense.SetFront(i, ring, strength);
                 _strengths[i] = strength;
                 _ringMinZ[i] = clip.x;
                 _ringMaxZ[i] = clip.y;
                 if (strength > 0f)
                 {
                     any = true;
-                    _material.SetVector(RingIds[i], ring);
+                    if (_rustShader)
+                    {
+                        _material.SetVector(RingIds[i], ring);
+                    }
                 }
+            }
+            if (!_rustShader)
+            {
+                return;
             }
             if (any || _ringsShown)
             {

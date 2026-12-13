@@ -43,6 +43,8 @@ namespace TechDemo
 
         public int VertexCount => _vertices.Count;
 
+        public float UvScale => _uvScale;
+
         public List<Object> Sink { get; set; }
 
         public void Begin(int submeshCount)

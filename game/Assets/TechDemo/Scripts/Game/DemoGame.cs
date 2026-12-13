@@ -714,6 +714,10 @@ namespace TechDemo
             _army.Tick(deltaTime, now, _hero, _commander.IsDown, IsNight, _nightBlend, _cleanse.Beacon, _cleanse.BeaconRadius);
             _horde.Tick(deltaTime, _hero, _commander.IsDown, IsNight, _awakeMin, _awakeMax);
             _roster.Step(deltaTime);
+            if (_context.Rust != null)
+            {
+                _context.Rust.Sense(_roster.Order);
+            }
             WallBump(now);
             _projectiles.Tick(deltaTime, _cameraTransform != null ? _cameraTransform.rotation : Quaternion.identity);
             _roster.TickDying(deltaTime);

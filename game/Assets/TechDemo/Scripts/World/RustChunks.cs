@@ -36,7 +36,8 @@ namespace TechDemo
                 BuildShape(builder, shapeRandom, i, kit.Seed + 611 + i * 7);
                 meshes[i] = builder.ToMesh("Rust Chunk");
             }
-            var materials = ArenaMaterials.Set(kit.Materials.ThornRust, kit.Materials.IronBlack);
+            var cinder = BlightMaterials.Cinder(kit.Materials);
+            var materials = ArenaMaterials.Set(cinder != null ? cinder : kit.Materials.ThornRust, cinder != null ? cinder : kit.Materials.IronBlack);
             var root = kit.Group("Rust Chunks", kit.DynamicRoot);
             _pool = new PropChunk[Mathf.Max(4, count)];
             for (var i = 0; i < _pool.Length; i++)
@@ -174,27 +175,27 @@ namespace TechDemo
             switch (shape)
             {
                 case 0:
-                    builder.Rock(new Vector3(0f, -0.02f, 0f), new Vector3(0.16f, 0.07f, 0.14f), seed, 0.5f, 0.3f);
+                    BlightShapes.Nodule(builder, new Vector3(0f, -0.02f, 0f), new Vector3(0.16f, 0.08f, 0.14f), seed, 0.4f, 0.3f, 0);
                     builder.Submesh(1);
-                    ThornShapes.Thorn(builder, random, new Vector3(0f, 0.25f, 0f), new Vector3(0.25f, 1f, 0.1f), 0.6f, 0.11f, 24f, 1);
+                    BlightShapes.Tendril(builder, random, new Vector3(0f, 0.02f, 0f), new Vector3(0.3f, 0f, 0.1f), 0.55f, 0.07f, 200f, 5);
                     break;
                 case 1:
-                    builder.Rock(Vector3.zero, new Vector3(0.34f, 0.07f, 0.27f), seed, 0.55f, 0.2f);
-                    builder.Rock(new Vector3(0.12f, 0.04f, 0.05f), new Vector3(0.16f, 0.06f, 0.13f), seed + 1, 0.5f, 0.2f);
+                    BlightShapes.Nodule(builder, Vector3.zero, new Vector3(0.32f, 0.08f, 0.26f), seed, 0.45f, 0.2f, 1);
+                    BlightShapes.Nodule(builder, new Vector3(0.12f, 0.05f, 0.05f), new Vector3(0.15f, 0.07f, 0.12f), seed + 1, 0.4f, 0.2f, 0);
                     break;
                 case 2:
-                    builder.Rock(new Vector3(0f, 0f, 0f), new Vector3(0.1f, 0.06f, 0.09f), seed, 0.45f, 0.3f);
+                    BlightShapes.Nodule(builder, Vector3.zero, new Vector3(0.1f, 0.07f, 0.09f), seed, 0.35f, 0.3f, 0);
                     builder.Submesh(1);
-                    ThornShapes.Bramble(builder, random, new Vector3(-0.38f, -0.02f, -0.06f), new Vector3(0.36f, 0.04f, 0.08f), 0.075f, -0.16f, 3);
+                    BlightShapes.Cord(builder, random, new Vector3(-0.38f, -0.02f, -0.06f), new Vector3(0.36f, 0.04f, 0.08f), 0.06f, -0.14f, 5);
                     break;
                 default:
-                    builder.Rock(Vector3.zero, new Vector3(0.2f, 0.13f, 0.18f), seed, 0.5f, 0.25f);
+                    BlightShapes.Nodule(builder, Vector3.zero, new Vector3(0.2f, 0.14f, 0.18f), seed, 0.4f, 0.25f, 0);
                     builder.Submesh(1);
                     for (var k = 0; k < 3; k++)
                     {
                         var angle = k * 2.1f + 0.4f;
-                        var direction = new Vector3(Mathf.Cos(angle), 0.55f - 0.3f * k, Mathf.Sin(angle));
-                        builder.Spike(direction.normalized * 0.1f, direction, random.Range(0.14f, 0.24f), 0.05f, 0.012f, 4, random.Range(0f, 6.28f), false);
+                        var heading = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                        BlightShapes.Tendril(builder, random, heading * 0.1f, heading, random.Range(0.2f, 0.32f), 0.035f, random.Range(120f, 260f), 5);
                     }
                     break;
             }

@@ -637,6 +637,10 @@ namespace TechDemo
             float minX = (assets.MinU - assets.PivotU) * assets.Width;
             float maxX = (assets.MaxU - assets.PivotU) * assets.Width;
             assets.CardMesh = Own(CardMeshes.Card(minX, maxX, assets.Height, assets.MinU, assets.MaxU, _normalWrap, _normalUpBottom, _normalUpTop));
+            if (textured && material != null)
+            {
+                BuildFrames(assets, kind);
+            }
             float hipShare = Mathf.Clamp(_hipShare, 0.2f, 0.8f);
             float hip = assets.Height * hipShare;
             float upHip = Mathf.Lerp(_normalUpBottom, _normalUpTop, hipShare);
@@ -673,6 +677,91 @@ namespace TechDemo
             assets.Layouts = layouts;
             assets.ReleaseAnalysis();
             return assets;
+        }
+
+        private void BuildFrames(CardKindAssets assets, UnitKind kind)
+        {
+            assets.Idle = FrameClip(assets, kind, CardClipLibrary.IdleName, out var idleMask, out var idleMesh);
+            assets.Walk = FrameClip(assets, kind, CardClipLibrary.WalkName, out var walkMask, out var walkMesh);
+            assets.Attack = FrameClip(assets, kind, CardClipLibrary.AttackName, out var attackMask, out var attackMesh);
+            assets.IdleMask = idleMask;
+            assets.WalkMask = walkMask;
+            assets.AttackMask = attackMask;
+            assets.IdleMesh = idleMesh;
+            assets.WalkMesh = walkMesh;
+            assets.AttackMesh = attackMesh;
+            assets.IdleCells = Cells(assets.Idle, idleMesh);
+            assets.WalkCells = Cells(assets.Walk, walkMesh);
+            assets.AttackCells = Cells(assets.Attack, attackMesh);
+        }
+
+        private Mesh[] Cells(CardClip clip, Mesh framed)
+        {
+            if (clip == null || framed == null)
+            {
+                return null;
+            }
+            var cells = new Mesh[clip.Frames];
+            for (int i = 0; i < cells.Length; i++)
+            {
+                cells[i] = Own(CardMeshes.Cell(framed, clip.Cell(i)));
+            }
+            return cells;
+        }
+
+        private CardClip FrameClip(CardKindAssets assets, UnitKind kind, string clipName, out Texture2D mask, out Mesh mesh)
+        {
+            mask = null;
+            mesh = null;
+            var clip = CardClipLibrary.Load(kind, clipName);
+            if (clip == null)
+            {
+                return null;
+            }
+            var rect = clip.CardRect;
+            float framedAspect = CardFrameMath.FramedAspect(clip.Atlas.width, clip.Atlas.height, clip.Cols, clip.Rows, rect);
+            if (Mathf.Abs(framedAspect - assets.Aspect) > assets.Aspect * 0.05f)
+            {
+                Debug.LogWarning("CardSystem: the " + kind + " " + clipName + " card frame is " + framedAspect + " wide per unit of height, the card " + assets.Aspect + "; that clip stays off.");
+                return null;
+            }
+            float clipMin = 0f;
+            float clipMax = 1f;
+            float clipTop = 1f;
+            float[] ember = null;
+            int emberWidth = 0;
+            int emberHeight = 0;
+            bool read;
+            try
+            {
+                read = CardArt.MeasureClip(clip, assets.HasMask, out clipMin, out clipMax, out clipTop, out ember, out emberWidth, out emberHeight);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("CardSystem: could not read the " + kind + " " + clipName + " frames, the card keeps its full cell. " + exception.Message);
+                read = false;
+            }
+            if (!read)
+            {
+                clipMin = 0f;
+                clipMax = 1f;
+                clipTop = 1f;
+            }
+            else if (clipMax <= clipMin)
+            {
+                Debug.LogWarning("CardSystem: the " + kind + " " + clipName + " frames have no opaque pixels; that clip stays off.");
+                return null;
+            }
+            float minU = Mathf.Min(assets.MinU, CardFrameMath.CellToCard(clipMin, rect.x, rect.z));
+            float maxU = Mathf.Max(assets.MaxU, CardFrameMath.CellToCard(clipMax, rect.x, rect.z));
+            float topV = Mathf.Max(1f, CardFrameMath.CellToCard(clipTop, rect.y, rect.w));
+            bool beyond = minU < assets.MinU - 0.001f || maxU > assets.MaxU + 0.001f || topV > 1.001f;
+            mesh = beyond ? Own(CardMeshes.Framed(assets.PivotU, assets.Width, assets.Height, minU, assets.MinU, assets.MaxU, maxU, topV, _normalWrap, _normalUpBottom, _normalUpTop)) : assets.CardMesh;
+            if (ember != null)
+            {
+                mask = Own(CardArt.MaskTexture("Card Glow " + kind + " " + clipName, ember, emberWidth, emberHeight, assets.Style.GlowFloor, assets.Traits.GlowCut));
+            }
+            return clip;
         }
 
         private Material BuildCardMaterial(UnitKind kind, CardKindStyle style, Texture2D texture, Texture2D mask)

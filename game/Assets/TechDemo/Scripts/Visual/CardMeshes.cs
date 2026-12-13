@@ -14,6 +14,81 @@ namespace TechDemo
             return Strip("Card Band", minX, maxX, bottom, top, originY, minU, maxU, bottomV, topV, wrap, upBottom, upTop);
         }
 
+        public static Mesh Framed(float pivotU, float width, float height, float minU, float innerMinU, float innerMaxU, float maxU, float topV, float wrap, float upBottom, float upTop)
+        {
+            topV = Mathf.Max(1f, topV);
+            var columns = new float[5];
+            var sides = new float[5];
+            int count = 0;
+            if (minU < innerMinU - 0.001f)
+            {
+                columns[count] = minU;
+                sides[count] = -wrap;
+                count++;
+            }
+            float innerMinX = (innerMinU - pivotU) * width;
+            float innerMaxX = (innerMaxU - pivotU) * width;
+            float centerX = innerMaxX - innerMinX > 0.04f ? Mathf.Clamp(0f, innerMinX + 0.02f, innerMaxX - 0.02f) : (innerMinX + innerMaxX) * 0.5f;
+            columns[count] = innerMinU;
+            sides[count] = -wrap;
+            count++;
+            columns[count] = Mathf.Lerp(innerMinU, innerMaxU, Mathf.InverseLerp(innerMinX, innerMaxX, centerX));
+            sides[count] = 0f;
+            count++;
+            columns[count] = innerMaxU;
+            sides[count] = wrap;
+            count++;
+            if (maxU > innerMaxU + 0.001f)
+            {
+                columns[count] = maxU;
+                sides[count] = wrap;
+                count++;
+            }
+            var vertices = new Vector3[count * 2];
+            var normals = new Vector3[count * 2];
+            var uvs = new Vector2[count * 2];
+            for (int i = 0; i < count; i++)
+            {
+                float x = (columns[i] - pivotU) * width;
+                vertices[i] = new Vector3(x, 0f, 0f);
+                vertices[count + i] = new Vector3(x, height * topV, 0f);
+                uvs[i] = new Vector2(columns[i], 0f);
+                uvs[count + i] = new Vector2(columns[i], topV);
+                normals[i] = Bent(sides[i], upBottom);
+                normals[count + i] = Bent(sides[i], upTop);
+            }
+            var triangles = new int[(count - 1) * 6];
+            for (int i = 0; i < count - 1; i++)
+            {
+                int t = i * 6;
+                triangles[t] = i;
+                triangles[t + 1] = count + i;
+                triangles[t + 2] = i + 1;
+                triangles[t + 3] = count + i;
+                triangles[t + 4] = count + i + 1;
+                triangles[t + 5] = i + 1;
+            }
+            return Finish("Card Framed", vertices, normals, uvs, null, triangles);
+        }
+
+        public static Mesh Cell(Mesh source, Vector4 cell)
+        {
+            var uvs = source.uv;
+            for (int i = 0; i < uvs.Length; i++)
+            {
+                uvs[i] = new Vector2(uvs[i].x * cell.x + cell.z, uvs[i].y * cell.y + cell.w);
+            }
+            var mesh = new Mesh();
+            mesh.name = source.name + " Cell";
+            mesh.vertices = source.vertices;
+            mesh.normals = source.normals;
+            mesh.tangents = source.tangents;
+            mesh.uv = uvs;
+            mesh.triangles = source.triangles;
+            mesh.bounds = source.bounds;
+            return mesh;
+        }
+
         public static Mesh Quad(float minX, float maxX, float minY, float maxY, float minU, float maxU, bool addBackFaces)
         {
             int sides = addBackFaces ? 2 : 1;
