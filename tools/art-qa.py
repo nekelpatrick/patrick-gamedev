@@ -39,17 +39,20 @@ def fix(path, dest, lo, hi, to, pale_lo, pale_hi):
 
 
 def files(args):
+    found = []
     for p in args:
         if os.path.isdir(p):
-            for n in sorted(os.listdir(p)):
-                if n.lower().endswith(EXT):
-                    yield os.path.join(p, n)
-        elif p.lower().endswith(EXT):
-            yield p
+            found.extend(os.path.join(p, n) for n in sorted(os.listdir(p)) if n.lower().endswith(EXT))
+        elif os.path.isfile(p) and p.lower().endswith(EXT):
+            found.append(p)
+        else:
+            print("no image at %s" % p)
+            return None
+    return found
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Fail images whose share of a banned hue range (default purple, 250 to 335 degrees) passes --max percent, or whose share of pale tints of it (--pale-hue, saturation over 4 percent, value over 30 percent, as in a lilac sky) passes --pale-max percent. --fix writes corrected copies into a new folder and never overwrites: saturated hues on the warm side of the band turn toward --to degrees, those on the cool side turn blue, and pale tints go grey. Exit 0 when all pass, 1 when one fails. Needs Pillow and numpy.")
+    ap = argparse.ArgumentParser(description="Fail images whose share of a banned hue range (default purple, 250 to 335 degrees) passes --max percent, or whose share of pale tints of it (--pale-hue, saturation over 4 percent, value over 30 percent, as in a lilac sky) passes --pale-max percent. --fix writes corrected copies into a new folder and never overwrites: saturated hues on the warm side of the band turn toward --to degrees, those on the cool side turn blue, and pale tints go grey. Exit 0 when all pass, 1 when one fails, 2 when a path holds no image or nothing was checked. Needs Pillow and numpy.")
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--hue", nargs=2, type=float, default=[250.0, 335.0])
     ap.add_argument("--max", type=float, default=0.5)
@@ -59,8 +62,12 @@ def main():
     ap.add_argument("--to", type=float, default=32.0)
     a = ap.parse_args()
     lo, hi = a.hue
+    found = files(a.paths)
+    if not found:
+        print("no images to check")
+        return 2
     failed = 0
-    for f in files(a.paths):
+    for f in found:
         pct = share(f, lo, hi)
         pale = share(f, a.pale_hue[0], a.pale_hue[1], 0.04, 0.30)
         bad = pct > a.max or pale > a.pale_max
@@ -69,6 +76,9 @@ def main():
         if bad and a.fix:
             os.makedirs(a.fix, exist_ok=True)
             dest = os.path.join(a.fix, os.path.basename(f))
+            if os.path.exists(dest):
+                print("      no fixed copy, %s already exists" % dest)
+                continue
             fix(f, dest, lo, hi, a.to, a.pale_hue[0], a.pale_hue[1])
             fixed_pale = share(dest, a.pale_hue[0], a.pale_hue[1], 0.04, 0.30)
             print("      fixed copy %6.2f%% pale %5.2f%%  %s" % (share(dest, lo, hi), fixed_pale, dest))

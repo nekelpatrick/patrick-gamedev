@@ -62,7 +62,7 @@ def start_mp4(exe, out, size, duration):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Turn a film folder's shot-*.png (from tools/play-build.ps1 -ShotInterval) into an animated GIF, and an MP4 when imageio-ffmpeg or ffmpeg is present, so motion can be seen. Prints how much each frame changed from the one before. Exit 0 when written, 2 on bad arguments or no shots, 3 when no frame differs from the one before, 4 when the MP4 encoder failed (the GIF is still written).")
+    ap = argparse.ArgumentParser(description="Turn a film folder's shot-*.png (from tools/play-build.ps1 -ShotInterval) into an animated GIF, and an MP4 when imageio-ffmpeg or ffmpeg is present, so motion can be seen. Prints how much each frame changed from the one before. Exit 0 when written, 2 on bad arguments or no shots, 3 when no frame differs from the one before or there is only one frame, 4 when the MP4 encoder failed (the GIF is still written).")
     ap.add_argument("folder")
     ap.add_argument("--out", help="GIF path, default <folder>/film.gif; the MP4 goes beside it")
     ap.add_argument("--crop", nargs=4, type=int, metavar=("X", "Y", "W", "H"), help="box in shot pixels, from the top left")
@@ -134,6 +134,9 @@ def main():
             code = 4
     elif not a.no_mp4:
         print("MP4 skipped: neither imageio-ffmpeg nor ffmpeg was found")
+    if not changes:
+        print("Only one frame, so no pair shows whether anything moved.")
+        return 3
     if changes:
         moving = sum(1 for c in changes if c >= STILL)
         print("Change from the frame before, mean of 0-255 levels: mean %.2f  min %.2f  max %.2f  moving pairs %d of %d" % (sum(changes) / len(changes), min(changes), max(changes), moving, len(changes)))

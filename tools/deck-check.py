@@ -78,7 +78,7 @@ def sheets(out, ids):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Render every slide of docs/deck in headless Edge, flag text outside the safe area and write contact sheets. Exit 0 when no slide overflows, 1 when one does, 2 when Edge is missing, 3 when a slide uses an image that assets.json does not map to a file in the repo. Needs Pillow and Microsoft Edge; asset paths come from <deck>/assets.json.")
+    ap = argparse.ArgumentParser(description="Render every slide of docs/deck in headless Edge, flag text outside the safe area and write contact sheets. Exit 0 when no slide overflows, 1 when one does or fails to render, 2 when Edge is missing or an asked slide id is not in the deck, 3 when a slide uses an image that assets.json does not map to a file in the repo. Needs Pillow and Microsoft Edge; asset paths come from <deck>/assets.json.")
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--deck", default=os.path.join(ROOT, "docs", "deck"))
     ap.add_argument("--out", default=os.path.join(ROOT, "Artifacts", "deck"))
@@ -94,7 +94,14 @@ def main():
     ap_path = os.path.join(a.deck, "assets.json")
     assets = json.load(open(ap_path, encoding="utf-8")) if os.path.exists(ap_path) else {}
     os.makedirs(a.out, exist_ok=True)
+    unknown = [s for s in a.ids if s not in deck["order"]]
+    if unknown:
+        print("not in deck.json order: " + ", ".join(unknown))
+        return 2
     ids = [s for s in deck["order"] if not a.ids or s in a.ids]
+    if not ids:
+        print("no slides to check")
+        return 2
     missing = []
     for sid in ids:
         text = open(os.path.join(a.deck, "slides", sid + ".html"), encoding="utf-8").read()
@@ -118,12 +125,18 @@ def main():
         meas_html = os.path.join(a.out, sid + "-measure.html")
         open(shot_html, "w", encoding="utf-8").write(page(slide, css, deck["faces"], assets, ""))
         open(meas_html, "w", encoding="utf-8").write(page(slide, css, deck["faces"], assets, script))
-        subprocess.run(common + ["--window-size=%d,%d" % (W, H), "--screenshot=" + os.path.join(a.out, sid + ".png"),
-                                 "file:///" + shot_html.replace("\\", "/")], capture_output=True, timeout=120)
-        dom = subprocess.run(common + ["--dump-dom", "file:///" + meas_html.replace("\\", "/")],
-                             capture_output=True, timeout=120).stdout.decode("utf-8", "replace")
+        png = os.path.join(a.out, sid + ".png")
+        if os.path.exists(png):
+            os.remove(png)
+        shot = subprocess.run(common + ["--window-size=%d,%d" % (W, H), "--screenshot=" + png,
+                                        "file:///" + shot_html.replace("\\", "/")], capture_output=True, timeout=120)
+        measured = subprocess.run(common + ["--dump-dom", "file:///" + meas_html.replace("\\", "/")],
+                                  capture_output=True, timeout=120)
+        dom = measured.stdout.decode("utf-8", "replace")
         m = re.search(r'<pre id="measure">(.*?)</pre>', dom, re.S)
-        found = json.loads(m.group(1).replace("&quot;", '"').replace("&amp;", "&")) if m else ["no measurement"]
+        found = json.loads(m.group(1).replace("&quot;", '"').replace("&amp;", "&")) if m and measured.returncode == 0 else ["no measurement"]
+        if shot.returncode != 0 or not os.path.exists(png) or os.path.getsize(png) == 0:
+            found = found + ["no screenshot"]
         if found:
             bad += 1
         print(("OVER  " if found else "ok    ") + sid + ("  " + " | ".join(found) if found else ""))

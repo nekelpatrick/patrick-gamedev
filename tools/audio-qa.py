@@ -17,6 +17,8 @@ def load(path):
         raw = w.readframes(frames)
     if width != 2:
         raise ValueError("only 16-bit PCM is supported, got %d-bit" % (width * 8))
+    if len(raw) != frames * channels * width:
+        raise ValueError("truncated: the header declares %d bytes of samples, the file holds %d" % (frames * channels * width, len(raw)))
     data = np.frombuffer(raw, dtype="<i2").astype(np.float64)
     if channels > 1:
         data = data[: len(data) - len(data) % channels].reshape(-1, channels)
