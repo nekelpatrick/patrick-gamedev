@@ -1,0 +1,61 @@
+{
+  "name": "aldeao_bound",
+  "source": "aldeao_bound.mp4",
+  "mode": "loop",
+  "frames": 24,
+  "cols": 6,
+  "rows": 4,
+  "cellWidth": 533,
+  "cellHeight": 533,
+  "fps": 4.759,
+  "sourceFps": 24.0,
+  "sourceFrames": 142,
+  "startSeconds": 0.0,
+  "endSeconds": 4.833,
+  "matchError": 5.5e-05,
+  "pingPong": false,
+  "withinLoopError": null,
+  "speed": 1.0,
+  "anchorDriftPixels": 0.84,
+  "stabilized": false,
+  "heightRange": [
+    453.0,
+    497.0
+  ],
+  "pivot": [
+    0.4967,
+    0.0833
+  ],
+  "sourceFramesPicked": [
+    0,
+    6,
+    12,
+    18,
+    22,
+    26,
+    30,
+    40,
+    44,
+    48,
+    52,
+    56,
+    60,
+    64,
+    68,
+    72,
+    76,
+    80,
+    86,
+    92,
+    96,
+    104,
+    110,
+    116
+  ],
+  "cardRect": [
+    0.1999,
+    0.0797,
+    0.6002,
+    0.6002
+  ]
+}

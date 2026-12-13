@@ -13,9 +13,10 @@
   "startSeconds": 0.0,
   "endSeconds": 3.583,
   "matchError": 0.013169,
+  "pingPong": false,
   "withinLoopError": null,
   "speed": 1.0,
-  "peakSeconds": 2.958,
+  "peakSeconds": 2.932,
   "anchorDriftPixels": 0.52,
   "stabilized": true,
   "heightRange": [
@@ -25,6 +26,20 @@
   "pivot": [
     0.496,
     0.0013
+  ],
+  "sourceFramesPicked": [
+    0,
+    3,
+    6,
+    9,
+    12,
+    24,
+    40,
+    52,
+    60,
+    63,
+    80,
+    86
   ],
   "cardRect": [
     0.0,

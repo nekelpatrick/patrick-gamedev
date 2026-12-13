@@ -7,24 +7,39 @@
   "rows": 3,
   "cellWidth": 448,
   "cellHeight": 448,
-  "fps": 4.889,
+  "fps": 1.886,
   "sourceFps": 24.0,
   "sourceFrames": 141,
-  "startSeconds": 2.0,
-  "endSeconds": 4.25,
-  "matchError": 0.013251,
+  "startSeconds": 0.0,
+  "endSeconds": 5.833,
+  "matchError": 0.00747,
+  "pingPong": false,
   "withinLoopError": null,
   "speed": 1.0,
-  "peakSeconds": 3.333,
-  "anchorDriftPixels": 0.7,
+  "peakSeconds": 3.712,
+  "anchorDriftPixels": 8.53,
   "stabilized": true,
   "heightRange": [
-    487.0,
-    652.0
+    425.0,
+    650.0
   ],
   "pivot": [
-    0.4989,
+    0.4986,
     0.151
+  ],
+  "sourceFramesPicked": [
+    0,
+    8,
+    16,
+    22,
+    28,
+    32,
+    34,
+    50,
+    56,
+    64,
+    124,
+    140
   ],
   "cardRect": [
     0.1444,
