@@ -1,4 +1,5 @@
 import argparse
+import math
 import os
 import sys
 
@@ -42,13 +43,32 @@ def files(args):
     found = []
     for p in args:
         if os.path.isdir(p):
-            found.extend(os.path.join(p, n) for n in sorted(os.listdir(p)) if n.lower().endswith(EXT))
+            inside = [os.path.join(p, n) for n in sorted(os.listdir(p)) if n.lower().endswith(EXT)]
+            if not inside:
+                print("no image in %s" % p)
+                return None
+            found.extend(inside)
         elif os.path.isfile(p) and p.lower().endswith(EXT):
             found.append(p)
         else:
             print("no image at %s" % p)
             return None
     return found
+
+
+def valid(a):
+    for name, value in (("--max", a.max), ("--pale-max", a.pale_max)):
+        if not math.isfinite(value) or value < 0.0 or value > 100.0:
+            print("%s must be a percent from 0 to 100, got %s" % (name, value))
+            return False
+    for name, pair in (("--hue", a.hue), ("--pale-hue", a.pale_hue)):
+        if not all(math.isfinite(v) and 0.0 <= v <= 360.0 for v in pair) or pair[0] > pair[1]:
+            print("%s must be two degrees from 0 to 360, low first, got %s %s" % (name, pair[0], pair[1]))
+            return False
+    if not math.isfinite(a.to) or a.to < 0.0 or a.to > 360.0:
+        print("--to must be degrees from 0 to 360, got %s" % a.to)
+        return False
+    return True
 
 
 def main():
@@ -61,6 +81,8 @@ def main():
     ap.add_argument("--fix")
     ap.add_argument("--to", type=float, default=32.0)
     a = ap.parse_args()
+    if not valid(a):
+        return 2
     lo, hi = a.hue
     found = files(a.paths)
     if not found:

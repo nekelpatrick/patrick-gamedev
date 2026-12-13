@@ -897,5 +897,9 @@ elseif ($Shots -gt 0) {
 if ($timedOut) { exit 3 }
 if (-not $hasPerf) { exit 4 }
 if ($errors.Count -gt 0) { exit 1 }
+if ($exitCode -ne 0) {
+    Write-Output ('The player exited with code ' + $exitCode + ', not 0.')
+    exit 9
+}
 if (-not $shotsOk) { exit 6 }
 exit 0

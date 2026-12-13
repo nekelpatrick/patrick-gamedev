@@ -118,12 +118,16 @@ def files(paths):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Check 16-bit PCM WAV files, such as the sound mix AudioCapture records with -autoaudio. Prints length, peak, RMS, the loudest second, clipped samples, DC offset and the share of silent 50 ms windows. A file fails when it clips, when its peak passes --max-peak dBFS, or when its RMS is under --min-rms dBFS. --png writes a level envelope and spectrogram per file into a folder. Exit 0 when all pass, 1 when one fails, 2 when no WAV was found. Needs numpy and Pillow.")
+    ap = argparse.ArgumentParser(description="Check 16-bit PCM WAV files, such as the sound mix AudioCapture records with -autoaudio. Prints length, peak, RMS, the loudest second, clipped samples, DC offset and the share of silent 50 ms windows. A file fails when it clips, when its peak passes --max-peak dBFS, or when its RMS is under --min-rms dBFS. --png writes a level envelope and spectrogram per file into a folder. Exit 0 when all pass, 1 when one fails, 2 when no WAV was found or a path is neither a folder nor a WAV file. Needs numpy and Pillow.")
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--max-peak", type=float, default=-0.3)
     ap.add_argument("--min-rms", type=float, default=-50.0)
     ap.add_argument("--png")
     a = ap.parse_args()
+    for p in a.paths:
+        if not os.path.isdir(p) and not (os.path.isfile(p) and p.lower().endswith(".wav")):
+            print("no .wav at %s" % p)
+            sys.exit(2)
     found = 0
     failed = 0
     for f in files(a.paths):
