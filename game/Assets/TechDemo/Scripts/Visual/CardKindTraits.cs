@@ -35,6 +35,24 @@ namespace TechDemo
             DeathDust = deathDust;
         }
 
+        public static bool DarkFlash(UnitKind kind)
+        {
+            return kind == UnitKind.Aldeao || kind == UnitKind.Aldea || kind == UnitKind.Chaplain;
+        }
+
+        public static ModelProp HeldProp(UnitKind kind)
+        {
+            switch (kind)
+            {
+                case UnitKind.Commander:
+                    return ModelProp.Sword;
+                case UnitKind.Chaplain:
+                    return ModelProp.Lantern;
+                default:
+                    return ModelProp.None;
+            }
+        }
+
         public static CardKindTraits For(UnitKind kind)
         {
             switch (kind)

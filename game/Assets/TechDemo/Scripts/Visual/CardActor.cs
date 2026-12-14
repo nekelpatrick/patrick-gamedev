@@ -34,8 +34,9 @@ namespace TechDemo
         [SerializeField] private float _lungeStretch = 0.14f;
         [SerializeField] private float _flashSeconds = 0.08f;
         [SerializeField] private float _flashFadeSeconds = 0.05f;
-        [SerializeField] private float _flashIntensity = 0.6f;
-        [SerializeField] private float _flashBoost = 1.1f;
+        [SerializeField] private float _flashIntensity = 0.4f;
+        [SerializeField] private float _flashBoost = 0.5f;
+        [SerializeField] private float _darkFlash = 0.55f;
         [SerializeField] private Color _flashTint = new Color(1f, 0.82f, 0.62f, 1f);
         [SerializeField] private float _hitSquash = 0.14f;
         [SerializeField] private float _hitKnock = 0.16f;
@@ -104,6 +105,7 @@ namespace TechDemo
         [SerializeField] private float _boundSquash = 0.035f;
 
         private CardSystem _system;
+        private ModelBody _model;
         private CardKindAssets _assets;
         private CardKindStyle _style;
         private CardKindTraits _traits;
@@ -174,6 +176,7 @@ namespace TechDemo
         private float _flash;
         private float _flashTime = -1f;
         private float _flashShare = 1f;
+        private bool _darkens;
         private Vector3 _poseOffset;
         private Quaternion _poseRotation = Quaternion.identity;
         private float _poseMirror = 1f;
@@ -233,9 +236,13 @@ namespace TechDemo
 
         public bool IsRising => _rising;
 
-        public int Facing => _facingTarget >= 0f ? 1 : -1;
+        public int Facing => _model != null ? _model.Facing : (_facingTarget >= 0f ? 1 : -1);
 
-        public Vector3 Center => _lying ? LyingCenter() : transform.position + _poseOffset + Vector3.up * (Height * 0.5f);
+        public Vector3 Center => _model != null ? _model.Center : (_lying ? LyingCenter() : transform.position + _poseOffset + Vector3.up * (Height * 0.5f));
+
+        internal ModelBody Model => _model;
+
+        internal Transform HeldProp => _model != null && !_model.Dead && _model.Shown ? _model.Rig.Prop : null;
 
         internal int SystemIndex { get; set; } = -1;
 
@@ -246,6 +253,7 @@ namespace TechDemo
         public void Setup(UnitKind kind, DemoContext context)
         {
             Kind = kind;
+            _darkens = CardKindTraits.DarkFlash(kind);
             _system = CardSystem.Ensure(context);
             _assets = _system.Assets(kind);
             _style = _assets.Style;
@@ -273,6 +281,8 @@ namespace TechDemo
             _split = false;
             _patch = false;
             _built = true;
+            var models = _system.Models;
+            _model = models != null ? models.Attach(kind, transform, _model) : null;
             ResetForReuse();
             if (isActiveAndEnabled)
             {
@@ -283,11 +293,21 @@ namespace TechDemo
         public void SetMotion(Vector3 velocity, float maxSpeed)
         {
             _motionFrame = Time.frameCount;
+            if (_model != null)
+            {
+                _model.SetMotion(velocity, maxSpeed);
+                return;
+            }
             ApplyMotion(velocity, maxSpeed);
         }
 
         public void Face(Vector3 direction)
         {
+            if (_model != null)
+            {
+                _model.Face(direction);
+                return;
+            }
             var right = CardView.Right;
             float screenX = direction.x * right.x + direction.z * right.z;
             float length = Mathf.Sqrt(direction.x * direction.x + direction.z * direction.z);
@@ -304,20 +324,36 @@ namespace TechDemo
         public void SetLift(float height)
         {
             _lift = height > 0f ? height : 0f;
+            if (_model != null)
+            {
+                _model.SetLift(_lift);
+            }
         }
 
         public void SetKneel(float amount)
         {
             _kneel = Mathf.Clamp01(amount);
+            if (_model != null)
+            {
+                _model.SetKneel(_kneel);
+            }
         }
 
         public void SetBound(float amount)
         {
             _bound = Mathf.Clamp01(amount);
+            if (_model != null)
+            {
+                _model.SetBound(_bound);
+            }
         }
 
         public void SetRelease(float progress)
         {
+            if (_model != null)
+            {
+                _model.SetRelease(progress);
+            }
             if (progress < 0f)
             {
                 if (_release >= 0f)
@@ -339,6 +375,11 @@ namespace TechDemo
         {
             if (_dead || _lying || _rising)
             {
+                return;
+            }
+            if (_model != null)
+            {
+                _model.PlayAttack(direction, impactSeconds);
                 return;
             }
             var flat = new Vector3(direction.x, 0f, direction.z);
@@ -366,10 +407,15 @@ namespace TechDemo
             }
         }
 
-        public bool Striking => _attackTime >= 0f && _strikeLead >= 0f;
+        public bool Striking => _model != null ? _model.Striking : _attackTime >= 0f && _strikeLead >= 0f;
 
         public void LandStrike()
         {
+            if (_model != null)
+            {
+                _model.LandStrike();
+                return;
+            }
             if (_attackTime >= 0f && _strikeLead >= 0f && _attackTime < _strikeLead)
             {
                 _attackTime = _strikeLead;
@@ -382,12 +428,21 @@ namespace TechDemo
             _attackTime = -1f;
             _attackFresh = false;
             _strikeLead = -1f;
+            if (_model != null)
+            {
+                _model.CancelAttack();
+            }
         }
 
         public void PlayHit(Vector3 direction, float strength)
         {
             if (_dead)
             {
+                return;
+            }
+            if (_model != null)
+            {
+                _model.PlayHit(direction, strength);
                 return;
             }
             _flashTime = 0f;
@@ -417,6 +472,14 @@ namespace TechDemo
             {
                 return;
             }
+            if (_model != null)
+            {
+                _dead = true;
+                _lying = false;
+                _rising = false;
+                _model.PlayDeath(impulse, shatter);
+                return;
+            }
             _dead = true;
             _attackTime = -1f;
             _strikeLead = -1f;
@@ -439,7 +502,7 @@ namespace TechDemo
 
         public void WarmTint(Color tint)
         {
-            if (!_built)
+            if (!_built || _model != null)
             {
                 return;
             }
@@ -450,6 +513,11 @@ namespace TechDemo
 
         public void SetTint(Color tint)
         {
+            if (_model != null)
+            {
+                _model.SetTint(Unpurple(tint));
+                return;
+            }
             tint = Unpurple(tint) * _variety;
             tint.a = 1f;
             if (!_built)
@@ -476,11 +544,20 @@ namespace TechDemo
         public void SetFlashShare(float share)
         {
             _flashShare = Mathf.Clamp01(share);
+            if (_model != null)
+            {
+                _model.SetFlashShare(_flashShare);
+            }
         }
 
         public void SetGlow(Color color)
         {
             color = Unpurple(color);
+            if (_model != null)
+            {
+                _model.SetGlow(color);
+                return;
+            }
             bool has = color.r > 0.002f || color.g > 0.002f || color.b > 0.002f;
             if (has == _hasGlow && (!has || Matches(color, _glow)))
             {
@@ -495,6 +572,14 @@ namespace TechDemo
         {
             if (!_built || _dead)
             {
+                return;
+            }
+            if (_model != null)
+            {
+                _model.SetLying(lying);
+                _lying = _model.Lying;
+                _rising = _model.Rising;
+                _lastRoot = _root.position;
                 return;
             }
             if (lying)
@@ -541,6 +626,13 @@ namespace TechDemo
         {
             if (!_built || _dead || _rising)
             {
+                return;
+            }
+            if (_model != null)
+            {
+                _model.PlayRise(seconds, _riseSeconds);
+                _lying = false;
+                _rising = _model.Rising;
                 return;
             }
             if (!_lying)
@@ -623,6 +715,13 @@ namespace TechDemo
             {
                 return;
             }
+            if (_model != null)
+            {
+                _lastRoot = _root.position;
+                HideCard();
+                _model.ResetForReuse();
+                return;
+            }
             _dragSide = NextSign();
             _twitchWait = Range(_twitchInterval);
             _staggerWait = Range(_staggerInterval);
@@ -661,6 +760,14 @@ namespace TechDemo
         {
             if (_dead)
             {
+                return;
+            }
+            if (_model != null)
+            {
+                _model.Tick(dt);
+                _lastRoot = _root.position;
+                _lying = _model.Lying;
+                _rising = _model.Rising;
                 return;
             }
             if (_flashTime >= 0f)
@@ -1419,6 +1526,17 @@ namespace TechDemo
 
         private void ShadeBlock(bool flashing)
         {
+            if (_darkens)
+            {
+                float dark = ModelMotionMath.DarkScale(_flash * _flashShare, _darkFlash);
+                if (_assets.Emission)
+                {
+                    var baseEmission = _assets.BaseEmission;
+                    _block.SetColor(EmissionColorId, new Color(baseEmission.r + _glow.r, baseEmission.g + _glow.g, baseEmission.b + _glow.b, 1f));
+                }
+                _block.SetColor(BaseColorId, new Color(_baseColor.r * dark + _glow.r * 0.35f, _baseColor.g * dark + _glow.g * 0.35f, _baseColor.b * dark + _glow.b * 0.35f, _baseColor.a));
+                return;
+            }
             if (_assets.Emission)
             {
                 var emission = _assets.BaseEmission;
@@ -1488,6 +1606,18 @@ namespace TechDemo
             _shadowRenderer.enabled = card && !_lying;
             _blobRenderer.enabled = shown && _system != null && (_patch ? _system.PatchMaterial != null || _system.BlobMaterial != null : _system.BlobMaterial != null);
             SyncOutline();
+        }
+
+        private void HideCard()
+        {
+            _cardRenderer.enabled = false;
+            _torsoRenderer.enabled = false;
+            _shadowRenderer.enabled = false;
+            _blobRenderer.enabled = false;
+            if (_outlineRenderer != null)
+            {
+                _outlineRenderer.enabled = false;
+            }
         }
 
         private void EnsureOutline()

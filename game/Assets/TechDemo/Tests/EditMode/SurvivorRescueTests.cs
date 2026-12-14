@@ -176,5 +176,13 @@ namespace TechDemo.Tests
             Assert.IsFalse(SurvivorRescue.InArc(new Vector2(0f, 2f), Vector2.up, 2f, 90f, Vector2.zero, 0.5f));
             Assert.IsTrue(SurvivorRescue.InArc(new Vector2(0f, 2f), Vector2.down, 2f, 90f, Vector2.zero, 0.5f));
         }
+
+        [Test]
+        public void FireTooClose_LanternBurnReachesTheKneelingMan_Blocks()
+        {
+            Assert.IsTrue(SurvivorRescue.FireTooClose(new Vector2(4f, 0f), 3f, Vector2.zero, 3f));
+            Assert.IsFalse(SurvivorRescue.FireTooClose(new Vector2(7f, 0f), 3f, Vector2.zero, 3f));
+            Assert.IsFalse(SurvivorRescue.FireTooClose(new Vector2(0.5f, 0f), 0f, Vector2.zero, 0f));
+        }
     }
 }

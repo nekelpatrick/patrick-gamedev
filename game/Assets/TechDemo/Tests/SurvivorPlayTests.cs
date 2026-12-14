@@ -407,13 +407,21 @@ namespace TechDemo.Tests
             yield return null;
             var card = ActiveCard(_context.Game.Commander);
             Assert.IsNotNull(card, "the commander has no visible card");
-            var outline = Outline(card);
-            Assert.IsNotNull(outline, "the commander has no outline");
-            Assert.IsTrue(outline.enabled, "the commander's outline is hidden");
-            Assert.AreEqual(OutlineShader, outline.sharedMaterial.shader.name, "the outline is not drawn by the outline shader");
-            Assert.IsFalse(outline.HasPropertyBlock(), "the outline is driven by a property block");
-            var body = outline.transform.parent.GetComponent<MeshFilter>();
-            Assert.AreSame(body.sharedMesh, outline.GetComponent<MeshFilter>().sharedMesh, "the outline does not follow the card's frame mesh");
+            if (card.Model != null)
+            {
+                Assert.IsTrue(card.Model.Shown, "the commander's model is hidden");
+                Assert.IsTrue(_context.Game.GetComponent<CommanderControl>().Mark.Shown, "the modelled commander has no ring to find him by");
+            }
+            else
+            {
+                var outline = Outline(card);
+                Assert.IsNotNull(outline, "the commander has no outline");
+                Assert.IsTrue(outline.enabled, "the commander's outline is hidden");
+                Assert.AreEqual(OutlineShader, outline.sharedMaterial.shader.name, "the outline is not drawn by the outline shader");
+                Assert.IsFalse(outline.HasPropertyBlock(), "the outline is driven by a property block");
+                var body = outline.transform.parent.GetComponent<MeshFilter>();
+                Assert.AreSame(body.sharedMesh, outline.GetComponent<MeshFilter>().sharedMesh, "the outline does not follow the card's frame mesh");
+            }
             var cards = Object.FindObjectsByType<CardActor>();
             var soldiers = 0;
             for (var i = 0; i < cards.Length; i++)

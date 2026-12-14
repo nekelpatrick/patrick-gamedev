@@ -27,6 +27,12 @@ namespace TechDemo
 
         public float HitRadius { get; }
 
+        public static bool FireTooClose(Vector2 fire, float fireRadius, Vector2 man, float clear)
+        {
+            float reach = Mathf.Max(0f, fireRadius) + Mathf.Max(0f, clear);
+            return (fire - man).sqrMagnitude < reach * reach;
+        }
+
         public SurvivorStage Stage { get; private set; }
 
         public float StageTime { get; private set; }

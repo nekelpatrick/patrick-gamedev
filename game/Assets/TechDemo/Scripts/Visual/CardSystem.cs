@@ -79,6 +79,7 @@ namespace TechDemo
         private DemoContext _context;
         private Camera _camera;
         private Transform _cameraTransform;
+        private ModelSystem _models;
         private SeededRandom _random;
         private Material _cardTemplate;
         private Material _outlineTemplate;
@@ -111,6 +112,8 @@ namespace TechDemo
         public float Night => _night;
 
         internal VfxLibrary Vfx => _context != null ? _context.Vfx : null;
+
+        internal ModelSystem Models => _models;
 
         public static CardSystem Ensure(DemoContext context)
         {
@@ -411,6 +414,7 @@ namespace TechDemo
                 _assets[i] = BuildKind((UnitKind)i);
             }
             BuildPieces();
+            _models = ModelSystem.Create(this);
             EnsureGround(context);
             var light = MainLight();
             CardView.Refresh(_cameraTransform, light != null ? light.transform : null, _fallbackLightDirection);

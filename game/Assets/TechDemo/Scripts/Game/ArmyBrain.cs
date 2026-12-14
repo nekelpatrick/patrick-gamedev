@@ -601,9 +601,17 @@ namespace TechDemo
             {
                 return;
             }
-            var side = new Vector3(chaplain.Facing.x, 0f, chaplain.Facing.y) * 0.38f;
-            var bob = Mathf.Sin(now * 2.6f + chaplain.Phase) * 0.07f + Mathf.Abs(Mathf.Sin(now * 5.2f + chaplain.Phase)) * Mathf.Min(1f, chaplain.Move.magnitude * 0.2f) * 0.08f;
-            lantern.transform.position = chaplain.World + side + Vector3.up * (_lanternHeight + chaplain.Lift + bob);
+            var held = chaplain.Card != null ? chaplain.Card.HeldProp : null;
+            if (held != null)
+            {
+                lantern.transform.position = held.position;
+            }
+            else
+            {
+                var side = new Vector3(chaplain.Facing.x, 0f, chaplain.Facing.y) * 0.38f;
+                var bob = Mathf.Sin(now * 2.6f + chaplain.Phase) * 0.07f + Mathf.Abs(Mathf.Sin(now * 5.2f + chaplain.Phase)) * Mathf.Min(1f, chaplain.Move.magnitude * 0.2f) * 0.08f;
+                lantern.transform.position = chaplain.World + side + Vector3.up * (_lanternHeight + chaplain.Lift + bob);
+            }
             var flicker = 1f + 0.06f * Mathf.Sin(now * 13.7f + chaplain.Phase) + 0.04f * Mathf.Sin(now * 23.1f);
             var target = _lanternIntensity * (1f + _lanternNightBoost * nightBlend) * flicker;
             lantern.intensity = Mathf.MoveTowards(lantern.intensity, target, deltaTime * 6f);

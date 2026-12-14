@@ -57,6 +57,7 @@ namespace TechDemo
         [SerializeField] private float _xpFallbackSeconds = 3.5f;
         [SerializeField] private int _prewarmPerFrame = 6;
         [SerializeField] private int _seed = 1207;
+        [SerializeField] private float _survivorFireClear = 3f;
 
         private readonly float[] _mouthHealth = new float[WorldLayout.RegionCount];
         private readonly float[] _mouthHitRadius = new float[WorldLayout.RegionCount];
@@ -436,6 +437,10 @@ namespace TechDemo
 
         internal void BurnLantern(Vector2 position, float radius)
         {
+            if (_survivor != null && _survivor.Releasing && SurvivorRescue.FireTooClose(position, radius, _survivor.ManPosition, _survivorFireClear))
+            {
+                return;
+            }
             Burn(position, radius);
         }
 

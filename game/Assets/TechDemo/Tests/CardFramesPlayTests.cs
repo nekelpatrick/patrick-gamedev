@@ -35,6 +35,7 @@ namespace TechDemo.Tests
             {
                 Assert.Ignore("a card system from a loaded scene is alive, its camera could cull the probe");
             }
+            ModelLibrary.Enabled = false;
         }
 
         [UnityTearDown]
@@ -55,6 +56,7 @@ namespace TechDemo.Tests
             _ownsSystem = false;
             _actor = null;
             _assets = null;
+            ModelLibrary.Enabled = true;
             yield return null;
         }
 
