@@ -3,8 +3,8 @@ param(
     [string]$PromptFile,
     [Parameter(Mandatory = $true)]
     [string]$Out,
-    [string]$Model = 'gpt-5.6-sol',
-    [string]$Effort = 'ultra',
+    [string]$Model = 'gpt-5.6-luna',
+    [string]$Effort = 'low',
     [string]$Root = '',
     [string[]]$Image = @(),
     [string]$ImageList = ''
