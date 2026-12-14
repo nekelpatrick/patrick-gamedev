@@ -3,7 +3,7 @@
 Patrick Gamedev Core, version 0.2.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 Code meant for every later game in this workspace: time control, game feel, sound made in code,
-combat timing, sprite atlas animation, an occluder fade, 2D spatial queries, procedural meshes and particles, debug
+combat timing, sprite atlas animation, a clip player for 3D characters, humanoid ragdolls, an occluder fade, 2D spatial queries, procedural meshes and particles, debug
 capture and telemetry, plus editor code for headless Windows builds and setup scripts. Code that only one game needs never
 goes in here; it stays in that game's own assemblies. New code follows the Unity rules in the
 workspace's `CLAUDE.md` and comes with EditMode tests.
@@ -131,6 +131,29 @@ material.mainTextureScale = new Vector2(st.x, st.y);
 material.mainTextureOffset = new Vector2(st.z, st.w);
 ```
 
+### Clip player
+
+| Type | What it does | Main entry point |
+|-|-|-|
+| `ClipCrossfade` | Pure crossfade weights over a fixed number of slots. A fade starts from the blend the last one reached, eases with a smoothstep and ends with the target at 1 and every other slot at 0; the weights always sum to 1. | `FadeTo(slot, seconds)`, `Step(deltaTime)`, `Weight(slot)`, `Snap(slot)` |
+| `ClipPlayer` | Plays named `AnimationClip`s on an `Animator` through a `PlayableGraph`, with no `AnimatorController` asset. A base layer crossfades between the clips; an optional overlay layer plays one overlay clip on top at a weight the caller drives, for a hit or a flinch. | `Play(slot, fadeSeconds, restart)`, `Tick(deltaTime)`, `SetSpeed`, `Seek`, `PlayOverlay`, `OverlayWeight`, `Dispose()` |
+
+The graph runs on game time, so the `Animator` evaluates it every frame on its own. `Tick` steps the
+crossfade and writes the mixer weights; call it once a frame. A null entry in the clip array is an
+empty slot that `Play` refuses, so one slot layout can serve characters that lack some clips.
+`IndexOf(name)` finds a slot by clip name. `Play` with `restart` rewinds the clip, which a one-shot
+such as a strike needs; `Seek` jumps it to a time, for a strike that must land on a set moment.
+`Evaluate(deltaTime)` steps the graph by hand, for tests and for a pose that must be current before
+the next animation pass. `Pause` and `Resume` stop and restart the graph. `Dispose` destroys the
+graph; call it from `OnDestroy`.
+
+```csharp
+var player = new ClipPlayer(animator, new[] { idle, walk, run, strike }, new[] { flinch }, name);
+player.Play(1, 0.15f);
+player.SetSpeed(1, AtlasFrames.StrideRate(speed, walk.length, stride, 0.6f, 1.8f));
+player.Tick(Time.deltaTime);
+```
+
 ## Audio
 
 | Type | What it does | Main entry point |
@@ -240,6 +263,41 @@ flags for you (see `docs/DEV.md`).
 |-|-|-|
 | `ParticleBuilder` | Builds `ParticleSystem` objects from code: a bare world-space layer, setters for the main, emission, shape, color, size, noise, velocity, drag, collision, sub-emitter and renderer settings, and three looping presets that return null without a material. | `Layer`, `Burst`, `Flames`, `Embers`, `Smoke` |
 | `ParticleGradients` | Gradients for color over lifetime. | `Fade`, `Cool`, `Fire`, `Blink`, `Flare`, `Puff` |
+
+## Physics
+
+| Type | What it does | Main entry point |
+|-|-|-|
+| `HumanoidBoneMap` | The bones of a humanoid, by `HumanBodyBones`, read from a human `Animator` or set by hand. | `FromAnimator(animator)`, `Set(bone, transform)`, `Complete` |
+| `HumanoidRagdoll` | Builds a ragdoll on those bones: a `Rigidbody` on the hips, the torso (the chest, or the spine without one), the head, both upper and lower legs and both upper and lower arms, a box for the pelvis and torso, a sphere for the head, a capsule per limb, and a `CharacterJoint` from each part to its parent. It switches the body between animated and simulated. | `Build(root, bones, settings)`, `SetAnimated()`, `Simulate(velocity)`, `AddVelocity`, `Freeze()`, `Resting(speed)` |
+| `RagdollSettings` | Total mass, physics material and layer, interpolation, damping and the depenetration speed cap. | `RagdollSettings.Default`, `WithMass`, `WithMaterial` |
+| `RagdollLimit`, `RagdollAxis` | One joint's twist and swing limits, its axes in the body's frame, and the limb radius as a share of its length. | `HumanoidRagdoll.Limit(bone)` |
+| `RagdollBudget` | Caps how many ragdolls simulate at once. Admitting one past the cap freezes the oldest and hands it back. | `Admit(ragdoll)`, `Release(ragdoll)`, `ReleaseStill()` |
+| `IRagdoll`, `RagdollState` | What the budget needs from a ragdoll, and its three states. | `Simulating`, `Freeze()` |
+
+`Build` returns null and adds nothing when a required bone is missing (`HumanoidRagdoll.CanBuild`).
+Building twice reuses the components it added the first time. The masses follow a fixed share
+per part, scaled so they sum to the settings' total; the joint limits follow Unity's ragdoll
+wizard. The body's frame comes from the root's up axis and the line between the upper arms, so a
+model in a T or A pose works, and each joint axis snaps to the bone's nearest local axis.
+
+A built ragdoll starts animated: kinematic bodies with collisions off, so the clip player drives
+the bones and nothing collides. `Simulate` turns on the colliders, makes the bodies dynamic, ignores
+collisions between its own parts and gives every part the velocity passed in; `AddVelocity` adds a
+blow to one part. `Freeze` makes the bodies kinematic where they lie and keeps their colliders, so
+a body others fall on stays solid; `Freeze(false)` drops the colliders too. `Resting(speed)` is true
+once no part moves faster than that.
+
+```csharp
+var bones = HumanoidBoneMap.FromAnimator(animator);
+var ragdoll = HumanoidRagdoll.Build(animator.transform, bones, RagdollSettings.Default.WithMass(80f));
+animator.enabled = false;
+ragdoll.Simulate(hitDirection * 4f);
+budget.Admit(ragdoll);
+```
+
+Types in this module live in the `PatrickGamedev.Core` namespace, like the other modules, so they
+do not hide `UnityEngine.Physics`.
 
 ## Procedural
 

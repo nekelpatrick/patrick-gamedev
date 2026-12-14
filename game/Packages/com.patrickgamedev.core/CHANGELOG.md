@@ -6,8 +6,20 @@ Notable changes to `com.patrickgamedev.core`, newest first, in the
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
 ### Added
 
+- Physics, a new module in the `PatrickGamedev.Core` namespace: `HumanoidRagdoll` builds a
+  ragdoll of eleven bodies, boxes, a sphere, limb capsules and `CharacterJoint`s on the bones a
+  human `Animator` maps (`HumanoidBoneMap`), with mass shares and joint limits after Unity's ragdoll
+  wizard, and switches between animated, simulating and frozen; `RagdollSettings`, `RagdollLimit`,
+  `RagdollAxis`, `RagdollState`; and `RagdollBudget`, which caps how many `IRagdoll`s simulate at
+  once and freezes the oldest. The package now declares the physics module as a dependency.
+- Animation: `ClipPlayer` plays named `AnimationClip`s on an `Animator` through a `PlayableGraph`
+  without an `AnimatorController`, with a crossfading base layer and an overlay layer for hits, and
+  `ClipCrossfade` holds its pure weight math. The package now declares the animation module as a
+  dependency.
 - Rendering, a new module with its own namespace, `PatrickGamedev.Core.Rendering`: an occluder
   fade that dithers away what stands between the camera and a target. `OccluderFade` feeds the
   cone to the shader through the globals `_OccluderFadeFocus` and `_OccluderFadeShape`;

@@ -1,13 +1,15 @@
 {
   "name": "com.patrickgamedev.core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "displayName": "Patrick Gamedev Core",
-  "description": "Reusable code for any game in this workspace, in thirteen runtime modules: Animation (sprite atlas clips read from JSON, frame math for loops, timed strikes and stride-matched walks), Audio (code-made sound effects and DSP, a pitch ladder, a pooled player, a voice allocator with a limit per sound, stereo pan and gain from a screen position, a music player with ducking, a sample recorder and a WAV writer), Combat (input-buffered attack chains, charge meter, combo counter), Debug (command-line flags, auto screenshots, camera captures to PNG, audio capture, frame probe), Feel (critically damped spring, trauma shake), Fx (particle builder and gradients), Procedural (mesh builder), Random (seeded random, lattice noise), Rendering (an occluder fade: a dithered URP Lit shader, the camera-to-target cone it reads and a helper that swaps materials onto it at load), Spatial (2D spatial hash, arc tests, circle obstacles with avoidance and push-out, screen-edge pins, steering with weighted separation, arrival, turning and bounds), Telemetry (run log, frame time stats, section timer), Text (cached number strings) and Time (time control with hitstop, time scale arbiter, a slow-motion stack with ramp-out, cooldowns per key, phase clock). Editor side: headless Windows builds and Setup, idempotent helpers that write assets, materials and serialized fields and log each change.",
+  "description": "Reusable code for any game in this workspace, in fourteen runtime modules: Animation (sprite atlas clips read from JSON, frame math for loops, timed strikes and stride-matched walks, and a Playables clip player that crossfades named clips on an Animator without a controller asset and plays an overlay layer through an optional avatar mask), Audio (code-made sound effects and DSP, a pitch ladder, a pooled player, a voice allocator with a limit per sound, stereo pan and gain from a screen position, a music player with ducking, a sample recorder and a WAV writer), Combat (input-buffered attack chains, charge meter, combo counter), Debug (command-line flags, auto screenshots, camera captures to PNG, audio capture, frame probe), Feel (critically damped spring, trauma shake), Fx (particle builder and gradients), Physics (a humanoid ragdoll built from an Animator's bones that switches between animated and simulated, and a budget that caps how many simulate at once), Procedural (mesh builder), Random (seeded random, lattice noise), Rendering (an occluder fade: a dithered URP Lit shader, the camera-to-target cone it reads and a helper that swaps materials onto it at load), Spatial (2D spatial hash, arc tests, circle obstacles with avoidance and push-out, screen-edge pins, steering with weighted separation, arrival, turning and bounds), Telemetry (run log, frame time stats, section timer), Text (cached number strings) and Time (time control with hitstop, time scale arbiter, a slow-motion stack with ramp-out, cooldowns per key, phase clock). Editor side: headless Windows builds and Setup, idempotent helpers that write assets, materials and serialized fields and log each change.",
   "unity": "6000.0",
   "dependencies": {
+    "com.unity.modules.animation": "1.0.0",
     "com.unity.modules.audio": "1.0.0",
     "com.unity.modules.imageconversion": "1.0.0",
     "com.unity.modules.particlesystem": "1.0.0",
+    "com.unity.modules.physics": "1.0.0",
     "com.unity.modules.screencapture": "1.0.0"
   }
 }
