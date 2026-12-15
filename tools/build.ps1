@@ -66,6 +66,8 @@ Write-Host "Method:  $Method"
 Write-Host "Output:  $OutputDir"
 Write-Host "Log:     $logFile"
 
+$buildInfo = Join-Path $OutputDir 'Windows\build-info.txt'
+$started = Get-Date
 $proc = Start-Process -FilePath $UnityPath -ArgumentList $unityArgs -PassThru
 # Touch the handle so ExitCode stays readable after the process exits.
 $null = $proc.Handle
@@ -78,6 +80,14 @@ if (-not $proc.WaitForExit($TimeoutMinutes * 60 * 1000)) {
 }
 
 if ($proc.ExitCode -eq 0) {
+    if ($Method -eq 'PatrickGamedev.Core.Editor.BuildTools.BuildWindows') {
+        $info = Get-Item -LiteralPath $buildInfo -ErrorAction SilentlyContinue
+        if (-not $info -or $info.PSIsContainer -or $info.LastWriteTime -lt $started) {
+            Write-Host "BUILD FAILED: Unity exited 0, but this run wrote no $buildInfo. Log tail:"
+            if (Test-Path -LiteralPath $logFile) { Get-Content -LiteralPath $logFile -Tail 40 }
+            exit 1
+        }
+    }
     Write-Host "BUILD OK. Output: $OutputDir"
     exit 0
 }

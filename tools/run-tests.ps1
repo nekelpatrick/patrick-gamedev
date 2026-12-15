@@ -50,6 +50,10 @@ New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
 $resultsXml = Join-Path $artifacts 'results.xml'
 $logFile = Join-Path $artifacts 'test.log'
 Remove-Item -LiteralPath $resultsXml, $logFile -Force -ErrorAction SilentlyContinue
+if (Test-Path -LiteralPath $resultsXml) {
+    Write-Host "Could not delete the previous $resultsXml, so this run's results could not be told apart from it."
+    exit 3
+}
 
 # Never add -quit: it ends the test run early. The runner exits on its own.
 $unityArgs = @(

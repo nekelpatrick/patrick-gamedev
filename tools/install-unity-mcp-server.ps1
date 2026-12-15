@@ -72,7 +72,7 @@ try {
 
     $extract = Join-Path $work 'x'
     Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
-    $found = Get-ChildItem -LiteralPath $extract -Recurse -Filter 'gamedev-mcp-server.exe' | Sort-Object { $_.FullName.Length } | Select-Object -First 1
+    $found = Get-ChildItem -LiteralPath $extract -Recurse -File -Filter 'gamedev-mcp-server.exe' | Sort-Object { $_.FullName.Length } | Select-Object -First 1
     if (-not $found) {
         Write-Host "gamedev-mcp-server.exe not found inside $zipName."
         exit 1
@@ -87,6 +87,10 @@ try {
     if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $target | Out-Null
     Get-ChildItem -LiteralPath $found.DirectoryName | Copy-Item -Destination $target -Recurse -Force
+    if (-not (Test-InstalledExe $exe)) {
+        Write-Host "The copy at $exe is not a Windows executable, so no version was recorded."
+        exit 1
+    }
     Set-Content -LiteralPath $versionFile -Value $Version -Encoding ASCII
     Write-Host "Installed gamedev-mcp-server $Version at $exe"
     exit 0
