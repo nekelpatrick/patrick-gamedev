@@ -3,6 +3,7 @@ import os
 import sys
 import traceback
 
+import bmesh
 import bpy
 import numpy as np
 
@@ -10,8 +11,22 @@ USAGE = (
     "blender --background --python tools/glb-to-fbx.py -- "
     "<in.glb> <out.fbx> <triangles> <height_m> "
     "[--clip NAME] [--skeleton-only] [--fps 30] [--max-texture 2048] [--report out.json] "
-    "[--cloth-to-hips] [--pale-knee V] [--dark-cloth] [--dull-gold] [--clear-cloth-crosses]"
+    "[--cloth-to-hips] [--pale-knee V] [--dark-cloth] [--dull-gold] [--clear-cloth-crosses] "
+    "[--short-cape H] [--smooth-red R] [--steel-lift F] [--leather-pale V] [--fur-value F] [--cut-bridges]"
 )
+
+VALUES = {
+    "--pale-knee": ("pale_knee", float),
+    "--clip": ("clip", str),
+    "--fps": ("fps", int),
+    "--max-texture": ("max_texture", int),
+    "--report": ("report", str),
+    "--short-cape": ("short_cape", float),
+    "--smooth-red": ("smooth_red", int),
+    "--steel-lift": ("steel_lift", float),
+    "--leather-pale": ("leather_pale", float),
+    "--fur-value": ("fur_value", float),
+}
 
 FLAGS = {
     "--skeleton-only": "skeleton_only",
@@ -19,6 +34,7 @@ FLAGS = {
     "--dark-cloth": "dark_cloth",
     "--dull-gold": "dull_gold",
     "--clear-cloth-crosses": "clear_crosses",
+    "--cut-bridges": "cut_bridges",
 }
 
 
@@ -26,27 +42,18 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     positional = []
     opts = {"clip": "", "skeleton_only": False, "fps": 30, "max_texture": 2048, "report": "",
-            "cloth_to_hips": False, "pale_knee": 0.0, "dark_cloth": False, "dull_gold": False, "clear_crosses": False}
+            "cloth_to_hips": False, "pale_knee": 0.0, "dark_cloth": False, "dull_gold": False, "clear_crosses": False,
+            "short_cape": 0.0, "smooth_red": 0, "steel_lift": 1.0, "leather_pale": 0.0, "fur_value": 1.0,
+            "cut_bridges": False}
     i = 0
     while i < len(argv):
         a = argv[i]
         if a in FLAGS:
             opts[FLAGS[a]] = True
             i += 1
-        elif a == "--pale-knee":
-            opts["pale_knee"] = float(argv[i + 1])
-            i += 2
-        elif a == "--clip":
-            opts["clip"] = argv[i + 1]
-            i += 2
-        elif a == "--fps":
-            opts["fps"] = int(argv[i + 1])
-            i += 2
-        elif a == "--max-texture":
-            opts["max_texture"] = int(argv[i + 1])
-            i += 2
-        elif a == "--report":
-            opts["report"] = argv[i + 1]
+        elif a in VALUES:
+            key, kind = VALUES[a]
+            opts[key] = kind(argv[i + 1])
             i += 2
         else:
             positional.append(a)
@@ -217,7 +224,7 @@ def relax(obj, values, rounds):
     return current
 
 
-def cloth_to_hips(arm, meshes, height):
+def cloth_to_hips(arm, meshes, height, size):
     if arm is None:
         return {"cloth_vertices": 0}
     bones = {short_name(b.name): b for b in arm.data.bones}
@@ -235,6 +242,10 @@ def cloth_to_hips(arm, meshes, height):
         chain = [n for n in chain if n in bones]
         for k in range(len(chain) - 1):
             segments.append((head(chain[k]), head(chain[k + 1])))
+    feet = []
+    for side in SIDES:
+        chain = [n for n in (side + "Foot", side + "ToeBase", side + "Toe_End") if n in bones]
+        feet.append((head(chain[0]), head(chain[-1])))
     hip_z = head("Hips")[2]
     foot_z = min(head("LeftFoot")[2], head("RightFoot")[2])
     span = max(1e-4, hip_z - foot_z)
@@ -242,6 +253,8 @@ def cloth_to_hips(arm, meshes, height):
     r_in = 0.075 * scale
     r_out = 0.14 * scale
     moved = 0
+    grounded = 0
+    plated = 0
     for obj in meshes:
         short = {g.index: short_name(g.name) for g in obj.vertex_groups}
         leg_groups = {}
@@ -261,7 +274,18 @@ def cloth_to_hips(arm, meshes, height):
         dist = np.full(len(co), np.inf)
         for a, b in segments:
             dist = np.minimum(dist, segment_distance(co, a, b))
-        cloth = relax(obj, smooth(r_in, r_out, dist), 8)
+        cloth = smooth(r_in, r_out, dist)
+        metal = metal_vertices(obj, size)
+        if metal is not None:
+            plated += int(np.count_nonzero((cloth > 0.5) & (metal > 0.5)))
+            cloth = cloth * (1.0 - smooth(0.35, 0.65, metal))
+        cloth = relax(obj, cloth, 8)
+        near = np.full(len(co), np.inf)
+        for a, b in feet:
+            near = np.minimum(near, segment_distance(co, a, b))
+        floor = 1.0 - (1.0 - smooth(foot_z, foot_z + 0.12 * scale, co[:, 2])) * (1.0 - smooth(0.1 * scale, 0.16 * scale, near))
+        grounded += int(np.count_nonzero((cloth > 0.5) & (floor < 0.5)))
+        cloth = cloth * floor
         drop = np.clip((hip_z - co[:, 2]) / span, 0.0, 1.0)
         keep = 0.2 + 0.3 * np.clip((drop - 0.4) / 0.6, 0.0, 1.0)
         for v in obj.data.vertices:
@@ -286,7 +310,128 @@ def cloth_to_hips(arm, meshes, height):
                     thigh[side].add([v.index], totals[side] * c * k, "ADD")
             hips_group.add([v.index], total * c * (1.0 - k), "ADD")
             moved += 1
-    return {"cloth_vertices": moved, "r_in": r_in, "r_out": r_out}
+    return {"cloth_vertices": moved, "grounded": grounded, "plated": plated, "r_in": r_in, "r_out": r_out}
+
+
+def cut_bridges(meshes, height):
+    reach_limit = 0.2 * height / 1.8
+    removed = 0
+    for obj in meshes:
+        groups = {g.index: short_name(g.name) for g in obj.vertex_groups}
+        if not groups:
+            continue
+        reach = set()
+        body = set()
+        for index, name in groups.items():
+            for side in SIDES:
+                if name in (side + "Hand", side + "ForeArm"):
+                    reach.add(index)
+                if name.startswith(side) and name[len(side):] in LEG_PARTS:
+                    body.add(index)
+            if name == "Hips":
+                body.add(index)
+        owner = np.full(len(obj.data.vertices), -1, dtype=np.int64)
+        for v in obj.data.vertices:
+            best = 0.0
+            for g in v.groups:
+                if g.weight > best:
+                    best = g.weight
+                    owner[v.index] = g.group
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        kill = []
+        for f in bm.faces:
+            owners = [int(owner[v.index]) for v in f.verts]
+            if not (any(o in reach for o in owners) and any(o in body for o in owners)):
+                continue
+            if max(e.calc_length() for e in f.edges) > reach_limit:
+                kill.append(f)
+        removed += len(kill)
+        bmesh.ops.delete(bm, geom=kill, context="FACES")
+        loose = [v for v in bm.verts if not v.link_faces]
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.update()
+    return {"bridge_faces": removed}
+
+
+def base_pixels(obj, size):
+    for slot in obj.material_slots:
+        bsdf = find_principled(slot.material) if slot.material is not None else None
+        if bsdf is None:
+            continue
+        img, _ = trace_image(bsdf.inputs.get("Base Color"))
+        if img is not None:
+            return read_pixels(img, size)
+    return None
+
+
+def vertex_colors(obj, px):
+    me = obj.data
+    h, w = px.shape[0], px.shape[1]
+    loops = len(me.loops)
+    uv = np.empty(loops * 2, dtype=np.float64)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    uv = uv.reshape(loops, 2)
+    index = np.empty(loops, dtype=np.int64)
+    me.loops.foreach_get("vertex_index", index)
+    x = np.clip((uv[:, 0] * w).astype(np.int64), 0, w - 1)
+    y = np.clip((uv[:, 1] * h).astype(np.int64), 0, h - 1)
+    rgb = px[y, x, :3].astype(np.float64)
+    total = np.zeros((len(me.vertices), 3))
+    np.add.at(total, index, rgb)
+    count = np.bincount(index, minlength=len(me.vertices)).astype(np.float64)
+    return total / np.maximum(count, 1.0)[:, None]
+
+
+def metal_vertices(obj, size):
+    for slot in obj.material_slots:
+        bsdf = find_principled(slot.material) if slot.material is not None else None
+        if bsdf is None:
+            continue
+        img, channel = trace_image(bsdf.inputs.get("Metallic"))
+        if img is None:
+            continue
+        px = read_pixels(img, size)
+        if px is None:
+            continue
+        value = channel_of(px, channel, 2)
+        return vertex_colors(obj, np.repeat(value[:, :, None], 3, axis=2))[:, 0]
+    return None
+
+
+def short_cape(arm, meshes, height, fraction, size):
+    bones = {short_name(b.name): b for b in arm.data.bones} if arm is not None else {}
+    if "Spine1" not in bones:
+        return {"cape_faces": 0, "missing": "Spine1"}
+    scale = height / 1.8
+    back = float((arm.matrix_world @ bones["Spine1"].head_local).y) + 0.02 * scale
+    base = fraction * height
+    half = 0.45 * scale
+    removed = 0
+    for obj in meshes:
+        px = base_pixels(obj, size)
+        if px is None:
+            continue
+        rgb = vertex_colors(obj, px)
+        co = world_vertices(obj)
+        r, g, b = rgb[:, 0], rgb[:, 1], rgb[:, 2]
+        cape = (r > g * 1.5) & (r > b * 1.4) & (r > 0.08) & (co[:, 1] > back)
+        cut = base + 0.12 * scale * np.minimum(1.0, np.abs(co[:, 0]) / half) ** 2
+        below = co[:, 2] < cut
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bm.verts.ensure_lookup_table()
+        kill = [f for f in bm.faces if all(cape[v.index] and below[v.index] for v in f.verts)]
+        removed += len(kill)
+        bmesh.ops.delete(bm, geom=kill, context="FACES")
+        loose = [v for v in bm.verts if not v.link_faces]
+        bmesh.ops.delete(bm, geom=loose, context="VERTS")
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.update()
+    return {"cape_faces": removed, "cut": base}
 
 
 def box_blur(a, r):
@@ -336,6 +481,41 @@ def grade_albedo(px, metal, opts):
         rgb = rgb + (fill - rgb) * cross[:, :, None]
         stats["cross_pixels"] = int((cross > 0.5).sum())
         mx = rgb.max(axis=2)
+        mn = rgb.min(axis=2)
+        sat = np.where(mx > 1e-6, (mx - mn) / np.maximum(mx, 1e-6), 0.0)
+        cloth = smooth(0.30, 0.18, sat)
+    if opts["smooth_red"] > 0:
+        r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+        red = ((r > g * 1.5) & (r > b * 1.4) & (r > 0.06)).astype(np.float64) * nonmetal
+        radius = opts["smooth_red"]
+        weight = np.maximum(box_blur(box_blur(red, radius), radius), 1e-3)
+        soft = np.empty_like(rgb)
+        for ch in range(3):
+            soft[:, :, ch] = box_blur(box_blur(rgb[:, :, ch] * red, radius), radius) / weight
+        keep = 0.35
+        rgb = rgb + (soft * (1.0 - keep) + rgb * keep - rgb) * red[:, :, None]
+        stats["red_pixels"] = int((red > 0.5).sum())
+    if opts["steel_lift"] != 1.0 and metal is not None:
+        steel = smooth(0.35, 0.65, metal)
+        rgb = rgb * (1.0 + (opts["steel_lift"] - 1.0) * steel)[:, :, None]
+        stats["steel_pixels"] = int((steel > 0.5).sum())
+    leather = np.zeros_like(mx)
+    if opts["leather_pale"] > 0.0:
+        h, w = mx.shape
+        level = box_blur(mx, max(4, w // 96))
+        leather = smooth(opts["leather_pale"], opts["leather_pale"] + 0.08, level) * cloth * nonmetal
+        edge = np.clip(box_blur(leather, max(4, w // 96)) * 2.5, 0.0, 1.0) * smooth(0.36, 0.46, mx) * cloth * nonmetal
+        leather = np.maximum(leather, edge)
+        detail = np.clip(mx / np.maximum(level, 1e-3), 0.6, 1.4)[:, :, None]
+        hide = np.array([0.16, 0.115, 0.085]) * detail
+        rgb = rgb + (hide - rgb) * leather[:, :, None]
+        stats["leather_pixels"] = int((leather > 0.5).sum())
+    if opts["fur_value"] != 1.0:
+        fur = cloth * nonmetal * (1.0 - leather)
+        rgb = rgb * (1.0 - (1.0 - opts["fur_value"]) * fur)[:, :, None]
+        blue = rgb[:, :, 2]
+        rgb[:, :, 2] = blue + (np.minimum(blue, rgb[:, :, 1] * 0.92) - blue) * fur
+        stats["fur_pixels"] = int((fur > 0.5).sum())
     if opts["dark_cloth"]:
         weight = cloth * nonmetal * smooth(0.40, 0.52, mx)
         detail = np.clip(mx / 0.62, 0.6, 1.3)[:, :, None]
@@ -356,7 +536,8 @@ def grade_albedo(px, metal, opts):
 
 
 def wants_grade(opts):
-    return opts["dull_gold"] or opts["clear_crosses"] or opts["dark_cloth"] or opts["pale_knee"] > 0.0
+    return (opts["dull_gold"] or opts["clear_crosses"] or opts["dark_cloth"] or opts["pale_knee"] > 0.0
+            or opts["smooth_red"] > 0 or opts["steel_lift"] != 1.0 or opts["leather_pale"] > 0.0 or opts["fur_value"] != 1.0)
 
 
 def decimate(meshes, target):
@@ -620,7 +801,13 @@ def run(opts):
 
     cloth = None
     if meshes and arm is not None and opts["cloth_to_hips"] and not opts["skeleton_only"]:
-        cloth = cloth_to_hips(arm, meshes, opts["height"] if opts["height"] > 0.0 else 1.8)
+        cloth = cloth_to_hips(arm, meshes, opts["height"] if opts["height"] > 0.0 else 1.8, opts["max_texture"])
+    bridges = None
+    if meshes and opts["cut_bridges"] and not opts["skeleton_only"]:
+        bridges = cut_bridges(meshes, opts["height"] if opts["height"] > 0.0 else 1.8)
+    cape = None
+    if meshes and opts["short_cape"] > 0.0 and not opts["skeleton_only"]:
+        cape = short_cape(arm, meshes, opts["height"] if opts["height"] > 0.0 else 1.8, opts["short_cape"], opts["max_texture"])
 
     tri_before, tri_after = 0, 0
     if meshes and not opts["skeleton_only"]:
@@ -722,6 +909,8 @@ def run(opts):
         "fps": opts["fps"],
         "textures": textures,
         "cloth": cloth,
+        "cape": cape,
+        "bridges": bridges,
         "grades": grades,
     }
     print("GLB2FBX " + json.dumps(report))
