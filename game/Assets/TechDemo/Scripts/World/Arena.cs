@@ -173,6 +173,14 @@ namespace TechDemo
             }
         }
 
+        public void HitMouth(int index, float strength)
+        {
+            if (ValidMouth(index))
+            {
+                _mouths[index].Hit(strength);
+            }
+        }
+
         public void CloseMouth(int index)
         {
             if (!ValidMouth(index))

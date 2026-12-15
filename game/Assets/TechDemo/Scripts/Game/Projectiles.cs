@@ -20,7 +20,7 @@ namespace TechDemo
         private const float BoltLength = 0.8f;
         private const float BoltThickness = 0.055f;
         private const float SlagGravity = 16f;
-        private const float SlagSize = 0.6f;
+        private const float SlagSize = 0.42f;
         private const float SlagRadius = 1.8f;
         private const float SlagDamage = 12f;
         private const float SlagKnock = 3.5f;
@@ -90,9 +90,9 @@ namespace TechDemo
                 body.localScale = new Vector3(BoltThickness, BoltThickness, BoltLength);
                 var trail = body.gameObject.AddComponent<TrailRenderer>();
                 trail.sharedMaterial = trailMaterial;
-                trail.time = 0.14f;
+                trail.time = 0.08f;
                 trail.minVertexDistance = 0.08f;
-                trail.widthMultiplier = 0.08f;
+                trail.widthMultiplier = 0.035f;
                 trail.widthCurve = trailWidth;
                 trail.colorGradient = trailColors;
                 trail.numCapVertices = 0;

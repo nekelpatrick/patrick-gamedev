@@ -19,6 +19,7 @@ namespace TechDemo
         private readonly float[] _ends = new float[Slots];
         private readonly float[] _ramps = new float[Slots];
         private float _baseFixedDeltaTime = 0.02f;
+        private float _held = 1f;
         private bool _slowActive;
         private bool _built;
 
@@ -71,6 +72,24 @@ namespace TechDemo
             Apply(now);
         }
 
+        public void Hold(float timeScale)
+        {
+            if (!_built)
+            {
+                return;
+            }
+
+            _held = Mathf.Clamp(timeScale, _minSlowScale, 1f);
+            _slowActive = true;
+            Apply(Time.unscaledTime);
+        }
+
+        public void Release()
+        {
+            _held = 1f;
+            Restore();
+        }
+
         private void Update()
         {
             if (_slowActive)
@@ -107,8 +126,8 @@ namespace TechDemo
 
         private void Apply(float now)
         {
-            var scale = 1f;
-            var any = false;
+            var scale = _held;
+            var any = _held < 1f;
             for (var i = 0; i < Slots; i++)
             {
                 if (_ends[i] <= now)

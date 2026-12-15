@@ -28,7 +28,7 @@ namespace TechDemo
 
         [Header("Moon")]
         [SerializeField] private Color _moonColor = LightingPalette.MoonColor;
-        [SerializeField] private float _moonIntensity = 1.4f;
+        [SerializeField] private float _moonIntensity = 2f;
         [SerializeField] private float _moonElevation = 42f;
         [SerializeField] private float _moonHeading = 22f;
         [SerializeField] private float _moonShadowStrength = 0.7f;
@@ -42,7 +42,7 @@ namespace TechDemo
         [SerializeField] private Color _dayFillColor = LightingPalette.DayFillColor;
         [SerializeField] private Color _nightFillColor = LightingPalette.NightFillColor;
         [SerializeField] private float _dayFillIntensity = 0.28f;
-        [SerializeField] private float _nightFillIntensity = 1.25f;
+        [SerializeField] private float _nightFillIntensity = 1.7f;
         [SerializeField] private float _fillElevation = 30f;
         [SerializeField] private float _fillHeading = 14f;
 
@@ -57,8 +57,9 @@ namespace TechDemo
         [Header("Daylight and regions")]
         [SerializeField] private float _daylightSeconds = 3f;
         [SerializeField] private float _revealSeconds = 3f;
-        [SerializeField] private float _revealFeather = 0.14f;
-        [SerializeField] private float _punchExposure = 0.24f;
+        [SerializeField] private float _revealFeather = 0.3f;
+        [SerializeField] private float _revealLead = 3f;
+        [SerializeField] private float _punchExposure = 0.1f;
         [SerializeField] private float _punchRise = 1.3f;
         [SerializeField] private float _punchFall = 3.2f;
         [SerializeField] private float _debugRevealDelay = 6f;
@@ -67,14 +68,14 @@ namespace TechDemo
         [SerializeField] private int _cookieResolution = 256;
         [SerializeField] private float _cookieMargin = 18f;
         [SerializeField] private float _sunTaken = 0.3f;
-        [SerializeField] private float _moonTaken = 0.2f;
+        [SerializeField] private float _moonTaken = 0.65f;
         [SerializeField] private float _takenVariation = 0.22f;
         [SerializeField] private float _cookieEdge = 4.5f;
         [SerializeField] private float _cookieRagged = 3f;
         [SerializeField] private float _cloudScale = 11f;
         [SerializeField] private float _gapScale = 6f;
         [SerializeField] private float _gapReach = 10f;
-        [SerializeField] private float _revealJitter = 0.22f;
+        [SerializeField] private float _revealJitter = 0.05f;
         [SerializeField] private float _cookieRate = 15f;
         [SerializeField] private float _tintStep = 0.012f;
         [SerializeField] private int _seed = 4127;
@@ -113,14 +114,15 @@ namespace TechDemo
         [Header("Depth of field")]
         [SerializeField] private float _defaultFocusDistance = LightingPalette.DefaultFocusDistance;
         [SerializeField] private float _focalLength = 300f;
-        [SerializeField] private float _blurStrength = 2f;
+        [SerializeField] private float _blurStrength = 0.6f;
+        [SerializeField] private float _filmBlurStrength = 2f;
         [SerializeField] private float _calmApertureScale = 3.5f;
         [SerializeField] private int _bladeCount = 6;
         [SerializeField] private float _bladeCurvature = 0.85f;
         [SerializeField] private float _bladeRotation = 15f;
 
         [Header("Flash, soft caps keep the frame from clipping")]
-        [SerializeField] private float _flashExposure = 0.4f;
+        [SerializeField] private float _flashExposure = 0.25f;
         [SerializeField] private float _flashExposureRate = 0.8f;
         [SerializeField] private float _flashBloom = 0.35f;
         [SerializeField] private float _flashBloomRate = 0.7f;
@@ -158,6 +160,7 @@ namespace TechDemo
         private bool _built;
         private bool _fillAllowed;
         private bool _depthOfFieldOn = true;
+        private bool _filmLens;
         private float _night;
         private float _lensCalm;
         private float _focus;
@@ -218,6 +221,7 @@ namespace TechDemo
 
             _mood = _taken[0];
             _depthOfFieldOn = !FilmFlags.Current.NoDepthOfField;
+            _filmLens = FilmFlags.Current.Still;
             var sunRotation = Quaternion.Euler(_sunElevation, _sunHeading, 0f);
             var moonRotation = Quaternion.Euler(_moonElevation, _moonHeading, 0f);
             _sun = CreateDirectional("Sun", sunRotation, _mood.Sun, _mood.SunIntensity, _mood.ShadowStrength, _sunDepthBias, _sunNormalBias);
@@ -274,8 +278,6 @@ namespace TechDemo
                 ApplyGrade();
             }
         }
-
-        public float LensCalm => _lensCalm;
 
         public static float CalmAperture(float aperture, float calm, float scale)
         {
@@ -658,7 +660,7 @@ namespace TechDemo
                 return;
             }
 
-            _shafts.Tick(_clock, _camera.transform.position);
+            _shafts.Tick(_clock, _camera.transform.position, FocusPoint());
         }
 
         private void BuildVolume()
@@ -812,18 +814,23 @@ namespace TechDemo
 
         private float FocusZ()
         {
+            return FocusPoint().z;
+        }
+
+        private Vector3 FocusPoint()
+        {
             if (_context != null && _context.CameraRig != null)
             {
-                return _context.CameraRig.FocusPoint.z;
+                return _context.CameraRig.FocusPoint;
             }
 
             if (_camera != null)
             {
                 var view = _camera.transform;
-                return view.position.z + view.forward.z * _focus;
+                return view.position + view.forward * _focus;
             }
 
-            return WorldLayout.Camp.z;
+            return WorldLayout.Camp;
         }
 
         private float LocalLight(float z)
@@ -844,8 +851,7 @@ namespace TechDemo
                 return 0f;
             }
 
-            var t = Mathf.Clamp01(_regionProgress[region]);
-            return t * t * (3f - 2f * t);
+            return RegionTone.RevealLight(_regionProgress[region] + _revealFeather, _revealLead);
         }
 
         private void ApplyLights(float day, float dark, float local)
@@ -892,13 +898,19 @@ namespace TechDemo
             return whole > 0.0001f ? Mathf.Clamp01(part / whole) : 1f;
         }
 
+        public static float Aperture(float focalLength, float blurStrength, float focus)
+        {
+            var filmDistance = focalLength * 0.001f;
+            return focalLength * filmDistance / (Mathf.Max(0.01f, blurStrength) * Mathf.Max(0.1f, focus - filmDistance));
+        }
+
         private void ApplyFocus()
         {
-            RenderSettings.fogStartDistance = _focus * _look.FogStart;
-            RenderSettings.fogEndDistance = _focus * Mathf.Max(_look.FogStart + 0.05f, _look.FogEnd);
+            var fogStart = Mathf.Max(LightingPalette.MinFogStart, _look.FogStart);
+            RenderSettings.fogStartDistance = _focus * fogStart;
+            RenderSettings.fogEndDistance = _focus * Mathf.Max(fogStart + 0.05f, _look.FogEnd);
 
-            var filmDistance = _focalLength * 0.001f;
-            var aperture = _focalLength * filmDistance / (Mathf.Max(0.01f, _blurStrength) * Mathf.Max(0.1f, _focus - filmDistance));
+            var aperture = Aperture(_focalLength, _filmLens ? _filmBlurStrength : _blurStrength, _focus);
             _depthOfField.focusDistance.value = _focus;
             _depthOfField.focalLength.value = _focalLength;
             _depthOfField.aperture.value = CalmAperture(aperture, _lensCalm, _calmApertureScale);

@@ -13,6 +13,8 @@ namespace TechDemo
         private const float RustLinger = 2.6f;
         private const float BodyLinger = 6f;
         private const float PropHeight = 0.8f;
+        private const float KillFreeze = 0.05f;
+        private const float BigKillFreeze = 0.09f;
 
         private readonly DemoContext _context;
         private readonly DemoGame _game;
@@ -21,7 +23,9 @@ namespace TechDemo
         private readonly int[] _hits = new int[160];
         private readonly Collider[] _colliders = new Collider[256];
         private readonly IHittable[] _struck = new IHittable[16];
+        private readonly Unit[] _swept = new Unit[32];
         private readonly float[] _sfxReady;
+        private int _sweptCount;
 
         public Combat(DemoContext context, DemoGame game, Roster roster, ComboCounter combo)
         {
@@ -76,12 +80,20 @@ namespace TechDemo
             }
         }
 
+        public int SweptCount => _sweptCount;
+
+        public Unit Swept(int index)
+        {
+            return _swept[index];
+        }
+
         public int Sweep(Unit attacker, Vector2 origin, Vector2 facing, float reach, float arc, float damage, float knock, float lift, float stun, Team victims, bool player)
         {
             var area = new Arc2D(origin, facing, reach, arc, InnerRadius);
             var found = _roster.Hash.Query(origin, reach + MaxRadius, _hits);
             var units = _roster.HashUnits;
             var count = 0;
+            ClearSwept();
             for (var i = 0; i < found; i++)
             {
                 var unit = units[_hits[i]];
@@ -102,6 +114,10 @@ namespace TechDemo
                 if (Strike(unit, attacker, damage, push, knock, lift, stun, player))
                 {
                     count++;
+                    if (_sweptCount < _swept.Length)
+                    {
+                        _swept[_sweptCount++] = unit;
+                    }
                 }
             }
             return count;
@@ -109,7 +125,7 @@ namespace TechDemo
 
         public bool Strike(Unit target, Unit source, float damage, Vector2 direction, float knock, float lift, float stun, bool player)
         {
-            if (!target.Alive || target.Invulnerable || target.Asleep)
+            if (!target.Alive || target.Invulnerable || target.Asleep || _game.Spared(target))
             {
                 return false;
             }
@@ -159,7 +175,7 @@ namespace TechDemo
 
         public void Burn(Unit target, float damage)
         {
-            if (!target.Alive || target.Invulnerable)
+            if (!target.Alive || target.Invulnerable || _game.Spared(target))
             {
                 return;
             }
@@ -249,8 +265,12 @@ namespace TechDemo
                 Sound(SfxKind.Break, unit.World, 1f, 0.05f);
                 if (_context.CameraRig != null)
                 {
-                    _context.CameraRig.AddTrauma(0.2f);
+                    _context.CameraRig.AddTrauma(0.25f);
                 }
+            }
+            if (_context.HitStop != null && (unit.Kind == UnitKind.Bigorna || unit.Kind == UnitKind.Fundidor))
+            {
+                _context.HitStop.Freeze(unit.Kind == UnitKind.Bigorna ? BigKillFreeze : KillFreeze);
             }
             Sound(SfxKind.Kill, unit.World, shatter ? 0.55f : 0.8f, 0.035f);
             if (unit.Team == Team.Rust)
@@ -350,6 +370,15 @@ namespace TechDemo
             }
             var loud = target.Team == Team.Order ? 0.55f : Mathf.Clamp(0.35f + damage / 90f, 0.35f, 0.9f);
             Sound(HitSfx(target.Kind), target.World, loud, 0.03f);
+        }
+
+        private void ClearSwept()
+        {
+            for (var i = 0; i < _sweptCount; i++)
+            {
+                _swept[i] = null;
+            }
+            _sweptCount = 0;
         }
 
         private bool AlreadyStruck(IHittable hittable, int count)

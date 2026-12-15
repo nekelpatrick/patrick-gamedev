@@ -167,10 +167,6 @@ namespace TechDemo
             _survivorsAt[region] = region < WorldLayout.WallCount ? _wallAt[region] + _survivorDelay : _lastSurvivorsAt;
             Busy = true;
             _hud.Banner(GameText.Cleansed(region), true);
-            if (_context.Game == null || !_context.Game.IsNight)
-            {
-                _hud.Banner(GameText.Daylight, true);
-            }
             return true;
         }
 

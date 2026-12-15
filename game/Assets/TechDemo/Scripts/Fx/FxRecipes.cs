@@ -18,18 +18,18 @@ namespace TechDemo
             var tones = HitTones.For(night);
             var root = FxParticles.Root(parent, night ? "HitSpark Night" : "HitSpark");
             var sparks = FxParticles.Layer(root, "Sparks", m.Get(FxMaterialKind.Spark, 6f), 96, 0.5f);
-            FxParticles.Start(sparks, 0.16f, 0.4f, 7f, 16f, 0.05f, 0.1f);
+            FxParticles.Start(sparks, 0.16f, 0.4f, 7f, 16f, 0.04f, 0.08f);
             FxParticles.Tint(sparks, tones.SparkHot, tones.SparkCool);
             FxParticles.Cone(sparks, 38f, 0.05f, Vector3.zero, Vector3.zero);
             FxParticles.Gravity(sparks, 1.6f);
             FxParticles.Drag(sparks, 3f);
             FxParticles.Collide(sparks, ground, 0.35f, 0.4f, 0.25f);
-            FxParticles.Stretch(sparks, 0.035f, 1.2f);
+            FxParticles.Stretch(sparks, 0.022f, 1.1f);
             FxParticles.Colors(sparks, FxParticles.Cool(Color.white, tones.SparkMiddle, tones.SparkEnd, 0.55f));
             FxParticles.Sort(sparks, -20f);
 
-            var flash = FxParticles.Layer(root, "Flash", m.Get(FxMaterialKind.Additive, 4f), 8, 0.2f);
-            FxParticles.Start(flash, 0.07f, 0.09f, 0f, 0f, 0.7f, 0.9f);
+            var flash = FxParticles.Layer(root, "Flash", m.Get(FxMaterialKind.Additive, 3f), 8, 0.2f);
+            FxParticles.Start(flash, 0.07f, 0.09f, 0f, 0f, 0.3f, 0.4f);
             FxParticles.Tint(flash, tones.FlashHot, tones.FlashCool);
             FxParticles.Sphere(flash, 0.01f, Vector3.zero);
             FxParticles.Grow(flash, 1f, 0.35f);
@@ -209,8 +209,8 @@ namespace TechDemo
             FxParticles.Colors(smoke, FxParticles.Fade(Color.white, 0.1f, 0.45f));
             FxParticles.Sort(smoke, 30f);
 
-            var flash = FxParticles.Layer(root, "Flash", m.Get(FxMaterialKind.Additive, 5f), 6, 0.3f);
-            FxParticles.Start(flash, 0.1f, 0.14f, 0f, 0f, 1.8f, 2.2f);
+            var flash = FxParticles.Layer(root, "Flash", m.Get(FxMaterialKind.Additive, 3f), 6, 0.3f);
+            FxParticles.Start(flash, 0.1f, 0.14f, 0f, 0f, 0.9f, 1.1f);
             FxParticles.Tint(flash, tones.DeathFlashHot, tones.DeathFlashCool);
             FxParticles.Sphere(flash, 0.01f, Vector3.zero);
             FxParticles.Grow(flash, 0.6f, 1f);
@@ -232,8 +232,8 @@ namespace TechDemo
             FxParticles.Colors(motes, FxParticles.Cool(Color.white, FxPalette.Gold, FxPalette.Ember, 0.5f));
             FxParticles.Sort(motes, -20f);
 
-            var glow = FxParticles.Layer(root, "Glow", m.Get(FxMaterialKind.Additive, 3f), 6, 0.3f);
-            FxParticles.Start(glow, 0.18f, 0.24f, 0f, 0f, 0.8f, 1f);
+            var glow = FxParticles.Layer(root, "Glow", m.Get(FxMaterialKind.Additive, 1.6f), 6, 0.3f);
+            FxParticles.Start(glow, 0.14f, 0.2f, 0f, 0f, 0.35f, 0.45f);
             FxParticles.Tint(glow, FxPalette.Gold, FxPalette.GoldPale);
             FxParticles.Sphere(glow, 0.01f, Vector3.zero);
             FxParticles.Grow(glow, 1f, 0.3f);
@@ -396,9 +396,9 @@ namespace TechDemo
             FxParticles.Colors(sparks, FxParticles.Cool(Color.white, FxPalette.Slag, FxPalette.EmberDeep, 0.5f));
             FxParticles.Sort(sparks, -25f);
 
-            var fire = FxParticles.Layer(root, "Fire", m.Get(FxMaterialKind.Fire, 3f), 96, 3f);
-            FxParticles.Rate(fire, 22f, 3f);
-            FxParticles.Start(fire, 0.4f, 0.8f, 0.6f, 1.5f, 0.35f, 0.65f);
+            var fire = FxParticles.Layer(root, "Fire", m.Get(FxMaterialKind.Fire, 1.8f), 96, 3f);
+            FxParticles.Rate(fire, 14f, 3f);
+            FxParticles.Start(fire, 0.4f, 0.8f, 0.6f, 1.5f, 0.25f, 0.45f);
             FxParticles.Tint(fire, FxPalette.SlagHot, FxPalette.Slag);
             FxParticles.ConeUp(fire, 15f, 0.45f, 0.05f);
             FxParticles.Grow(fire, 1f, 0.3f);

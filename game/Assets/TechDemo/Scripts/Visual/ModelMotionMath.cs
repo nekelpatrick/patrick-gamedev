@@ -205,6 +205,57 @@ namespace TechDemo
             return best;
         }
 
+        public static bool AimWindow(Vector3[] left, Vector3[] right, int count, float lift, float reach, out int from, out int to)
+        {
+            from = -1;
+            to = -1;
+            if (left == null || right == null)
+            {
+                return false;
+            }
+            count = Mathf.Min(count, Mathf.Min(left.Length, right.Length));
+            int start = -1;
+            for (int i = 0; i <= count; i++)
+            {
+                bool aiming = false;
+                if (i < count)
+                {
+                    var spread = left[i] - right[i];
+                    spread.y = 0f;
+                    aiming = left[i].y > lift && right[i].y > lift && spread.magnitude > reach;
+                }
+                if (aiming && start < 0)
+                {
+                    start = i;
+                }
+                else if (!aiming && start >= 0)
+                {
+                    if (i - start > to - from + 1 || from < 0)
+                    {
+                        from = start;
+                        to = i - 1;
+                    }
+                    start = -1;
+                }
+            }
+            return from >= 0;
+        }
+
+        public static float AimYaw(Vector3[] left, Vector3[] right, int from, int to)
+        {
+            var sum = Vector3.zero;
+            for (int i = Mathf.Max(0, from); i <= to && i < left.Length && i < right.Length; i++)
+            {
+                sum += left[i] - right[i];
+            }
+            return Yaw(sum, 0f);
+        }
+
+        public static float LurchStart(float walkSpeed, float walkRateMax)
+        {
+            return Mathf.Max(0f, walkSpeed) * Mathf.Max(0f, walkRateMax) * StretchCap;
+        }
+
         public static float StanceSpeed(float[] leftZ, float[] rightZ, int count, float step)
         {
             if (leftZ == null || rightZ == null || !(step > 0f))

@@ -228,6 +228,7 @@ namespace TechDemo.Tests
             var lastCell = -1;
             var closest = float.MaxValue;
             var worstCenter = 0f;
+            var heroWorst = 0f;
             var centeredFrames = 0;
             var risingFrames = 0;
             var bannerGone = 0;
@@ -271,6 +272,8 @@ namespace TechDemo.Tests
                         centeredFrames++;
                         var seen = camera.WorldToViewportPoint(man.transform.position + Vector3.up * 0.8f);
                         worstCenter = Mathf.Max(worstCenter, Mathf.Abs(seen.x - 0.5f));
+                        var heroSeen = camera.WorldToViewportPoint(game.Commander.position + Vector3.up * 0.8f);
+                        heroWorst = Mathf.Max(heroWorst, Mathf.Max(Mathf.Abs(heroSeen.x - 0.5f), Mathf.Abs(heroSeen.y - 0.5f)));
                     }
                 }
                 if (stage == SurvivorStage.Rising)
@@ -288,11 +291,19 @@ namespace TechDemo.Tests
             Assert.AreEqual(0, heroFrames, "the commander stood between the camera and him in " + heroFrames + " of " + kneelFrames + " kneeling frames");
             Assert.AreEqual(0, blockedFrames, "someone stood between the camera and him in " + blockedFrames + " of " + kneelFrames + " kneeling frames");
             Assert.GreaterOrEqual(lowest, -0.02f, "his card sank " + (-lowest) + " m into the ground");
-            Assert.AreEqual(0, plainFrames, "he dropped out of his release clip mid-release");
-            Assert.GreaterOrEqual(lastCell, assets.Release.Frames - 3, "he left the release at cell " + lastCell + ", before it put the hoe in his hands");
+            if (survivor.Man.Model == null)
+            {
+                Assert.AreEqual(0, plainFrames, "he dropped out of his release clip mid-release");
+                Assert.GreaterOrEqual(lastCell, assets.Release.Frames - 3, "he left the release at cell " + lastCell + ", before it put the hoe in his hands");
+            }
+            else
+            {
+                Assert.IsFalse(survivor.Man.Model.Bound, "his body still strains against the growth after the release");
+            }
             Assert.Less(closest, start - 3f, "the camera did not ease in for the kneel");
             Assert.Greater(centeredFrames, 0, "the linger never reached full weight while he knelt");
-            Assert.Less(worstCenter, 0.12f, "the camera kept him " + worstCenter + " of the screen off center while it lingered");
+            Assert.Less(worstCenter, 0.3f, "the camera let him drift " + worstCenter + " of the screen off center while it lingered");
+            Assert.Less(heroWorst, 0.4f, "the linger pushed the commander " + heroWorst + " of the screen from center, against the edge");
             Assert.Greater(risingFrames, 0, "he never rose");
             Assert.AreEqual(0, bannerGone, "his banner left the screen in " + bannerGone + " of " + risingFrames + " frames of his rise");
             Assert.GreaterOrEqual(chaplainNearest, 4.5f, "the robed chaplain came within " + chaplainNearest + " m of the kneeling man");

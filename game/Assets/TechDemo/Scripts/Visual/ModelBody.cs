@@ -439,7 +439,7 @@ namespace TechDemo
             }
             else if (_attackTime >= 0f)
             {
-                target = _attackYaw;
+                target = _attackYaw - _kind.AimYaw;
                 turnRate = _system.AttackTurnDegrees;
             }
             else if (_gait != ModelMotionMath.Idle && _speed > 0.3f)
@@ -528,8 +528,7 @@ namespace TechDemo
             }
             else if (slot == ModelKind.RunSlot)
             {
-                var rates = _system.RunRateRange;
-                _player.SetSpeed(slot, ModelMotionMath.PlaybackRate(_speed, _kind.RunSpeed, _kind.RunRateMin, rates.y));
+                _player.SetSpeed(slot, ModelMotionMath.PlaybackRate(_speed, _kind.RunSpeed, _kind.RunRateMin, _kind.RunRateMax));
             }
         }
 

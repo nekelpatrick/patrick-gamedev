@@ -30,6 +30,9 @@ namespace TechDemo
         private const float DangerEmberRate = 14f;
         private const float RestSmokeRate = 3.2f;
         private const float LightShare = 0.4f;
+        private const float FlinchDecay = 5f;
+        private const float FlinchGlow = 1.4f;
+        private const float FlinchSink = 0.1f;
 
         private static readonly Vector2[] _profile =
         {
@@ -83,7 +86,9 @@ namespace TechDemo
         private int _rockPhase;
         private float _rockTimer;
         private float _emberRate = -1f;
+        private float _flinch;
         private bool _smokeStopped;
+        private bool _thornsFlinched;
 
         private RustMouth(Vector3 center, float radius, float scale, int seed)
         {
@@ -143,6 +148,19 @@ namespace TechDemo
                 _embers.Emit(Mathf.Clamp(Mathf.RoundToInt((_health - health) * 70f), 1, 24));
             }
             _health = health;
+        }
+
+        public void Hit(float strength)
+        {
+            if (_state != StateOpen)
+            {
+                return;
+            }
+            _flinch = Mathf.Max(_flinch, Mathf.Clamp01(strength));
+            if (_embers != null)
+            {
+                _embers.Emit(Mathf.RoundToInt(2f + 4f * strength));
+            }
         }
 
         public bool Close()
@@ -209,6 +227,7 @@ namespace TechDemo
         public void Tick(float deltaTime, float time, float night)
         {
             _stateTime += deltaTime;
+            _flinch = Mathf.Max(0f, _flinch - deltaTime * FlinchDecay);
             switch (_state)
             {
                 case StateOpen:
@@ -248,9 +267,19 @@ namespace TechDemo
             var beat = BlightLife.Wave(time, 0f);
             var flicker = Mathf.PerlinNoise(time * 4.3f, _seed);
             var tremor = danger * 0.24f * (0.5f + 0.5f * Mathf.Sin(time * 23f + _seed));
-            var level = (0.62f + 0.12f * beat + 0.12f * flicker + tremor) * (1f + 0.6f * danger) * Mathf.Lerp(1f, 1.3f, night);
+            var flare = 1f + FlinchGlow * _flinch;
+            var level = (0.62f + 0.12f * beat + 0.12f * flicker + tremor) * (1f + 0.6f * danger) * Mathf.Lerp(1f, 1.3f, night) * flare;
             Apply(level);
-            ApplyRoots(time, Mathf.Lerp(1f, 1.25f, night) * (1f + 0.4f * danger));
+            ApplyRoots(time, Mathf.Lerp(1f, 1.25f, night) * (1f + 0.4f * danger) * flare);
+            if (_flinch > 0f || _thornsFlinched)
+            {
+                var sink = FlinchSink * _flinch * _flinch;
+                for (var i = 0; i < _thorns.Length; i++)
+                {
+                    _thorns[i].position = _thornHome[i] - Vector3.up * (_thornDepth[i] * sink);
+                }
+                _thornsFlinched = _flinch > 0f;
+            }
             var rate = Mathf.Lerp(RestEmberRate, DangerEmberRate, danger) * _scale;
             if (Mathf.Abs(rate - _emberRate) > 0.5f)
             {

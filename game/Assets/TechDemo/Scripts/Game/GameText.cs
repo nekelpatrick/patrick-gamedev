@@ -5,32 +5,39 @@ namespace TechDemo
         public const string Commander = "Comendador";
         public const string Wolf = "Lobo";
         public const string LevelFormat = "Nível {0}";
-        public const string Kills = "Abatidos";
         public const string Combo = "golpes";
         public const string Allies = "Ordem";
         public const string Enemies = "Tomados";
-        public const string Wave = "Onda";
         public const string CleanLandFormat = "Terra limpa {0}%";
-        public const string HowlReady = "Uivo pronto";
         public const string HowlWaitFormat = "Uivo em {0} s";
-        public const string ControlsDayKeys = "WASD anda    Espaço ou clique golpeia    Shift ou botão direito investe    N anoitece";
-        public const string ControlsNightKeys = "WASD anda    Espaço ou clique rasga    Shift ou botão direito investe    Q uiva    N amanhece";
-        public const string ControlsDayPad = "Analógico anda    A golpeia    B investe    Select anoitece";
-        public const string ControlsNightPad = "Analógico anda    A rasga    B investe    Y uiva    Select amanhece";
+        public const string HowlKeys = "Q uiva";
+        public const string HowlPad = "Y uiva";
+        public const string FallsFormat = "Quedas {0} de {1}";
+        public const string MetresFormat = "{0} m";
+        public const string StatsFormat = "Vida {0}    Dano {1}    Alcance {2} m";
+        public const string RestartKeys = "R recomeça";
+        public const string RestartPad = "Menu recomeça";
+        public const string RunLost = "O Comendador não levantou";
+        public const string RunLostAlone = "Caiu sem um homem por perto para cobrir a queda.";
+        public const string RunLostFallsFormat = "Caiu {0} vezes. Na última, ninguém o cobriu.";
+        public const string EndMouths = "Bocas fechadas";
+        public const string EndKills = "Abatidos";
+        public const string EndMenLost = "Homens perdidos";
+        public const string EndTime = "Tempo";
+        public const string OfFormat = "{0} de {1}";
+        public const string ClockFormat = "{0}:{1:00}";
         public const string ChoiceTitleFormat = "Nível {0}. Quem entra na ordem?";
         public const string ChoiceHint = "1, 2 ou 3, um clique, ou X, Y e B no controle";
         public const string Dusk = "Anoitece";
         public const string Dawn = "Amanhece";
-        public const string Taken = "A terra foi tomada";
-        public const string Daylight = "A luz do dia volta";
         public const string Survivors = "Sobreviventes saem dos escombros";
         public const string SurvivorFreed = "Estava vivo lá dentro. Vai para a casa da ordem.";
         public const string ThornsFall = "O espinheiro se desfaz";
         public const string ValleyClean = "O vale está limpo";
         public const string PluralCleansed = " estão limpos";
         public const string SingularCleansed = " está limpa";
-        public const string CommanderFell = "O comendador caiu";
-        public const string CommanderRose = "O comendador se levanta";
+        public const string CommanderFell = "O Comendador caiu";
+        public const string CommanderRose = "O Comendador se levanta";
         public const string ArmyFull = "A ordem está completa. Os feridos se levantam";
         public const string WaveFundidores = "Fundidores na borda da boca";
         public const string WaveBigornas = "Bigornas sobem da boca";
@@ -41,11 +48,15 @@ namespace TechDemo
         public static readonly string[] RecruitFallen = { "Caiu um templário", "Caiu um besteiro", "Caiu um capelão" };
         public static readonly string[] RecruitRoles =
         {
-            "Escudo e espada. Segura a linha e derruba com o escudo.",
+            "Lança e escudo. Segura a linha e derruba quem encosta.",
             "Besta pesada. Abate de longe, até catorze metros.",
-            "Lanterna e ataduras. Cuida dos feridos ao redor."
+            "Ataduras e água. Cura os feridos num raio de cinco metros."
         };
         public static readonly string[] ChoiceKeys = { "1", "2", "3" };
+        public static readonly string[] ChoicePadKeys = { "X", "Y", "B" };
+        public static readonly string[] LessonKeys = { "Os Tomados saem da boca. Golpeie até ela fechar.", "WASD anda", "Espaço ou clique golpeia", "Shift ou botão direito investe" };
+        public static readonly string[] LessonPad = { "Os Tomados saem da boca. Golpeie até ela fechar.", "Analógico esquerdo anda", "A golpeia", "B investe" };
+        public static readonly string[] GainFormats = { "", "Seu golpe alcança {0} cm a mais", "Sua investida recarrega mais rápido", "Mais um golpe em cada sequência", "Sua vida máxima sobe {0}" };
 
         private static readonly string[] CleansedBanners =
         {

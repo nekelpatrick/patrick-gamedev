@@ -56,7 +56,8 @@ void RustGroundInitializeInputData(RustGroundVaryings input, half3 normalTS, out
 
     half3 viewDirWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
     float3 normalWS = normalize(input.normalWS);
-    float3 tangentWS = normalize(float3(1.0, 0.0, 0.0) - normalWS * normalWS.x);
+    float3 tangentAxis = abs(normalWS.x) < 0.99 ? float3(1.0, 0.0, 0.0) : float3(0.0, 0.0, 1.0);
+    float3 tangentWS = normalize(tangentAxis - normalWS * dot(normalWS, tangentAxis));
     float3 bitangentWS = cross(tangentWS, normalWS);
     half3x3 tangentToWorld = half3x3(tangentWS, bitangentWS, normalWS);
     inputData.tangentToWorld = tangentToWorld;

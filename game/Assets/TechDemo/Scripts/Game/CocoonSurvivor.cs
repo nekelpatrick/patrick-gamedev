@@ -429,7 +429,6 @@ namespace TechDemo
             return true;
         }
 
-
         private Vector2 Camp()
         {
             return Flat(WorldLayout.Camp) + _campSpot;

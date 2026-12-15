@@ -10,6 +10,8 @@ namespace TechDemo.Editor
         public const string FxFolder = "Assets/TechDemo/Resources/TechDemo/Fx";
         public const string MaterialsFolder = "Assets/TechDemo/Resources/TechDemo/Materials";
         private const string Prefix = "VfxAssets: ";
+        private const float CameraNearFade = 2.5f;
+        private const float CameraFarFade = 6.5f;
 
         public static void Ensure()
         {
@@ -138,7 +140,9 @@ namespace TechDemo.Editor
             material.SetFloat("_SoftParticlesEnabled", fade > 0f ? 1f : 0f);
             material.SetFloat("_SoftParticlesNearFadeDistance", 0f);
             material.SetFloat("_SoftParticlesFarFadeDistance", fade > 0f ? fade : 1f);
-            material.SetFloat("_CameraFadingEnabled", 0f);
+            material.SetFloat("_CameraFadingEnabled", 1f);
+            material.SetFloat("_CameraNearFadeDistance", CameraNearFade);
+            material.SetFloat("_CameraFarFadeDistance", CameraFarFade);
             material.SetFloat("_DistortionEnabled", 0f);
             material.SetTexture("_BaseMap", texture);
             material.SetTextureScale("_BaseMap", Vector2.one);

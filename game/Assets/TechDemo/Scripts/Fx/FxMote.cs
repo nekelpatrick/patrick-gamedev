@@ -10,6 +10,7 @@ namespace TechDemo
         public float Age;
         public float Size;
         public float Trail;
+        public int Value;
         public Transform Target;
         public Action<int> Arrived;
         public bool Alive;

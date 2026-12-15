@@ -336,6 +336,111 @@ namespace TechDemo.Tests
         }
 
         [UnityTest]
+        public IEnumerator Model_TemplarAndCrossbowman_CarryTheirBuiltGear()
+        {
+            RequireModel(UnitKind.Templar);
+            if (ModelLibrary.LoadProp(ModelProp.Spear) == null || ModelLibrary.LoadProp(ModelProp.Shield) == null)
+            {
+                Assert.Ignore("the props are not imported");
+            }
+            yield return MakeActor(UnitKind.Templar, Vector3.zero);
+            var templar = _actor.Model;
+            Assert.IsNotNull(templar, "the templar has a model but spawned as a card");
+            if (!templar.Rig.Animator.isHuman)
+            {
+                Assert.Ignore("the templar model is not humanoid");
+            }
+            var animator = templar.Rig.Animator;
+            var spear = templar.Rig.Prop;
+            var shield = templar.Rig.ArmProp;
+            Assert.IsNotNull(spear, "the templar holds no spear");
+            Assert.IsNotNull(shield, "the templar has no shield");
+            Assert.AreSame(animator.GetBoneTransform(HumanBodyBones.RightHand), spear.parent, "the spear is not in his right hand");
+            Assert.AreSame(animator.GetBoneTransform(HumanBodyBones.LeftLowerArm), shield.parent, "the shield is not on his left forearm");
+            Assert.Less(Vector3.Distance(spear.position, spear.parent.position), 0.2f, "the spear grip sits away from the hand");
+            var spearLook = spear.GetComponent<MeshRenderer>();
+            var shieldLook = shield.GetComponent<MeshRenderer>();
+            Assert.IsTrue(spearLook.enabled && shieldLook.enabled, "the gear is hidden on a living templar");
+            Assert.Greater(Vector3.Dot(spear.up, Vector3.up), 0.8f, "the spear does not stand upright at rest");
+            _actor.PlayDeath(new Vector3(2f, 2f, 0f), false);
+            Assert.IsFalse(spearLook.enabled || shieldLook.enabled, "the gear still shows on the living rig after death");
+            if (ModelLibrary.LoadModel(UnitKind.Crossbowman) == null || ModelLibrary.LoadProp(ModelProp.Crossbow) == null)
+            {
+                yield break;
+            }
+            yield return MakeActor(UnitKind.Crossbowman, new Vector3(3f, 0f, 0f));
+            var crossbowman = _actor.Model;
+            Assert.IsNotNull(crossbowman, "the crossbowman has a model but spawned as a card");
+            var crossbow = crossbowman.Rig.Prop;
+            Assert.IsNotNull(crossbow, "the crossbowman holds no crossbow");
+            Assert.AreSame(crossbowman.Rig.Animator.GetBoneTransform(HumanBodyBones.RightHand), crossbow.parent, "the crossbow is not in his right hand");
+            Assert.IsNull(crossbowman.Rig.ArmProp, "the crossbowman carries a shield");
+            Assert.GreaterOrEqual(crossbowman.Kind.AimTime, 0f, "no aim was found in the shooting clip");
+        }
+
+        [UnityTest]
+        public IEnumerator Model_FamintoChasing_PlantedFootHoldsTheGround()
+        {
+            RequireModel(UnitKind.Faminto);
+            yield return MakeActor(UnitKind.Faminto, Vector3.zero);
+            var body = _actor.Model;
+            Assert.IsNotNull(body, "the faminto has a model but spawned as a card");
+            if (!body.Rig.Animator.isHuman)
+            {
+                Assert.Ignore("the faminto model is not humanoid");
+            }
+            var left = body.Rig.Animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            var right = body.Rig.Animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            var direction = new Vector3(1f, 0f, 0.4f).normalized;
+            var speeds = new[] { 1.4f, 1.9f, 2.3f };
+            for (var s = 0; s < speeds.Length; s++)
+            {
+                var speed = speeds[s];
+                var lows = new List<float>();
+                var slips = new List<float>();
+                var lastFoot = Vector3.zero;
+                var lastLeft = false;
+                for (var i = 0; i < 150; i++)
+                {
+                    _actor.transform.position += direction * (speed * Time.deltaTime);
+                    _actor.SetMotion(direction * speed, 4f);
+                    _actor.Face(direction);
+                    yield return null;
+                    var leftLow = left.position.y <= right.position.y;
+                    var foot = leftLow ? left.position : right.position;
+                    if (i > 40 && leftLow == lastLeft)
+                    {
+                        var moved = foot - lastFoot;
+                        moved.y = 0f;
+                        lows.Add(foot.y);
+                        slips.Add(moved.magnitude / Time.deltaTime);
+                    }
+                    lastFoot = foot;
+                    lastLeft = leftLow;
+                }
+                var floor = float.MaxValue;
+                for (var i = 0; i < lows.Count; i++)
+                {
+                    floor = Mathf.Min(floor, lows[i]);
+                }
+                float total = 0f;
+                var planted = 0;
+                for (var i = 0; i < lows.Count; i++)
+                {
+                    if (lows[i] < floor + 0.04f)
+                    {
+                        total += slips[i];
+                        planted++;
+                    }
+                }
+                Assert.Greater(planted, 5, "no planted frames at " + F(speed) + " m/s");
+                var slip = total / planted;
+                Debug.Log("FOOTSLIP faminto speed " + F(speed) + " slot " + body.Slot + " planted foot " + F(slip) + " m/s over " + planted + " frames");
+                Assert.Less(slip, speed * 0.4f, "the planted foot slides at " + F(slip) + " m/s while the faminto moves at " + F(speed) + " m/s");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Model_Ticks_DoNotAllocate()
         {
             RequireModel(UnitKind.Templar);

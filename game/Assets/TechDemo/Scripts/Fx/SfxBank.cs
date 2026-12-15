@@ -14,7 +14,7 @@ namespace TechDemo
         public const int EventGroan = 3;
         public const int EventThump = 4;
 
-        private const int KindCount = (int)SfxKind.Birds + 1;
+        private const int KindCount = (int)SfxKind.Horn + 1;
         private const int GloomLoop = 0;
         private const int MouthLoop = 1;
         private const int FireLoopIndex = 2;
@@ -335,6 +335,8 @@ namespace TechDemo
                     return SfxAmbience.Rise(v);
                 case SfxKind.Birds:
                     return SfxAmbience.BirdBurst();
+                case SfxKind.Horn:
+                    return Horn();
                 default:
                     return SfxDsp.Silence(0.05f);
             }
@@ -513,6 +515,21 @@ namespace TechDemo
             SfxDsp.Add(s, Tone(80f, 40f, 0.4f, 6f), 0.95f, 0.5f);
             SfxDsp.Fade(s, 0.01f, 0.3f);
             return Finish(s, 0f, 0.95f);
+        }
+
+        private static float[] Horn()
+        {
+            const float seconds = 2.4f;
+            var voice = SfxDsp.Voice(seconds, 78f, 96f, 84f, 3.1f, 0.006f, 0.85f, 0.6f, 0.1f, 1701);
+            SfxDsp.Saturate(voice, 2.6f);
+            SfxDsp.LowPass(voice, 1300f);
+            SfxDsp.Fade(voice, 0.2f, 0.7f);
+            var dry = SfxSynth.Normalize(voice, 1f);
+            var s = SfxDsp.Silence(seconds + 0.6f);
+            SfxDsp.Add(s, dry, 0f, 0.85f);
+            SfxDsp.Add(s, dry, 0.23f, 0.24f);
+            SfxDsp.Add(s, dry, 0.5f, 0.11f);
+            return Finish(s, 0f, 0.92f);
         }
 
         private static float[] Groan(int v)

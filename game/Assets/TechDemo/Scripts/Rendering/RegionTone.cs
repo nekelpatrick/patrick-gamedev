@@ -52,6 +52,12 @@ namespace TechDemo
             return Mathf.Max((1f - taken * taken * taken) * Mathf.Clamp01(reach), Mathf.Clamp01(local));
         }
 
+        public static float RevealLight(float progress, float lead)
+        {
+            var t = Mathf.Clamp01(progress * Mathf.Max(1f, lead));
+            return t * t * (3f - 2f * t);
+        }
+
         public static LightLook Look(in RegionMood mood, in LightLook day, in LightLook nightTaken, in LightLook nightClean, float dayAmount, float dark)
         {
             var dusk = LightLook.Lerp(mood.Look, day, dayAmount);

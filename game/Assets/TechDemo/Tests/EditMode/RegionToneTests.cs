@@ -10,6 +10,24 @@ namespace TechDemo.Tests
         private const float LocalFloor = 0.5f;
 
         [Test]
+        public void RevealLight_HalfwayWithLeadTwo_IsFullyLit()
+        {
+            Assert.AreEqual(1f, RegionTone.RevealLight(0.5f, 2f), 1e-5f);
+        }
+
+        [Test]
+        public void RevealLight_BeforeTheFront_IsDark()
+        {
+            Assert.AreEqual(0f, RegionTone.RevealLight(-0.3f, 2f), 1e-5f);
+        }
+
+        [Test]
+        public void RevealLight_LeadBelowOne_FollowsTheProgress()
+        {
+            Assert.AreEqual(RegionTone.RevealLight(0.4f, 1f), RegionTone.RevealLight(0.4f, 0.2f), 1e-5f);
+        }
+
+        [Test]
         public void RegionTone_Share_SumsToOneEverywhere()
         {
             for (var z = WorldLayout.SouthZ - 10f; z <= WorldLayout.NorthZ + 10f; z += 0.5f)
@@ -137,22 +155,57 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void LightingPalette_Aldeia_IsColderAndDarkerThanTheCampos()
+        public void LightingPalette_Aldeia_IsDarkerAndHarderThanTheCamposWithoutBlue()
         {
             var campos = LightingPalette.Campos;
             var aldeia = LightingPalette.Aldeia;
-            Assert.Less(aldeia.Look.Temperature, campos.Look.Temperature - 10f);
+            Assert.LessOrEqual(aldeia.Look.Temperature, campos.Look.Temperature);
+            Assert.Greater(aldeia.Look.Temperature, -6f, "the taken Aldeia is graded blue");
             Assert.Less(Luma(aldeia.Look.Sky), Luma(campos.Look.Sky));
             Assert.Greater(Luma(aldeia.Look.Sky), Luma(LightingPalette.NightTaken.Sky));
             Assert.Greater(aldeia.ShadowStrength, campos.ShadowStrength);
-            Assert.Less(aldeia.Look.FogStart, campos.Look.FogStart);
-            AssertCold(aldeia.Look.Sky, "sky");
-            AssertCold(aldeia.Look.Fog, "fog");
-            AssertCold(aldeia.Sun, "sun");
-            AssertCold(aldeia.Fill, "fill");
-            AssertCold(aldeia.Highlights, "highlights");
+            Assert.Less(aldeia.FillIntensity, campos.FillIntensity);
+            AssertNeutral(aldeia.Look.Sky, "sky");
+            AssertNeutral(aldeia.Look.Fog, "fog");
+            AssertNeutral(aldeia.Look.Filter, "filter");
+            AssertNeutral(aldeia.Sun, "sun");
+            AssertNeutral(aldeia.Fill, "fill");
+            AssertNeutral(aldeia.Highlights, "highlights");
             Assert.GreaterOrEqual(campos.Look.Fog.r, campos.Look.Fog.b, "the Campos fog turned blue");
             Assert.GreaterOrEqual(campos.Sun.r, campos.Sun.b, "the Campos sun turned blue");
+        }
+
+        [Test]
+        public void LightingPalette_EveryLook_StartsItsFogBehindTheCommander()
+        {
+            var looks = new[] { LightingPalette.Gloom, LightingPalette.Cold, LightingPalette.Day, LightingPalette.NightTaken, LightingPalette.Night };
+            for (var i = 0; i < looks.Length; i++)
+            {
+                Assert.GreaterOrEqual(looks[i].FogStart, LightingPalette.MinFogStart, "look " + i + " fogs the commander");
+                Assert.Greater(looks[i].FogEnd, looks[i].FogStart, "look " + i);
+            }
+            Assert.Greater(LightingPalette.MinFogStart, 1f);
+        }
+
+        [Test]
+        public void LightingPalette_Night_IsMoonGreyNotBlueWhite()
+        {
+            AssertNeutral(LightingPalette.MoonColor, "moon");
+            AssertNeutral(LightingPalette.NightFillColor, "night fill");
+            AssertNeutral(LightingPalette.NightTaken.Fog, "taken night fog");
+            AssertNeutral(LightingPalette.Night.Fog, "clean night fog");
+            AssertNeutral(LightingPalette.SplitShadows, "shadow split tone");
+            Assert.Less(Luma(LightingPalette.MoonColor), 0.75f, "the moon blows pale figures out");
+            Assert.Greater(Luma(LightingPalette.NightTaken.Ground), 0.07f, "the taken night ground is too black to read a silhouette on");
+        }
+
+        [Test]
+        public void DemoLighting_Aperture_PlayLensKeepsTheFieldSharp()
+        {
+            var focus = LightingPalette.DefaultFocusDistance;
+            Assert.AreEqual(5.6f, DemoLighting.Aperture(300f, 0.6f, focus), 0.1f);
+            Assert.AreEqual(1.7f, DemoLighting.Aperture(300f, 2f, focus), 0.1f);
+            Assert.Greater(DemoLighting.Aperture(300f, 0.6f, focus), DemoLighting.Aperture(300f, 2f, focus) * 3f);
         }
 
         [Test]
@@ -191,10 +244,10 @@ namespace TechDemo.Tests
             Assert.AreEqual(expected.b, actual.b, 1e-5f, "blue");
         }
 
-        private static void AssertCold(Color color, string label)
+        private static void AssertNeutral(Color color, string label)
         {
-            Assert.Greater(color.b, color.g, label + " blue over green");
-            Assert.Greater(color.g, color.r, label + " green over red");
+            Assert.Less(color.b - color.r, 0.16f * Mathf.Max(0.05f, Mathf.Max(color.r, Mathf.Max(color.g, color.b))) + 0.002f, label + " leans blue");
+            Assert.Less(Mathf.Abs(color.g - color.r), 0.06f, label + " leans green or red");
         }
 
         private static void AssertNotPurple(Color color)

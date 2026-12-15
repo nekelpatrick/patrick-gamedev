@@ -29,6 +29,7 @@ namespace TechDemo
         [SerializeField] private float _runShare = 0.55f;
         [SerializeField] private Vector2 _walkRateRange = new Vector2(0.6f, 1.8f);
         [SerializeField] private Vector2 _runRateRange = new Vector2(0.7f, 1.6f);
+        [SerializeField] private float _lurchRateMax = 3.5f;
         [SerializeField] private Vector2 _strikeRateRange = new Vector2(0.6f, 2.2f);
         [SerializeField] private Vector2 _recoverRange = new Vector2(0.25f, 0.5f);
         [SerializeField] private float _defaultImpact = 0.14f;
@@ -114,8 +115,6 @@ namespace TechDemo
         public float RunShare => _runShare;
 
         public Vector2 WalkRateRange => _walkRateRange;
-
-        public Vector2 RunRateRange => _runRateRange;
 
         public Vector2 StrikeRateRange => _strikeRateRange;
 
@@ -421,12 +420,15 @@ namespace TechDemo
             data.Rust = style.Rust;
             data.DarkFlash = CardKindTraits.DarkFlash(kind);
             data.Prop = CardKindTraits.HeldProp(kind);
+            data.ArmProp = CardKindTraits.ArmProp(kind);
             data.Shamble = CardKindTraits.For(kind).Gait == CardGait.Shamble;
             data.Mass = _massPerStyle * Mathf.Max(0.3f, style.Mass);
             data.Clips[ModelKind.IdleSlot] = ModelLibrary.LoadClip(kind, ModelLibrary.IdleClip);
             var shamble = data.Shamble ? ModelLibrary.LoadClip(kind, ModelLibrary.ShambleClip) : null;
-            data.Clips[ModelKind.WalkSlot] = shamble != null ? shamble : ModelLibrary.LoadClip(kind, ModelLibrary.WalkClip);
-            data.Clips[ModelKind.RunSlot] = ModelLibrary.LoadClip(kind, ModelLibrary.RunClip);
+            var walk = ModelLibrary.LoadClip(kind, ModelLibrary.WalkClip);
+            data.Lurch = shamble != null && walk != null;
+            data.Clips[ModelKind.WalkSlot] = shamble != null ? shamble : walk;
+            data.Clips[ModelKind.RunSlot] = data.Lurch ? walk : ModelLibrary.LoadClip(kind, ModelLibrary.RunClip);
             data.Clips[ModelKind.AttackSlot] = ModelLibrary.LoadClip(kind, ModelLibrary.AttackClip(kind));
             data.Clips[ModelKind.HitSlot] = ModelLibrary.LoadClip(kind, ModelLibrary.HitClip);
             data.Overlays[ModelKind.FlinchOverlay] = data.Clips[ModelKind.HitSlot];
@@ -447,15 +449,17 @@ namespace TechDemo
             data.Human = probe.Animator != null && probe.Animator.isHuman;
             float heightScale = data.Height / 1.8f;
             data.WalkSpeed = (data.Shamble ? _defaultShambleSpeed : _defaultWalkSpeed) * heightScale;
-            data.RunSpeed = _defaultRunSpeed * heightScale;
+            data.RunSpeed = (data.Lurch ? _defaultWalkSpeed : _defaultRunSpeed) * heightScale;
+            data.RunRateMax = data.Lurch ? _lurchRateMax : _runRateRange.y;
             probe.Player = new ClipPlayer(probe.Animator, data.Clips, data.Overlays, data.Human ? _flinchMask : null, "Model " + kind);
             var culling = probe.Animator.cullingMode;
             probe.Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             Measure(data, probe);
-            data.RunStart = ModelMotionMath.RunStart(data.WalkSpeed, data.RunSpeed, _walkRateRange.y, _runRateRange.x, _runShare);
+            data.RunStart = data.Lurch ? ModelMotionMath.LurchStart(data.WalkSpeed, _walkRateRange.y) : ModelMotionMath.RunStart(data.WalkSpeed, data.RunSpeed, _walkRateRange.y, _runRateRange.x, _runShare);
             data.WalkRateMax = ModelMotionMath.WalkRateCeiling(data.RunStart, data.WalkSpeed, _walkRateRange.y);
             data.RunRateMin = ModelMotionMath.RunRateFloor(data.RunStart, data.RunSpeed, _runRateRange.x);
             Debug.Log("ModelSystem: " + kind + " height " + data.Height.ToString("0.00") + " walk " + data.WalkSpeed.ToString("0.00") + " run " + data.RunSpeed.ToString("0.00") + " run from " + data.RunStart.ToString("0.00") + " walk rate up to " + data.WalkRateMax.ToString("0.00") + " run rate down to " + data.RunRateMin.ToString("0.00"));
+            Fit(data, probe);
             probe.Player.Play(ModelKind.IdleSlot, 0f, true);
             probe.Player.Evaluate(0f);
             var free = _free[(int)kind];
@@ -488,7 +492,9 @@ namespace TechDemo
             {
                 rig = instance.AddComponent<ModelRig>();
             }
-            rig.Prop = Hold(data.Prop, instance.transform, instance.GetComponent<Animator>());
+            var animator = instance.GetComponent<Animator>();
+            rig.Prop = Hold(data.Prop, instance.transform, animator, data.HandFit);
+            rig.ArmProp = Hold(data.ArmProp, instance.transform, animator, data.ArmFit);
             rig.Cache(_renderingLayers);
             if (rig.Animator == null)
             {
@@ -654,11 +660,15 @@ namespace TechDemo
             return mask;
         }
 
-        private Transform Hold(ModelProp prop, Transform root, Animator animator)
+        private Transform Hold(ModelProp prop, Transform root, Animator animator, Pose? fit)
         {
             if (prop == ModelProp.None || animator == null || !animator.isHuman)
             {
                 return null;
+            }
+            if (ModelGear.Fitted(prop))
+            {
+                return Wear(prop, root, animator, fit);
             }
             var hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
             var forearm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
@@ -672,12 +682,7 @@ namespace TechDemo
             {
                 return null;
             }
-            var fingers = hand.childCount > 0 ? hand.GetChild(0).position - hand.position : hand.position - forearm.position;
-            if (fingers.sqrMagnitude < 1e-6f)
-            {
-                fingers = hand.position - forearm.position;
-            }
-            fingers.Normalize();
+            var fingers = ModelGear.Fingers(hand, forearm);
             var host = new GameObject(prop == ModelProp.Sword ? "Held Sword" : "Held Lantern");
             var place = host.transform;
             place.SetParent(hand, false);
@@ -707,6 +712,76 @@ namespace TechDemo
             host.AddComponent<MeshFilter>().sharedMesh = mesh;
             host.AddComponent<MeshRenderer>().sharedMaterial = material;
             return place;
+        }
+
+        private static Transform Wear(ModelProp prop, Transform root, Animator animator, Pose? fit)
+        {
+            var bone = animator.GetBoneTransform(ModelGear.Bone(prop));
+            var source = ModelLibrary.LoadProp(prop);
+            var filter = source != null ? source.GetComponentInChildren<MeshFilter>() : null;
+            var look = source != null ? source.GetComponentInChildren<MeshRenderer>() : null;
+            if (bone == null || filter == null || filter.sharedMesh == null || look == null || look.sharedMaterial == null)
+            {
+                return null;
+            }
+            var host = new GameObject("Held " + ModelLibrary.PropName(prop));
+            var place = host.transform;
+            place.SetParent(bone, false);
+            float scale = root.lossyScale.x / Mathf.Max(1e-4f, bone.lossyScale.x);
+            place.localScale = new Vector3(scale, scale, scale);
+            if (fit.HasValue)
+            {
+                place.SetLocalPositionAndRotation(fit.Value.position, fit.Value.rotation);
+            }
+            else if (ModelGear.Place(prop, animator, root, out var position, out var rotation))
+            {
+                place.SetPositionAndRotation(position, rotation);
+            }
+            host.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+            host.AddComponent<MeshRenderer>().sharedMaterial = look.sharedMaterial;
+            return place;
+        }
+
+        private static void Fit(ModelKind data, ModelRig rig)
+        {
+            var player = rig.Player;
+            if (!data.Human || player == null)
+            {
+                return;
+            }
+            var root = rig.transform;
+            if (rig.Prop != null && ModelGear.Fitted(data.Prop))
+            {
+                bool aim = data.Prop == ModelProp.Crossbow && data.AimTime >= 0f && player.Has(ModelKind.AttackSlot);
+                Freeze(player, aim ? ModelKind.AttackSlot : ModelKind.IdleSlot, aim ? data.AimTime : 0f);
+                if (ModelGear.Place(data.Prop, rig.Animator, root, out var position, out var rotation))
+                {
+                    rig.Prop.SetPositionAndRotation(position, rotation);
+                    data.HandFit = new Pose(rig.Prop.localPosition, rig.Prop.localRotation);
+                }
+            }
+            if (rig.ArmProp != null)
+            {
+                Freeze(player, ModelKind.IdleSlot, 0f);
+                if (ModelGear.Place(data.ArmProp, rig.Animator, root, out var position, out var rotation))
+                {
+                    rig.ArmProp.SetPositionAndRotation(position, rotation);
+                    data.ArmFit = new Pose(rig.ArmProp.localPosition, rig.ArmProp.localRotation);
+                }
+            }
+        }
+
+        private static void Freeze(ClipPlayer player, int slot, float time)
+        {
+            if (!player.Has(slot))
+            {
+                return;
+            }
+            player.Play(slot, 0f, true);
+            player.SetSpeed(slot, 0f);
+            player.Seek(slot, time);
+            player.Evaluate(0f);
+            player.SetSpeed(slot, 1f);
         }
 
         private Mesh PropMesh(ModelProp prop)
@@ -794,7 +869,7 @@ namespace TechDemo
                 data.WalkSpeed = speed;
             }
             speed = StrideSpeed(player, ModelKind.RunSlot, root, hips, leftFoot, rightFoot, left, right);
-            if (speed > 1.2f * heightScale && speed < 10f * heightScale)
+            if (speed > (data.Lurch ? 0.25f : 1.2f) * heightScale && speed < 10f * heightScale)
             {
                 data.RunSpeed = speed;
             }
@@ -803,8 +878,43 @@ namespace TechDemo
                 data.RunSpeed = data.WalkSpeed * 1.3f;
             }
             data.HitTime = HitTime(player, ModelKind.AttackSlot, root, hips, leftHand, rightHand);
+            if (data.Prop == ModelProp.Crossbow)
+            {
+                Aim(data, player, root, hips, leftHand, rightHand);
+            }
             data.Measured = true;
             animator.cullingMode = culling;
+        }
+
+        private static void Aim(ModelKind data, ClipPlayer player, Transform root, Transform hips, Transform leftHand, Transform rightHand)
+        {
+            if (!player.Has(ModelKind.AttackSlot))
+            {
+                return;
+            }
+            float length = player.Length(ModelKind.AttackSlot);
+            int count = Mathf.Clamp(Mathf.RoundToInt(length * SampleRate), 8, MaxSamples);
+            float step = length / count;
+            var leftSamples = new Vector3[count];
+            var rightSamples = new Vector3[count];
+            player.Play(ModelKind.AttackSlot, 0f, true);
+            player.SetSpeed(ModelKind.AttackSlot, 0f);
+            var inverse = Quaternion.Inverse(root.rotation);
+            for (int i = 0; i < count; i++)
+            {
+                player.Seek(ModelKind.AttackSlot, i * step);
+                player.Evaluate(0f);
+                leftSamples[i] = inverse * (leftHand.position - hips.position);
+                rightSamples[i] = inverse * (rightHand.position - hips.position);
+            }
+            player.SetSpeed(ModelKind.AttackSlot, 1f);
+            if (!ModelMotionMath.AimWindow(leftSamples, rightSamples, count, data.Height * ModelGear.AimLift, data.Height * ModelGear.AimReach, out int from, out int to))
+            {
+                return;
+            }
+            data.AimYaw = ModelMotionMath.AimYaw(leftSamples, rightSamples, from, to);
+            data.AimTime = (from + to) * 0.5f * step;
+            data.HitTime = Mathf.Max(step, to * step);
         }
 
         private static float StrideSpeed(ClipPlayer player, int slot, Transform root, Transform hips, Transform leftFoot, Transform rightFoot, float[] left, float[] right)

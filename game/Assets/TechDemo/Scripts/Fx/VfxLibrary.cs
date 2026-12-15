@@ -23,7 +23,7 @@ namespace TechDemo
         [SerializeField] private bool _ambientEnabled = true;
         [SerializeField] private bool _deferPools = true;
         [SerializeField] private float _slashSeconds = 0.13f;
-        [SerializeField] private float _slashIntensity = 3.2f;
+        [SerializeField] private float _slashIntensity = 1.4f;
         [SerializeField] private float _clawSeconds = 0.16f;
         [SerializeField] private float _clawIntensity = 2.4f;
         [SerializeField] private float _clawStagger = 0.025f;
@@ -416,7 +416,7 @@ namespace TechDemo
 
         private void BuildMeshes()
         {
-            var slashMesh = FxMeshes.Crescent("Slash", 28, 150f, 2.2f, 0.7f, new Vector3(0f, 0f, -1.17f), new Color(0.55f, 0.45f, 0.3f), FxPalette.WarmWhite, FxPalette.Gold);
+            var slashMesh = FxMeshes.Crescent("Slash", 28, 140f, 2f, 0.42f, new Vector3(0f, 0f, -1.06f), new Color(0.55f, 0.45f, 0.3f), FxPalette.WarmWhite, FxPalette.Gold);
             var clawMesh = FxMeshes.Crescent("Claw", 24, 120f, 2f, 0.16f, new Vector3(0f, 0f, -1.1f), new Color(0.5f, 0.05f, 0.03f), FxPalette.Bone, FxPalette.WolfRed);
             var columnMesh = FxMeshes.Column("Column", 24);
             _materials.Own(slashMesh);

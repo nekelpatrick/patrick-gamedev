@@ -48,7 +48,7 @@ namespace TechDemo
             renderer.lightProbeUsage = LightProbeUsage.Off;
             renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
             renderer.minParticleSize = 0f;
-            renderer.maxParticleSize = 3f;
+            renderer.maxParticleSize = 0.2f;
             renderer.enabled = material != null;
             return system;
         }

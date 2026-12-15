@@ -16,6 +16,8 @@ namespace TechDemo
         private const float PatchWidth = 1.2f;
         private const float PatchLength = 1.1f;
         private const float FaceLimitDegrees = 60f;
+        private const float FaceSwitchDot = 0.35f;
+        private const float FaceTurnDegrees = 540f;
 
         private readonly GameObject _host;
         private readonly Transform _transform;
@@ -41,6 +43,7 @@ namespace TechDemo
         private bool _landed;
         private bool _sinking;
         private bool _registered;
+        private bool _front;
 
         public CardPiece(Transform parent, PhysicsMaterial material, int layer) : this(parent, material, layer, null, null)
         {
@@ -91,6 +94,8 @@ namespace TechDemo
 
         public bool Active { get; private set; }
 
+        public Vector3 Position => _transform.position;
+
         public float Age { get; private set; }
 
         public CardPieceMode Mode { get; private set; }
@@ -127,6 +132,8 @@ namespace TechDemo
             _body.interpolation = RigidbodyInterpolation.Interpolate;
             _body.mass = Mathf.Max(0.1f, mass);
             _transform.SetPositionAndRotation(position, rotation);
+            _front = Vector3.Dot(rotation * Vector3.forward, CardView.ToCamera) >= 0f;
+            _meshTransform.rotation = CardFrameMath.FaceLimit(rotation, CardView.ToCamera, FaceLimitDegrees, _front);
             _host.SetActive(true);
             _body.linearVelocity = velocity;
             _body.angularVelocity = angularVelocity;
@@ -147,7 +154,9 @@ namespace TechDemo
             {
                 return false;
             }
-            _meshTransform.rotation = CardFrameMath.FaceLimit(_transform.rotation, CardView.ToCamera, FaceLimitDegrees);
+            var body = _transform.rotation;
+            _front = CardFrameMath.FrontFacing(body, CardView.ToCamera, _front, FaceSwitchDot);
+            _meshTransform.rotation = Quaternion.RotateTowards(_meshTransform.rotation, CardFrameMath.FaceLimit(body, CardView.ToCamera, FaceLimitDegrees, _front), FaceTurnDegrees * dt);
             if (!_sinking)
             {
                 if (!_landed && Lands(Age - _flightStart, position.y, _body.linearVelocity.y))

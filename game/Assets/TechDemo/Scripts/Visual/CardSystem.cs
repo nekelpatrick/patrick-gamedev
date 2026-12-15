@@ -56,7 +56,8 @@ namespace TechDemo
         [SerializeField] private float _shardThickness = 0.06f;
         [SerializeField] private float _rustCrumbleSeconds = 0.75f;
         [SerializeField] private Color _emberColor = new Color(1f, 0.3f, 0.05f, 1f);
-        [SerializeField] private float _emberIntensity = 1.15f;
+        [SerializeField] private float _emberIntensity = 0.55f;
+        [SerializeField] private float _pieceCameraCut = 6f;
         [SerializeField] private Color _eyeColor = new Color(1f, 0.32f, 0.06f, 1f);
         [SerializeField] private float _nightFadeSeconds = 2.5f;
         [SerializeField] private float _albedoLift = 1.12f;
@@ -102,12 +103,6 @@ namespace TechDemo
         public Material BlobMaterial => _blobMaterial;
 
         public Material PatchMaterial => _patchMaterial;
-
-        public int ActiveCards => _actorCount;
-
-        public int ActivePieces => _activeCount;
-
-        public int PieceLayer => _pieceLayer;
 
         public float Night => _night;
 
@@ -202,7 +197,7 @@ namespace TechDemo
             launch.y = Mathf.Max(launch.y, _launchUp) + speed * 0.08f;
             var body = assets.BodyCenter;
             var bodyCenter = position + rotation * new Vector3(body.x * mirror, body.y, 0f);
-            if (shatter && assets.Layouts != null && assets.Layouts.Length > 0)
+            if ((shatter || assets.Style.Rust) && assets.Layouts != null && assets.Layouts.Length > 0)
             {
                 var layout = assets.Layouts[_random.Range(0, assets.Layouts.Length)];
                 if (layout.Count > 0)
@@ -353,10 +348,12 @@ namespace TechDemo
                 _actors[i].Tick(dt, time);
             }
             var vfx = Vfx;
+            var eye = _cameraTransform != null ? _cameraTransform.position : Vector3.zero;
+            var cutSqr = _cameraTransform != null ? _pieceCameraCut * _pieceCameraCut : -1f;
             for (int i = _activeCount - 1; i >= 0; i--)
             {
                 var piece = _active[i];
-                if (piece.Tick(dt, vfx))
+                if (piece.Tick(dt, vfx) && (piece.Position - eye).sqrMagnitude > cutSqr)
                 {
                     continue;
                 }
@@ -844,7 +841,7 @@ namespace TechDemo
             if (_emission)
             {
                 material.SetColor(EmissionColorId, Color.black);
-                material.SetTexture(EmissionMapId, mask);
+                material.SetTexture(EmissionMapId, mask != null ? mask : Texture2D.blackTexture);
             }
             return material;
         }

@@ -45,7 +45,21 @@ namespace TechDemo
 
         public bool DarkFlash { get; set; }
 
+        public float RunRateMax { get; set; } = 1.6f;
+
+        public bool Lurch { get; set; }
+
         public ModelProp Prop { get; set; }
+
+        public ModelProp ArmProp { get; set; }
+
+        public Pose? HandFit { get; set; }
+
+        public Pose? ArmFit { get; set; }
+
+        public float AimYaw { get; set; }
+
+        public float AimTime { get; set; } = -1f;
 
         public float HitTime { get; set; } = -1f;
 

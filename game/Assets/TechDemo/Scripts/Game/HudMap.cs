@@ -14,6 +14,8 @@ namespace TechDemo
         private const int DotTexels = 32;
         private const float DotRim = 4f;
 
+        private static readonly Color MapTint = new Color(0.46f, 0.46f, 0.44f, 1f);
+
         private readonly Texture2D _dotTexture;
         private readonly Sprite _dotSprite;
         private readonly RawImage _image;
@@ -72,7 +74,7 @@ namespace TechDemo
             var dot = HudKit.Mark("Commander", field, DotSize, GamePalette.Bone, false);
             dot.sprite = _dotSprite;
             _commander = dot.rectTransform;
-            _share = HudKit.Label(font, "Clean Land", panel, new Vector2(0f, 1f), new Vector2(0f, -(Pad + _mapHeight + 6f)), new Vector2(panelSize.x, ShareHeight - 4f), 18, GamePalette.Bone, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _share = HudKit.Label(font, "Clean Land", panel, new Vector2(0f, 1f), new Vector2(0f, -(Pad + _mapHeight + 6f)), new Vector2(panelSize.x, ShareHeight - 4f), HudType.Body, GamePalette.Bone, TextAnchor.MiddleCenter, FontStyle.Normal);
             HudKit.Shade(_share, 2f);
         }
 
@@ -86,7 +88,7 @@ namespace TechDemo
             }
             _texture = texture;
             _image.texture = texture;
-            _image.color = Color.white;
+            _image.color = MapTint;
         }
 
         public void SetCommander(Vector3 world)

@@ -4,6 +4,10 @@ namespace TechDemo
     {
         None,
         Sword,
-        Lantern
+        Lantern,
+        Spear,
+        Crossbow,
+        Shield,
+        Pitchfork
     }
 }

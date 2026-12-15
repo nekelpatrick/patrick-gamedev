@@ -98,7 +98,7 @@ namespace TechDemo.Tests
         {
             var toCamera = CardFrameMath.ToCamera(Vector3.forward, 40f);
             var edgeOn = Quaternion.LookRotation(Vector3.right, Vector3.up);
-            var limited = CardFrameMath.FaceLimit(edgeOn, toCamera, 60f);
+            var limited = CardFrameMath.FaceLimit(edgeOn, toCamera, 60f, true);
             var normal = limited * Vector3.forward;
             var angle = Vector3.Angle(normal, Vector3.Dot(normal, toCamera) >= 0f ? toCamera : -toCamera);
             Assert.AreEqual(60f, angle, 0.05f, "the piece still turns past the limit toward edge-on");
@@ -109,7 +109,7 @@ namespace TechDemo.Tests
         {
             var toCamera = CardFrameMath.ToCamera(Vector3.forward, 40f);
             var tilted = Quaternion.LookRotation(-toCamera, Vector3.up) * Quaternion.Euler(0f, 35f, 20f);
-            var limited = CardFrameMath.FaceLimit(tilted, toCamera, 60f);
+            var limited = CardFrameMath.FaceLimit(tilted, toCamera, 60f, false);
             Assert.AreEqual(1f, Mathf.Abs(Quaternion.Dot(tilted, limited)), Tolerance);
         }
 
@@ -118,8 +118,39 @@ namespace TechDemo.Tests
         {
             var toCamera = CardFrameMath.ToCamera(Vector3.forward, 40f);
             var flat = Quaternion.LookRotation(Vector3.up, Vector3.forward);
-            var limited = CardFrameMath.FaceLimit(flat, toCamera, 60f);
+            var limited = CardFrameMath.FaceLimit(flat, toCamera, 60f, true);
             Assert.AreEqual(1f, Mathf.Abs(Quaternion.Dot(flat, limited)), Tolerance, "a corpse lying flat is turned up off the ground");
+        }
+
+        [Test]
+        public void FaceLimit_PieceTumblesAcrossEdgeOn_DoesNotJump()
+        {
+            var toCamera = CardFrameMath.ToCamera(Vector3.forward, 40f);
+            var side = Vector3.Cross(toCamera, Vector3.up).normalized;
+            var front = true;
+            var last = CardFrameMath.FaceLimit(Quaternion.LookRotation(toCamera, Vector3.up), toCamera, 60f, front);
+            for (var step = 1; step <= 36; step++)
+            {
+                var body = Quaternion.AngleAxis(step * 5f, side) * Quaternion.LookRotation(toCamera, Vector3.up);
+                var wasFront = front;
+                front = CardFrameMath.FrontFacing(body, toCamera, front, 0.35f);
+                var limited = CardFrameMath.FaceLimit(body, toCamera, 60f, front);
+                if (front == wasFront)
+                {
+                    Assert.Less(Quaternion.Angle(last, limited), 10f, "the painted side jumped at " + (step * 5) + " degrees of tumble");
+                }
+                last = limited;
+            }
+            Assert.IsFalse(front, "a piece turned fully round still shows its old side");
+        }
+
+        [Test]
+        public void FrontFacing_NearEdgeOn_KeepsTheSideItHad()
+        {
+            var toCamera = CardFrameMath.ToCamera(Vector3.forward, 40f);
+            var edge = Quaternion.LookRotation(Vector3.Cross(Vector3.up, toCamera).normalized, Vector3.up);
+            Assert.IsTrue(CardFrameMath.FrontFacing(edge, toCamera, true, 0.35f));
+            Assert.IsFalse(CardFrameMath.FrontFacing(edge, toCamera, false, 0.35f));
         }
 
         [Test]

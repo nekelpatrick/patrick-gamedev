@@ -61,12 +61,12 @@ Material:
     - _BlightWet: 0.34
     - _BurnFlash: 1
     - _CharAmount: 0.85
-    - _CleanseCap: 1.15
+    - _CleanseCap: 0.35
     - _CrackScale: 3.2
     - _CrackWidth: 0.05
     - _CrustGlow: 0
     - _DeadSmoothness: 0.1
-    - _DirtBump: 1
+    - _DirtBump: 0.5
     - _DirtTiling: 0.28
     - _EdgeHeight: 0.35
     - _EdgeNoise: 0.28
@@ -84,7 +84,7 @@ Material:
     - _PoreGlow: 1
     - _PoreReach: 9
     - _RimWidth: 0.22
-    - _RustBump: 1.25
+    - _RustBump: 0.65
     - _RustHeightMode: 2
     - _RustSmoothness: 0.16
     - _RustTiling: 0.25
@@ -99,7 +99,7 @@ Material:
     m_Colors:
     - _BlightColor: {r: 0.31, g: 0.25, b: 0.22, a: 1}
     - _BlightDarkColor: {r: 0.1, g: 0.082, b: 0.074, a: 1}
-    - _BurnColor: {r: 0.4, g: 0.38, b: 0.36, a: 1}
+    - _BurnColor: {r: 0.2, g: 0.19, b: 0.18, a: 1}
     - _Camp: {r: 0, g: -22, b: 9, a: 0}
     - _CharColor: {r: 0.23, g: 0.21, b: 0.2, a: 1}
     - _CleanseColor: {r: 1, g: 0.7, b: 0.28, a: 1}
@@ -110,8 +110,8 @@ Material:
     - _CleanseStrength: {r: 0, g: 0, b: 0, a: 0}
     - _CleanseZMax: {r: 100000, g: 100000, b: 100000, a: 100000}
     - _CleanseZMin: {r: -100000, g: -100000, b: -100000, a: -100000}
-    - _CrustDeadColor: {r: 0.6, g: 0.565, b: 0.52, a: 1}
-    - _DeadColor: {r: 0.42, g: 0.37, b: 0.32, a: 1}
+    - _CrustDeadColor: {r: 0.44, g: 0.39, b: 0.34, a: 1}
+    - _DeadColor: {r: 0.33, g: 0.28, b: 0.23, a: 1}
     - _EmberColor: {r: 0.8, g: 0.22, b: 0.045, a: 1}
     - _GrassColor: {r: 0.36, g: 0.44, b: 0.19, a: 1}
     - _GrassDarkColor: {r: 0.21, g: 0.28, b: 0.12, a: 1}
@@ -123,10 +123,10 @@ Material:
     - _Mouth3: {r: 0, g: -1000, b: 1, a: 0}
     - _Pulse: {r: 0, g: 2.6, b: 14, a: 0}
     - _RimColor: {r: 0.23, g: 0.2, b: 0.18, a: 1}
-    - _RustColor: {r: 0.47, g: 0.31, b: 0.215, a: 1}
+    - _RustColor: {r: 0.4, g: 0.26, b: 0.17, a: 1}
     - _RustDarkColor: {r: 0.21, g: 0.165, b: 0.14, a: 1}
     - _RustMaskST: {r: 0.015625, g: 0.008333, b: 0.5, a: 0.2333}
-    - _RustYoungColor: {r: 0.52, g: 0.35, b: 0.25, a: 1}
+    - _RustYoungColor: {r: 0.44, g: 0.29, b: 0.2, a: 1}
     - _StainColor: {r: 1.06, g: 0.94, b: 0.86, a: 1}
     - _Valley: {r: -32, g: 40, b: 3, a: 0}
     - _VeinColor: {r: 0.72, g: 0.11, b: 0.035, a: 1}

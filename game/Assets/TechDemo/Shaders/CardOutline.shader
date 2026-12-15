@@ -152,6 +152,7 @@ Shader "TechDemo/CardOutline"
             #pragma target 4.5
             #pragma vertex SeenVert
             #pragma fragment SeenFrag
+            #pragma multi_compile_fog
             #pragma multi_compile_instancing
 
             static const float SeenPull = 0.6;
@@ -162,6 +163,7 @@ Shader "TechDemo/CardOutline"
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float height : TEXCOORD1;
+                half fog : TEXCOORD2;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -178,6 +180,7 @@ Shader "TechDemo/CardOutline"
                 positionWS += toCamera * (SeenPull / max(length(toCamera), SeenPull + 0.001));
                 output.positionCS = TransformWorldToHClip(positionWS);
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                output.fog = ComputeFogFactor(output.positionCS.z);
                 return output;
             }
 
@@ -188,7 +191,9 @@ Shader "TechDemo/CardOutline"
                 clip(input.height - SeenKnee);
                 half2 masks = OutlineMasks(input.uv);
                 clip(max(masks.x, masks.y) - _Cutoff);
-                return masks.x >= _Cutoff ? _SeenFill : _SeenColor;
+                half4 color = masks.x >= _Cutoff ? _SeenFill : _SeenColor;
+                color.rgb = MixFog(color.rgb, input.fog);
+                return color;
             }
             ENDHLSL
         }

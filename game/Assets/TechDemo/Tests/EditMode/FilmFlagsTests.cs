@@ -83,6 +83,30 @@ namespace TechDemo.Tests
             Assert.AreEqual(region, WorldLayout.RegionAt(new UnityEngine.Vector3(point.x, 0f, point.y)), "the stand-in stands in another region");
         }
 
+        [TestCase("near", 0f)]
+        [TestCase("FAR", 1f)]
+        [TestCase("0.25", 0.25f)]
+        [TestCase("3", 1f)]
+        public void FilmFlags_Zoom_SetsTheStartingFraming(string key, float zoom)
+        {
+            var flags = FilmFlags.Parse(new[] { "game.exe", "-zoom", key });
+            Assert.IsTrue(flags.HasZoom);
+            Assert.AreEqual(zoom, flags.Zoom, 1e-5f);
+        }
+
+        [TestCase("wide")]
+        [TestCase("-0.5")]
+        public void FilmFlags_UnknownZoom_KeepsTheSessionFraming(string key)
+        {
+            Assert.IsFalse(FilmFlags.Parse(new[] { "game.exe", "-zoom", key }).HasZoom);
+        }
+
+        [Test]
+        public void FilmFlags_NoZoomFlag_KeepsTheSessionFraming()
+        {
+            Assert.IsFalse(FilmFlags.Parse(new[] { "game.exe", "-autopilot" }).HasZoom);
+        }
+
         [Test]
         public void FilmFlags_OutOfRangeRegion_IsNoFocus()
         {

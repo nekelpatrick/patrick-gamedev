@@ -9,6 +9,7 @@ namespace TechDemo
         public const string CardsFlag = "-cards";
         public const string Characters = "TechDemo/Models/Characters/";
         public const string Anim = "TechDemo/Models/Anim/";
+        public const string Props = "TechDemo/Models/Props/";
         public const string IdleClip = "idle";
         public const string WalkClip = "walk";
         public const string RunClip = "run";
@@ -70,6 +71,29 @@ namespace TechDemo
                 return StandIns[index];
             }
             return Resources.Load<GameObject>(ModelPath(kind));
+        }
+
+        public static string PropName(ModelProp prop)
+        {
+            switch (prop)
+            {
+                case ModelProp.Spear:
+                    return "spear";
+                case ModelProp.Crossbow:
+                    return "crossbow";
+                case ModelProp.Shield:
+                    return "shield";
+                case ModelProp.Pitchfork:
+                    return "pitchfork";
+                default:
+                    return null;
+            }
+        }
+
+        public static GameObject LoadProp(ModelProp prop)
+        {
+            var name = PropName(prop);
+            return name != null ? Resources.Load<GameObject>(Props + name) : null;
         }
 
         public static AnimationClip LoadClip(UnitKind kind, string clipName)

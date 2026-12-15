@@ -46,10 +46,10 @@ namespace TechDemo
         [SerializeField] private float _torchHeight = 1.1f;
         [SerializeField] private float _torchForward = 0.9f;
         [SerializeField] private float _commanderLightRange = 6.5f;
-        [SerializeField] private float _commanderLightIntensity = 1.6f;
-        [SerializeField] private float _commanderLightHeight = 2.1f;
-        [SerializeField] private float _commanderLightForward = 0.9f;
-        [SerializeField] private Color _commanderNightColor = new Color(0.62f, 0.74f, 0.9f, 1f);
+        [SerializeField] private float _commanderLightIntensity = 1.4f;
+        [SerializeField] private float _commanderLightHeight = 2.6f;
+        [SerializeField] private float _commanderLightForward = -0.3f;
+        [SerializeField] private Color _commanderNightColor = new Color(0.62f, 0.44f, 0.28f, 1f);
         [SerializeField] private float _arrivalBoost = 1.35f;
         [SerializeField] private float _thinkEvery = 0.25f;
         [SerializeField] private float _headingTurn = 1.6f;
@@ -60,6 +60,7 @@ namespace TechDemo
         [SerializeField] private float _stageRobedRadius = 5.5f;
 
         private const int StageCapacity = 32;
+        private const float BoltRetry = 0.2f;
 
         private readonly Stack<Light> _lanterns = new Stack<Light>(8);
         private readonly Unit[] _staged = new Unit[StageCapacity];
@@ -539,9 +540,9 @@ namespace TechDemo
             unit.AttackCooldown = unit.Tuning.Cooldown;
             if (unit.Kind == UnitKind.Crossbowman)
             {
-                if (target != null)
+                if (target != null && !_projectiles.FireBolt(unit, target, unit.Tuning.Damage))
                 {
-                    _projectiles.FireBolt(unit, target, unit.Tuning.Damage);
+                    unit.AttackCooldown = BoltRetry;
                 }
                 return;
             }

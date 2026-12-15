@@ -34,6 +34,8 @@ namespace TechDemo
 
         internal Transform Prop { get; set; }
 
+        internal Transform ArmProp { get; set; }
+
         internal void Cache(uint renderingLayers)
         {
             if (_cached)

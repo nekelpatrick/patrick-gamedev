@@ -18,11 +18,15 @@ namespace TechDemo
         private const float ShadowSize = 0.55f;
         private const int HeartPores = 2;
         private const int LipPores = 1;
+        private const int FieldStrands = 2;
+        private const int FieldRoots = 2;
+        private const float FieldFibreTails = 0.3f;
 
         private static readonly Color _poreColor = new Color(0.34f, 0.07f, 0.014f, 1f);
         private static readonly List<Vector3> _placed = new List<Vector3>(512);
         private static SeededRandom _curls;
         private static Vector3 _climb;
+        private static bool _rim;
 
         private static readonly Vector3[] _hosts =
         {
@@ -66,13 +70,17 @@ namespace TechDemo
             _curls = new SeededRandom(kit.Seed + 991);
             _climb = Vector3.zero;
             Reserve(kit);
+            _rim = true;
             for (var region = 0; region < WorldLayout.RegionCount; region++)
             {
                 MouthHeart(kit, parent, random, region);
                 MouthRing(kit, parent, random, region);
             }
+            _rim = false;
             Hosts(kit, parent, random);
+            _rim = true;
             Walls(kit, parent, random);
+            _rim = false;
             Corpses(kit, parent, random);
             Climbers(kit, parent, new SeededRandom(kit.Seed + 4441));
             for (var region = 0; region < WorldLayout.RegionCount; region++)
@@ -453,11 +461,29 @@ namespace TechDemo
                     local.y = t > 0f ? spread.y * random.Range(0.85f, 1f) : 0f;
                     s = size * random.Range(0.5f, 0.78f);
                 }
-                var top = BlightShapes.Cluster(mesh, local, s, random.Range(0, 100000), c == 0 ? detail : Mathf.Max(0, detail - 1), living, Dead, Black, deadShare, c == 0 ? pores : 0);
+                var top = BlightShapes.Cluster(mesh, local, s, random.Range(0, 100000), c == 0 ? detail : Mathf.Max(0, detail - 1), living, Dead, Black, deadShare, c == 0 ? pores : 0, _rim ? 1f : FieldFibreTails);
                 height = Mathf.Max(height, local.y + top);
                 reach = Mathf.Max(reach, new Vector2(local.x, local.z).magnitude + s * 1.3f);
             }
             mesh.Submesh(Black);
+            if (_rim)
+            {
+                RimTendrils(mesh, random, size, strands, away, pulseDistance, ref height, ref reach);
+            }
+            else
+            {
+                FieldTendrils(mesh, random, size, Mathf.Min(strands, FieldStrands), away, ref reach);
+            }
+            var level = Mathf.Lerp(1f, 0.45f, WorldNoise.Smoothstep(3f, 16f, pulseDistance));
+            var mass = Finish(kit, parent, mesh, foot, new Vector3(reach, height, reach), pulseDistance, level, crumble, volume, false);
+            if (size < ShadowSize)
+            {
+                mass.SetShadows(false);
+            }
+        }
+
+        private static void RimTendrils(MeshBuilder mesh, SeededRandom random, float size, int strands, Vector3 away, float pulseDistance, ref float height, ref float reach)
+        {
             for (var k = 0; k < strands; k++)
             {
                 var heading = away.sqrMagnitude > 0.01f ? away + new Vector3(random.Range(-0.9f, 0.9f), 0f, random.Range(-0.9f, 0.9f)) : new Vector3(random.Range(-1f, 1f), 0f, random.Range(-1f, 1f));
@@ -480,7 +506,7 @@ namespace TechDemo
                 var angle = _curls.Range(0f, Tau);
                 var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
                 var root = outward * (size * _curls.Range(0.25f, 0.7f)) + Vector3.up * (size * 0.12f);
-                var heading = _climb.sqrMagnitude > 0.01f ? Vector3.Lerp(outward, _climb.normalized, 0.75f) : (away.sqrMagnitude > 0.01f ? Vector3.Lerp(outward, away.normalized, 0.5f) : outward);
+                var heading = away.sqrMagnitude > 0.01f ? Vector3.Lerp(outward, away.normalized, 0.5f) : outward;
                 var length = size * _curls.Range(1.7f, 3.3f) * (pulseDistance < 10f ? 1.3f : 1f);
                 if ((k & 1) == 0)
                 {
@@ -494,11 +520,32 @@ namespace TechDemo
                 height = Mathf.Max(height, root.y + top);
                 reach = Mathf.Max(reach, size + length * 0.6f);
             }
-            var level = Mathf.Lerp(1f, 0.45f, WorldNoise.Smoothstep(3f, 16f, pulseDistance));
-            var mass = Finish(kit, parent, mesh, foot, new Vector3(reach, height, reach), pulseDistance, level, crumble, volume, false);
-            if (size < ShadowSize)
+        }
+
+        private static void FieldTendrils(MeshBuilder mesh, SeededRandom random, float size, int strands, Vector3 away, ref float reach)
+        {
+            for (var k = 0; k < strands; k++)
             {
-                mass.SetShadows(false);
+                var heading = away.sqrMagnitude > 0.01f ? away + new Vector3(random.Range(-0.9f, 0.9f), 0f, random.Range(-0.9f, 0.9f)) : new Vector3(random.Range(-1f, 1f), 0f, random.Range(-1f, 1f));
+                heading.y = 0f;
+                if (heading.sqrMagnitude < 0.01f)
+                {
+                    heading = Vector3.forward;
+                }
+                heading.Normalize();
+                var length = random.Range(0.9f, 1.8f) * Mathf.Max(0.7f, size * 1.4f);
+                BlightShapes.Strand(mesh, random, heading * (size * random.Range(0.7f, 0.9f)), heading, length, random.Range(0.04f, 0.07f) * Mathf.Max(0.8f, size * 1.6f), 6);
+                reach = Mathf.Max(reach, size + length * 0.8f);
+            }
+            var lean = _climb.sqrMagnitude > 0.01f ? _climb.normalized : away;
+            for (var k = 0; k < FieldRoots; k++)
+            {
+                var angle = _curls.Range(0f, Tau);
+                var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                var heading = lean.sqrMagnitude > 0.01f ? Vector3.Lerp(outward, lean, 0.5f) : outward;
+                var length = size * _curls.Range(1f, 1.8f);
+                BlightShapes.Roots(mesh, _curls, outward * (size * 0.9f), heading, length, size * _curls.Range(0.035f, 0.05f), 1);
+                reach = Mathf.Max(reach, size * 0.9f + length * 0.7f);
             }
         }
 

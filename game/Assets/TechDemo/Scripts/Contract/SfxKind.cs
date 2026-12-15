@@ -21,6 +21,7 @@ namespace TechDemo
         Hurt,
         Crumble,
         Rise,
-        Birds
+        Birds,
+        Horn
     }
 }

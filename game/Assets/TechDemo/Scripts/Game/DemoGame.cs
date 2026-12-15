@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using PatrickGamedev.Core;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace TechDemo
 {
@@ -20,13 +22,19 @@ namespace TechDemo
         private static readonly UnitKind[] StartArmy = { UnitKind.Templar, UnitKind.Templar, UnitKind.Crossbowman, UnitKind.Chaplain };
         private static readonly Vector2[] StartOffsets = { new Vector2(-1.4f, -1.6f), new Vector2(1.4f, -1.6f), new Vector2(-0.2f, -2.8f), new Vector2(1f, -3.4f) };
 
-        [SerializeField] private float[] _mouthMaxHealth = { 600f, 800f, 1400f };
-        [SerializeField] private int[] _firstWave = { 12, 16, 20 };
+        [SerializeField] private float[] _mouthMaxHealth = { 900f, 1200f, 2100f };
+        [SerializeField] private int[] _firstWave = { 16, 21, 26 };
         [SerializeField] private int[] _waveGrowth = { 8, 10, 12 };
         [SerializeField] private float[] _famintoShare = { 0.45f, 0.28f, 0.2f };
-        [SerializeField] private float _waveSeconds = 16f;
-        [SerializeField] private float _firstWaveDelay = 1.5f;
+        [SerializeField] private float _firstWaveDelay = 8f;
         [SerializeField] private float _regionWaveDelay = 6f;
+        [SerializeField] private float _waveLull = 3f;
+        [SerializeField] private float _waveMaxGap = 30f;
+        [SerializeField] private float _waveRelease = 0.25f;
+        [SerializeField] private int _fallsAllowed = 3;
+        [SerializeField] private float _fallMouthHeal = 0.2f;
+        [SerializeField] private float _endScale = 0.05f;
+        [SerializeField] private float _wonDelay = 3f;
         [SerializeField] private int _maxAlive = 160;
         [SerializeField] private float _spawnPerSecond = 14f;
         [SerializeField] private int _maxBigornasPerWave = 4;
@@ -44,8 +52,8 @@ namespace TechDemo
         [SerializeField] private float _dayLength = 240f;
         [SerializeField] private float _nightLength = 90f;
         [SerializeField] private float _blendSeconds = 4f;
-        [SerializeField] private int[] _levelSteps = { 10, 25, 45, 70 };
-        [SerializeField] private int _levelStepAfter = 30;
+        [SerializeField] private int[] _levelSteps = { 20, 50, 90, 140 };
+        [SerializeField] private int _levelStepAfter = 60;
         [SerializeField] private float _levelFxGap = 1.2f;
         [SerializeField] private float _levelFxScale = 0.9f;
         [SerializeField] private float _choiceSeconds = 6f;
@@ -63,6 +71,8 @@ namespace TechDemo
         private readonly float[] _mouthHitRadius = new float[WorldLayout.RegionCount];
         private readonly bool[] _entered = new bool[WorldLayout.RegionCount];
         private readonly bool[] _pendingCleanse = new bool[WorldLayout.RegionCount];
+        private readonly RecruitOption[] _options = new RecruitOption[RecruitKinds.Length];
+        private WaveRhythm _rhythm;
         private DemoContext _context;
         private SeededRandom _random;
         private ComboCounter _combo;
@@ -89,8 +99,9 @@ namespace TechDemo
         private float _shareAt;
         private float _phaseTime;
         private float _nightBlend;
-        private float _waveTimer;
         private float _spawnBudget;
+        private float _runSeconds;
+        private float _wonAt = -1f;
         private float _choiceAt;
         private float _choiceOpenedAt;
         private float _xpDeadline;
@@ -103,9 +114,12 @@ namespace TechDemo
         private int _awakeMax;
         private int _heroRegion = -1;
         private int _waveRegion = -2;
-        private int _regionWave;
         private int _hordeFirst;
         private int _wave;
+        private int _waveAlive;
+        private int _soldiers;
+        private int _falls;
+        private int _menLost;
         private int _queued;
         private int _bigornasDue;
         private int _kills;
@@ -118,6 +132,8 @@ namespace TechDemo
         private bool _started;
         private bool _burned;
         private bool _choosing;
+        private bool _over;
+        private bool _won;
         private bool _autoRecruit;
         private bool _pendingTransform;
         private bool _usedMove;
@@ -167,6 +183,34 @@ namespace TechDemo
 
         internal int Recruits { get; private set; }
 
+        public int OptionCount => _options.Length;
+
+        public RecruitOption Option(int index)
+        {
+            return _options[Mathf.Clamp(index, 0, _options.Length - 1)];
+        }
+
+        public RunState Run => new RunState(_over, _won, _falls, _fallsAllowed, _runSeconds, _kills, _menLost);
+
+        public ObjectiveState Objective
+        {
+            get
+            {
+                var region = _built ? ObjectiveRegion : -1;
+                if (region < 0)
+                {
+                    return new ObjectiveState(-1, Vector3.zero, 0f, 0f);
+                }
+                var distance = Mathf.Max(0f, (MouthCenter(region) - _hero.Position).magnitude - _mouthHitRadius[region]);
+                return new ObjectiveState(region, WorldLayout.MouthPosition(region), distance, Mathf.Clamp01(_mouthHealth[region] / MouthMaxHealth(region)));
+            }
+        }
+
+        internal bool Spared(Unit unit)
+        {
+            return unit == _hero && (_choosing || _over);
+        }
+
         internal void GrantXp(int amount)
         {
             if (amount > 0)
@@ -193,6 +237,12 @@ namespace TechDemo
             _cleanse = gameObject.AddComponent<RegionCleanse>();
             _hud = gameObject.AddComponent<GameHud>();
             _army.Setup(this, _roster, _combat, _projectiles, _random);
+            _rhythm = new WaveRhythm(_waveLull, _waveMaxGap, _waveRelease);
+            for (var i = 0; i < RecruitKinds.Length; i++)
+            {
+                var tuning = _army.TuningOf(RecruitKinds[i]);
+                _options[i] = new RecruitOption(RecruitKinds[i], tuning.MaxHealth, tuning.Damage, tuning.Reach);
+            }
             _horde.Setup(context, _roster, _combat, _projectiles, _random);
             var cleansed = Mathf.Clamp(CommandLine.Int("-cleansed", 0), 0, WorldLayout.RegionCount);
             for (var r = 0; r < cleansed; r++)
@@ -217,7 +267,7 @@ namespace TechDemo
             var portraits = new Texture[RecruitKinds.Length];
             for (var i = 0; i < RecruitKinds.Length; i++)
             {
-                portraits[i] = Resources.Load<Texture2D>(DemoPaths.CharacterTexture(RecruitKinds[i]));
+                portraits[i] = Resources.Load<Texture2D>(DemoPaths.Portrait(RecruitKinds[i]));
             }
             _hud.Build(portraits, Pick);
             _population.Setup(context, _roster, _horde, _combat, _random, transform, start);
@@ -268,11 +318,7 @@ namespace TechDemo
             {
                 PushNight(0f);
             }
-            if (CleansedRegions == 0)
-            {
-                _hud.Banner(GameText.Taken, false);
-            }
-            else if (CleansedRegions >= WorldLayout.RegionCount)
+            if (CleansedRegions >= WorldLayout.RegionCount)
             {
                 _hud.Banner(GameText.ValleyClean, true);
             }
@@ -397,6 +443,7 @@ namespace TechDemo
         internal void AllyKilled(Unit unit)
         {
             AliveAllies = Mathf.Max(0, AliveAllies - 1);
+            _menLost++;
             var index = RecruitIndex(unit.Kind);
             if (index >= 0)
             {
@@ -420,9 +467,23 @@ namespace TechDemo
 
         internal void CommanderDowned(Vector2 direction)
         {
-            _commander.Down(direction);
+            if (_over || _commander.IsDown)
+            {
+                return;
+            }
+            _falls++;
+            var cover = _falls < _fallsAllowed ? NearestMan() : null;
+            _commander.Down(direction, cover == null);
             _combo.Break();
             _hud.Banner(GameText.CommanderFell);
+            if (cover == null)
+            {
+                EndRun(false);
+                return;
+            }
+            var away = cover.Position - _hero.Position;
+            _combat.Kill(cover, away.sqrMagnitude > 0.0001f ? away.normalized : Vector2.down, 5f);
+            HealObjective(_fallMouthHeal);
         }
 
         internal void CommanderRose()
@@ -507,11 +568,12 @@ namespace TechDemo
                 var at = new Vector3(rim.x, 0.4f, rim.y);
                 var push = new Vector3(facing.x, 0.5f, facing.y);
                 _combat.Effect(VfxKind.RustFlakes, at, push, 1.2f);
-                _combat.Effect(VfxKind.Embers, at, Vector3.up, 0.8f);
+                _combat.Effect(VfxKind.Embers, at, Vector3.up, 0.4f);
                 _combat.Sound(SfxKind.HitRust, at, 0.9f, 0.05f);
                 if (_context.Arena != null)
                 {
                     _context.Arena.SetMouthHealth(r, Mathf.Clamp01(_mouthHealth[r] / MouthMaxHealth(r)));
+                    _context.Arena.HitMouth(r, Mathf.Clamp01(damage / 60f));
                 }
                 if (_mouthHealth[r] <= 0f)
                 {
@@ -519,6 +581,109 @@ namespace TechDemo
                 }
             }
             return hits;
+        }
+
+        private Unit NearestMan()
+        {
+            var order = _roster.Order;
+            Unit best = null;
+            var bestSqr = float.MaxValue;
+            for (var i = 0; i < order.Count; i++)
+            {
+                var unit = order[i];
+                if (!unit.Alive || unit == _hero)
+                {
+                    continue;
+                }
+                var sqr = (unit.Position - _hero.Position).sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = unit;
+                }
+            }
+            return best;
+        }
+
+        private void HealObjective(float share)
+        {
+            var region = ObjectiveRegion;
+            if (region < 0 || share <= 0f)
+            {
+                return;
+            }
+            var max = MouthMaxHealth(region);
+            _mouthHealth[region] = Mathf.Min(max, _mouthHealth[region] + max * share);
+            if (_context.Arena != null)
+            {
+                _context.Arena.SetMouthHealth(region, _mouthHealth[region] / max);
+            }
+            _combat.Sound(SfxKind.Groan, WorldLayout.MouthPosition(region), 0.8f, 1f);
+        }
+
+        internal void EndRun(bool won)
+        {
+            if (_over)
+            {
+                return;
+            }
+            _over = true;
+            _won = won;
+            _queued = 0;
+            _pendingLevels = 0;
+            Halt(_roster.Order);
+            Halt(_roster.Horde);
+            if (_choosing)
+            {
+                _choosing = false;
+                _hud.HideChoice();
+            }
+            if (_context.HitStop != null)
+            {
+                _context.HitStop.Hold(_endScale);
+            }
+            _combat.Sound(SfxKind.Bell, _hero.World, 1f, 0f);
+        }
+
+        private void TickWon(float realNow)
+        {
+            if (_over || _cleanse.Count < WorldLayout.RegionCount || _cleanse.Busy || PendingCount() >= WorldLayout.RegionCount)
+            {
+                return;
+            }
+            if (_wonAt < 0f)
+            {
+                _wonAt = realNow + _wonDelay;
+            }
+            else if (realNow >= _wonAt)
+            {
+                EndRun(true);
+            }
+        }
+
+        private static void Halt(List<Unit> units)
+        {
+            for (var i = 0; i < units.Count; i++)
+            {
+                units[i].Move = Vector2.zero;
+            }
+        }
+
+        private void Restart()
+        {
+            if (_context.HitStop != null)
+            {
+                _context.HitStop.Release();
+            }
+            var scene = SceneManager.GetActiveScene();
+            if (scene.buildIndex >= 0)
+            {
+                SceneManager.LoadScene(scene.buildIndex);
+            }
+            else
+            {
+                SceneManager.LoadScene(scene.name);
+            }
         }
 
         private static Vector2 Flat(Vector3 position)
@@ -614,6 +779,10 @@ namespace TechDemo
             var levels = Mathf.Max(0, _veteranLevels * cleansed);
             Level += levels;
             _xp = Threshold(Level - 1);
+            for (var level = 2; level <= Level; level++)
+            {
+                _commander.ApplyGain(GainPlan.ForLevel(level));
+            }
             var room = _maxAllies - Mathf.Max(0, _roster.Order.Count - 1);
             var count = Mathf.Min(levels, room);
             for (var i = 0; i < count; i++)
@@ -698,25 +867,39 @@ namespace TechDemo
         private void Recount()
         {
             var allies = 0;
+            var soldiers = 0;
             var order = _roster.Order;
             for (var i = 0; i < order.Count; i++)
             {
-                if (order[i].Alive && order[i] != _hero)
+                var unit = order[i];
+                if (unit.Alive && unit != _hero)
                 {
                     allies++;
+                    if (unit.Kind != UnitKind.Aldeao && unit.Kind != UnitKind.Aldea)
+                    {
+                        soldiers++;
+                    }
                 }
             }
             var enemies = 0;
+            var fromWave = 0;
             var horde = _roster.Horde;
             for (var i = 0; i < horde.Count; i++)
             {
-                if (horde[i].Alive)
+                var unit = horde[i];
+                if (unit.Alive)
                 {
                     enemies++;
+                    if (_wave > 0 && unit.Wave == _wave)
+                    {
+                        fromWave++;
+                    }
                 }
             }
             AliveAllies = allies;
             AliveEnemies = enemies;
+            _soldiers = soldiers;
+            _waveAlive = fromWave;
         }
 
         private void Update()
@@ -738,6 +921,11 @@ namespace TechDemo
             _roster.Rebuild();
             ResolveCamera(realNow);
             _input.Read(_camera, realNow, _autopilot != null);
+            if (_over && _input.Restart)
+            {
+                Restart();
+                return;
+            }
             TrackRegion();
             if (_autopilot != null)
             {
@@ -750,12 +938,14 @@ namespace TechDemo
             _usedMove |= _input.Move.sqrMagnitude > 0.04f;
             _usedAttack |= _input.Attack;
             _usedDash |= _input.Dash;
+            SteerCamera();
             TickPhase(deltaTime, real);
             TickChoice(realNow);
-            var canAct = !_choosing && Time.frameCount != _choiceClosedFrame;
+            var canAct = !_choosing && !_over && Time.frameCount != _choiceClosedFrame;
             _commander.Tick(_input, deltaTime, now, canAct);
-            _army.Tick(deltaTime, now, _hero, _commander.IsDown, IsNight, _nightBlend, _cleanse.Beacon, _cleanse.BeaconRadius);
-            _horde.Tick(deltaTime, _hero, _commander.IsDown, IsNight, _awakeMin, _awakeMax);
+            var fieldDelta = _over ? 0f : deltaTime;
+            _army.Tick(fieldDelta, now, _hero, _commander.IsDown, IsNight, _nightBlend, _cleanse.Beacon, _cleanse.BeaconRadius);
+            _horde.Tick(fieldDelta, _hero, _commander.IsDown, IsNight, _awakeMin, _awakeMax);
             _roster.Step(deltaTime);
             if (_context.Rust != null)
             {
@@ -767,8 +957,9 @@ namespace TechDemo
             TickBurnAt(realNow);
             _cleanse.Tick(deltaTime, _hero);
             _survivor.Tick(deltaTime, _cleanse.IsCleansed(_survivor.Region));
+            TickWon(realNow);
             TickWaves(deltaTime);
-            AliveEnemies += _population.Tick(deltaTime, _hero, _commander.IsDown, _awakeMin, _awakeMax, _maxAlive - AliveEnemies);
+            AliveEnemies += _population.Tick(fieldDelta, _hero, _commander.IsDown, _awakeMin, _awakeMax, _maxAlive - AliveEnemies);
             TickXp(now);
             if (now >= _obstacleRefreshAt)
             {
@@ -776,6 +967,10 @@ namespace TechDemo
                 _roster.CacheObstacles();
             }
             Recount();
+            if (!_over)
+            {
+                _runSeconds += real;
+            }
             RefreshHud(real, now, realNow);
         }
 
@@ -803,6 +998,18 @@ namespace TechDemo
             }
             _camera = rig.Camera;
             _cameraTransform = _camera != null ? _camera.transform : null;
+        }
+
+        private void SteerCamera()
+        {
+            var rig = _context.CameraRig;
+            if (rig == null)
+            {
+                return;
+            }
+            var aim = _input.MouseAim ? new Vector2(_input.AimPoint.x, _input.AimPoint.z) - _hero.Position : Vector2.zero;
+            var move = _commander.IsDown || _choosing ? Vector2.zero : _input.Move;
+            rig.Steer(move, aim, _input.Zoom);
         }
 
         private void TrackRegion()
@@ -989,6 +1196,10 @@ namespace TechDemo
 
         private void TickChoice(float realNow)
         {
+            if (_over)
+            {
+                return;
+            }
             if (!_choosing)
             {
                 if (_pendingLevels > 0 && realNow >= _choiceAt && !_cleanse.Busy)
@@ -1042,7 +1253,7 @@ namespace TechDemo
             _choosing = true;
             _choiceOpenedAt = realNow;
             _choiceFocus = Suggest();
-            _hud.ShowChoice(Level);
+            _hud.ShowChoice(GainPlan.OldestPending(Level, _pendingLevels));
             _hud.SetChoice(_choiceFocus, 1f);
         }
 
@@ -1056,7 +1267,7 @@ namespace TechDemo
 
         private bool ArmyFull()
         {
-            if (AliveAllies < _maxAllies)
+            if (_soldiers < _maxAllies)
             {
                 return false;
             }
@@ -1196,7 +1407,7 @@ namespace TechDemo
 
         private void TickWaves(float deltaTime)
         {
-            if (deltaTime <= 0f)
+            if (deltaTime <= 0f || _over)
             {
                 return;
             }
@@ -1204,21 +1415,18 @@ namespace TechDemo
             if (region != _waveRegion)
             {
                 _waveRegion = region;
-                _regionWave = 0;
                 _queued = 0;
                 _bigornasDue = 0;
                 _spawnBudget = 0f;
-                _waveTimer = _wave == 0 ? _firstWaveDelay : _regionWaveDelay;
+                _rhythm.Reset(_wave == 0 ? _firstWaveDelay : _regionWaveDelay);
             }
             if (region < 0 || !IsAwake(region))
             {
                 _spawnBudget = 0f;
                 return;
             }
-            _waveTimer -= deltaTime;
-            if (_waveTimer <= 0f)
+            if (_rhythm.Tick(deltaTime, _queued + _waveAlive))
             {
-                _waveTimer += _waveSeconds;
                 StartWave(region);
             }
             if (_queued <= 0)
@@ -1244,28 +1452,23 @@ namespace TechDemo
         private void StartWave(int region)
         {
             _wave++;
-            _regionWave++;
-            var size = _firstWave.Length > 0 ? _firstWave[Slot(_firstWave.Length, region)] : 12;
-            if (_regionWave == 1 && _hordeFirst > 0)
-            {
-                size = _hordeFirst;
-            }
+            var first = _firstWave.Length > 0 ? _firstWave[Slot(_firstWave.Length, region)] : 12;
             var growth = _waveGrowth.Length > 0 ? _waveGrowth[Slot(_waveGrowth.Length, region)] : 8;
-            size += growth * (_regionWave - 1);
+            var number = _rhythm.Count + 1;
+            var size = number == 1 && _hordeFirst > 0 ? _hordeFirst : WaveRhythm.Size(first, growth, number);
             _queued = Mathf.Min(_queued + size, _maxAlive);
-            _bigornasDue = region >= 2 ? Mathf.Min(_maxBigornasPerWave, 1 + (_regionWave - 1) / 2) : 0;
-            if (_regionWave == 1 && region == 1)
+            _rhythm.Started(size);
+            _bigornasDue = region >= 2 ? Mathf.Min(_maxBigornasPerWave, 1 + (number - 1) / 2) : 0;
+            if (number == 1 && region == 1)
             {
                 _hud.Banner(GameText.WaveFundidores);
             }
-            else if (_regionWave == 1 && region == 2)
+            else if (number == 1 && region == 2)
             {
                 _hud.Banner(GameText.WaveBigornas);
             }
-            if (_regionWave > 1)
-            {
-                _combat.Sound(SfxKind.Groan, WorldLayout.MouthPosition(region), 0.6f, 2f);
-            }
+            _combat.Sound(SfxKind.Horn, _hero.World, 1f, 1f);
+            _combat.Sound(SfxKind.Groan, WorldLayout.MouthPosition(region), 0.6f, 2f);
         }
 
         private UnitKind NextKind(int region)
@@ -1316,6 +1519,7 @@ namespace TechDemo
             var position = SpawnSpot(region, mouth);
             var unit = _horde.Spawn(kind, position, _hero.Position - position);
             unit.Region = region;
+            unit.Wave = _wave;
             AliveEnemies++;
             var big = kind == UnitKind.Bigorna;
             _combat.Effect(VfxKind.Dust, unit.World, Vector3.up, big ? 1.8f : 0.9f);
@@ -1364,6 +1568,10 @@ namespace TechDemo
 
         private void GainXp(int amount)
         {
+            if (_over)
+            {
+                return;
+            }
             _xp += amount;
             while (_xp >= Threshold(Level))
             {
@@ -1397,6 +1605,7 @@ namespace TechDemo
         private void LevelUp()
         {
             _pendingLevels++;
+            _commander.ApplyGain(GainPlan.ForLevel(Level));
             var realNow = Time.unscaledTime;
             if (!_choosing)
             {
@@ -1419,12 +1628,9 @@ namespace TechDemo
         {
             _hud.SetCommander(_commander.IsWolf, _hero.Health, _hero.MaxHealth);
             _hud.SetLevel(Level, LevelProgress());
-            _hud.SetKills(_kills);
-            _hud.SetCounts(AliveAllies, AliveEnemies, _wave);
-            var objective = ObjectiveRegion;
-            _hud.SetObjective(objective, objective >= 0 ? _mouthHealth[objective] / MouthMaxHealth(objective) : 0f);
+            _hud.SetCounts(_soldiers, AliveEnemies);
             _hud.SetHowl(_commander.IsWolf, Mathf.CeilToInt(_commander.HowlLeft));
-            _hud.SetControls(IsNight, _input.UsingPad, _usedMove && _usedAttack && _usedDash);
+            _hud.SetLessons(_input.UsingPad, _usedMove, _usedAttack, _usedDash);
             _hud.SetCombo(_combo.Count(now));
             RefreshMap(now, realNow);
             _hud.Tick(real, _combo.WindowLeft(now));

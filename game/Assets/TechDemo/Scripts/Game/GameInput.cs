@@ -5,13 +5,11 @@ namespace TechDemo
 {
     internal sealed class GameInput
     {
-        private const float MouseAimSeconds = 2.5f;
-        private const float MouseMoveSqr = 9f;
         private const float StickActiveSqr = 0.04f;
 
         private static readonly Plane Ground = new Plane(Vector3.up, Vector3.zero);
 
-        private float _mouseAimUntil = float.NegativeInfinity;
+        private readonly MouseIntent _mouse = new MouseIntent();
 
         public Vector2 Move;
         public Vector3 AimPoint;
@@ -22,6 +20,8 @@ namespace TechDemo
         public bool Howl;
         public bool ToggleNight;
         public bool Confirm;
+        public bool Restart;
+        public float Zoom;
         public int Pick;
         public int Focus;
 
@@ -33,7 +33,9 @@ namespace TechDemo
             Howl = false;
             ToggleNight = false;
             Confirm = false;
+            Restart = false;
             MouseAim = false;
+            Zoom = 0f;
             Pick = -1;
             Focus = 0;
         }
@@ -83,6 +85,7 @@ namespace TechDemo
             Dash |= keyboard.leftShiftKey.wasPressedThisFrame || keyboard.rightShiftKey.wasPressedThisFrame;
             Howl |= keyboard.qKey.wasPressedThisFrame;
             ToggleNight |= keyboard.nKey.wasPressedThisFrame;
+            Restart |= keyboard.rKey.wasPressedThisFrame;
             Confirm |= keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame;
             if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame)
             {
@@ -108,27 +111,23 @@ namespace TechDemo
             {
                 return;
             }
-            if (mouse.delta.ReadValue().sqrMagnitude > MouseMoveSqr)
-            {
-                _mouseAimUntil = now + MouseAimSeconds;
-                UsingPad = false;
-            }
+            _mouse.Move(mouse.delta.ReadValue().magnitude, now);
+            Zoom += CameraMath.WheelSteps(mouse.scroll.ReadValue().y);
             if (mouse.leftButton.wasPressedThisFrame)
             {
                 Attack = true;
-                _mouseAimUntil = now + MouseAimSeconds;
-                UsingPad = false;
+                _mouse.Click(now);
             }
             if (mouse.rightButton.wasPressedThisFrame)
             {
                 Dash = true;
-                _mouseAimUntil = now + MouseAimSeconds;
-                UsingPad = false;
+                _mouse.Click(now);
             }
-            if (camera == null || now >= _mouseAimUntil)
+            if (camera == null || !_mouse.Active(now))
             {
                 return;
             }
+            UsingPad = false;
             var ray = camera.ScreenPointToRay(mouse.position.ReadValue());
             if (Ground.Raycast(ray, out var enter))
             {
@@ -148,7 +147,7 @@ namespace TechDemo
             {
                 Move += stick;
                 UsingPad = true;
-                _mouseAimUntil = float.NegativeInfinity;
+                _mouse.Drop();
                 MouseAim = false;
             }
             if (pad.buttonSouth.wasPressedThisFrame)
@@ -184,9 +183,24 @@ namespace TechDemo
                 Focus = 1;
                 UsingPad = true;
             }
+            if (pad.rightShoulder.wasPressedThisFrame)
+            {
+                Zoom += 1f;
+                UsingPad = true;
+            }
+            if (pad.leftShoulder.wasPressedThisFrame)
+            {
+                Zoom -= 1f;
+                UsingPad = true;
+            }
             if (pad.selectButton.wasPressedThisFrame)
             {
                 ToggleNight = true;
+                UsingPad = true;
+            }
+            if (pad.startButton.wasPressedThisFrame)
+            {
+                Restart = true;
                 UsingPad = true;
             }
         }

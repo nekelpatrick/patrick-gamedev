@@ -67,9 +67,9 @@ namespace TechDemo
             FxParticles.Sort(_fire, -10f);
             FxParticles.Cap(_fire, FireScreenCap);
 
-            _embers = FxParticles.Layer(root, "Embers", m.Get(FxMaterialKind.Ember, 3f), 900, 5f);
+            _embers = FxParticles.Layer(root, "Embers", m.Get(FxMaterialKind.Ember, 1.8f), 900, 5f);
             FxParticles.Loop(_embers, 0f);
-            FxParticles.Gravity(_embers, -0.15f);
+            FxParticles.Gravity(_embers, 0.04f);
             FxParticles.Noise(_embers, 0.6f, 0.9f);
             FxParticles.Colors(_embers, FxParticles.Cool(Color.white, FxPalette.GoldPale, FxPalette.Gold, 0.55f));
             FxParticles.Sort(_embers, -20f);
@@ -315,8 +315,8 @@ namespace TechDemo
         private void Ember(Vector3 point, Vector3 outward, float ride)
         {
             var side = new Vector3(-outward.z, 0f, outward.x) * _random.Range(-0.8f, 0.8f);
-            var velocity = outward * (ride * _random.Range(0.2f, 0.5f)) + side + Vector3.up * _random.Range(1.5f, 3.8f);
-            FxParticles.Emit(_embers, point + Vector3.up * _random.Range(0.1f, 0.8f), velocity, _random.Range(0.035f, 0.07f), _random.Range(1f, 2.2f), _emberColor);
+            var velocity = outward * (ride * _random.Range(0.2f, 0.5f)) + side + Vector3.up * _random.Range(0.5f, 1.4f);
+            FxParticles.Emit(_embers, point + Vector3.up * _random.Range(0.1f, 0.8f), velocity, _random.Range(0.035f, 0.07f), _random.Range(0.8f, 1.6f), _emberColor);
         }
 
         private void Smoke(Vector3 point, Vector3 outward, float ride)

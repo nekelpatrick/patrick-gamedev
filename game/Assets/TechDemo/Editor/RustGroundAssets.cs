@@ -41,7 +41,6 @@ namespace TechDemo.Editor
         private const float FrameSeconds = 1f / 60f;
         private const float PulseCrest = 1.76f;
 
-
         private static readonly string[] ForwardFull =
         {
             "_MAIN_LIGHT_SHADOWS_CASCADE", "_ADDITIONAL_LIGHTS", "_ADDITIONAL_LIGHT_SHADOWS", "_SHADOWS_SOFT_HIGH",

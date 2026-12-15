@@ -10,7 +10,6 @@ namespace TechDemo
         private const float MinWidth = 0.03f;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
-        private static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
 
         [SerializeField] private float _tiltDegrees = 8f;
         [SerializeField] private float _foreshortening = 0.5f;
@@ -22,7 +21,6 @@ namespace TechDemo
         [SerializeField] private float _swayDegrees = 2.5f;
         [SerializeField] private float _leanDegrees = 8f;
         [SerializeField] private float _footSquash = 0.06f;
-        [SerializeField] private float _turnSeconds = 0.08f;
         [SerializeField] private float _turnSquash = 0.08f;
         [SerializeField] private float _windupSeconds = 0.08f;
         [SerializeField] private float _lungeSeconds = 0.06f;
@@ -34,7 +32,6 @@ namespace TechDemo
         [SerializeField] private float _lungeStretch = 0.14f;
         [SerializeField] private float _flashSeconds = 0.08f;
         [SerializeField] private float _flashFadeSeconds = 0.05f;
-        [SerializeField] private float _flashIntensity = 0.4f;
         [SerializeField] private float _flashBoost = 0.5f;
         [SerializeField] private float _darkFlash = 0.55f;
         [SerializeField] private Color _flashTint = new Color(1f, 0.82f, 0.62f, 1f);
@@ -831,10 +828,7 @@ namespace TechDemo
                 TickFear(dt, rootPosition, idle, busy);
             }
             float shown = ShownFacing(idle, busy);
-            if (_facing != shown)
-            {
-                _facing = Mathf.MoveTowards(_facing, shown, dt * 2f / Mathf.Max(0.01f, _turnSeconds));
-            }
+            _facing = shown;
             float width = CardFrameMath.FlipScale(_facing, shown, MinWidth);
             if (_attackTime >= 0f)
             {
@@ -1537,33 +1531,23 @@ namespace TechDemo
                 _block.SetColor(BaseColorId, new Color(_baseColor.r * dark + _glow.r * 0.35f, _baseColor.g * dark + _glow.g * 0.35f, _baseColor.b * dark + _glow.b * 0.35f, _baseColor.a));
                 return;
             }
-            if (_assets.Emission)
+            float glowShare = 0.35f;
+            if (_assets.Emission && _assets.HasMask)
             {
                 var emission = _assets.BaseEmission;
-                emission.r += _glow.r;
-                emission.g += _glow.g;
-                emission.b += _glow.b;
-                if (flashing)
+                _block.SetColor(EmissionColorId, new Color(emission.r + _glow.r, emission.g + _glow.g, emission.b + _glow.b, 1f));
+                if (!flashing)
                 {
-                    float amount = _flashIntensity * _flash * _flashShare;
-                    emission.r += amount * _flashTint.r;
-                    emission.g += amount * _flashTint.g;
-                    emission.b += amount * _flashTint.b;
-                    if (_assets.HasMask)
-                    {
-                        _block.SetTexture(EmissionMapId, Texture2D.whiteTexture);
-                    }
+                    return;
                 }
-                emission.a = 1f;
-                _block.SetColor(EmissionColorId, emission);
-                return;
+                glowShare = 0f;
             }
             float flash = _flash * _flashShare;
             float boost = 1f + _flashBoost * flash;
             float r = Mathf.Lerp(1f, _flashTint.r, flash) * boost;
             float g = Mathf.Lerp(1f, _flashTint.g, flash) * boost;
             float b = Mathf.Lerp(1f, _flashTint.b, flash) * boost;
-            var color = new Color(_baseColor.r * r + _glow.r * 0.35f, _baseColor.g * g + _glow.g * 0.35f, _baseColor.b * b + _glow.b * 0.35f, _baseColor.a);
+            var color = new Color(_baseColor.r * r + _glow.r * glowShare, _baseColor.g * g + _glow.g * glowShare, _baseColor.b * b + _glow.b * glowShare, _baseColor.a);
             _block.SetColor(BaseColorId, color);
         }
 

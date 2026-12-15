@@ -39,11 +39,6 @@ namespace TechDemo
 
         public static int PoreCount => _pores.Count;
 
-        public static Vector4 Pore(int index)
-        {
-            return _pores[index];
-        }
-
         public static void ClearPores()
         {
             _pores.Clear();
@@ -148,7 +143,7 @@ namespace TechDemo
             return new Vector3(Mathf.Cos(azimuth) * ring, Mathf.Sin(elevation), Mathf.Sin(azimuth) * ring);
         }
 
-        public static float Cluster(MeshBuilder mesh, Vector3 center, float size, int seed, int detail, int living, int dead, int black, float deadShare, int pores)
+        public static float Cluster(MeshBuilder mesh, Vector3 center, float size, int seed, int detail, int living, int dead, int black, float deadShare, int pores, float tails = 1f)
         {
             var rng = Stream(seed);
             var small = size < 0.4f;
@@ -180,7 +175,7 @@ namespace TechDemo
                 _sacSizes[s] = size * rng.Range(0.24f, 0.4f) * (s == 0 ? 1.25f : 1f);
             }
             mesh.Submesh(black);
-            BlightFibres.Bind(mesh, rng, matCenter, -matLift, FibreCount(size, detail), FibreRadius(size), matSwell, size * 1.2f, 3);
+            BlightFibres.Bind(mesh, rng, matCenter, -matLift, FibreCount(size, detail), FibreRadius(size), matSwell, size * 1.2f * tails, 3);
             var fibre = FibreRadius(size) * 0.85f;
             var poresLeft = pores;
             for (var s = 0; s < sacs; s++)
@@ -202,7 +197,7 @@ namespace TechDemo
                 mesh.Paint(Paint(budSwell, 1f, 0f, 1f));
                 top = Mathf.Max(top, BlightLumps.Sac(mesh, budCenter, floor, 2));
                 mesh.Submesh(black);
-                BlightFibres.Bind(mesh, rng, budCenter, floor, rng.Range(1, 3), fibre, budSwell, bud * 1.5f, 3);
+                BlightFibres.Bind(mesh, rng, budCenter, floor, rng.Range(1, 3), fibre, budSwell, bud * 1.5f * tails, 3);
                 if (poresLeft > 0 && s > 0)
                 {
                     var between = (_sacAnchors[s] + _sacAnchors[s - 1]) * 0.5f;

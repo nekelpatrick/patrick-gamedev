@@ -15,16 +15,16 @@ Shader "TechDemo/RustGround"
         [Normal] _RustHeight("Rust Normal", 2D) = "bump" {}
         _RustEmbers("Rust Embers", 2D) = "black" {}
         _RustTiling("Rust Tiling", Float) = 0.25
-        _RustBump("Rust Bump", Float) = 1.25
+        _RustBump("Rust Bump", Float) = 0.65
         _RustSmoothness("Rust Smoothness", Range(0, 1)) = 0.16
-        _RustColor("Rust Color", Color) = (0.47, 0.31, 0.215, 1)
-        _RustYoungColor("Rust Young Color", Color) = (0.52, 0.35, 0.25, 1)
+        _RustColor("Rust Color", Color) = (0.4, 0.26, 0.17, 1)
+        _RustYoungColor("Rust Young Color", Color) = (0.44, 0.29, 0.2, 1)
         _RustDarkColor("Rust Dark Color", Color) = (0.21, 0.165, 0.14, 1)
         _StainColor("Stain Multiplier", Vector) = (1.06, 0.94, 0.86, 1)
 
         _BlightColor("Blight Color", Color) = (0.31, 0.25, 0.22, 1)
         _BlightDarkColor("Blight Dark Color", Color) = (0.1, 0.082, 0.074, 1)
-        _CrustDeadColor("Dead Crust Color", Color) = (0.6, 0.565, 0.52, 1)
+        _CrustDeadColor("Dead Crust Color", Color) = (0.44, 0.39, 0.34, 1)
         _BlightSmoothness("Blight Smoothness", Range(0, 1)) = 0.2
         _BlightWet("Blight Wet Sheen", Range(0, 1)) = 0.34
         _BurnFlash("Burn Vein Flash", Float) = 1
@@ -36,12 +36,12 @@ Shader "TechDemo/RustGround"
         _DirtAlbedo("Dirt Albedo", 2D) = "white" {}
         [Normal] _DirtHeight("Dirt Normal", 2D) = "bump" {}
         _DirtTiling("Dirt Tiling", Float) = 0.28
-        _DirtBump("Dirt Bump", Float) = 1
+        _DirtBump("Dirt Bump", Float) = 0.5
         _DeadSmoothness("Dead Smoothness", Range(0, 1)) = 0.1
-        _DeadColor("Dead Earth Color", Color) = (0.42, 0.37, 0.32, 1)
+        _DeadColor("Dead Earth Color", Color) = (0.33, 0.28, 0.23, 1)
         _CharColor("Char Color", Color) = (0.23, 0.21, 0.2, 1)
         _CharAmount("Char Amount", Range(0, 1)) = 0.85
-        _BurnColor("Burn Color", Color) = (0.4, 0.38, 0.36, 1)
+        _BurnColor("Burn Color", Color) = (0.2, 0.19, 0.18, 1)
 
         _IronColor("Iron Color", Color) = (0.13, 0.118, 0.11, 1)
         _IronMetallic("Iron Metallic", Range(0, 1)) = 0.2
@@ -52,7 +52,7 @@ Shader "TechDemo/RustGround"
         [HDR] _VeinColor("Vein Color", Color) = (0.72, 0.11, 0.035, 1)
         [HDR] _EmberColor("Ember Color", Color) = (0.8, 0.22, 0.045, 1)
         [HDR] _CleanseColor("Cleanse Color", Color) = (1, 0.7, 0.28, 1)
-        _CleanseCap("Cleanse Cap", Float) = 1.15
+        _CleanseCap("Cleanse Cap", Float) = 0.35
 
         _RustMask("Rust Mask", 2D) = "black" {}
         _RustMaskST("Rust Mask ST", Vector) = (0.015625, 0.008333, 0.5, 0.2333)

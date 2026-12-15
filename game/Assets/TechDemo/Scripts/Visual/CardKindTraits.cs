@@ -48,9 +48,20 @@ namespace TechDemo
                     return ModelProp.Sword;
                 case UnitKind.Chaplain:
                     return ModelProp.Lantern;
+                case UnitKind.Templar:
+                    return ModelProp.Spear;
+                case UnitKind.Crossbowman:
+                    return ModelProp.Crossbow;
+                case UnitKind.Aldeao:
+                    return ModelProp.Pitchfork;
                 default:
                     return ModelProp.None;
             }
+        }
+
+        public static ModelProp ArmProp(UnitKind kind)
+        {
+            return kind == UnitKind.Templar ? ModelProp.Shield : ModelProp.None;
         }
 
         public static CardKindTraits For(UnitKind kind)
@@ -64,7 +75,7 @@ namespace TechDemo
                 case UnitKind.Faminto:
                     return new CardKindTraits(CardGait.Shamble, 4f, 1.9f, 0.45f, 1.1f, 0.45f, true, true, new Color(0.8f, 0.82f, 0.79f), new Color(1.06f, 0.86f, 0.7f), 0.1f, 0f, 0.9f);
                 default:
-                    return new CardKindTraits(CardGait.Steady, 0f, 1f, 1f, 0f, 0f, true, false, Color.white, Color.white, 0f, 0f, 0f);
+                    return new CardKindTraits(CardGait.Steady, 0f, 1f, 1f, 0f, 0.7f, true, false, Color.white, Color.white, 0f, 0f, 0f);
             }
         }
     }

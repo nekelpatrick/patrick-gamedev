@@ -6,13 +6,16 @@ namespace TechDemo
     public sealed class Beacon
     {
         private const float IgniteSeconds = 1.8f;
-        private const float BannerOffset = 1.9f;
+        private const float FireHeight = 1.25f;
 
-        private static readonly Vector2[] _basketProfile =
+        private static readonly Vector3[] BannerFeet = { new Vector3(-0.95f, 0f, 0.9f), new Vector3(0.75f, 0f, 1.45f) };
+        private static readonly float[] BannerTops = { 3.7f, 3.3f };
+
+        private static readonly Vector2[] BasketProfile =
         {
-            new Vector2(0f, 2.5f), new Vector2(0.16f, 2.5f), new Vector2(0.3f, 2.56f), new Vector2(0.42f, 2.75f),
-            new Vector2(0.48f, 2.92f), new Vector2(0.48f, 2.92f), new Vector2(0.44f, 2.95f), new Vector2(0.44f, 2.95f),
-            new Vector2(0.4f, 2.84f), new Vector2(0.28f, 2.68f), new Vector2(0f, 2.66f)
+            new Vector2(0f, 0.75f), new Vector2(0.16f, 0.75f), new Vector2(0.3f, 0.81f), new Vector2(0.42f, 1f),
+            new Vector2(0.48f, 1.17f), new Vector2(0.48f, 1.17f), new Vector2(0.44f, 1.2f), new Vector2(0.44f, 1.2f),
+            new Vector2(0.4f, 1.09f), new Vector2(0.28f, 0.93f), new Vector2(0f, 0.91f)
         };
 
         private readonly GameObject _root;
@@ -52,46 +55,41 @@ namespace TechDemo
             mesh.Tile(0.9f);
             mesh.Place(foot);
             mesh.Submesh(0);
-            mesh.Beam(new Vector3(0f, -0.3f, 0f), new Vector3(0f, 2.55f, 0f), 0.2f, 0.16f);
+            mesh.Beam(new Vector3(0f, -0.3f, 0f), new Vector3(0f, 0.8f, 0f), 0.2f, 0.16f);
             mesh.Beam(new Vector3(-0.55f, 0f, 0.3f), new Vector3(0f, 0.85f, 0f), 0.11f, 0.09f);
             mesh.Beam(new Vector3(0.5f, 0f, 0.35f), new Vector3(0f, 0.8f, 0f), 0.11f, 0.09f);
             mesh.Beam(new Vector3(0.05f, 0f, -0.6f), new Vector3(0f, 0.9f, 0f), 0.11f, 0.09f);
-            for (var side = -1; side <= 1; side += 2)
+            for (var b = 0; b < BannerFeet.Length; b++)
             {
-                var x = side * BannerOffset;
-                mesh.Beam(new Vector3(x, -0.3f, 0f), new Vector3(x + side * 0.05f, 3.7f, 0f), 0.13f, 0.1f);
-                mesh.Beam(new Vector3(x - 0.55f, 3.55f, -0.05f), new Vector3(x + 0.55f, 3.55f, -0.05f), 0.07f, 0.07f);
+                var pole = BannerFeet[b];
+                var top = BannerTops[b];
+                mesh.Beam(pole + Vector3.down * 0.3f, pole + Vector3.up * top, 0.13f, 0.1f);
+                mesh.Beam(pole + new Vector3(-0.55f, top - 0.15f, -0.05f), pole + new Vector3(0.55f, top - 0.15f, -0.05f), 0.07f, 0.07f);
                 mesh.Submesh(1);
-                mesh.Spike(new Vector3(x + side * 0.05f, 3.7f, 0f), Vector3.up, 0.35f, 0.06f, 0f, 4, 0.7f, false);
+                mesh.Spike(pole + Vector3.up * top, Vector3.up, 0.35f, 0.06f, 0f, 4, 0.7f, false);
                 mesh.Submesh(0);
             }
             mesh.Submesh(1);
-            mesh.Lathe(_basketProfile, 12, true, 0f);
-            for (var i = 0; i < 8; i++)
-            {
-                var angle = i * Mathf.PI * 0.25f;
-                var direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                mesh.Beam(direction * 0.42f + Vector3.up * 2.75f, direction * 0.5f + Vector3.up * 3.22f, 0.04f, 0.03f);
-            }
+            mesh.Lathe(BasketProfile, 12, true, 0f);
             mesh.Submesh(2);
             for (var i = 0; i < 6; i++)
             {
                 var angle = i * 1.05f + 0.4f;
-                mesh.Rock(new Vector3(Mathf.Cos(angle) * 0.2f, 2.86f, Mathf.Sin(angle) * 0.2f), new Vector3(0.12f, 0.08f, 0.12f), seed + i, 0.35f, 0.5f);
+                mesh.Rock(new Vector3(Mathf.Cos(angle) * 0.2f, 1.11f, Mathf.Sin(angle) * 0.2f), new Vector3(0.12f, 0.08f, 0.12f), seed + i, 0.35f, 0.5f);
             }
             mesh.Place(Vector3.zero);
             kit.Piece("Beacon Post", root, Vector3.zero, Quaternion.identity, mesh.ToMesh("Beacon Post"), ArenaMaterials.Set(materials.WoodDark, materials.Iron, materials.StoneBlack), true, false);
-            var fire = FireSpot.Create(kit, root, foot + Vector3.up * 3f, 0.85f, kit.BrazierIntensity * 1.2f, kit.BrazierRange * 1.15f, false, 0.55f);
+            var fire = FireSpot.Create(kit, root, foot + Vector3.up * FireHeight, 0.85f, kit.BrazierIntensity, kit.BrazierRange * 1.15f, false, 0.55f);
             fire.Level = 0f;
-            var embers = ParticleKit.Embers(root, foot + Vector3.up * 3.1f, 0.8f, 9f, 0.3f, 1.7f, materials.FxEmber);
+            var embers = ParticleKit.Embers(root, foot + Vector3.up * (FireHeight + 0.1f), 0.8f, 9f, 0.3f, 1.7f, materials.FxEmber);
             ParticleKit.SetRate(embers, 0f);
-            var beacon = new Beacon(root.gameObject, fire, embers, kit.Obstacles, kit.Obstacles.Count, kit.Obstacles.Count + 3, new[] { 0.45f, 0.3f, 0.3f });
-            kit.Obstacles.Add(foot, 0.45f);
-            kit.Obstacles.Add(foot + new Vector3(-BannerOffset, 0f, 0f), 0.3f);
-            kit.Obstacles.Add(foot + new Vector3(BannerOffset, 0f, 0f), 0.3f);
+            var beacon = new Beacon(root.gameObject, fire, embers, kit.Obstacles, kit.Obstacles.Count, kit.Obstacles.Count + 3, new[] { 0.7f, 0.55f, 1.1f });
+            kit.Obstacles.Add(foot, 0.7f);
+            kit.Obstacles.Add(foot + new Vector3(0f, 0f, -0.75f), 0.55f);
+            kit.Obstacles.Add(foot + new Vector3(-0.1f, 0f, 1.15f), 1.1f);
             kit.Obstacles.Disable(beacon._blockFrom, beacon._blockTo);
-            beacon._bannerA = BannerCloth.Create(kit, root, foot + new Vector3(-BannerOffset, 3.5f, -0.12f), Quaternion.Euler(0f, random.Range(-6f, 6f), 0f), 0.95f, 1.6f, null, new Vector3(0.8f, 0f, 1.9f));
-            beacon._bannerB = BannerCloth.Create(kit, root, foot + new Vector3(BannerOffset, 3.5f, -0.12f), Quaternion.Euler(0f, random.Range(-6f, 6f), 0f), 0.95f, 1.6f, null, new Vector3(0.8f, 0f, 1.9f));
+            beacon._bannerA = BannerCloth.Create(kit, root, foot + BannerFeet[0] + new Vector3(0f, BannerTops[0] - 0.2f, -0.12f), Quaternion.Euler(0f, random.Range(-6f, 6f), 0f), 0.95f, 1.6f, null, new Vector3(0.8f, 0f, 1.9f));
+            beacon._bannerB = BannerCloth.Create(kit, root, foot + BannerFeet[1] + new Vector3(0f, BannerTops[1] - 0.2f, -0.12f), Quaternion.Euler(0f, random.Range(-6f, 6f), 0f), 0.95f, 1.6f, null, new Vector3(0.8f, 0f, 1.9f));
             beacon.Position = foot;
             root.gameObject.SetActive(false);
             return beacon;

@@ -16,16 +16,18 @@ namespace TechDemo
         [SerializeField] private int _shaftsPerRegion = 5;
         [SerializeField] private float _minLength = 21f;
         [SerializeField] private float _maxLength = 30f;
-        [SerializeField] private float _minWidth = 2.4f;
-        [SerializeField] private float _maxWidth = 6.2f;
+        [SerializeField] private float _minWidth = 1f;
+        [SerializeField] private float _maxWidth = 2.5f;
         [SerializeField] private float _bottomSpread = 1.35f;
         [SerializeField] private float _edgeInset = 5f;
         [SerializeField] private float _southInset = 3f;
         [SerializeField] private float _northInset = 15f;
         [SerializeField] private Color _color = LightingPalette.ShaftColor;
         [SerializeField] private float _brightness = 1.4f;
-        [SerializeField] private float _peak = 0.36f;
-        [SerializeField] private float _rest = 0.085f;
+        [SerializeField] private float _peak = 0.2f;
+        [SerializeField] private float _rest = 0.03f;
+        [SerializeField] private float _clearRadius = 6f;
+        [SerializeField] private float _clearFeather = 3f;
         [SerializeField] private float _clearFade = 0.6f;
         [SerializeField] private float _lowerSeconds = 2f;
         [SerializeField] private float _holdSeconds = 1.6f;
@@ -119,7 +121,16 @@ namespace TechDemo
             _daylight = Mathf.Clamp01(daylight);
         }
 
-        public void Tick(float clock, Vector3 cameraPosition)
+        public static float Clearance(Vector3 ground, Vector3 focus, float radius, float feather)
+        {
+            var dx = ground.x - focus.x;
+            var dz = ground.z - focus.z;
+            var distance = Mathf.Sqrt(dx * dx + dz * dz);
+            var inner = Mathf.Max(0f, radius - Mathf.Max(0.01f, feather));
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(inner, Mathf.Max(inner + 0.01f, radius), distance));
+        }
+
+        public void Tick(float clock, Vector3 cameraPosition, Vector3 focus)
         {
             if (!_built)
             {
@@ -144,7 +155,7 @@ namespace TechDemo
 
                 presence = Mathf.Max(presence, strength);
                 var lowered = Lowered(clock - _shownAt[r]);
-                WriteRegion(r, clock, strength, lowered, cameraPosition);
+                WriteRegion(r, clock, strength, lowered, cameraPosition, focus);
             }
 
             Presence = presence;
@@ -230,7 +241,7 @@ namespace TechDemo
             _renderers[region] = renderer;
         }
 
-        private void WriteRegion(int region, float clock, float strength, float lowered, Vector3 cameraPosition)
+        private void WriteRegion(int region, float clock, float strength, float lowered, Vector3 cameraPosition, Vector3 focus)
         {
             var vertices = _vertices[region];
             var colors = _colors[region];
@@ -256,7 +267,7 @@ namespace TechDemo
                 var halfTop = _width[index] * 0.5f;
                 var halfBottom = halfTop * _bottomSpread;
                 var scroll = clock * _scrollSpeed + phase;
-                var alphaScale = strength * flicker * 255f;
+                var alphaScale = strength * flicker * Clearance(_ground[index], focus, _clearRadius, _clearFeather) * 255f;
                 var v = s * VerticesPerShaft;
                 for (var k = 0; k < Rows; k++)
                 {

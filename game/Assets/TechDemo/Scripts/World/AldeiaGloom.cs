@@ -10,9 +10,9 @@ namespace TechDemo
         public const float GroundDarken = 0.92f;
         public const float FleshDarken = 0.42f;
 
-        public static readonly Color Cold = new Color(0.6f, 0.71f, 0.86f, 1f);
-        public static readonly Color MoonFill = new Color(0.52f, 0.64f, 0.82f, 1f);
-        public static readonly Color Fog = new Color(0.32f, 0.37f, 0.44f, 0.07f);
+        public static readonly Color Cold = new Color(0.7f, 0.69f, 0.67f, 1f);
+        public static readonly Color MoonFill = new Color(0.46f, 0.46f, 0.47f, 1f);
+        public static readonly Color Fog = new Color(0.3f, 0.3f, 0.31f, 0.07f);
 
         public static float MinZ => WorldLayout.RegionMinZ(Region);
 

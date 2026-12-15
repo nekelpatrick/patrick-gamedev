@@ -32,6 +32,7 @@ namespace TechDemo
         public float SkillCooldown;
         public float ActionTime;
         public float StunTimer;
+        public float HitHold;
         public float FearTimer;
         public float RustFactor;
         public float DeathTimer;
@@ -47,6 +48,7 @@ namespace TechDemo
         public int HashIndex = -1;
         public int Slot;
         public int Region;
+        public int Wave;
         public bool Alive;
         public bool Quiet;
         public bool Ghost;

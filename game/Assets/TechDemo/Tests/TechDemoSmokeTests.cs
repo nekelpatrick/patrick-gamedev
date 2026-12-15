@@ -319,6 +319,145 @@ namespace TechDemo.Tests
             Assert.Greater(Shader.GetGlobalVector("_BlightHeave").x, 0.1f, "the masses do not heave");
         }
 
+        [UnityTest]
+        public IEnumerator Objective_OnLoad_PointsAtTheFirstMouth()
+        {
+            yield return null;
+            var objective = _context.Game.Objective;
+            Assert.IsTrue(objective.Exists, "the game names no mouth to burn");
+            Assert.AreEqual(0, objective.Region, "the first goal is not the Campos mouth");
+            Assert.AreEqual(1f, objective.Health01, 1e-4f, "the mouth starts wounded");
+            Assert.Greater(objective.Distance, 1f, "the commander starts inside the mouth");
+            Assert.Less(Vector3.Distance(objective.Position, WorldLayout.MouthPosition(0)), 0.01f, "the goal sits away from the mouth");
+        }
+
+        [UnityTest]
+        public IEnumerator Choice_OnLoad_OffersTheThreeRecruitsWithTheirStats()
+        {
+            yield return null;
+            var game = _context.Game;
+            Assert.AreEqual(3, game.OptionCount, "the choice does not offer three recruits");
+            Assert.AreEqual(UnitKind.Templar, game.Option(0).Kind);
+            Assert.AreEqual(UnitKind.Crossbowman, game.Option(1).Kind);
+            Assert.AreEqual(UnitKind.Chaplain, game.Option(2).Kind);
+            Assert.Greater(game.Option(0).Health, game.Option(1).Health, "the templar is not the toughest recruit");
+            Assert.Greater(game.Option(1).Reach, game.Option(0).Reach, "the crossbowman does not shoot farther than the templar swings");
+        }
+
+        [UnityTest]
+        public IEnumerator Fall_First_AManDiesCoveringHimAndHeRises()
+        {
+            yield return null;
+            var game = _context.Game;
+            var control = game.GetComponent<CommanderControl>();
+            var men = game.AliveAllies;
+            game.CommanderDowned(Vector2.right);
+            Assert.AreEqual(men - 1, game.AliveAllies, "no man died covering the fallen commander");
+            Assert.AreEqual(1, game.Run.Falls);
+            Assert.AreEqual(1, game.Run.MenLost);
+            Assert.IsFalse(game.Run.Over, "the first fall ended the run");
+            var deadline = Time.realtimeSinceStartup + 20f;
+            while (control.IsDown && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            Assert.IsFalse(control.IsDown, "the commander never rose");
+        }
+
+        [UnityTest]
+        public IEnumerator Fall_Third_EndsTheRunAndStopsTheHorde()
+        {
+            yield return null;
+            var game = _context.Game;
+            var control = game.GetComponent<CommanderControl>();
+            for (var fall = 0; fall < 2; fall++)
+            {
+                game.CommanderDowned(Vector2.right);
+                var deadline = Time.realtimeSinceStartup + 20f;
+                while (control.IsDown && Time.realtimeSinceStartup < deadline)
+                {
+                    yield return null;
+                }
+                Assert.IsFalse(control.IsDown, "the commander never rose");
+            }
+            game.CommanderDowned(Vector2.right);
+            yield return null;
+            var run = game.Run;
+            Assert.IsTrue(run.Over, "the third fall did not end the run");
+            Assert.IsFalse(run.Won, "a lost run reads as won");
+            Assert.AreEqual(3, run.Falls);
+            Assert.IsTrue(control.StaysDown, "the commander rose after the last fall");
+            Assert.Less(Time.timeScale, 0.2f, "the field did not freeze on the end");
+            Assert.IsTrue(game.Spared(control.Unit), "the horde can still hit the commander after the end");
+        }
+
+        [UnityTest]
+        public IEnumerator Gains_EachKind_ReachTheCommanderAndOutlastTheWolf()
+        {
+            yield return null;
+            var control = _context.Game.GetComponent<CommanderControl>();
+            control.BecomeWolf(false);
+            var wolfHealth = control.Unit.MaxHealth;
+            control.BecomeMan(false);
+            var manHealth = control.Unit.MaxHealth;
+            var reach = control.Reach;
+            var dash = control.DashCooldown;
+            var chain = control.ChainLength;
+            control.ApplyGain(CommanderGain.Reach);
+            control.ApplyGain(CommanderGain.Dash);
+            control.ApplyGain(CommanderGain.Strike);
+            control.ApplyGain(CommanderGain.Vigor);
+            Assert.AreEqual(reach + GainPlan.ReachStep, control.Reach, 1e-4f, "the reach gain did not reach the sword");
+            Assert.AreEqual(dash - GainPlan.DashStep, control.DashCooldown, 1e-4f, "the dash gain did not shorten the cooldown");
+            Assert.AreEqual(chain + 1, control.ChainLength, "the strike gain did not lengthen the chain");
+            Assert.AreEqual(manHealth + GainPlan.VigorStep, control.Unit.MaxHealth, 1e-3f, "the vigor gain did not raise his health");
+            control.BecomeWolf(false);
+            Assert.AreEqual(wolfHealth + GainPlan.VigorStep, control.Unit.MaxHealth, 1e-3f, "the wolf lost the vigor gain");
+            control.BecomeMan(false);
+            Assert.AreEqual(manHealth + GainPlan.VigorStep, control.Unit.MaxHealth, 1e-3f, "the man lost the vigor gain after the wolf");
+            Assert.AreEqual(reach + GainPlan.ReachStep, control.Reach, 1e-4f, "the reach gain did not survive the wolf");
+        }
+
+        [UnityTest]
+        public IEnumerator Reload_AfterALostRun_StartsAFreshRunAtFullSpeed()
+        {
+            yield return null;
+            _context.Game.EndRun(false);
+            yield return null;
+            Assert.IsTrue(_context.Game.Run.Over, "the run did not end");
+            Assert.Less(Time.timeScale, 0.2f, "the end did not hold the field");
+            var unload = SceneManager.UnloadSceneAsync(_scene);
+            while (!unload.isDone)
+            {
+                yield return null;
+            }
+            var load = SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Additive);
+            while (!load.isDone)
+            {
+                yield return null;
+            }
+            _scene = SceneManager.GetSceneByName(SceneName);
+            SceneManager.SetActiveScene(_scene);
+            var bootstrap = FindBootstrap();
+            Assert.IsNotNull(bootstrap, "the reloaded scene has no TechDemoBootstrap");
+            var deadline = Time.realtimeSinceStartup + LoadTimeout;
+            while (bootstrap.Context == null && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            _context = bootstrap.Context;
+            Assert.IsNotNull(_context, "the reloaded bootstrap never built its context");
+            for (var frame = 0; frame < 10; frame++)
+            {
+                yield return null;
+            }
+            var run = _context.Game.Run;
+            Assert.IsFalse(run.Over, "the reloaded run starts over");
+            Assert.AreEqual(0, run.Falls, "the falls carried over");
+            Assert.AreEqual(1f, Time.timeScale, 0.05f, "the reloaded world runs slow");
+            Assert.AreEqual(_fixedDeltaTime, Time.fixedDeltaTime, 1e-5f, "the physics step stayed scaled");
+        }
+
         private void Park()
         {
             _parked.Clear();

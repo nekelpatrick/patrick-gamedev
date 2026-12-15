@@ -7,43 +7,49 @@ namespace TechDemo
     public sealed class CameraRig : MonoBehaviour
     {
         private const float MaxStep = 0.1f;
+        private const float MarginDistance = 27f;
+
+        private static float _sessionDistance = -1f;
 
         [SerializeField] private float _fieldOfView = 28f;
         [SerializeField] private float _nearClip = 0.5f;
         [SerializeField] private float _farClip = 250f;
         [SerializeField] private float _pitch = 40f;
-        [SerializeField] private float _distance = 27f;
-        [SerializeField] private float _zoomedOutDistance = 37f;
+        [SerializeField] private float _distance = 14f;
+        [SerializeField] private float _nearDistance = 10f;
+        [SerializeField] private float _farDistance = 37f;
+        [SerializeField] private float _wheelStep = 0.12f;
         [SerializeField] private float _targetHeight = 0.9f;
-        [SerializeField] private float _followFrequency = 6f;
-        [SerializeField] private float _zoomFrequency = 1.6f;
-        [SerializeField] private float _lookAheadDistance = 2.1f;
-        [SerializeField] private float _lookAheadTime = 0.3f;
-        [SerializeField] private float _lookAheadSharpness = 3f;
+        [SerializeField] private float _followFrequency = 5f;
+        [SerializeField] private float _zoomFrequency = 2.2f;
+        [SerializeField] private float _moveLead = 1.5f;
+        [SerializeField] private float _aimLead = 1.1f;
+        [SerializeField] private float _maxLead = 2f;
+        [SerializeField] private float _leadSharpness = 2.4f;
         [SerializeField] private float _kickFrequency = 16f;
-        [SerializeField] private float _maxKick = 1.2f;
-        [SerializeField] private float _shakeOffset = 0.5f;
-        [SerializeField] private float _shakeAngle = 1.6f;
+        [SerializeField] private float _maxKick = 0.8f;
+        [SerializeField] private float _shakeOffset = 0.28f;
+        [SerializeField] private float _shakeAngle = 1.1f;
         [SerializeField] private float _shakeFrequency = 17f;
-        [SerializeField] private float _shakeDecay = 1.6f;
+        [SerializeField] private float _shakeDecay = 2.2f;
         [SerializeField] private float _snapDistance = 25f;
         [SerializeField] private bool _clampToPlayArea = true;
         [SerializeField] private float _sideMargin = 8f;
         [SerializeField] private float _southMargin = 5f;
         [SerializeField] private float _northMargin = 9f;
-        [SerializeField] private bool _autoZoom = true;
-        [SerializeField] private float _autoZoomFromAllies = 3f;
-        [SerializeField] private float _autoZoomAllySpan = 13f;
+        [SerializeField] private float _armyPull = 0.18f;
+        [SerializeField] private float _armyPullFrom = 3f;
+        [SerializeField] private float _armyPullSpan = 13f;
         [SerializeField] private float _revealPull = 0.6f;
         [SerializeField] private float _revealMaxSide = 9f;
         [SerializeField] private float _revealMaxNorth = 5f;
         [SerializeField] private float _revealMaxSouth = 8f;
-        [SerializeField] private float _revealBack = 7f;
+        [SerializeField] private float _revealDistance = 26f;
         [SerializeField] private float _revealIn = 0.8f;
         [SerializeField] private float _revealOut = 1.1f;
-        [SerializeField] private float _lingerPull = 1f;
-        [SerializeField] private float _lingerDistance = 18f;
-        [SerializeField] private float _lingerBreak = 12f;
+        [SerializeField] private float _lingerPull = 0.5f;
+        [SerializeField] private float _lingerDistance = 10f;
+        [SerializeField] private float _lingerBreak = 4f;
         [SerializeField] private float _stillDistance = 19f;
         [SerializeField] private float _stillHeight = 0.6f;
 
@@ -53,24 +59,22 @@ namespace TechDemo
         private TraumaShake _shake;
         private Vector3 _focus;
         private Vector3 _focusVelocity;
-        private Vector3 _lookAhead;
-        private Vector3 _lastTargetPosition;
+        private Vector3 _lead;
+        private Vector2 _leadGoal;
         private Vector3 _kick;
         private Vector3 _kickVelocity;
         private float _currentDistance;
         private float _distanceVelocity;
-        private float _zoom;
         private Vector3 _revealPoint;
         private float _revealStart = -1f;
         private float _revealSeconds;
         private float _reveal;
         private float _revealPullNow;
-        private float _revealBackNow;
+        private float _revealDistanceNow;
         private float _revealFadeIn;
         private float _revealFadeOut;
         private bool _lingering;
         private Vector3 _lingerFrom;
-        private bool _zoomSet;
         private bool _explicitTarget;
         private bool _built;
         private bool _still;
@@ -88,6 +92,14 @@ namespace TechDemo
         public float LingerWeight => _lingering ? _reveal : 0f;
 
         public Vector3 LingerPoint => _revealPoint;
+
+        public float Distance => _currentDistance;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSession()
+        {
+            _sessionDistance = -1f;
+        }
 
         public void Build(DemoContext context)
         {
@@ -132,9 +144,14 @@ namespace TechDemo
             }
 
             _shake = new TraumaShake(7.3f, _shakeOffset, _shakeAngle, _shakeFrequency, _shakeDecay);
-            _currentDistance = _distance;
-            _focus = new Vector3(0f, _targetHeight, 0f);
             var flags = FilmFlags.Current;
+            if (flags.HasZoom)
+            {
+                _sessionDistance = Mathf.Lerp(_nearDistance, _farDistance, flags.Zoom);
+            }
+
+            _currentDistance = SessionDistance();
+            _focus = new Vector3(0f, _targetHeight, 0f);
             if (flags.Still)
             {
                 _still = true;
@@ -150,6 +167,16 @@ namespace TechDemo
         {
             _explicitTarget = target != null;
             Track(target);
+        }
+
+        public void Steer(Vector2 move, Vector2 aim, float wheelSteps)
+        {
+            var scale = SessionDistance() / Mathf.Max(1f, _distance);
+            _leadGoal = CameraMath.Lead(move, aim, _moveLead * scale, _aimLead * scale, _maxLead * scale);
+            if (wheelSteps != 0f && !_still)
+            {
+                _sessionDistance = CameraMath.Zoomed(SessionDistance(), wheelSteps, _wheelStep, _nearDistance, _farDistance);
+            }
         }
 
         public void AddTrauma(float amount)
@@ -177,10 +204,9 @@ namespace TechDemo
             }
         }
 
-        public void SetZoom(float t)
+        private float SessionDistance()
         {
-            _zoomSet = true;
-            _zoom = Mathf.Clamp01(t);
+            return _sessionDistance > 0f ? _sessionDistance : _distance;
         }
 
         private void LateUpdate()
@@ -206,11 +232,6 @@ namespace TechDemo
                 }
             }
 
-            if (_autoZoom && !_zoomSet && game != null)
-            {
-                _zoom = Mathf.Clamp01((game.AliveAllies - _autoZoomFromAllies) / Mathf.Max(1f, _autoZoomAllySpan));
-            }
-
             var step = Mathf.Min(Time.unscaledDeltaTime, MaxStep);
             if (_lingering && _target != null)
             {
@@ -219,18 +240,8 @@ namespace TechDemo
             _reveal = RevealWeight();
             if (_target != null)
             {
-                var position = _target.position;
-                var gameStep = Time.deltaTime;
-                var desired = Vector3.zero;
-                if (gameStep > 0.00001f)
-                {
-                    var velocity = (position - _lastTargetPosition) / gameStep;
-                    velocity.y = 0f;
-                    desired = Vector3.ClampMagnitude(velocity * _lookAheadTime, _lookAheadDistance);
-                    _lookAhead = Vector3.Lerp(_lookAhead, desired, 1f - Mathf.Exp(-_lookAheadSharpness * step));
-                }
-
-                _lastTargetPosition = position;
+                var goalLead = new Vector3(_leadGoal.x, 0f, _leadGoal.y);
+                _lead = Vector3.Lerp(_lead, goalLead, 1f - Mathf.Exp(-_leadSharpness * step));
                 var goal = Goal();
                 if ((goal - _focus).sqrMagnitude > _snapDistance * _snapDistance)
                 {
@@ -242,8 +253,9 @@ namespace TechDemo
                 }
             }
 
-            var normalDistance = Mathf.Lerp(_distance, _zoomedOutDistance, _zoom);
-            var distanceGoal = _lingering ? Mathf.Lerp(normalDistance, Mathf.Min(normalDistance, _lingerDistance), _reveal) : normalDistance + _revealBackNow * _reveal;
+            var allies = game != null ? game.AliveAllies : 0;
+            var normalDistance = SessionDistance() * (1f + CameraMath.ArmyPull(allies, _armyPullFrom, _armyPullSpan, _armyPull));
+            var distanceGoal = _lingering ? Mathf.Lerp(normalDistance, Mathf.Min(normalDistance, _lingerDistance), _reveal) : Mathf.Lerp(normalDistance, Mathf.Max(normalDistance, _revealDistanceNow), _reveal);
             FxSpring.Step(ref _currentDistance, ref _distanceVelocity, distanceGoal, _zoomFrequency, step);
             FxSpring.Step(ref _kick, ref _kickVelocity, Vector3.zero, _kickFrequency, step);
             _shake.Tick(step);
@@ -259,7 +271,6 @@ namespace TechDemo
                 return;
             }
 
-            _lastTargetPosition = target.position;
             if (first || (Goal() - _focus).sqrMagnitude > _snapDistance * _snapDistance)
             {
                 Snap();
@@ -268,7 +279,7 @@ namespace TechDemo
 
         private void Snap()
         {
-            _lookAhead = Vector3.zero;
+            _lead = Vector3.zero;
             _focus = Goal();
             _focusVelocity = Vector3.zero;
             _kick = Vector3.zero;
@@ -286,7 +297,7 @@ namespace TechDemo
                 return _focus;
             }
 
-            var goal = _target.position + Vector3.up * _targetHeight + _lookAhead;
+            var goal = _target.position + Vector3.up * _targetHeight + _lead;
             if (_reveal > 0f && _lingering)
             {
                 goal = LingerMath.Toward(goal, _revealPoint, _revealPullNow, _reveal);
@@ -353,13 +364,14 @@ namespace TechDemo
                 return point;
             }
 
+            var share = Mathf.Clamp(_currentDistance / MarginDistance, 0.35f, 1.4f);
             var area = _context.PlayArea;
             var min = area.min;
             var max = area.max;
-            var minX = min.x + _sideMargin;
-            var maxX = max.x - _sideMargin;
-            var minZ = min.z + _southMargin;
-            var maxZ = max.z - _northMargin;
+            var minX = min.x + _sideMargin * share;
+            var maxX = max.x - _sideMargin * share;
+            var minZ = min.z + _southMargin * share;
+            var maxZ = max.z - _northMargin * share;
             if (minX > maxX)
             {
                 minX = area.center.x;
@@ -400,7 +412,7 @@ namespace TechDemo
                 return;
             }
 
-            Hold(point, seconds, _revealPull, _revealBack, false);
+            Hold(point, seconds, _revealPull, _revealDistance, false);
         }
 
         public void Linger(Vector3 point, float seconds)
@@ -414,11 +426,11 @@ namespace TechDemo
             Hold(point, seconds, _lingerPull, 0f, true);
         }
 
-        private void Hold(Vector3 point, float seconds, float pull, float back, bool linger)
+        private void Hold(Vector3 point, float seconds, float pull, float distance, bool linger)
         {
             _revealPoint = point;
             _revealPullNow = pull;
-            _revealBackNow = back;
+            _revealDistanceNow = distance;
             _lingering = linger;
             _revealSeconds = Mathf.Max(0.5f, seconds);
             _revealFadeIn = Mathf.Min(_revealIn, _revealSeconds * 0.35f);

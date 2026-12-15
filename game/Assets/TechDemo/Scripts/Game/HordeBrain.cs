@@ -6,11 +6,11 @@ namespace TechDemo
 {
     internal sealed class HordeBrain : MonoBehaviour
     {
-        [SerializeField] private UnitTuning _enferrujado = new UnitTuning(40f, 2.6f, 0.36f, 1f, 8f, 0.95f, 0.38f, 1.2f, 2.5f, 1f, 1);
+        [SerializeField] private UnitTuning _enferrujado = new UnitTuning(30f, 2.6f, 0.36f, 1f, 8f, 0.95f, 0.38f, 1.2f, 2.5f, 1f, 1);
         [SerializeField] private UnitTuning _cao = new UnitTuning(25f, 5.5f, 0.34f, 0.7f, 6f, 0.9f, 0.24f, 1.7f, 2f, 1f, 1);
         [SerializeField] private UnitTuning _bigorna = new UnitTuning(300f, 1.8f, 0.8f, 6f, 22f, 2.3f, 0.8f, 3.2f, 10f, 1f, 6);
         [SerializeField] private UnitTuning _fundidor = new UnitTuning(60f, 2.4f, 0.4f, 1.1f, 12f, 14f, 0.55f, 3.4f, 3.5f, 1f, 2);
-        [SerializeField] private UnitTuning _faminto = new UnitTuning(30f, 1.4f, 0.34f, 0.8f, 6f, 3f, 0.42f, 2.2f, 1.6f, 1f, 1);
+        [SerializeField] private UnitTuning _faminto = new UnitTuning(20f, 1.4f, 0.34f, 0.8f, 6f, 3f, 0.42f, 2.2f, 1.6f, 1f, 1);
         [SerializeField] private float _rustBoost = 0.3f;
         [SerializeField] private float _nightBoost = 0.1f;
         [SerializeField] private float _thinkEvery = 0.3f;

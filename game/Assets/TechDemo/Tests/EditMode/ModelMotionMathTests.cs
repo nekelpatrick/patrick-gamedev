@@ -219,6 +219,65 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void AimWindow_HandsRaisedApartTwice_KeepsTheLongerHold()
+        {
+            var left = new Vector3[10];
+            var right = new Vector3[10];
+            for (var i = 0; i < 10; i++)
+            {
+                var raised = i == 2 || i == 3 || (i >= 5 && i <= 8);
+                left[i] = new Vector3(raised ? -0.6f : -0.2f, raised ? 0.5f : -0.1f, 0f);
+                right[i] = new Vector3(0.05f, raised ? 0.45f : -0.1f, 0f);
+            }
+            Assert.IsTrue(ModelMotionMath.AimWindow(left, right, 10, 0.4f, 0.3f, out var from, out var to));
+            Assert.AreEqual(5, from);
+            Assert.AreEqual(8, to);
+        }
+
+        [Test]
+        public void AimWindow_HandsBelowTheLift_FindsNoAim()
+        {
+            var left = new[] { new Vector3(-0.6f, 0.2f, 0f), new Vector3(-0.6f, 0.3f, 0f) };
+            var right = new[] { new Vector3(0.1f, 0.2f, 0f), new Vector3(0.1f, 0.3f, 0f) };
+            Assert.IsFalse(ModelMotionMath.AimWindow(left, right, 2, 0.4f, 0.3f, out var from, out var to));
+            Assert.AreEqual(-1, from);
+            Assert.AreEqual(-1, to);
+        }
+
+        [Test]
+        public void AimYaw_BowArmToTheLeft_TurnsAQuarterLeft()
+        {
+            var left = new[] { new Vector3(-0.7f, 0.5f, 0.05f), new Vector3(-0.8f, 0.5f, -0.05f) };
+            var right = new[] { new Vector3(0.1f, 0.5f, 0f), new Vector3(0.1f, 0.5f, 0f) };
+            Assert.AreEqual(-90f, ModelMotionMath.AimYaw(left, right, 0, 1), 0.5f);
+        }
+
+        [Test]
+        public void LurchStart_ShambleCeiling_HandsOverWhereTheShambleStopsKeepingUp()
+        {
+            Assert.AreEqual(0.4f * 1.8f * ModelMotionMath.StretchCap, ModelMotionMath.LurchStart(0.4f, 1.8f), 1e-5f);
+            Assert.AreEqual(0f, ModelMotionMath.LurchStart(-1f, 1.8f), 1e-5f);
+        }
+
+        [Test]
+        public void Lurch_ChaseSpeedsOfAFaminto_FeetKeepPaceWithTheGround()
+        {
+            const float shamble = 0.4f;
+            const float walk = 0.67f;
+            var start = ModelMotionMath.LurchStart(shamble, 1.8f);
+            var shambleCeiling = ModelMotionMath.WalkRateCeiling(start, shamble, 1.8f);
+            var walkFloor = ModelMotionMath.RunRateFloor(start, walk, 0.7f);
+            for (var speed = 0.3f; speed <= walk * 3.5f; speed += 0.05f)
+            {
+                var gait = speed >= start ? ModelMotionMath.Run : ModelMotionMath.Walk;
+                var natural = gait == ModelMotionMath.Run ? walk : shamble;
+                var rate = gait == ModelMotionMath.Run
+                    ? ModelMotionMath.PlaybackRate(speed, walk, walkFloor, 3.5f)
+                    : ModelMotionMath.PlaybackRate(speed, shamble, 0.6f, shambleCeiling);
+                Assert.AreEqual(speed, rate * natural, speed * 0.03f, "feet slide at " + speed + " m/s");
+            }
+        }
+        [Test]
         public void DarkScale_FullFlash_DarkensToTheFloor()
         {
             Assert.AreEqual(1f, ModelMotionMath.DarkScale(0f, 0.55f), 1e-5f);

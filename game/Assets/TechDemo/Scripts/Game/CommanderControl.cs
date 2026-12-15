@@ -8,21 +8,29 @@ namespace TechDemo
         [SerializeField] private UnitTuning _beast = new UnitTuning(200f, 8f, 0.55f, 4f, 45f, 3f, 0f, 0f, 4f, 0.6f, 0);
         [SerializeField] private AttackStep[] _sword =
         {
-            new AttackStep(30f, 140f, 2.6f, 3.5f, 0f, 0.28f, 0.08f, 0.45f, 0.045f, 0f),
-            new AttackStep(30f, 140f, 2.6f, 3.5f, 0f, 0.28f, 0.08f, 0.45f, 0.045f, 0f),
-            new AttackStep(55f, 140f, 2.6f, 9f, 0f, 0.46f, 0.16f, 0.9f, 0.08f, 0.22f)
+            new AttackStep(30f, 140f, 2.6f, 4f, 0f, 0.28f, 0.08f, 0.45f, 0f, 0f),
+            new AttackStep(30f, 140f, 2.6f, 4f, 0f, 0.28f, 0.08f, 0.45f, 0f, 0f),
+            new AttackStep(60f, 150f, 2.8f, 11f, 4f, 0.46f, 0.16f, 0.9f, 0.1f, 0.3f)
         };
         [SerializeField] private AttackStep[] _claws =
         {
-            new AttackStep(45f, 160f, 3f, 4f, 0f, 0.22f, 0.06f, 0.6f, 0.05f, 0.05f),
-            new AttackStep(45f, 160f, 3f, 4f, 0f, 0.22f, 0.06f, 0.6f, 0.05f, 0.05f),
-            new AttackStep(90f, 160f, 3f, 5f, 10f, 0.4f, 0.14f, 1.1f, 0.09f, 0.3f)
+            new AttackStep(45f, 160f, 3f, 4f, 0f, 0.22f, 0.06f, 0.6f, 0f, 0f),
+            new AttackStep(45f, 160f, 3f, 4f, 0f, 0.22f, 0.06f, 0.6f, 0f, 0f),
+            new AttackStep(90f, 160f, 3f, 6f, 10f, 0.4f, 0.14f, 1.1f, 0.1f, 0.32f)
         };
         [SerializeField] private float _acceleration = 60f;
         [SerializeField] private float _attackMoveShare = 0.25f;
         [SerializeField] private float _chainGrace = 0.32f;
-        [SerializeField] private float _bufferOpens = 0.3f;
-        [SerializeField] private float _autoAimRadius = 3.6f;
+        [SerializeField] private float _attackBuffer = 0.15f;
+        [SerializeField] private float _dashBuffer = 0.2f;
+        [SerializeField] private float _cancelAfterHit = 0.1f;
+        [SerializeField] private float _cancelShare = 0.65f;
+        [SerializeField] private float _autoAimRadius = 4f;
+        [SerializeField] private float _autoAimDegrees = 75f;
+        [SerializeField] private float _lightHold = 0.055f;
+        [SerializeField] private float _heavyHold = 0.09f;
+        [SerializeField] private float _selfHoldShare = 0.6f;
+        [SerializeField] private int _sparksPerSwing = 3;
         [SerializeField] private float _dashDistance = 6f;
         [SerializeField] private float _dashSeconds = 0.16f;
         [SerializeField] private float _dashCooldown = 0.45f;
@@ -33,8 +41,8 @@ namespace TechDemo
         [SerializeField] private float _howlFear = 3f;
         [SerializeField] private float _regenDelay = 4f;
         [SerializeField] private float _knightRegen = 3f;
-        [SerializeField] private float _markRadius = 0.72f;
-        [SerializeField] private float _markWidth = 0.24f;
+        [SerializeField] private float _markRadius = 1f;
+        [SerializeField] private float _markWidth = 0.2f;
         [SerializeField] private float _markStrength = 0.85f;
         [SerializeField] private float _beastRegen = 6f;
         [SerializeField] private float _downSeconds = 4f;
@@ -64,14 +72,19 @@ namespace TechDemo
         private float _dashReadyAt;
         private float _howlReadyAt;
         private float _stepTimer;
+        private float _attackAt = float.NegativeInfinity;
+        private float _dashAt = float.NegativeInfinity;
+        private float _howlAt = float.NegativeInfinity;
+        private float _reachBonus;
+        private float _vigor;
+        private int _dashGains;
+        private int _extraStrikes;
         private int _step;
         private int _nextStep;
         private bool _queued;
         private bool _landed;
         private bool _wolf;
-        private bool _heldAttack;
-        private bool _heldDash;
-        private bool _heldHowl;
+        private bool _final;
 
         public Unit Unit => _unit;
 
@@ -83,7 +96,13 @@ namespace TechDemo
 
         public bool IsDashing => _state == CommanderState.Dash;
 
-        public float Reach => _wolf ? _claws[0].Reach : _sword[0].Reach;
+        public bool StaysDown => _final;
+
+        public float Reach => (_wolf ? _claws[0].Reach : _sword[0].Reach) + _reachBonus;
+
+        public float DashCooldown => GainPlan.DashCooldown(_dashCooldown, _dashGains);
+
+        public int ChainLength => (_wolf ? _claws.Length : _sword.Length) + _extraStrikes;
 
         public float HowlLeft => Mathf.Max(0f, _howlReadyAt - Time.time);
 
@@ -113,32 +132,28 @@ namespace TechDemo
 
         public void Tick(GameInput input, float deltaTime, float now, bool canAct)
         {
+            if (canAct)
+            {
+                Remember(input, now);
+            }
             if (deltaTime <= 0f)
             {
-                if (canAct)
-                {
-                    _heldAttack |= input.Attack;
-                    _heldDash |= input.Dash;
-                    _heldHowl |= input.Howl;
-                }
                 return;
             }
-            var attack = input.Attack || _heldAttack;
-            var dash = input.Dash || _heldDash;
-            var howl = input.Howl || _heldHowl;
-            _heldAttack = false;
-            _heldDash = false;
-            _heldHowl = false;
             var unit = _unit;
-            _stateTime += deltaTime;
             if (_mark != null)
             {
                 _mark.Tick(_context.Lighting != null ? _context.Lighting.Night : 0f, _markStrength, _state != CommanderState.Down);
             }
+            if (unit.HitHold > 0f && _state != CommanderState.Down)
+            {
+                return;
+            }
+            _stateTime += deltaTime;
             if (_state == CommanderState.Down)
             {
                 unit.Move = Vector2.zero;
-                if (_stateTime >= _downSeconds)
+                if (!_final && _stateTime >= _downSeconds)
                 {
                     Rise();
                 }
@@ -149,15 +164,15 @@ namespace TechDemo
             var move = stunned ? Vector2.zero : input.Move;
             if (canAct && !stunned)
             {
-                if (dash)
+                if (AimMath.Buffered(_dashAt, now, _dashBuffer))
                 {
                     TryDash(move, now);
                 }
-                if (howl && _wolf)
+                if (_wolf && AimMath.Buffered(_howlAt, now, _attackBuffer))
                 {
                     TryHowl(now);
                 }
-                if (attack)
+                if (AimMath.Buffered(_attackAt, now, _attackBuffer))
                 {
                     PressAttack(input, now);
                 }
@@ -171,7 +186,7 @@ namespace TechDemo
                     TickDash(input, now, deltaTime);
                     break;
                 case CommanderState.Howl:
-                    TickHowl(now);
+                    TickHowl(input);
                     break;
                 default:
                     TickFree(input, move, deltaTime);
@@ -179,6 +194,30 @@ namespace TechDemo
             }
             Regenerate(deltaTime, now);
             Footsteps(deltaTime);
+        }
+
+        public void ApplyGain(CommanderGain gain)
+        {
+            switch (gain)
+            {
+                case CommanderGain.Reach:
+                    _reachBonus += GainPlan.ReachStep;
+                    break;
+                case CommanderGain.Dash:
+                    _dashGains++;
+                    break;
+                case CommanderGain.Strike:
+                    _extraStrikes++;
+                    break;
+                case CommanderGain.Vigor:
+                    _vigor += GainPlan.VigorStep;
+                    _unit.MaxHealth += GainPlan.VigorStep;
+                    if (_state != CommanderState.Down)
+                    {
+                        _unit.Health = Mathf.Min(_unit.MaxHealth, _unit.Health + GainPlan.VigorStep);
+                    }
+                    break;
+            }
         }
 
         public void BecomeWolf(bool loud)
@@ -239,19 +278,18 @@ namespace TechDemo
             }
         }
 
-        public void Down(Vector2 direction)
+        public void Down(Vector2 direction, bool final)
         {
-            if (_state == CommanderState.Down)
-            {
-                return;
-            }
             var unit = _unit;
             EndDash();
+            _final = final;
             _state = CommanderState.Down;
             _stateTime = 0f;
             _queued = false;
+            Forget();
             unit.Health = 0f;
             unit.Invulnerable = true;
+            unit.HitHold = 0f;
             unit.Move = Vector2.zero;
             unit.Knock += direction * 6f;
             unit.Card.PlayHit(new Vector3(direction.x, 0f, direction.y), 1f);
@@ -268,13 +306,39 @@ namespace TechDemo
             }
         }
 
+        private void Remember(GameInput input, float now)
+        {
+            if (input.Attack)
+            {
+                _attackAt = now;
+            }
+            if (input.Dash)
+            {
+                _dashAt = now;
+            }
+            if (input.Howl)
+            {
+                _howlAt = now;
+            }
+        }
+
+        private void Forget()
+        {
+            _attackAt = float.NegativeInfinity;
+            _dashAt = float.NegativeInfinity;
+            _howlAt = float.NegativeInfinity;
+        }
+
         private void Swap(CardActor next, CardActor previous, UnitKind kind, UnitTuning tuning)
         {
+            var share = _unit.MaxHealth > 0f ? _unit.Health / _unit.MaxHealth : 1f;
             next.gameObject.SetActive(true);
             next.ResetForReuse();
             next.SetFlashShare(_heroFlashShare);
             previous.gameObject.SetActive(false);
             _roster.Retune(_unit, kind, tuning, next);
+            _unit.MaxHealth = tuning.MaxHealth + _vigor;
+            _unit.Health = Mathf.Max(1f, _unit.MaxHealth * share);
             if (_state == CommanderState.Down)
             {
                 next.SetTint(GamePalette.DownTint);
@@ -334,15 +398,13 @@ namespace TechDemo
             switch (_state)
             {
                 case CommanderState.Free:
+                    _attackAt = float.NegativeInfinity;
                     StartAttack(now <= _graceUntil ? _nextStep : 0, input);
                     break;
                 case CommanderState.Attack:
-                    if (_stateTime >= Steps()[_step].Duration * _bufferOpens)
-                    {
-                        _queued = true;
-                    }
-                    break;
                 case CommanderState.Dash:
+                case CommanderState.Howl:
+                    _attackAt = float.NegativeInfinity;
                     _queued = true;
                     break;
             }
@@ -350,17 +412,23 @@ namespace TechDemo
 
         private void StartAttack(int step, GameInput input)
         {
-            var steps = Steps();
             _state = CommanderState.Attack;
-            _step = Mathf.Clamp(step, 0, steps.Length - 1);
+            _step = Mathf.Clamp(step, 0, ChainLength - 1);
             _stateTime = 0f;
             _landed = false;
             _queued = false;
             Aim(input);
             var unit = _unit;
-            unit.Card.PlayAttack(new Vector3(unit.Facing.x, 0f, unit.Facing.y), steps[_step].HitAt);
-            var heavy = _step == steps.Length - 1;
+            var swing = StepAt(_step);
+            unit.Card.PlayAttack(new Vector3(unit.Facing.x, 0f, unit.Facing.y), swing.HitAt);
+            var heavy = _step == ChainLength - 1;
             _combat.Sound(SfxKind.Swing, unit.World, heavy ? 0.9f : 0.65f, 0.04f);
+        }
+
+        private AttackStep StepAt(int chainIndex)
+        {
+            var steps = _wolf ? _claws : _sword;
+            return steps[AimMath.StepIndex(chainIndex, ChainLength, steps.Length)];
         }
 
         private void Aim(GameInput input)
@@ -371,15 +439,18 @@ namespace TechDemo
                 FaceToward(new Vector2(input.AimPoint.x, input.AimPoint.z));
                 return;
             }
-            if (input.Move.sqrMagnitude > 0.04f)
-            {
-                unit.Facing = input.Move.normalized;
-                return;
-            }
-            var target = _roster.Nearest(unit.Position, _autoAimRadius, Team.Rust);
+            var moving = input.Move.sqrMagnitude > 0.04f;
+            var forward = moving ? input.Move.normalized : unit.Facing;
+            var cosHalf = Mathf.Cos(_autoAimDegrees * Mathf.Deg2Rad);
+            var target = _roster.NearestInFront(unit.Position, forward, _autoAimRadius + _reachBonus, cosHalf, Team.Rust);
             if (target != null)
             {
                 FaceToward(target.Position);
+                return;
+            }
+            if (moving)
+            {
+                unit.Facing = forward;
                 return;
             }
             if (_game.NearHeldSurvivor(unit.Position, Reach + 1.5f, out var cocoon))
@@ -404,8 +475,7 @@ namespace TechDemo
 
         private void TickAttack(GameInput input, Vector2 move, float deltaTime, float now)
         {
-            var steps = Steps();
-            var step = steps[_step];
+            var step = StepAt(_step);
             var unit = _unit;
             var lungeWindow = step.Duration * 0.6f;
             var lunge = _stateTime < lungeWindow ? step.Lunge / lungeWindow : 0f;
@@ -414,21 +484,20 @@ namespace TechDemo
             if (!_landed && _stateTime >= step.HitAt)
             {
                 _landed = true;
-                Resolve(step, _step == steps.Length - 1);
+                Resolve(step, _step == ChainLength - 1);
+            }
+            if (_queued && _landed && _stateTime >= AimMath.CancelAt(step.HitAt, step.Duration, _cancelAfterHit, _cancelShare))
+            {
+                StartAttack(_step >= ChainLength - 1 ? 0 : _step + 1, input);
+                return;
             }
             if (_stateTime < step.Duration)
             {
                 return;
             }
-            var last = _step >= steps.Length - 1;
-            var next = last ? 0 : _step + 1;
-            if (_queued)
-            {
-                StartAttack(next, input);
-                return;
-            }
+            var last = _step >= ChainLength - 1;
             _state = CommanderState.Free;
-            _nextStep = next;
+            _nextStep = last ? 0 : _step + 1;
             _graceUntil = last ? 0f : now + _chainGrace;
         }
 
@@ -437,17 +506,23 @@ namespace TechDemo
             var unit = _unit;
             var origin = unit.Position;
             var facing = unit.Facing;
+            var reach = step.Reach + _reachBonus;
             var stun = heavy ? 0.45f : 0.2f;
-            var hits = _combat.Sweep(unit, origin, facing, step.Reach, step.Arc, step.Damage, step.Knock, step.Lift, stun, Team.Rust, true);
-            hits += _game.StrikeMouths(origin, facing, step.Reach, step.Arc, step.Damage);
-            hits += _game.StrikeSurvivor(origin, facing, step.Reach, step.Arc, step.Damage);
-            hits += _combat.HitProps(origin, facing, step.Reach, step.Arc, step.Damage, step.Knock * 1.5f + 3f, Team.Order);
+            var hits = _combat.Sweep(unit, origin, facing, reach, step.Arc, step.Damage, step.Knock, step.Lift, stun, Team.Rust, true);
+            Weigh(facing, heavy);
+            hits += _game.StrikeMouths(origin, facing, reach, step.Arc, step.Damage);
+            hits += _game.StrikeSurvivor(origin, facing, reach, step.Arc, step.Damage);
+            hits += _combat.HitProps(origin, facing, reach, step.Arc, step.Damage, step.Knock * 1.5f + 3f, Team.Order);
             var facing3 = new Vector3(facing.x, 0f, facing.y);
-            var slashAt = unit.World + Vector3.up * (unit.Lift + unit.Card.Height * 0.5f) + facing3 * (step.Reach * 0.45f);
-            _combat.Effect(_wolf ? VfxKind.ClawSlash : VfxKind.Slash, slashAt, facing3, step.Reach / 2.6f * (heavy ? 1.3f : 1f));
+            var slashAt = unit.World + Vector3.up * (unit.Lift + unit.Card.Height * 0.5f) + facing3 * (reach * 0.45f);
+            _combat.Effect(_wolf ? VfxKind.ClawSlash : VfxKind.Slash, slashAt, facing3, reach / 2.6f * (heavy ? 1.35f : 1f));
             if (heavy || _wolf)
             {
-                _game.BurnStrike(origin + facing * (step.Reach * _burnReachShare), _wolf ? (heavy ? _clawHeavyBurn : _clawBurn) : _heavyBurn);
+                _game.BurnStrike(origin + facing * (reach * _burnReachShare), _wolf ? (heavy ? _clawHeavyBurn : _clawBurn) : _heavyBurn);
+            }
+            if (heavy)
+            {
+                Slam(origin + facing * (reach * 0.55f), facing3);
             }
             if (hits <= 0)
             {
@@ -455,15 +530,49 @@ namespace TechDemo
             }
             if (_context.HitStop != null)
             {
-                _context.HitStop.Freeze(Mathf.Min(0.09f, step.Freeze + Mathf.Min(hits, 6) * 0.003f));
+                _context.HitStop.Freeze(step.Freeze);
             }
             if (_context.CameraRig != null)
             {
-                if (step.Trauma > 0f)
+                if (heavy && step.Trauma > 0f)
                 {
                     _context.CameraRig.AddTrauma(step.Trauma);
                 }
-                _context.CameraRig.Kick(facing3, heavy ? 0.35f : 0.15f);
+                _context.CameraRig.Kick(facing3, heavy ? 0.3f : 0.06f);
+            }
+        }
+
+        private void Weigh(Vector2 facing, bool heavy)
+        {
+            var hold = heavy ? _heavyHold : _lightHold;
+            var count = _combat.SweptCount;
+            var facing3 = new Vector3(facing.x, 0f, facing.y);
+            for (var i = 0; i < count; i++)
+            {
+                var struck = _combat.Swept(i);
+                if (struck.Alive && hold > struck.HitHold)
+                {
+                    struck.HitHold = hold;
+                }
+                if (i < _sparksPerSwing && Combat.HitVfx(struck.Kind) != VfxKind.HitSpark)
+                {
+                    _combat.Effect(VfxKind.HitSpark, struck.Chest - facing3 * (struck.Radius * 0.5f), facing3, heavy ? 1.2f : 0.75f);
+                }
+            }
+            if (count > 0)
+            {
+                _unit.HitHold = Mathf.Max(_unit.HitHold, hold * _selfHoldShare);
+            }
+        }
+
+        private void Slam(Vector2 point, Vector3 facing3)
+        {
+            var at = new Vector3(point.x, 0f, point.y);
+            _combat.Effect(VfxKind.Dust, at, Vector3.up + facing3 * 0.4f, 1.5f);
+            _combat.Sound(SfxKind.HitMetal, at, 0.8f, 0.05f);
+            if (_context.Arena != null)
+            {
+                _context.Arena.Shockwave(at, 3f, 8f);
             }
         }
 
@@ -473,7 +582,16 @@ namespace TechDemo
             {
                 return;
             }
+            if (_state == CommanderState.Attack && !_landed)
+            {
+                return;
+            }
             var unit = _unit;
+            if (_state == CommanderState.Attack)
+            {
+                unit.Card.CancelAttack();
+            }
+            _dashAt = float.NegativeInfinity;
             _dashDirection = move.sqrMagnitude > 0.01f ? move.normalized : unit.Facing;
             unit.Facing = _dashDirection;
             _state = CommanderState.Dash;
@@ -499,7 +617,7 @@ namespace TechDemo
             }
             EndDash();
             unit.Move = _dashDirection * unit.Speed;
-            _dashReadyAt = now + _dashCooldown;
+            _dashReadyAt = now + DashCooldown;
             _combat.Effect(VfxKind.Dust, unit.World, new Vector3(_dashDirection.x, 0.2f, _dashDirection.y), 0.7f);
             _state = CommanderState.Free;
             _stateTime = 0f;
@@ -529,6 +647,11 @@ namespace TechDemo
             {
                 return;
             }
+            if (_state == CommanderState.Attack && !_landed)
+            {
+                return;
+            }
+            _howlAt = float.NegativeInfinity;
             _state = CommanderState.Howl;
             _stateTime = 0f;
             _landed = false;
@@ -537,7 +660,7 @@ namespace TechDemo
             _unit.Card.PlayAttack(Vector3.up);
         }
 
-        private void TickHowl(float now)
+        private void TickHowl(GameInput input)
         {
             var unit = _unit;
             unit.Move = Vector2.zero;
@@ -561,10 +684,15 @@ namespace TechDemo
                 }
                 Repel(_howlRadius, _howlKnock, _howlDamage, 0.35f, _howlFear);
             }
-            if (_stateTime >= 0.5f)
+            if (_stateTime < 0.5f)
             {
-                _state = CommanderState.Free;
-                _stateTime = 0f;
+                return;
+            }
+            _state = CommanderState.Free;
+            _stateTime = 0f;
+            if (_queued)
+            {
+                StartAttack(0, input);
             }
         }
 
@@ -630,11 +758,6 @@ namespace TechDemo
             }
             _stepTimer = _wolf ? _beastStepEvery : _knightStepEvery;
             _combat.Sound(SfxKind.Step, unit.World, _wolf ? 0.45f : 0.35f, 0.08f);
-        }
-
-        private AttackStep[] Steps()
-        {
-            return _wolf ? _claws : _sword;
         }
     }
 }

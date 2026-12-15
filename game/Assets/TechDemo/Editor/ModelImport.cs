@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
@@ -12,6 +13,7 @@ namespace TechDemo.Editor
         public const string Root = "Assets/TechDemo/Resources/TechDemo/Models/";
         public const string CharactersFolder = Root + "Characters/";
         public const string AnimFolder = Root + "Anim/";
+        public const string PropsFolder = Root + "Props/";
         public const string AlbedoSuffix = "_albedo";
         public const string NormalSuffix = "_normal";
         public const string MaskSuffix = "_mask";
@@ -22,7 +24,7 @@ namespace TechDemo.Editor
         public const float BareSmoothness = 0.2f;
         public static readonly string[] SharedClips = { "idle", "walk", "run", "attack_sword", "attack_shoot", "attack_claw", "hit", "shamble" };
         public static readonly string[] LoopingClips = { "idle", "walk", "run", "shamble" };
-        private const uint ImportVersion = 1;
+        private const uint ImportVersion = 2;
         private const int Order = 100;
 
         public override uint GetVersion()
@@ -52,9 +54,14 @@ namespace TechDemo.Editor
             return InFolder(path, AnimFolder) && path.EndsWith(ModelExtension, StringComparison.OrdinalIgnoreCase);
         }
 
-        public static bool IsCharacterTexture(string path)
+        public static bool IsPropModel(string path)
         {
-            return InFolder(path, CharactersFolder) && path.EndsWith(TextureExtension, StringComparison.OrdinalIgnoreCase);
+            return InFolder(path, PropsFolder) && path.EndsWith(ModelExtension, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsModelTexture(string path)
+        {
+            return (InFolder(path, CharactersFolder) || InFolder(path, PropsFolder)) && path.EndsWith(TextureExtension, StringComparison.OrdinalIgnoreCase);
         }
 
         public static string BaseClip(string clipName)
@@ -103,7 +110,8 @@ namespace TechDemo.Editor
             }
             var character = IsCharacterModel(assetPath);
             var clip = IsClipModel(assetPath);
-            if (!character && !clip)
+            var prop = IsPropModel(assetPath);
+            if (!character && !clip && !prop)
             {
                 return;
             }
@@ -122,12 +130,21 @@ namespace TechDemo.Editor
             importer.optimizeMeshPolygons = true;
             importer.optimizeMeshVertices = true;
             importer.weldVertices = true;
+            importer.optimizeGameObjects = false;
+            if (prop)
+            {
+                importer.animationType = ModelImporterAnimationType.None;
+                importer.importAnimation = false;
+                importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+                importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
+                return;
+            }
             importer.skinWeights = ModelImporterSkinWeights.Standard;
             importer.animationType = ModelImporterAnimationType.Human;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-            importer.optimizeGameObjects = false;
             if (character)
             {
+                ForgetStaleMapping(importer, assetPath);
                 importer.importAnimation = false;
                 importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
                 importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
@@ -138,6 +155,52 @@ namespace TechDemo.Editor
                 importer.materialImportMode = ModelImporterMaterialImportMode.None;
                 importer.animationCompression = ModelImporterAnimationCompression.Optimal;
                 importer.resampleCurves = true;
+            }
+        }
+
+        public static bool NamesBone(byte[] file, string bone)
+        {
+            var name = Encoding.ASCII.GetBytes(bone);
+            for (var i = 1; i + name.Length < file.Length; i++)
+            {
+                if (file[i + name.Length] != 0 || file[i - 1] == (byte)':' || char.IsLetterOrDigit((char)file[i - 1]))
+                {
+                    continue;
+                }
+                var match = true;
+                for (var k = 0; k < name.Length && match; k++)
+                {
+                    match = file[i + k] == name[k];
+                }
+                if (match)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static void ForgetStaleMapping(ModelImporter importer, string path)
+        {
+            var description = importer.humanDescription;
+            if (description.human == null || !File.Exists(path))
+            {
+                return;
+            }
+            for (var i = 0; i < description.human.Length; i++)
+            {
+                if (description.human[i].humanName != "Hips")
+                {
+                    continue;
+                }
+                if (NamesBone(File.ReadAllBytes(path), description.human[i].boneName))
+                {
+                    return;
+                }
+                description.human = Array.Empty<HumanBone>();
+                description.skeleton = Array.Empty<SkeletonBone>();
+                importer.humanDescription = description;
+                return;
             }
         }
 
@@ -155,7 +218,7 @@ namespace TechDemo.Editor
             var defaults = importer.defaultClipAnimations;
             if (defaults == null || defaults.Length == 0)
             {
-                Debug.LogWarning("ModelImport: no take in " + assetPath);
+                context.LogImportError("ModelImport: no take in " + assetPath);
                 return;
             }
             var source = defaults[0];
@@ -184,7 +247,7 @@ namespace TechDemo.Editor
 
         private void OnPreprocessTexture()
         {
-            if (!IsCharacterTexture(assetPath))
+            if (!IsModelTexture(assetPath))
             {
                 return;
             }
@@ -215,14 +278,14 @@ namespace TechDemo.Editor
 
         private void OnPreprocessMaterialDescription(MaterialDescription description, Material material, AnimationClip[] clips)
         {
-            if (!IsCharacterModel(assetPath))
+            if (!IsCharacterModel(assetPath) && !IsPropModel(assetPath))
             {
                 return;
             }
             var shader = Shader.Find(RenderMaterialSetup.LitShaderName);
             if (shader == null)
             {
-                Debug.LogWarning("ModelImport: shader " + RenderMaterialSetup.LitShaderName + " not found for " + assetPath);
+                context.LogImportError("ModelImport: shader " + RenderMaterialSetup.LitShaderName + " not found for " + assetPath);
                 return;
             }
             material.shader = shader;
@@ -251,7 +314,7 @@ namespace TechDemo.Editor
             BaseShaderGUI.SetMaterialKeywords(material, UrpLitGUI.SetMaterialKeywords);
             if (albedo == null)
             {
-                Debug.LogWarning("ModelImport: no " + TexturePath(folder, name, AlbedoSuffix) + " for " + assetPath + " yet, reimport the model once it exists");
+                Debug.LogWarning("ModelImport: no " + TexturePath(folder, name, AlbedoSuffix) + " for " + assetPath + " yet, the model reimports when it arrives");
             }
         }
 

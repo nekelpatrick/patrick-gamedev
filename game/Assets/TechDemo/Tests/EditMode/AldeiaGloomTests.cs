@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 
 namespace TechDemo.Tests
 {
@@ -62,11 +63,19 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void Colors_ColdLight_IsBlueNotPurple()
+        public void Colors_VillageLight_IsDimGreyNotBlueWhite()
         {
-            Assert.Greater(AldeiaGloom.MoonFill.b, AldeiaGloom.MoonFill.g);
-            Assert.Greater(AldeiaGloom.MoonFill.g, AldeiaGloom.MoonFill.r);
-            Assert.Greater(AldeiaGloom.Cold.g, AldeiaGloom.Cold.r);
+            AssertGrey(AldeiaGloom.MoonFill, "moon fill");
+            AssertGrey(AldeiaGloom.Cold, "ground tint");
+            AssertGrey(AldeiaGloom.Fog, "fog");
+            Assert.Less(AldeiaGloom.MoonFill.maxColorComponent, 0.55f, "the village fill lights pale cloth to white");
+            Assert.Less(AldeiaGloom.Cold.maxColorComponent, 0.8f, "the village ground is not darker than the Campos ground");
+        }
+
+        private static void AssertGrey(Color color, string label)
+        {
+            Assert.Less(color.b - color.r, 0.03f, label + " leans blue");
+            Assert.Less(Mathf.Abs(color.g - color.r), 0.03f, label + " leans green or red");
         }
     }
 }

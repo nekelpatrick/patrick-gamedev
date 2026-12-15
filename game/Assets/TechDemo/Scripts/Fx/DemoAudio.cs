@@ -8,11 +8,11 @@ namespace TechDemo
 {
     public sealed class DemoAudio : MonoBehaviour
     {
-        private const int KindCount = (int)SfxKind.Birds + 1;
+        internal const int KindCount = (int)SfxKind.Horn + 1;
         private const int MouthCount = WorldLayout.RegionCount;
-        private static readonly int[] KindVoices = { 4, 6, 5, 6, 6, 4, 3, 2, 1, 2, 1, 2, 1, 3, 3, 4, 2, 3, 3, 2 };
-        private static readonly float[] KindJitter = { 0.08f, 0.1f, 0.05f, 0.1f, 0.04f, 0.08f, 0.1f, 0.05f, 0f, 0f, 0f, 0.02f, 0f, 0.08f, 0.08f, 0.1f, 0.06f, 0.06f, 0.08f, 0.03f };
-        private static readonly bool[] KindGlobal = { false, false, false, false, false, false, false, false, true, true, true, false, true, false, false, false, false, false, false, true };
+        internal static readonly int[] KindVoices = { 4, 6, 5, 6, 6, 4, 3, 2, 1, 2, 1, 2, 1, 3, 3, 4, 2, 3, 3, 2, 1 };
+        internal static readonly float[] KindJitter = { 0.08f, 0.1f, 0.05f, 0.1f, 0.04f, 0.08f, 0.1f, 0.05f, 0f, 0f, 0f, 0.02f, 0f, 0.08f, 0.08f, 0.1f, 0.06f, 0.06f, 0.08f, 0.03f, 0.02f };
+        internal static readonly bool[] KindGlobal = { false, false, false, false, false, false, false, false, true, true, true, false, true, false, false, false, false, false, false, true, true };
 
         [SerializeField] private float _masterVolume = 0.85f;
         [SerializeField] private int _voiceCount = 22;
@@ -57,7 +57,7 @@ namespace TechDemo
         [SerializeField] private float _fadeInSeconds = 2f;
         [SerializeField] private float _buildBudgetMs = 3f;
         [SerializeField] private int _seed = 4242;
-        [SerializeField] private float[] _kindVolume = { 0.5f, 0.75f, 0.55f, 0.6f, 0.6f, 0.55f, 0.2f, 0.55f, 0.95f, 0.9f, 0.8f, 0.85f, 0.95f, 0.6f, 0.7f, 0.55f, 0.7f, 0.85f, 0.6f, 0.7f };
+        [SerializeField] private float[] _kindVolume = { 0.5f, 0.75f, 0.55f, 0.6f, 0.6f, 0.55f, 0.2f, 0.55f, 0.95f, 0.9f, 0.8f, 0.85f, 0.95f, 0.6f, 0.7f, 0.55f, 0.7f, 0.85f, 0.6f, 0.7f, 0.8f };
 
         private readonly float[] _lastPlayed = new float[KindCount];
         private readonly float[] _mouthAlive = new float[MouthCount];

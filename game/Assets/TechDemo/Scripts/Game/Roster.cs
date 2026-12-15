@@ -27,6 +27,7 @@ namespace TechDemo
         private readonly Transform _parent;
         private readonly Stack<Unit>[] _pools;
         private readonly int[] _neighbors = new int[64];
+        private readonly int[] _aimHits = new int[128];
         private readonly float[] _wallZ = new float[WorldLayout.WallCount];
         private readonly bool[] _wallClosed = new bool[WorldLayout.WallCount];
         private readonly UnitKind[] _warmKinds = new UnitKind[WarmSlots];
@@ -421,6 +422,28 @@ namespace TechDemo
             return index >= 0 ? _hashUnits[index] : null;
         }
 
+        public Unit NearestInFront(Vector2 position, Vector2 forward, float radius, float cosHalf, Team team)
+        {
+            var found = Hash.Query(position, radius, _aimHits);
+            Unit best = null;
+            var bestScore = float.MaxValue;
+            for (var i = 0; i < found; i++)
+            {
+                var unit = _hashUnits[_aimHits[i]];
+                if (unit == null || !unit.Alive || unit.Asleep || unit.Team != team)
+                {
+                    continue;
+                }
+                var score = AimMath.Score(unit.Position - position, forward, radius + unit.Radius, cosHalf);
+                if (score >= 0f && score < bestScore)
+                {
+                    bestScore = score;
+                    best = unit;
+                }
+            }
+            return best;
+        }
+
         public int CountAround(Vector2 center, float radius, Team team)
         {
             var found = Hash.Query(center, radius, _neighbors);
@@ -494,18 +517,6 @@ namespace TechDemo
             return position;
         }
 
-        public bool SameSide(float a, float b)
-        {
-            for (var w = 0; w < _wallZ.Length; w++)
-            {
-                if (_wallClosed[w] && (a <= _wallZ[w]) != (b <= _wallZ[w]))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
         private Unit Create(UnitKind kind, Vector3 world)
         {
             var card = CardFactory.Create(kind, world, _parent, _context);
@@ -543,6 +554,7 @@ namespace TechDemo
             unit.SkillCooldown = 0f;
             unit.ActionTime = 0f;
             unit.StunTimer = 0f;
+            unit.HitHold = 0f;
             unit.FearTimer = 0f;
             unit.RustFactor = 0f;
             unit.DeathTimer = 0f;
@@ -557,6 +569,7 @@ namespace TechDemo
             unit.HashIndex = -1;
             unit.Slot = 0;
             unit.Region = WorldLayout.RegionAt(new Vector3(position.x, 0f, position.y));
+            unit.Wave = 0;
             unit.Alive = true;
             unit.Quiet = false;
             unit.Ghost = false;
@@ -604,6 +617,12 @@ namespace TechDemo
 
         private void StepUnit(Unit unit, float deltaTime)
         {
+            if (unit.HitHold > 0f)
+            {
+                unit.HitHold -= deltaTime;
+                unit.Card.SetMotion(Vector3.zero, unit.Tuning.Speed);
+                return;
+            }
             var knockSpeed = unit.Knock.magnitude;
             if (knockSpeed > 0.0001f)
             {

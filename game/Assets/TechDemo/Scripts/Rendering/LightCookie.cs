@@ -5,7 +5,8 @@ namespace TechDemo
     public sealed class LightCookie
     {
         private const float GapLow = 0.6f;
-        private const float GapHigh = 0.74f;
+        private const float GapHigh = 0.84f;
+        private const float GapLight = 0.4f;
 
         private readonly int _resolution;
         private readonly int _channels;
@@ -91,7 +92,7 @@ namespace TechDemo
                     _blend[index] = t * t * (3f - 2f * t);
                     var gapNoise = LightNoise.Fbm(ground.x * gapFrequency + 31.7f, ground.z * gapFrequency - 12.3f, seed + 307, 2);
                     var near = 1f - Smooth(edge * 0.5f, gapFar, Mathf.Abs(across));
-                    _gap[index] = Smooth(GapLow, GapHigh, gapNoise) * near;
+                    _gap[index] = Smooth(GapLow, GapHigh, gapNoise) * near * GapLight;
                     var jitter = (LightNoise.Value(ground.x * scale * 1.9f, ground.z * scale * 1.9f, seed + 101) - 0.5f) * revealJitter;
                     _orderLow[index] = Order(ground, wall, reach[wall], jitter);
                     _orderHigh[index] = Order(ground, wall + 1, reach[Mathf.Min(wall + 1, WorldLayout.RegionCount - 1)], jitter);

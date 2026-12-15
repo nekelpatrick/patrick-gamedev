@@ -10,6 +10,7 @@ namespace TechDemo
         public const string Fx = "TechDemo/Fx/";
         public const string Decals = "TechDemo/Decals/";
         public const string Anim = "TechDemo/Anim/";
+        public const string Portraits = "TechDemo/Portraits/";
 
         public const string CardMaterial = Materials + "Card";
         public const string StoneMaterial = Materials + "Stone";
@@ -41,6 +42,11 @@ namespace TechDemo
         public const string DecalCorpses = Decals + "corpses";
         public const string DecalDeadTemplar = Decals + "deadtemplar";
         public const string DecalBones = Decals + "bones";
+
+        public static string Portrait(UnitKind kind)
+        {
+            return Portraits + CharacterTexture(kind).Substring(Characters.Length);
+        }
 
         public static string CharacterTexture(UnitKind kind)
         {

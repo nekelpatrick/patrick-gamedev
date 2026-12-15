@@ -12,12 +12,13 @@ namespace TechDemo
         private const float TrailEvery = 0.04f;
         private const float ChestHeight = 1.1f;
 
-        private static readonly Color32 MoteColor = new Color32(255, 214, 128, 255);
-        private static readonly Color32 SparkleColor = new Color32(255, 196, 96, 255);
+        private static readonly Color32 MoteColor = new Color32(224, 172, 92, 255);
+        private static readonly Color32 SparkleColor = new Color32(214, 150, 70, 255);
 
         private readonly FxMote[] _motes = new FxMote[Capacity];
         private readonly ParticleSystem.Particle[] _particles = new ParticleSystem.Particle[Capacity];
         private readonly Action<int>[] _pending = new Action<int>[Capacity];
+        private readonly int[] _pendingValues = new int[Capacity];
         private readonly ParticleSystem _render;
         private readonly ParticleSystem _sparkle;
         private readonly SeededRandom _random;
@@ -29,9 +30,9 @@ namespace TechDemo
         {
             _random = random;
             var root = FxParticles.Root(parent, "Gold Stream");
-            _render = FxParticles.Layer(root, "Motes", materials.Get(FxMaterialKind.Ember, 6f), Capacity, 5f);
+            _render = FxParticles.Layer(root, "Motes", materials.Get(FxMaterialKind.Ember, 3f), Capacity, 5f);
             FxParticles.Loop(_render, 0f);
-            FxParticles.Stretch(_render, 0.03f, 1.2f);
+            FxParticles.Stretch(_render, 0.012f, 1f);
             FxParticles.Sort(_render, -60f);
 
             _sparkle = FxParticles.Layer(root, "Sparkle", materials.Get(FxMaterialKind.Additive, 4f), 512, 5f);
@@ -59,7 +60,8 @@ namespace TechDemo
                 from.y = 0.9f;
             }
 
-            for (var n = 0; n < count; n++)
+            var motes = MoteSplit.Motes(count);
+            for (var n = 0; n < motes; n++)
             {
                 var index = Free();
                 if (_motes[index].Alive)
@@ -73,8 +75,9 @@ namespace TechDemo
                 mote.Position = from + new Vector3(spread.x * 0.25f, _random.Range(-0.1f, 0.3f), spread.y * 0.25f);
                 mote.Velocity = direction * _random.Range(3.5f, 7.5f);
                 mote.Age = 0f;
-                mote.Size = _random.Range(0.08f, 0.15f);
+                mote.Size = _random.Range(0.045f, 0.075f);
                 mote.Trail = _random.Range(0f, TrailEvery);
+                mote.Value = MoteSplit.Share(count, motes, n);
                 mote.Target = target;
                 mote.Arrived = arrived;
                 mote.Alive = true;
@@ -177,11 +180,13 @@ namespace TechDemo
 
             if (_pendingCount < _pending.Length)
             {
-                _pending[_pendingCount++] = callback;
+                _pending[_pendingCount] = callback;
+                _pendingValues[_pendingCount] = mote.Value;
+                _pendingCount++;
             }
             else
             {
-                callback(1);
+                callback(mote.Value);
             }
         }
 
@@ -191,7 +196,7 @@ namespace TechDemo
             {
                 var callback = _pending[i];
                 _pending[i] = null;
-                callback(1);
+                callback(_pendingValues[i]);
             }
 
             _pendingCount = 0;

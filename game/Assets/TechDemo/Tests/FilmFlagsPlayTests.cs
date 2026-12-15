@@ -15,7 +15,7 @@ namespace TechDemo.Tests
         private const float LoadTimeout = 30f;
         private const float HangGuard = 120f;
         private const float ChoiceWait = 4f;
-        private const int FirstLevelXp = 10;
+        private const int FirstLevelXp = 20;
 
         private readonly List<GameObject> _parked = new List<GameObject>();
         private readonly HashSet<GameObject> _before = new HashSet<GameObject>();
@@ -91,9 +91,10 @@ namespace TechDemo.Tests
                 Assert.Less(Quaternion.Angle(view.rotation, rotation), 0.001f, "the still camera turned or shook");
             }
             var lighting = _context.Lighting;
-            Assert.Less(lighting.Look.Temperature, LightingPalette.Campos.Look.Temperature - 10f, "the taken Aldeia is not graded cold");
-            Assert.Greater(lighting.Look.Fog.b, lighting.Look.Fog.r, "the Aldeia fog is not blue");
-            Assert.Greater(lighting.Mood.Sun.b, lighting.Mood.Sun.r, "the Aldeia's key light is not moon blue");
+            Assert.Less(lighting.Look.Temperature, LightingPalette.Campos.Look.Temperature, "the taken Aldeia is graded warmer than the Campos");
+            Assert.Less(lighting.Look.Fog.b - lighting.Look.Fog.r, 0.03f, "the Aldeia fog turned blue");
+            Assert.Less(lighting.Mood.Sun.b - lighting.Mood.Sun.r, 0.03f, "the Aldeia's key light turned moon blue");
+            Assert.Greater(lighting.Mood.ShadowStrength, LightingPalette.Campos.ShadowStrength, "the Aldeia lost its hard shadows");
             Assert.IsTrue(lighting.DepthOfField, "depth of field went off without the flag");
         }
 

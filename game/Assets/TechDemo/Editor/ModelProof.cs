@@ -25,23 +25,35 @@ namespace TechDemo.Editor
         private const float ClosePitch = 12f;
         private const float CloseFieldOfView = 28f;
         private const float CloseDistance = 9.5f;
+        private const float AbovePitch = 62f;
+        private const float PortraitYaw = 160f;
+        private const int PortraitSize = 512;
+        private const float PortraitPitch = 6f;
+        private const float PortraitFieldOfView = 30f;
+        private const float PortraitFocus = 0.7f;
+        private const float PortraitDistance = 1.25f;
+        private const string ResourcesFolder = "Assets/TechDemo/Resources/";
+        private const float AboveDistance = 8f;
         private const float Spacing = 1.7f;
         private const float FacingYaw = 200f;
         private const float MinHeight = 1.2f;
         private const float MaxHeight = 2.6f;
         private static readonly float[] Phases = { 0f, 0.25f, 0.5f, 0.75f };
+        private static readonly UnitKind[] PortraitKinds = { UnitKind.Templar, UnitKind.Crossbowman, UnitKind.Chaplain };
 
         private static readonly StringBuilder Log = new StringBuilder();
+        private static readonly HashSet<GameObject> Posed = new HashSet<GameObject>();
         private static int _failures;
 
         public static void Run()
         {
             Log.Length = 0;
+            Posed.Clear();
             _failures = 0;
             var folder = OutFolder();
-            Directory.CreateDirectory(folder);
             try
             {
+                Directory.CreateDirectory(folder);
                 RunChecked(folder);
             }
             catch (Exception exception)
@@ -49,8 +61,11 @@ namespace TechDemo.Editor
                 Debug.LogException(exception);
                 Fail("threw " + exception.GetType().Name + ": " + exception.Message);
             }
-            Line("finished with " + _failures + " failures");
-            File.WriteAllText(Path.Combine(folder, "modelproof.txt"), Log.ToString());
+            finally
+            {
+                Line("finished with " + _failures + " failures");
+                WriteReport(folder);
+            }
             if (_failures > 0)
             {
                 if (Application.isBatchMode)
@@ -61,6 +76,231 @@ namespace TechDemo.Editor
                 {
                     throw new InvalidOperationException("ModelProof: " + _failures + " checks failed");
                 }
+            }
+        }
+
+        public static void Portraits()
+        {
+            Log.Length = 0;
+            Posed.Clear();
+            _failures = 0;
+            try
+            {
+                BakePortraits();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                Fail("threw " + exception.GetType().Name + ": " + exception.Message);
+            }
+            Line("portraits finished with " + _failures + " failures");
+            if (_failures == 0)
+            {
+                return;
+            }
+            if (Application.isBatchMode)
+            {
+                EditorApplication.Exit(1);
+                return;
+            }
+            throw new InvalidOperationException("ModelProof: " + _failures + " portrait checks failed");
+        }
+
+        private static void BakePortraits()
+        {
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            if (!RenderCurrentScenesAllowed())
+            {
+                Fail("open scenes have unsaved changes, no portraits taken");
+                return;
+            }
+            Directory.CreateDirectory(ProjectPath(ResourcesFolder + DemoPaths.Portraits));
+            var written = new List<string>();
+            var setup = EditorSceneManager.GetSceneManagerSetup();
+            var made = new List<UnityEngine.Object>();
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            try
+            {
+                BuildSet(made, false);
+                var camera = CreateCamera();
+                made.Add(camera.gameObject);
+                for (var i = 0; i < PortraitKinds.Length; i++)
+                {
+                    var path = BakePortrait(camera, PortraitKinds[i]);
+                    if (path != null)
+                    {
+                        written.Add(path);
+                    }
+                }
+            }
+            finally
+            {
+                for (var i = made.Count - 1; i >= 0; i--)
+                {
+                    if (made[i] != null)
+                    {
+                        UnityEngine.Object.DestroyImmediate(made[i]);
+                    }
+                }
+                Restore(setup);
+            }
+            for (var i = 0; i < written.Count; i++)
+            {
+                ConfigurePortrait(written[i]);
+            }
+        }
+
+        private static string BakePortrait(Camera camera, UnitKind kind)
+        {
+            var name = ModelLibrary.Name(kind);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ModelImport.CharactersFolder + name + ModelImport.ModelExtension);
+            var idlePath = ClipPath(name, "idle");
+            var idle = idlePath != null ? LoadClip(idlePath) : null;
+            if (prefab == null || idle == null)
+            {
+                Fail(name + ": no model or idle clip for the portrait");
+                return null;
+            }
+            var row = new List<GameObject>();
+            var graphs = new List<PlayableGraph>();
+            try
+            {
+                var instance = Spawn(prefab, Vector3.zero, PortraitYaw);
+                row.Add(instance);
+                var height = Bounds(instance.GetComponentsInChildren<Renderer>(true)).size.y;
+                var graph = Arm(instance, name);
+                graphs.Add(graph);
+                PoseAt(graph, instance, idle, 0f);
+                TurnShieldOut(instance);
+                var path = ResourcesFolder + DemoPaths.Portrait(kind) + ".png";
+                CaptureMatte(camera, path, Vector3.up * (height * PortraitFocus), height * PortraitDistance);
+                return path;
+            }
+            finally
+            {
+                Release(row, graphs);
+            }
+        }
+
+        private static void TurnShieldOut(GameObject instance)
+        {
+            var shield = FindChild(instance.transform, "Held " + ModelLibrary.PropName(ModelProp.Shield));
+            if (shield == null)
+            {
+                return;
+            }
+            var face = Vector3.ProjectOnPlane(shield.forward, Vector3.up);
+            var wanted = Vector3.ProjectOnPlane(-instance.transform.right, Vector3.up).normalized + Vector3.back;
+            if (face.sqrMagnitude < 1e-6f)
+            {
+                return;
+            }
+            shield.Rotate(Vector3.up, Vector3.SignedAngle(face, wanted, Vector3.up), Space.World);
+        }
+
+        private static Transform FindChild(Transform root, string name)
+        {
+            if (root.name == name)
+            {
+                return root;
+            }
+            for (var i = 0; i < root.childCount; i++)
+            {
+                var found = FindChild(root.GetChild(i), name);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+            return null;
+        }
+
+        private static void CaptureMatte(Camera camera, string assetPath, Vector3 focus, float distance)
+        {
+            var rotation = Quaternion.Euler(PortraitPitch, 0f, 0f);
+            camera.fieldOfView = PortraitFieldOfView;
+            camera.transform.SetPositionAndRotation(focus - rotation * Vector3.forward * distance, rotation);
+            var onBlack = RenderPixels(camera, Color.black);
+            var onWhite = RenderPixels(camera, Color.white);
+            var pixels = new Color32[onBlack.Length];
+            var solid = 0;
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                pixels[i] = PortraitMatte.Combine(onBlack[i], onWhite[i]);
+                if (pixels[i].a == 255)
+                {
+                    solid++;
+                }
+            }
+            var share = (float)solid / pixels.Length;
+            Report(share > 0.1f && share < 0.9f, assetPath + ": the figure covers " + Format(share * 100f) + "% of the portrait");
+            var image = new Texture2D(PortraitSize, PortraitSize, TextureFormat.RGBA32, false);
+            image.SetPixels32(pixels);
+            image.Apply();
+            File.WriteAllBytes(ProjectPath(assetPath), image.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(image);
+            Line("portrait " + assetPath);
+        }
+
+        private static Color32[] RenderPixels(Camera camera, Color background)
+        {
+            camera.backgroundColor = background;
+            var target = new RenderTexture(PortraitSize, PortraitSize, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            target.antiAliasing = 1;
+            var previous = RenderTexture.active;
+            camera.targetTexture = target;
+            camera.Render();
+            camera.Render();
+            RenderTexture.active = target;
+            var image = new Texture2D(PortraitSize, PortraitSize, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, PortraitSize, PortraitSize), 0, 0);
+            image.Apply();
+            var pixels = image.GetPixels32();
+            RenderTexture.active = previous;
+            camera.targetTexture = null;
+            UnityEngine.Object.DestroyImmediate(image);
+            target.Release();
+            UnityEngine.Object.DestroyImmediate(target);
+            return pixels;
+        }
+
+        private static void ConfigurePortrait(string assetPath)
+        {
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+            var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer == null)
+            {
+                Fail(assetPath + ": no texture importer");
+                return;
+            }
+            importer.textureType = TextureImporterType.Default;
+            importer.sRGBTexture = true;
+            importer.alphaSource = TextureImporterAlphaSource.FromInput;
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = false;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.filterMode = FilterMode.Bilinear;
+            importer.maxTextureSize = PortraitSize;
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            importer.SaveAndReimport();
+            Report(AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath) != null, assetPath + ": imported as a texture");
+        }
+
+        private static string ProjectPath(string assetPath)
+        {
+            return Path.Combine(Path.GetDirectoryName(Application.dataPath), assetPath);
+        }
+
+        private static void WriteReport(string folder)
+        {
+            try
+            {
+                File.WriteAllText(Path.Combine(folder, "modelproof.txt"), Log.ToString());
+            }
+            catch (Exception exception)
+            {
+                _failures++;
+                Debug.LogError("ModelProof: the report could not be written to " + folder + ": " + exception.Message);
             }
         }
 
@@ -83,6 +323,11 @@ namespace TechDemo.Editor
             {
                 CheckClip(clips[i]);
             }
+            var props = Assets(ModelImport.PropsFolder);
+            for (var i = 0; i < props.Count; i++)
+            {
+                CheckProp(props[i]);
+            }
             if (!RenderCurrentScenesAllowed())
             {
                 Fail("open scenes have unsaved changes, no shots taken");
@@ -103,7 +348,7 @@ namespace TechDemo.Editor
             for (var i = 0; i < guids.Length; i++)
             {
                 var path = AssetDatabase.GUIDToAssetPath(guids[i]);
-                if (ModelImport.IsCharacterModel(path) || ModelImport.IsClipModel(path))
+                if (ModelImport.IsCharacterModel(path) || ModelImport.IsClipModel(path) || ModelImport.IsPropModel(path))
                 {
                     result.Add(path);
                 }
@@ -157,10 +402,7 @@ namespace TechDemo.Editor
                     var mesh = SharedMesh(renderers[i]);
                     if (mesh != null)
                     {
-                        for (var s = 0; s < mesh.subMeshCount; s++)
-                        {
-                            triangles += (int)(mesh.GetIndexCount(s) / 3);
-                        }
+                        triangles += TriangleCount(mesh);
                     }
                     var shared = renderers[i].sharedMaterials;
                     for (var m = 0; m < shared.Length; m++)
@@ -211,6 +453,24 @@ namespace TechDemo.Editor
             {
                 UnityEngine.Object.DestroyImmediate(instance);
             }
+        }
+
+        private static void CheckProp(string path)
+        {
+            var name = Path.GetFileNameWithoutExtension(path);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            var filter = prefab != null ? prefab.GetComponentInChildren<MeshFilter>() : null;
+            var look = prefab != null ? prefab.GetComponentInChildren<MeshRenderer>() : null;
+            if (filter == null || filter.sharedMesh == null || look == null)
+            {
+                Fail("prop " + name + ": no mesh");
+                return;
+            }
+            var material = look.sharedMaterial;
+            var lit = material != null && material.shader != null && material.shader.name == RenderMaterialSetup.LitShaderName;
+            Report(lit && material.GetTexture("_BaseMap") != null && material.GetTexture("_MetallicGlossMap") != null, "prop " + name + ": URP Lit with albedo and mask");
+            var size = filter.sharedMesh.bounds.size;
+            Line("prop " + name + ": triangles " + TriangleCount(filter.sharedMesh) + ", size " + Format(size.x) + " x " + Format(size.y) + " x " + Format(size.z) + " m");
         }
 
         private static void CheckClip(string path)
@@ -322,9 +582,60 @@ namespace TechDemo.Editor
 
         private static void Shoot(string folder, List<string> models)
         {
+            var setup = EditorSceneManager.GetSceneManagerSetup();
+            var made = new List<UnityEngine.Object>();
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            BuildSet();
-            var camera = CreateCamera();
+            try
+            {
+                BuildSet(made, true);
+                var camera = CreateCamera();
+                made.Add(camera.gameObject);
+                ShootModels(camera, folder, models);
+                ShootClips(camera, folder, models);
+                ShootAim(camera, folder, models);
+                ShootPortraits(camera, folder, models);
+            }
+            finally
+            {
+                for (var i = made.Count - 1; i >= 0; i--)
+                {
+                    if (made[i] != null)
+                    {
+                        UnityEngine.Object.DestroyImmediate(made[i]);
+                    }
+                }
+                Restore(setup);
+            }
+        }
+
+        private static void Restore(SceneSetup[] setup)
+        {
+            var saved = new List<SceneSetup>();
+            for (var i = 0; i < setup.Length; i++)
+            {
+                if (!string.IsNullOrEmpty(setup[i].path))
+                {
+                    saved.Add(setup[i]);
+                }
+            }
+            if (saved.Count == 0)
+            {
+                return;
+            }
+            var active = false;
+            for (var i = 0; i < saved.Count; i++)
+            {
+                active |= saved[i].isActive;
+            }
+            if (!active)
+            {
+                saved[0].isActive = true;
+            }
+            EditorSceneManager.RestoreSceneManagerSetup(saved.ToArray());
+        }
+
+        private static void ShootModels(Camera camera, string folder, List<string> models)
+        {
             var lineup = new List<GameObject>();
             var graphs = new List<PlayableGraph>();
             try
@@ -342,26 +653,28 @@ namespace TechDemo.Editor
                     Line(kind + ": walk clip " + (walk != null ? walkPath : "none, rest pose shown"));
                     var row = new List<GameObject>();
                     var rowGraphs = new List<PlayableGraph>();
-                    for (var p = 0; p < Phases.Length; p++)
+                    try
                     {
-                        var x = (p - (Phases.Length - 1) * 0.5f) * Spacing;
-                        var instance = Spawn(prefab, new Vector3(x, 0f, 0f), FacingYaw);
-                        row.Add(instance);
-                        if (walk != null)
+                        for (var p = 0; p < Phases.Length; p++)
                         {
-                            rowGraphs.Add(Pose(instance, walk, Phases[p] * walk.length));
+                            var x = (p - (Phases.Length - 1) * 0.5f) * Spacing;
+                            var instance = Spawn(prefab, new Vector3(x, 0f, 0f), FacingYaw);
+                            row.Add(instance);
+                            var graph = Arm(instance, kind);
+                            if (walk != null)
+                            {
+                                PoseAt(graph, instance, walk, Phases[p] * walk.length);
+                            }
+                            rowGraphs.Add(graph);
                         }
+                        Capture(camera, folder, kind + "-game", Vector3.up * 0.9f, GamePitch, 0f, GameDistance, GameFieldOfView);
+                        Capture(camera, folder, kind + "-close", Vector3.up * 0.95f, ClosePitch, 0f, CloseDistance, CloseFieldOfView);
+                        Capture(camera, folder, kind + "-close-back", Vector3.up * 0.95f, ClosePitch, 180f, CloseDistance, CloseFieldOfView);
+                        Capture(camera, folder, kind + "-above", Vector3.up * 0.9f, AbovePitch, 0f, AboveDistance, CloseFieldOfView);
                     }
-                    Capture(camera, folder, kind + "-game", Vector3.up * 0.9f, GamePitch, 0f, GameDistance, GameFieldOfView);
-                    Capture(camera, folder, kind + "-close", Vector3.up * 0.95f, ClosePitch, 0f, CloseDistance, CloseFieldOfView);
-                    Capture(camera, folder, kind + "-close-back", Vector3.up * 0.95f, ClosePitch, 180f, CloseDistance, CloseFieldOfView);
-                    for (var g = 0; g < rowGraphs.Count; g++)
+                    finally
                     {
-                        rowGraphs[g].Destroy();
-                    }
-                    for (var r = 0; r < row.Count; r++)
-                    {
-                        UnityEngine.Object.DestroyImmediate(row[r]);
+                        Release(row, rowGraphs);
                     }
                 }
                 for (var i = 0; i < models.Count; i++)
@@ -371,14 +684,17 @@ namespace TechDemo.Editor
                     {
                         continue;
                     }
+                    var kind = Path.GetFileNameWithoutExtension(models[i]);
                     var x = (i - (models.Count - 1) * 0.5f) * Spacing;
                     var instance = Spawn(prefab, new Vector3(x, 0f, 0f), FacingYaw);
                     lineup.Add(instance);
-                    var idlePath = ClipPath(Path.GetFileNameWithoutExtension(models[i]), "idle");
+                    var graph = Arm(instance, kind);
+                    graphs.Add(graph);
+                    var idlePath = ClipPath(kind, "idle");
                     var idle = idlePath != null ? LoadClip(idlePath) : null;
                     if (idle != null)
                     {
-                        graphs.Add(Pose(instance, idle, 0f));
+                        PoseAt(graph, instance, idle, 0f);
                     }
                 }
                 var lineupDistance = Mathf.Max(CloseDistance, models.Count * Spacing * 1.25f);
@@ -387,16 +703,100 @@ namespace TechDemo.Editor
             }
             finally
             {
-                for (var g = 0; g < graphs.Count; g++)
+                Release(lineup, graphs);
+            }
+        }
+
+        private static void ShootAim(Camera camera, string folder, List<string> models)
+        {
+            for (var i = 0; i < models.Count; i++)
+            {
+                var kind = Path.GetFileNameWithoutExtension(models[i]);
+                if (!TryKind(kind, out var unit) || CardKindTraits.HeldProp(unit) != ModelProp.Crossbow)
+                {
+                    continue;
+                }
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(models[i]);
+                var path = ClipPath(kind, ModelLibrary.AttackClip(unit));
+                var clip = path != null ? LoadClip(path) : null;
+                if (prefab == null || clip == null)
+                {
+                    continue;
+                }
+                var row = new List<GameObject>();
+                var graphs = new List<PlayableGraph>();
+                try
+                {
+                    var instance = Spawn(prefab, Vector3.zero, 0f);
+                    row.Add(instance);
+                    var graph = Arm(instance, kind);
+                    graphs.Add(graph);
+                    if (!Aim(graph, instance, clip, out var aimTime, out var aimYaw))
+                    {
+                        Fail(kind + ": no aim found in " + clip.name);
+                        continue;
+                    }
+                    instance.transform.rotation = Quaternion.Euler(0f, 90f - aimYaw, 0f);
+                    PoseAt(graph, instance, clip, aimTime);
+                    Line(kind + ": aims at " + Format(aimTime) + " s, " + Format(aimYaw) + " deg from the root");
+                    Capture(camera, folder, kind + "-aim", Vector3.up * 1.2f, ClosePitch, 0f, CloseDistance * 0.5f, CloseFieldOfView);
+                    Capture(camera, folder, kind + "-aim-game", Vector3.up * 0.9f, GamePitch, 30f, GameDistance * 0.5f, GameFieldOfView);
+                }
+                finally
+                {
+                    Release(row, graphs);
+                }
+            }
+        }
+
+        private static void ShootPortraits(Camera camera, string folder, List<string> models)
+        {
+            for (var i = 0; i < models.Count; i++)
+            {
+                var kind = Path.GetFileNameWithoutExtension(models[i]);
+                if (!TryKind(kind, out var unit) || (unit != UnitKind.Templar && unit != UnitKind.Crossbowman && unit != UnitKind.Chaplain))
+                {
+                    continue;
+                }
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(models[i]);
+                var idlePath = ClipPath(kind, "idle");
+                var idle = idlePath != null ? LoadClip(idlePath) : null;
+                if (prefab == null || idle == null)
+                {
+                    continue;
+                }
+                var row = new List<GameObject>();
+                var graphs = new List<PlayableGraph>();
+                try
+                {
+                    var instance = Spawn(prefab, Vector3.zero, PortraitYaw);
+                    row.Add(instance);
+                    var height = Bounds(instance.GetComponentsInChildren<Renderer>(true)).size.y;
+                    var graph = Arm(instance, kind);
+                    graphs.Add(graph);
+                    PoseAt(graph, instance, idle, 0f);
+                    Capture(camera, folder, kind + "-portrait", Vector3.up * (height * 0.78f), 6f, 0f, height * 1.05f, 30f);
+                }
+                finally
+                {
+                    Release(row, graphs);
+                }
+            }
+        }
+
+        private static void Release(List<GameObject> instances, List<PlayableGraph> graphs)
+        {
+            for (var g = 0; g < graphs.Count; g++)
+            {
+                if (graphs[g].IsValid())
                 {
                     graphs[g].Destroy();
                 }
-                for (var i = 0; i < lineup.Count; i++)
-                {
-                    UnityEngine.Object.DestroyImmediate(lineup[i]);
-                }
             }
-            ShootClips(camera, folder, models);
+            for (var r = 0; r < instances.Count; r++)
+            {
+                UnityEngine.Object.DestroyImmediate(instances[r]);
+            }
         }
 
         private static void ShootClips(Camera camera, string folder, List<string> models)
@@ -506,24 +906,56 @@ namespace TechDemo.Editor
             return instance;
         }
 
-        private static PlayableGraph Pose(GameObject instance, AnimationClip clip, float time)
+        private static PlayableGraph NewGraph(GameObject instance)
         {
-            var animator = instance.GetComponent<Animator>();
             var graph = PlayableGraph.Create("ModelProof");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-            if (animator == null)
+            var animator = instance.GetComponent<Animator>();
+            if (animator != null)
             {
-                return graph;
+                AnimationPlayableOutput.Create(graph, "pose", animator);
+            }
+            return graph;
+        }
+
+        private static PlayableGraph Pose(GameObject instance, AnimationClip clip, float time)
+        {
+            var graph = NewGraph(instance);
+            PoseAt(graph, instance, clip, time);
+            return graph;
+        }
+
+        private static AnimationClipPlayable Source(PlayableGraph graph, AnimationClip clip)
+        {
+            var output = graph.GetOutputByType<AnimationPlayableOutput>(0);
+            var old = output.GetSourcePlayable();
+            if (old.IsValid())
+            {
+                graph.DestroyPlayable(old);
+            }
+            var playable = AnimationClipPlayable.Create(graph, clip);
+            playable.SetApplyFootIK(true);
+            output.SetSourcePlayable(playable);
+            graph.Play();
+            return playable;
+        }
+
+        private static void PoseAt(PlayableGraph graph, GameObject instance, AnimationClip clip, float time)
+        {
+            var animator = instance.GetComponent<Animator>();
+            if (animator == null || graph.GetOutputCount() == 0)
+            {
+                return;
             }
             var hand = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.LeftHand) : null;
             var before = hand != null ? hand.position : Vector3.zero;
-            var output = AnimationPlayableOutput.Create(graph, "pose", animator);
-            var playable = AnimationClipPlayable.Create(graph, clip);
-            playable.SetApplyFootIK(true);
+            var playable = Source(graph, clip);
             playable.SetTime(time);
-            output.SetSourcePlayable(playable);
-            graph.Play();
             graph.Evaluate(0f);
+            if (!Posed.Add(instance))
+            {
+                return;
+            }
             var moved = hand != null ? Vector3.Distance(before, hand.position) : 0f;
             var route = "graph";
             if (moved < 0.01f)
@@ -533,10 +965,139 @@ namespace TechDemo.Editor
                 route = "SampleAnimation";
             }
             Report(moved > 0.03f, instance.name + ": " + clip.name + " at " + Format(time) + " s moved the left hand " + Format(moved) + " m by " + route);
+        }
+
+        private static int TriangleCount(Mesh mesh)
+        {
+            var triangles = 0;
+            for (var s = 0; s < mesh.subMeshCount; s++)
+            {
+                triangles += (int)(mesh.GetIndexCount(s) / 3);
+            }
+            return triangles;
+        }
+
+        private static bool Aim(PlayableGraph graph, GameObject instance, AnimationClip clip, out float aimTime, out float aimYaw)
+        {
+            aimTime = -1f;
+            aimYaw = 0f;
+            var animator = instance.GetComponent<Animator>();
+            if (animator == null || !animator.isHuman || graph.GetOutputCount() == 0)
+            {
+                return false;
+            }
+            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            var leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            var rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            if (hips == null || leftHand == null || rightHand == null)
+            {
+                return false;
+            }
+            var height = Bounds(instance.GetComponentsInChildren<Renderer>(true)).size.y;
+            var count = Mathf.Clamp(Mathf.RoundToInt(clip.length * 30f), 8, 240);
+            var step = clip.length / count;
+            var left = new Vector3[count];
+            var right = new Vector3[count];
+            var playable = Source(graph, clip);
+            var inverse = Quaternion.Inverse(instance.transform.rotation);
+            for (var i = 0; i < count; i++)
+            {
+                playable.SetTime(i * step);
+                graph.Evaluate(0f);
+                left[i] = inverse * (leftHand.position - hips.position);
+                right[i] = inverse * (rightHand.position - hips.position);
+            }
+            if (!ModelMotionMath.AimWindow(left, right, count, height * ModelGear.AimLift, height * ModelGear.AimReach, out var from, out var to))
+            {
+                return false;
+            }
+            aimTime = (from + to) * 0.5f * step;
+            aimYaw = ModelMotionMath.AimYaw(left, right, from, to);
+            return true;
+        }
+
+        private static PlayableGraph Arm(GameObject instance, string kind)
+        {
+            var graph = NewGraph(instance);
+            var animator = instance.GetComponent<Animator>();
+            if (!TryKind(kind, out var unit) || animator == null || !animator.isHuman)
+            {
+                return graph;
+            }
+            var held = CardKindTraits.HeldProp(unit);
+            var arm = CardKindTraits.ArmProp(unit);
+            if (!ModelGear.Fitted(held) && !ModelGear.Fitted(arm))
+            {
+                return graph;
+            }
+            var idlePath = ClipPath(kind, "idle");
+            var idle = idlePath != null ? LoadClip(idlePath) : null;
+            var attackPath = ClipPath(kind, ModelLibrary.AttackClip(unit));
+            var attack = attackPath != null ? LoadClip(attackPath) : null;
+            if (held == ModelProp.Crossbow && attack != null && Aim(graph, instance, attack, out var aimTime, out _))
+            {
+                PoseAt(graph, instance, attack, aimTime);
+            }
+            else if (idle != null)
+            {
+                PoseAt(graph, instance, idle, 0f);
+            }
+            Wear(instance, animator, held, kind);
+            if (ModelGear.Fitted(arm) && idle != null)
+            {
+                PoseAt(graph, instance, idle, 0f);
+            }
+            Wear(instance, animator, arm, kind);
             return graph;
         }
 
-        private static void BuildSet()
+        private static void Wear(GameObject instance, Animator animator, ModelProp prop, string kind)
+        {
+            if (!ModelGear.Fitted(prop))
+            {
+                return;
+            }
+            var source = ModelLibrary.LoadProp(prop);
+            var filter = source != null ? source.GetComponentInChildren<MeshFilter>() : null;
+            var look = source != null ? source.GetComponentInChildren<MeshRenderer>() : null;
+            var bone = animator.GetBoneTransform(ModelGear.Bone(prop));
+            if (filter == null || filter.sharedMesh == null || look == null || look.sharedMaterial == null || bone == null)
+            {
+                Fail(kind + ": the " + ModelLibrary.PropName(prop) + " could not be worn");
+                return;
+            }
+            if (!ModelGear.Place(prop, animator, instance.transform, out var position, out var rotation))
+            {
+                Fail(kind + ": no place for the " + ModelLibrary.PropName(prop));
+                return;
+            }
+            var host = new GameObject("Held " + ModelLibrary.PropName(prop));
+            host.transform.SetParent(bone, false);
+            var scale = instance.transform.lossyScale.x / Mathf.Max(1e-4f, bone.lossyScale.x);
+            host.transform.localScale = new Vector3(scale, scale, scale);
+            host.transform.SetPositionAndRotation(position, rotation);
+            host.AddComponent<MeshFilter>().sharedMesh = filter.sharedMesh;
+            var renderer = host.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = look.sharedMaterial;
+            renderer.shadowCastingMode = ShadowCastingMode.On;
+            Line(kind + ": wears the " + ModelLibrary.PropName(prop) + ", " + TriangleCount(filter.sharedMesh) + " triangles");
+        }
+
+        private static bool TryKind(string name, out UnitKind kind)
+        {
+            for (var k = 0; k < CardFactory.KindCount; k++)
+            {
+                if (ModelLibrary.Name((UnitKind)k) == name)
+                {
+                    kind = (UnitKind)k;
+                    return true;
+                }
+            }
+            kind = default;
+            return false;
+        }
+
+        private static void BuildSet(List<UnityEngine.Object> made, bool withGround)
         {
             RenderSettings.fog = false;
             RenderSettings.skybox = null;
@@ -546,22 +1107,29 @@ namespace TechDemo.Editor
             RenderSettings.ambientGroundColor = new Color(0.09f, 0.08f, 0.07f);
 
             var sun = new GameObject("Sun").AddComponent<Light>();
+            made.Add(sun.gameObject);
             sun.type = LightType.Directional;
             sun.color = new Color(1f, 0.93f, 0.82f);
             sun.intensity = 1.5f;
             sun.shadows = LightShadows.Soft;
-            sun.transform.rotation = Quaternion.Euler(48f, 145f, 0f);
+            sun.transform.rotation = withGround ? Quaternion.Euler(48f, 145f, 0f) : Quaternion.Euler(35f, 25f, 0f);
 
             var torch = new GameObject("Torch").AddComponent<Light>();
+            made.Add(torch.gameObject);
             torch.type = LightType.Point;
             torch.color = new Color(1f, 0.58f, 0.28f);
             torch.intensity = 4f;
             torch.range = 9f;
             torch.shadows = LightShadows.Soft;
-            torch.transform.position = new Vector3(-3.5f, 2.2f, -2.5f);
+            torch.transform.position = withGround ? new Vector3(-3.5f, 2.2f, -2.5f) : new Vector3(3f, 2.4f, 2.5f);
+            if (!withGround)
+            {
+                return;
+            }
 
             var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
+            made.Add(ground);
             ground.transform.localScale = new Vector3(6f, 1f, 6f);
             var dirt = Resources.Load<Material>(DemoPaths.DirtMaterial);
             var renderer = ground.GetComponent<Renderer>();
@@ -572,6 +1140,7 @@ namespace TechDemo.Editor
             else
             {
                 var plain = new Material(Shader.Find(RenderMaterialSetup.LitShaderName));
+                made.Add(plain);
                 plain.SetColor("_BaseColor", new Color(0.32f, 0.28f, 0.24f));
                 renderer.sharedMaterial = plain;
             }

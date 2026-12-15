@@ -51,10 +51,16 @@ namespace TechDemo
             return back.sqrMagnitude > 0.0001f ? back.normalized : Vector3.up;
         }
 
-        public static Quaternion FaceLimit(Quaternion body, Vector3 toCamera, float maxDegrees)
+        public static bool FrontFacing(Quaternion body, Vector3 toCamera, bool front, float switchDot)
+        {
+            var dot = Vector3.Dot(body * Vector3.forward, toCamera);
+            return front ? dot > -switchDot : dot > switchDot;
+        }
+
+        public static Quaternion FaceLimit(Quaternion body, Vector3 toCamera, float maxDegrees, bool front)
         {
             var normal = body * Vector3.forward;
-            var facing = Vector3.Dot(normal, toCamera) >= 0f ? toCamera : -toCamera;
+            var facing = front ? toCamera : -toCamera;
             if (Vector3.Angle(normal, facing) <= maxDegrees)
             {
                 return body;

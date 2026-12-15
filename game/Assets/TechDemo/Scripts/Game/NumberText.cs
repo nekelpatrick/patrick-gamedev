@@ -6,12 +6,15 @@ namespace TechDemo
     {
         private const int Size = 4096;
         private const string Overflow = "4095+";
+        private const int FallSlots = 10;
 
         private static readonly string[] Plain = new string[Size];
         private static readonly string[] Levels = new string[128];
         private static readonly string[] ChoiceTitles = new string[128];
         private static readonly string[] HowlWaits = new string[32];
         private static readonly string[] CleanShares = new string[101];
+        private static readonly string[] Distances = new string[1000];
+        private static readonly string[] FallCounts = new string[FallSlots * FallSlots];
         private static bool _ready;
 
         public static void Warm()
@@ -39,6 +42,24 @@ namespace TechDemo
             {
                 CleanShares[i] = string.Format(culture, GameText.CleanLandFormat, i);
             }
+            for (var i = 0; i < Distances.Length; i++)
+            {
+                Distances[i] = string.Format(culture, GameText.MetresFormat, i);
+            }
+            for (var i = 0; i < FallCounts.Length; i++)
+            {
+                FallCounts[i] = string.Format(culture, GameText.FallsFormat, i % FallSlots, i / FallSlots);
+            }
+        }
+
+        public static string Metres(int metres)
+        {
+            return Distances[Clamp(metres, Distances.Length)];
+        }
+
+        public static string Falls(int falls, int allowed)
+        {
+            return FallCounts[Clamp(allowed, FallSlots) * FallSlots + Clamp(falls, FallSlots)];
         }
 
         public static string Of(int value)
