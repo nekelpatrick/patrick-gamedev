@@ -4,7 +4,7 @@ namespace PatrickGamedev.Core
 {
     public sealed class HumanoidBoneMap
     {
-        public static readonly HumanBodyBones[] Required =
+        private static readonly HumanBodyBones[] Required =
         {
             HumanBodyBones.Hips,
             HumanBodyBones.Spine,

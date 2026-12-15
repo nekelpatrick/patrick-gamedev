@@ -24,6 +24,14 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
+        public void SetPaused_NullOwner_ThrowsAndLeavesTimeRunning()
+        {
+            var arbiter = new TimeScaleArbiter();
+            Assert.Throws<System.ArgumentNullException>(() => arbiter.SetPaused(null, true));
+            Assert.IsFalse(arbiter.IsPaused);
+        }
+
+        [Test]
         public void Evaluate_InsideHitstopWindow_ReturnsHitstopScale()
         {
             var arbiter = new TimeScaleArbiter { HitstopScale = 0.05f };

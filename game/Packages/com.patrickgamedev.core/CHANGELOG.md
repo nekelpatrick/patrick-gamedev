@@ -6,6 +6,16 @@ Notable changes to `com.patrickgamedev.core`, newest first, in the
 
 ## [Unreleased]
 
+### Changed
+
+- Physics: `HumanoidBoneMap.Required` is private. It was a public mutable array that only the
+  map reads, so any caller could change which bones every map needs.
+
+### Fixed
+
+- Time: `TimeScaleArbiter.SetPaused` throws `ArgumentNullException` on a null owner. Every null
+  pause shared one entry, so one release from anyone freed them all.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added

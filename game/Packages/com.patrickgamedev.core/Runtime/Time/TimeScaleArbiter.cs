@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace PatrickGamedev.Core
@@ -13,6 +14,10 @@ namespace PatrickGamedev.Core
 
         public void SetPaused(object owner, bool paused)
         {
+            if (owner == null)
+            {
+                throw new ArgumentNullException(nameof(owner), "each pause needs its own owner, or one release frees every null pause");
+            }
             if (paused)
             {
                 _pauseOwners.Add(owner);

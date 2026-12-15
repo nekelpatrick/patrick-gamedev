@@ -449,7 +449,7 @@ TimeControl.Arbiter.SetPaused(this, false);
 `Ensure` creates the single `TimeControl` object, kept across scene loads, which writes
 `Time.timeScale` from `Arbiter.Evaluate` every frame; nothing else in the package writes it.
 Hitstop requests do not stack: the latest end time wins, and `HitstopScale` is 0 until set. Each
-pause owner is released on its own.
+pause owner is released on its own, so `SetPaused` throws on a null owner.
 
 ## Editor
 
