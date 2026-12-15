@@ -34,6 +34,7 @@ $commitTriesFile = Join-Path $base 'commit-tries.txt'
 $rotationFile = Join-Path $PSScriptRoot 'codex-rotation.txt'
 $rotationIndexFile = Join-Path $base 'rotation-index.txt'
 $rotationTriesFile = Join-Path $base 'rotation-tries.txt'
+$rotationSeenFile = Join-Path $base 'rotation-seen.txt'
 $ask = Join-Path $PSScriptRoot 'codex-ask.ps1'
 $script:GitExit = 0
 
@@ -419,6 +420,22 @@ function Invoke-CommitReview {
     return 'failed'
 }
 
+function Read-RotationSeen {
+    $map = @{}
+    foreach ($line in @((Read-TextFile $rotationSeenFile) -split "`r?`n")) {
+        $pair = $line.Split('|', 2)
+        if ($pair.Count -eq 2 -and $pair[0].Trim() -ne '') {
+            $map[$pair[0].Trim()] = $pair[1].Trim()
+        }
+    }
+    return $map
+}
+
+function Write-RotationSeen([hashtable]$Map) {
+    $rows = @($Map.Keys | Sort-Object | ForEach-Object { $_ + '|' + $Map[$_] })
+    Write-TextFile $rotationSeenFile ($rows -join "`r`n")
+}
+
 function Invoke-RotationReview {
     if ($NoRotation -or -not (Test-Path -LiteralPath $rotationFile)) {
         return 'idle'
@@ -427,16 +444,35 @@ function Invoke-RotationReview {
     if ($lines.Count -eq 0) {
         return 'idle'
     }
-    $index = 0
+    $start = 0
     $saved = Read-TextFile $rotationIndexFile
     if ($saved -match '^\d+$') {
-        $index = [int]$saved % $lines.Count
+        $start = [int]$saved % $lines.Count
+    }
+    $seen = Read-RotationSeen
+    $index = -1
+    $tree = ''
+    for ($step = 0; $step -lt $lines.Count; $step++) {
+        $candidate = ($start + $step) % $lines.Count
+        $path = $lines[$candidate].Split('|', 2)[0].Trim()
+        $hash = (Invoke-Git @('rev-parse', ('HEAD:' + $path))).Trim()
+        if ($script:GitExit -ne 0 -or $hash -eq '') {
+            continue
+        }
+        if ($seen[$path] -ne $hash) {
+            $index = $candidate
+            $tree = $hash
+            break
+        }
+    }
+    if ($index -lt 0) {
+        return 'idle'
     }
     $parts = $lines[$index].Split('|', 2)
     $target = $parts[0].Trim()
     $lens = $parts[1].Trim()
     $slug = ($target -replace '[^A-Za-z0-9]+', '-').Trim('-').ToLowerInvariant()
-    $earlier = @(Get-ChildItem -LiteralPath $answers -Filter ('rotation-' + $slug + '-*.md') -File -ErrorAction SilentlyContinue | ForEach-Object { 'Artifacts/codex/answers/' + $_.Name })
+    $earlier = @(Get-ChildItem -LiteralPath $answers -Filter ('rotation-' + $slug + '-*.md') -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 40 } | Sort-Object LastWriteTime -Descending | Select-Object -First 6 | ForEach-Object { 'Artifacts/codex/answers/' + $_.Name })
     $text = "You are a standing reviewer for this Unity game repository. The project rules are in CLAUDE.md; read it first.`n"
     $text += "Review " + $target + " through this lens: " + $lens + ".`n"
     $text += "Read the files you need. Report at most 8 findings, most severe first. Give each one a file:line, the problem, why it matters, and a concrete fix. Write 'nothing new' when you find nothing worth fixing.`n"
@@ -445,6 +481,8 @@ function Invoke-RotationReview {
     }
     $next = [string](($index + 1) % $lines.Count)
     if (Invoke-CodexJob ('rotation-' + $slug + '-' + (Get-Stamp)) $text @()) {
+        $seen[$target] = $tree
+        Write-RotationSeen $seen
         Write-TextFile $rotationIndexFile $next
         Remove-Item -LiteralPath $rotationTriesFile -Force -ErrorAction SilentlyContinue
         return 'ok'
@@ -455,6 +493,8 @@ function Invoke-RotationReview {
         $tries = [int]$Matches[2] + 1
     }
     if ($tries -ge $MaxTries) {
+        $seen[$target] = $tree
+        Write-RotationSeen $seen
         Write-TextFile $rotationIndexFile $next
         Remove-Item -LiteralPath $rotationTriesFile -Force -ErrorAction SilentlyContinue
         Write-DaemonLog ('gave up on the rotation review of ' + $target + ' after ' + $tries + ' tries, moving on')
