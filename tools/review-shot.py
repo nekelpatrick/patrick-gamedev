@@ -6,8 +6,11 @@ frame stacked above the after frame.
 
     python -I tools/review-shot.py <frame.png> <out.jpg> --title "..." --note "..."
         [--zoom x,y,w,h[,label]] ... [--before <frame.png>] [--before-title "..."]
+        [--brighten GAMMA[:N,N...]]
 
-Zoom boxes are in the frame's own pixels. Output is a JPEG at quality 92.
+Zoom boxes are in the frame's own pixels. Output is a JPEG at quality 92. --brighten lifts
+the insets of a dark frame (gamma on luminance, hue and saturation kept), all of them or only
+insets N, and adds " (brightened)" to their labels; the frame above them stays as it is.
 """
 
 import argparse
@@ -82,6 +85,28 @@ def parse_zoom(text):
     return x, y, w, h, label
 
 
+def parse_brighten(text):
+    gamma_text, _, picks = text.partition(":")
+    try:
+        gamma = float(gamma_text)
+        which = {int(p) for p in picks.split(",")} if picks else None
+    except ValueError:
+        raise argparse.ArgumentTypeError("brighten takes GAMMA[:N,N...]")
+    if not gamma > 1:
+        raise argparse.ArgumentTypeError("brighten gamma must be above 1")
+    return gamma, which
+
+
+def lift(crop, gamma):
+    import numpy as np
+
+    rgb = np.asarray(crop).astype(np.float32) / 255.0
+    lum = np.maximum(rgb @ np.array([0.2126, 0.7152, 0.0722], np.float32), 1e-4)
+    out = rgb * (np.power(lum, 1.0 / gamma) / lum)[..., None]
+    out = out / np.maximum(out.max(-1, keepdims=True), 1.0)
+    return Image.fromarray(np.clip(out * 255.0 + 0.5, 0, 255).astype(np.uint8))
+
+
 def boxes(frame, scale, zooms):
     draw = ImageDraw.Draw(frame)
     for i, (x, y, w, h, _) in enumerate(zooms, 1):
@@ -91,7 +116,7 @@ def boxes(frame, scale, zooms):
         draw.text((rect[0] + 11, rect[1] - 40), str(i), font=TAG, fill=BAR_BG)
 
 
-def insets(source, zooms):
+def insets(source, zooms, brighten=None):
     cell = (WIDTH - 3 * PAD) // 2
     tall = 560
     rows = []
@@ -102,7 +127,11 @@ def insets(source, zooms):
             crop = source.crop((x, y, x + w, y + h))
             scale = min(cell / w, tall / h)
             crop = crop.resize((round(w * scale), round(h * scale)), Image.LANCZOS)
-            tag = caption(f"{i}. {label}" if label else str(i), "")
+            text = f"{i}. {label}" if label else str(i)
+            if brighten and (brighten[1] is None or i in brighten[1]):
+                crop = lift(crop, brighten[0])
+                text += " (brightened)"
+            tag = caption(text, "")
             panel = Image.new("RGB", (cell, crop.height + tag.height), BAR_BG)
             panel.paste(crop, ((cell - crop.width) // 2, 0))
             panel.paste(tag.crop((0, 0, cell, tag.height)), (0, crop.height))
@@ -133,12 +162,15 @@ def main():
     ap.add_argument("--zoom", action="append", type=parse_zoom, default=[])
     ap.add_argument("--before")
     ap.add_argument("--before-title", default="Before")
+    ap.add_argument("--brighten", type=parse_brighten)
     args = ap.parse_args()
 
     source = Image.open(args.frame).convert("RGB")
     for x, y, w, h, _ in args.zoom:
         if w <= 0 or h <= 0 or x < 0 or y < 0 or x + w > source.width or y + h > source.height:
             sys.exit(f"zoom {x},{y},{w},{h} falls outside the {source.width}x{source.height} frame")
+    if args.brighten and args.brighten[1] and not args.brighten[1] <= set(range(1, len(args.zoom) + 1)):
+        sys.exit(f"brighten names an inset outside 1 to {len(args.zoom)}")
 
     parts = []
     if args.before:
@@ -147,7 +179,7 @@ def main():
     after, scale = fit(source.copy())
     boxes(after, scale, args.zoom)
     parts += [caption(args.title, args.note), after]
-    parts += insets(source, args.zoom)
+    parts += insets(source, args.zoom, args.brighten)
     stack(parts).save(args.out, "JPEG", quality=92, subsampling=0)
     print(args.out)
 
