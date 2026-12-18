@@ -72,7 +72,7 @@ Write-Host "Platform: $Platform"
 if ($Filter) { Write-Host "Filter:   $Filter" }
 Write-Host "Log:      $logFile"
 
-$proc = Start-Process -FilePath $UnityPath -ArgumentList $unityArgs -PassThru
+$proc = Start-Process -FilePath $UnityPath -ArgumentList $unityArgs -WindowStyle Hidden -PassThru
 # Touch the handle so ExitCode stays readable after the process exits.
 $null = $proc.Handle
 if (-not $proc.WaitForExit($TimeoutMinutes * 60 * 1000)) {
@@ -121,6 +121,10 @@ if ($failed -gt 0) {
 }
 if ($total -eq 0) {
     Write-Host 'Zero tests ran. Treating as run error.'
+    exit 3
+}
+if ($unityExit -ne 0) {
+    Write-Host "Unity exited $unityExit although results.xml shows no failures. Treating as run error."
     exit 3
 }
 exit 0
