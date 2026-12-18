@@ -41,7 +41,7 @@ namespace TechDemo
         public const string ArmyFull = "A ordem está completa. Os feridos se levantam";
         public const string WaveFundidores = "Fundidores na borda da boca";
         public const string WaveBigornas = "Bigornas sobem da boca";
-        public const string DodgeLesson = "Invista através do chão em brasa. O golpe seguinte sai pesado.";
+        public const string DodgeLesson = "Invista pela brasa. O golpe seguinte sai pesado.";
         public const string HeraldFundidor = "Um fundidor sobe da boca";
         public const string HeraldBigorna = "Uma bigorna sobe da boca";
 

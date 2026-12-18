@@ -59,6 +59,7 @@ namespace TechDemo
         public bool Wander;
         public bool Asleep;
         public bool AtWall;
+        public bool Herald;
 
         public bool Airborne => Lift > 0.001f || LiftSpeed > 0.001f;
 

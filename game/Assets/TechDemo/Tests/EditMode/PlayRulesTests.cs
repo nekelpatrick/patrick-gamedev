@@ -97,5 +97,40 @@ namespace TechDemo.Tests
             pace.Burned(1, 125f, 6, 5, 2);
             Assert.AreEqual(95f, pace.LastRegionSeconds, 1e-4f);
         }
+
+        [Test]
+        public void Pace_FieldCount_SpeaksOncePerSecondAndKeepsThePeakAndTheLullLow()
+        {
+            var pace = new PaceLog();
+            Assert.IsTrue(pace.Field(0, 30, 50, false, 10f));
+            Assert.IsFalse(pace.Field(0, 90, 110, false, 10.5f), "the field spoke twice in one second");
+            Assert.IsTrue(pace.Field(0, 60, 80, true, 11f));
+            pace.Field(0, 25, 45, true, 11.2f);
+            pace.Field(0, 40, 60, false, 11.4f);
+            Assert.AreEqual(90, pace.FieldPeak);
+            Assert.AreEqual(25, pace.LullLow, "a count outside the lull set the low");
+            pace.Burned(0, 12f, 3, 8, 0);
+            pace.Field(0, 2, 22, true, 12.5f);
+            Assert.AreEqual(25, pace.LullLow, "the burn's own kills counted toward the lull");
+            pace.Field(1, 12, 30, false, 14f);
+            Assert.AreEqual(12, pace.FieldPeak, "the new region kept the last peak");
+            Assert.AreEqual(-1, pace.LullLow);
+        }
+
+        [Test]
+        public void HeraldAim_FirstLob_GoesAtTheCommanderThenAtTheNearest()
+        {
+            var herald = new Unit { Herald = true, Alive = true };
+            var soldier = new Unit { Alive = true };
+            var commander = new Unit { Alive = true };
+            Assert.AreSame(commander, HordeBrain.AimAt(herald, soldier, commander, false));
+            Assert.AreSame(soldier, HordeBrain.AimAt(herald, soldier, commander, true), "the herald aimed at a commander who was down");
+            herald.Herald = false;
+            Assert.AreSame(soldier, HordeBrain.AimAt(herald, soldier, commander, false), "every lob after the first went at the commander");
+            var at = new Vector2(3f, 40f);
+            var running = new Vector2(4f, 0f);
+            Assert.AreEqual(0f, Vector2.Distance(at, HordeBrain.SlagAim(true, at, running, 0.7f, new Vector2(1f, 0.5f))), 1e-5f, "the herald's first lob led or scattered off the commander");
+            Assert.AreEqual(0f, Vector2.Distance(new Vector2(6.8f, 40.5f), HordeBrain.SlagAim(false, at, running, 0.7f, new Vector2(1f, 0.5f))), 1e-4f);
+        }
     }
 }

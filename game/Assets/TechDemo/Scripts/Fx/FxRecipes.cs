@@ -117,10 +117,20 @@ namespace TechDemo
 
         public static FxPool Dust(Transform parent, FxMaterials m, Transform ground, SeededRandom random)
         {
-            var root = FxParticles.Root(parent, "Dust");
+            return Dust(parent, m, ground, random, "Dust", FxPalette.Dust, FxPalette.DustDark, FxPalette.Stone);
+        }
+
+        public static FxPool BoneDust(Transform parent, FxMaterials m, Transform ground, SeededRandom random)
+        {
+            return Dust(parent, m, ground, random, "BoneDust", FxPalette.BoneGrey, FxPalette.BoneGreyDark, FxPalette.AshDark);
+        }
+
+        private static FxPool Dust(Transform parent, FxMaterials m, Transform ground, SeededRandom random, string name, Color light, Color dark, Color fleck)
+        {
+            var root = FxParticles.Root(parent, name);
             var puffs = FxParticles.Layer(root, "Puffs", m.Get(FxMaterialKind.Dust), 48, 1.2f);
             FxParticles.Start(puffs, 0.6f, 1.1f, 0.4f, 1.4f, 0.35f, 0.7f);
-            FxParticles.Tint(puffs, FxPalette.Alpha(FxPalette.Dust, 0.55f), FxPalette.Alpha(FxPalette.DustDark, 0.45f));
+            FxParticles.Tint(puffs, FxPalette.Alpha(light, 0.55f), FxPalette.Alpha(dark, 0.45f));
             FxParticles.Ring(puffs, 0.3f, 1f, 0.15f);
             FxParticles.Velocity(puffs, new Vector3(0f, 0.1f, 0.2f), new Vector3(0f, 0.35f, 0.9f), 0f, 0f);
             FxParticles.Grow(puffs, 0.5f, 1.4f);
@@ -131,7 +141,7 @@ namespace TechDemo
 
             var grit = FxParticles.Layer(root, "Grit", m.Get(FxMaterialKind.Flake), 24, 0.6f);
             FxParticles.Start(grit, 0.3f, 0.55f, 1.5f, 3f, 0.025f, 0.05f);
-            FxParticles.Tint(grit, FxPalette.DustDark, FxPalette.Stone);
+            FxParticles.Tint(grit, dark, fleck);
             FxParticles.ConeUp(grit, 40f, 0.2f, 0.05f);
             FxParticles.Gravity(grit, 2.5f);
             FxParticles.Spin(grit, 8f);

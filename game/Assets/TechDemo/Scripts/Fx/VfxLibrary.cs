@@ -7,14 +7,14 @@ namespace TechDemo
 {
     public sealed class VfxLibrary : MonoBehaviour
     {
-        private const int KindCount = (int)VfxKind.RiseDust + 1;
+        private const int KindCount = (int)VfxKind.BoneDust + 1;
         private const float LiftBelow = 0.15f;
         private const float HitHeight = 0.9f;
 
         private static readonly VfxKind[] PoolOrder =
         {
             VfxKind.HitSpark, VfxKind.DeathBurst, VfxKind.Dust, VfxKind.RustFlakes, VfxKind.Slash, VfxKind.ClawSlash, VfxKind.Embers, VfxKind.GoldSparks,
-            VfxKind.Blood, VfxKind.RiseDust, VfxKind.BoltTrail, VfxKind.SlagSplash, VfxKind.LevelUp, VfxKind.CleanseRing, VfxKind.MouthCollapse, VfxKind.WolfTransform
+            VfxKind.Blood, VfxKind.RiseDust, VfxKind.BoneDust, VfxKind.BoltTrail, VfxKind.SlagSplash, VfxKind.LevelUp, VfxKind.CleanseRing, VfxKind.MouthCollapse, VfxKind.WolfTransform
         };
 
         private static readonly VfxKind[] NightOrder = { VfxKind.HitSpark, VfxKind.DeathBurst };
@@ -54,6 +54,8 @@ namespace TechDemo
         [SerializeField] private float _murkClearFloor = 0.35f;
         [SerializeField] private float _murkFogBlend = 0.35f;
         [SerializeField] private float _murkNightDim = 0.45f;
+        [SerializeField] private float _hushRadius = 8f;
+        [SerializeField] private float _hushFadeSeconds = 0.6f;
 
         private readonly FxPool[] _pools = new FxPool[KindCount];
         private readonly FxPool[] _nightPools = new FxPool[KindCount];
@@ -228,6 +230,23 @@ namespace TechDemo
             if (_murk != null)
             {
                 _murk.SetTarget(region, amount);
+            }
+        }
+
+        internal float HushLeft => _ambient != null ? _ambient.HushLeft : 0f;
+
+        internal float HushRadius => _hushRadius;
+
+        internal int AmbientEmbersNear(Vector3 center, float radius, byte minAlpha)
+        {
+            return _ambient != null ? _ambient.Embers(center, radius, minAlpha) : 0;
+        }
+
+        public void Hush(Vector3 center, float seconds)
+        {
+            if (_built && _ambient != null)
+            {
+                _ambient.Hush(center, _hushRadius, seconds, _hushFadeSeconds);
             }
         }
 
@@ -409,6 +428,8 @@ namespace TechDemo
                     return FxRecipes.MouthCollapse(transform, _materials, _ground, _random);
                 case VfxKind.RiseDust:
                     return FxRecipes.RiseDust(transform, _materials, _ground, _random);
+                case VfxKind.BoneDust:
+                    return FxRecipes.BoneDust(transform, _materials, _ground, _random);
                 default:
                     return null;
             }

@@ -43,7 +43,8 @@ namespace TechDemo
         [SerializeField] private int _maxAlive = 160;
         [SerializeField] private float _spawnPerSecond = 14f;
         [SerializeField] private int _maxBigornasPerWave = 4;
-        [SerializeField] private int[] _heraldWave = { 3, 2, 0 };
+        [SerializeField] private int[] _heraldWave = { 2, 2, 0 };
+        [SerializeField] private float _fieldReach = 12f;
         [SerializeField] private UnitKind[] _heraldKind = { UnitKind.Fundidor, UnitKind.Bigorna, UnitKind.Bigorna };
         [SerializeField] private float _caoShare = 0.22f;
         [SerializeField] private float _caoNightShare = 0.35f;
@@ -127,6 +128,9 @@ namespace TechDemo
         private int _hordeFirst;
         private int _wave;
         private int _waveAlive;
+        private int _fieldAlive;
+        private int _fieldNear;
+        private int _heraldLobs;
         private int _soldiers;
         private int _falls;
         private int _menLost;
@@ -918,6 +922,10 @@ namespace TechDemo
             }
             var enemies = 0;
             var fromWave = 0;
+            var field = 0;
+            var near = 0;
+            var reach = _fieldReach * _fieldReach;
+            var center = _hero.Position;
             var horde = _roster.Horde;
             for (var i = 0; i < horde.Count; i++)
             {
@@ -929,12 +937,22 @@ namespace TechDemo
                     {
                         fromWave++;
                     }
+                    if (unit.Region == _waveRegion)
+                    {
+                        field++;
+                        if ((unit.Position - center).sqrMagnitude <= reach)
+                        {
+                            near++;
+                        }
+                    }
                 }
             }
             AliveAllies = allies;
             AliveEnemies = enemies;
             _soldiers = soldiers;
             _waveAlive = fromWave;
+            _fieldAlive = field;
+            _fieldNear = near;
         }
 
         private void Update()
@@ -986,6 +1004,11 @@ namespace TechDemo
             }
             _army.Tick(fieldDelta, now, _hero, _commander.IsDown, IsNight, _nightBlend, _cleanse.Beacon, _cleanse.BeaconRadius);
             _horde.Tick(fieldDelta, _hero, _commander.IsDown, IsNight, _awakeMin, _awakeMax);
+            if (_horde.HeraldLobs != _heraldLobs)
+            {
+                _heraldLobs = _horde.HeraldLobs;
+                _pace.HeraldLob(_runSeconds);
+            }
             _roster.Step(deltaTime);
             if (_context.Rust != null)
             {
@@ -1004,7 +1027,7 @@ namespace TechDemo
             _survivor.Tick(deltaTime, _cleanse.IsCleansed(_survivor.Region));
             TickWon(realNow);
             TickWaves(deltaTime);
-            AliveEnemies += _population.Tick(fieldDelta, _hero, _commander.IsDown, _awakeMin, _awakeMax, _maxAlive - AliveEnemies);
+            AliveEnemies += _population.Tick(fieldDelta, _hero, _commander.IsDown, _awakeMin, _awakeMax, SpawnRoom(_rhythm.Quiet, _maxAlive, AliveEnemies));
             TickXp(now);
             if (now >= _obstacleRefreshAt)
             {
@@ -1012,6 +1035,10 @@ namespace TechDemo
                 _roster.CacheObstacles();
             }
             Recount();
+            if (_waveRegion >= 0 && !_over)
+            {
+                _pace.Field(_waveRegion, _fieldNear, _fieldAlive, _rhythm.Quiet, _runSeconds);
+            }
             if (!_over)
             {
                 _runSeconds += real;
@@ -1027,6 +1054,7 @@ namespace TechDemo
             }
             _taughtDodge = true;
             _hud.Banner(GameText.DodgeLesson);
+            _pace.Lesson(_runSeconds);
         }
 
         private void OnDestroy()
@@ -1497,7 +1525,7 @@ namespace TechDemo
             {
                 _pace.Lull(region, _runSeconds, MouthShare(region));
             }
-            if (_queued <= 0)
+            if (_queued <= 0 || _rhythm.Quiet)
             {
                 _spawnBudget = 0f;
                 return;
@@ -1507,8 +1535,19 @@ namespace TechDemo
             {
                 _spawnBudget -= 1f;
                 _queued--;
-                SpawnEnemy(NextKind(region), region);
+                var kind = NextKind(region, out var herald);
+                var unit = SpawnEnemy(kind, region);
+                if (herald)
+                {
+                    unit.Herald = true;
+                    _pace.Herald(kind, region, _runSeconds);
+                }
             }
+        }
+
+        public static int SpawnRoom(bool quiet, int maxAlive, int alive)
+        {
+            return quiet ? 0 : Mathf.Max(0, maxAlive - alive);
         }
 
         public static float SpawnBudget(float budget, float deltaTime, float perSecond, bool atCap)
@@ -1553,9 +1592,10 @@ namespace TechDemo
             return heraldWave != null && region >= 0 && region < heraldWave.Length && heraldWave[region] > 0 && heraldWave[region] == number;
         }
 
-        private UnitKind NextKind(int region)
+        private UnitKind NextKind(int region, out bool herald)
         {
-            if (_heraldAt >= 0 && _queued <= _heraldAt)
+            herald = _heraldAt >= 0 && _queued <= _heraldAt;
+            if (herald)
             {
                 _heraldAt = -1;
                 AnnounceHerald(_herald);
@@ -1613,7 +1653,7 @@ namespace TechDemo
             return spot;
         }
 
-        private void SpawnEnemy(UnitKind kind, int region)
+        private Unit SpawnEnemy(UnitKind kind, int region)
         {
             var mouth = MouthCenter(region);
             var position = SpawnSpot(region, mouth);
@@ -1628,6 +1668,7 @@ namespace TechDemo
             {
                 _combat.Sound(SfxKind.Groan, unit.World, 0.8f, 0.5f);
             }
+            return unit;
         }
 
         private void SendMotes(Vector3 from, int count)

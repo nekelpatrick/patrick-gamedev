@@ -25,7 +25,6 @@ namespace TechDemo
         [SerializeField] private Vector2 _campSpot = new Vector2(3f, 2.5f);
         [SerializeField] private Vector2 _leaveSpot = new Vector2(3f, -9f);
         [SerializeField] private Color _freedTint = new Color(1.16f, 1.13f, 1.06f);
-        [SerializeField] private float _scorchRadius = 1.3f;
         [SerializeField] private float _crumbleScale = 1.1f;
         [SerializeField] private float _lingerTail = 1.1f;
         [SerializeField] private float _clearDepth = 3.5f;
@@ -249,6 +248,10 @@ namespace TechDemo
             {
                 _context.CameraRig.Linger(foot + Vector3.up * 0.6f, _rescue.ReleaseSeconds + _lingerTail);
             }
+            if (linger && _context.Vfx != null)
+            {
+                _context.Vfx.Hush(foot, _rescue.ReleaseSeconds + _lingerTail);
+            }
             if (linger)
             {
                 ClearTheLine(center);
@@ -258,22 +261,14 @@ namespace TechDemo
                 _cocoon.Split(_splitSeconds);
             }
             var middle = foot + Vector3.up * 0.9f;
-            _combat.Effect(VfxKind.ThornCrumble, middle, Vector3.up, _crumbleScale);
-            _combat.Effect(VfxKind.Dust, foot, Vector3.up, 1.2f);
-            if (_rescue.Burned)
-            {
-                _combat.Effect(VfxKind.Embers, middle, Vector3.up, 1f);
-            }
+            _combat.Effect(VfxKind.BoneDust, middle, Vector3.up, _crumbleScale);
+            _combat.Effect(VfxKind.BoneDust, foot, Vector3.up, 1.2f);
             _combat.Sound(SfxKind.Crumble, middle, 0.9f, 0.1f);
-            _combat.Effect(VfxKind.Dust, middle, Vector3.up, _freedAsh);
+            _combat.Effect(VfxKind.BoneDust, middle, Vector3.up, _freedAsh);
             _combat.Sound(SfxKind.Bell, middle, _freedBell, 0.2f);
             if (_context.HitStop != null)
             {
                 _context.HitStop.Freeze(_freedFreeze);
-            }
-            if (_context.Rust != null)
-            {
-                _context.Rust.Scorch(foot, _scorchRadius);
             }
             if (_hud != null)
             {

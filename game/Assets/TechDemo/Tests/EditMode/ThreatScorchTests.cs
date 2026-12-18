@@ -67,7 +67,7 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void Renderer_ScorchReadsDepthInTheOpaques_DepthNormalsPrepassRuns()
+        public void Renderer_ScorchReadsDepthAndNormalsInTheOpaques_DepthNormalsPrepassRuns()
         {
             var renderer = AssetDatabase.LoadAssetAtPath<ScriptableObject>(RendererPath);
             Assert.IsNotNull(renderer, RendererPath);
@@ -86,6 +86,24 @@ namespace TechDemo.Tests
                 prepass |= settings.FindProperty("m_Active").boolValue && settings.FindProperty("m_Settings.Source").intValue == 1;
             }
             Assert.IsTrue(forced || prepass, "no depth prepass, so the scorch would read an empty depth texture in the opaque pass");
+            Assert.IsTrue(prepass, "no depth normals prepass, so the scorch would read empty normals and vanish from the ground");
+        }
+
+        [Test]
+        public void ScorchMaterial_Night_StaysUnderTheBloomKneeInEmberOrange()
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+            Assert.IsNotNull(material, MaterialPath);
+            var heat = material.GetVector("_HeatRange");
+            Assert.Greater(heat.w, 0f, "the night cracks went dark");
+            Assert.Less(heat.w, 0.5f, "the night glow reaches the bloom knee and reads as a lens");
+            Color.RGBToHSV(material.GetColor("_CrackColor"), out var hue, out _, out _);
+            Assert.Greater(hue * 360f, 15f, "the night cracks drift toward the cross red");
+            Assert.Less(hue * 360f, 45f, "the night cracks drift toward gold");
+            var ash = material.GetColor("_AshColor");
+            var soot = material.GetColor("_SootColor");
+            Assert.Greater(ash.grayscale, soot.grayscale, "no ash flecks to read the burn as ground");
+            Assert.Greater(material.GetVector("_NightLook").x, 1f, "the night burn stays a thin tint");
         }
     }
 }

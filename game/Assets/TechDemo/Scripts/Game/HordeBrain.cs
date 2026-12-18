@@ -60,6 +60,8 @@ namespace TechDemo
 
         public UnitTuning Faminto => _faminto;
 
+        public int HeraldLobs { get; private set; }
+
         public void Setup(DemoContext context, Roster roster, Combat combat, Projectiles projectiles, ThreatMarks threats, SeededRandom random)
         {
             _context = context;
@@ -232,7 +234,7 @@ namespace TechDemo
                         Brute(unit, target, commander, speed, deltaTime);
                         break;
                     case UnitKind.Fundidor:
-                        Smelter(unit, target, speed, deltaTime);
+                        Smelter(unit, AimAt(unit, target, commander, commanderDown), speed, deltaTime);
                         break;
                     case UnitKind.Faminto:
                         Starved(unit, target, speed, deltaTime);
@@ -242,6 +244,16 @@ namespace TechDemo
                         break;
                 }
             }
+        }
+
+        internal static Vector2 SlagAim(bool herald, Vector2 target, Vector2 move, float lead, Vector2 scatter)
+        {
+            return herald ? target : target + move * lead + scatter;
+        }
+
+        internal static Unit AimAt(Unit unit, Unit target, Unit commander, bool commanderDown)
+        {
+            return unit.Herald && commander != null && commander.Alive && !commanderDown ? commander : target;
         }
 
         private static Unit Choose(Unit unit, List<Unit> order, Unit commander, bool commanderDown)
@@ -619,11 +631,15 @@ namespace TechDemo
         private void Lob(Unit unit, Unit target, float distance)
         {
             var flight = Mathf.Lerp(_slagFlightMin, _slagFlightMax, Mathf.Clamp01(distance / unit.Tuning.Reach));
-            var aim = target.Position + target.Move * (flight * _slagLead) + _random.InsideUnitCircle() * _slagSpread;
+            var aim = SlagAim(unit.Herald, target.Position, target.Move, flight * _slagLead, _random.InsideUnitCircle() * _slagSpread);
             aim = _roster.ClampSide(aim, unit.Position.y, 0f);
             var facing3 = new Vector3(unit.Facing.x, 0f, unit.Facing.y);
             var from = unit.World + Vector3.up * (unit.Card.Height * 0.75f + unit.Lift) + facing3 * 0.3f;
-            _projectiles.LobSlag(from, new Vector3(aim.x, 0f, aim.y), flight);
+            if (_projectiles.LobSlag(from, new Vector3(aim.x, 0f, aim.y), flight) && unit.Herald)
+            {
+                HeraldLobs++;
+            }
+            unit.Herald = false;
             _combat.Effect(VfxKind.Embers, from, facing3 + Vector3.up, 0.5f);
             _combat.Sound(SfxKind.Swing, unit.World, 0.35f, 0.1f);
         }

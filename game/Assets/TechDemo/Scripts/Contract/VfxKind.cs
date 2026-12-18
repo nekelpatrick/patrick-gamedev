@@ -18,6 +18,7 @@ namespace TechDemo
         Embers,
         MouthCollapse,
         ThornCrumble,
-        RiseDust
+        RiseDust,
+        BoneDust
     }
 }

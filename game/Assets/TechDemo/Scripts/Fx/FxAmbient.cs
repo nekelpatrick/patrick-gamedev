@@ -29,13 +29,22 @@ namespace TechDemo
         private const float NightMistAlpha = 0.16f;
         private const int MaxPerFrame = 6;
         private const int BufferSize = 420;
+        private const int CinderMax = 60;
+        private const int FireflyMax = 40;
+        private const float HushFloor = 0.02f;
+        private const byte HushGone = 4;
 
         private static readonly float[] Rates = { AshRate, CinderRate, MoteRate, SeedRate, FireflyRate, MistRate };
         private static readonly float[] Lives = { 13f, 4.5f, 8f, 9f, 7.5f, 19f };
 
         private readonly ParticleSystem[] _systems = new ParticleSystem[KindCount];
         private readonly float[] _budgets = new float[KindCount];
+        private readonly ParticleSystem.Particle[] _hushBuffer = new ParticleSystem.Particle[CinderMax];
         private readonly SeededRandom _random;
+        private Vector3 _hushCenter;
+        private float _hushRadius;
+        private float _hushLeft;
+        private float _hushFade = 0.6f;
 
         public FxAmbient(Transform parent, FxMaterials materials, SeededRandom random, FxMurk murk)
         {
@@ -50,7 +59,7 @@ namespace TechDemo
             FxParticles.Sort(ash, 50f);
             _systems[AshKind] = ash;
 
-            var cinders = FxParticles.Layer(root, "Cinders", materials.Get(FxMaterialKind.Ember, 1.8f), 60, 5f);
+            var cinders = FxParticles.Layer(root, "Cinders", materials.Get(FxMaterialKind.Ember, 1.8f), CinderMax, 5f);
             FxParticles.Loop(cinders, 0f);
             FxParticles.Noise(cinders, 0.5f, 0.8f);
             FxParticles.Colors(cinders, FxParticles.Cool(Color.white, FxPalette.Ember, FxPalette.EmberDeep, 0.5f));
@@ -72,7 +81,7 @@ namespace TechDemo
             FxParticles.Sort(seeds, 55f);
             _systems[SeedKind] = seeds;
 
-            var fireflies = FxParticles.Layer(root, "Fireflies", materials.Get(FxMaterialKind.Ember, 5f), 40, 5f);
+            var fireflies = FxParticles.Layer(root, "Fireflies", materials.Get(FxMaterialKind.Ember, 5f), FireflyMax, 5f);
             FxParticles.Loop(fireflies, 0f);
             FxParticles.Noise(fireflies, 0.7f, 0.45f);
             FxParticles.Colors(fireflies, FxParticles.Blink(FxPalette.Firefly));
@@ -96,8 +105,62 @@ namespace TechDemo
             Prime(WorldLayout.PlayerSpawn, murk);
         }
 
+        public void Hush(Vector3 center, float radius, float seconds, float fadeSeconds)
+        {
+            _hushCenter = center;
+            _hushRadius = Mathf.Max(0f, radius);
+            _hushLeft = Mathf.Max(_hushLeft, seconds);
+            _hushFade = Mathf.Max(0.05f, fadeSeconds);
+        }
+
+        internal float HushLeft => _hushLeft;
+
+        internal int Embers(Vector3 center, float radius, byte minAlpha)
+        {
+            return Embers(CinderKind, center, radius, minAlpha) + Embers(FireflyKind, center, radius, minAlpha);
+        }
+
+        private int Embers(int kind, Vector3 center, float radius, byte minAlpha)
+        {
+            var system = _systems[kind];
+            if (system == null)
+            {
+                return 0;
+            }
+            var count = system.GetParticles(_hushBuffer);
+            var lit = 0;
+            for (var i = 0; i < count; i++)
+            {
+                if (_hushBuffer[i].startColor.a >= minAlpha && InHush(_hushBuffer[i].position, center, radius))
+                {
+                    lit++;
+                }
+            }
+            return lit;
+        }
+
+        public static bool InHush(Vector3 point, Vector3 center, float radius)
+        {
+            var dx = point.x - center.x;
+            var dz = point.z - center.z;
+            return dx * dx + dz * dz <= radius * radius;
+        }
+
+        public static float HushKeep(float deltaTime, float fadeSeconds)
+        {
+            return Mathf.Pow(HushFloor, Mathf.Max(0f, deltaTime) / Mathf.Max(0.05f, fadeSeconds));
+        }
+
         public void Tick(Vector3 focus, float night, float deltaTime, FxMurk murk)
         {
+            if (_hushLeft > 0f)
+            {
+                _hushLeft = Mathf.Max(0f, _hushLeft - deltaTime);
+                var keep = HushKeep(deltaTime, _hushFade);
+                Quell(_systems[CinderKind], keep);
+                Quell(_systems[FireflyKind], keep);
+            }
+
             for (var k = 0; k < KindCount; k++)
             {
                 var rate = Rates[k];
@@ -137,10 +200,39 @@ namespace TechDemo
             }
         }
 
+        private void Quell(ParticleSystem system, float keep)
+        {
+            var count = system.GetParticles(_hushBuffer);
+            var changed = false;
+            for (var i = 0; i < count; i++)
+            {
+                if (!InHush(_hushBuffer[i].position, _hushCenter, _hushRadius))
+                {
+                    continue;
+                }
+                var color = _hushBuffer[i].startColor;
+                color.a = (byte)(color.a * keep);
+                _hushBuffer[i].startColor = color;
+                if (color.a < HushGone)
+                {
+                    _hushBuffer[i].remainingLifetime = 0f;
+                }
+                changed = true;
+            }
+            if (changed)
+            {
+                system.SetParticles(_hushBuffer, count);
+            }
+        }
+
         private void Spawn(int kind, Vector3 focus, float night, FxMurk murk)
         {
             var x = Mathf.Clamp(focus.x + _random.Range(-HalfWidth, HalfWidth), -ValleyHalf, ValleyHalf);
             var z = focus.z + _random.Range(-Behind, Ahead);
+            if (_hushLeft > 0f && (kind == CinderKind || kind == FireflyKind) && InHush(new Vector3(x, 0f, z), _hushCenter, _hushRadius))
+            {
+                return;
+            }
             var taken = murk != null ? murk.AmountAt(z) : 1f;
             var roll = _random.Value();
             var system = _systems[kind];

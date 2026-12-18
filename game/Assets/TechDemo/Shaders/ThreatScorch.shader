@@ -5,9 +5,11 @@ Shader "TechDemo/ThreatScorch"
         _EmberColor ("Rim Ember", Color) = (0.8, 0.5, 0.3, 1)
         _CrackColor ("Crack Ember", Color) = (0.74, 0.38, 0.18, 1)
         _SootColor ("Soot", Color) = (0.03, 0.025, 0.02, 1)
+        _AshColor ("Ash", Color) = (0.1, 0.095, 0.09, 1)
         _Scorch ("Scorch Base, Behind, Crack, Rim", Vector) = (0.1, 0.42, 0.25, 0.4)
         _Glow ("Rim, Front, Crack, Flash", Vector) = (0.5, 0.3, 0.5, 0.12)
-        _HeatRange ("Day Heat, Night Heat, Peak", Vector) = (0.6, 0.75, 0.7, 0)
+        _HeatRange ("Day Heat, Night Heat, Day Peak, Night Peak", Vector) = (0.6, 0.75, 0.7, 0.4)
+        _NightLook ("Night Soot, Day Ash, Night Ash, Night Rim Break", Vector) = (1.5, 0.3, 0.8, 0.9)
         _Widths ("Rim, Front, Soft, Crack", Vector) = (0.06, 0.05, 0.35, 0.045)
         _CrackScale ("Crack Cells Per Metre", Float) = 2
         _Lane ("Lane Rim Floor, Lane Trail", Vector) = (0.75, 0.16, 0, 0)
@@ -48,14 +50,17 @@ Shader "TechDemo/ThreatScorch"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _EmberColor;
                 half4 _CrackColor;
                 half4 _SootColor;
+                half4 _AshColor;
                 float4 _Scorch;
                 float4 _Glow;
                 float4 _HeatRange;
+                float4 _NightLook;
                 float4 _Widths;
                 float _CrackScale;
                 float4 _Lane;
@@ -140,6 +145,8 @@ Shader "TechDemo/ThreatScorch"
                 float3 local = TransformWorldToObject(positionWS);
                 clip(local.y + _Height.z);
                 float surface = 1.0 - smoothstep(_Height.x, _Height.y, local.y);
+                float3 normalWS = SampleSceneNormals(screenUV);
+                surface *= saturate(normalWS.y * 2.0 - 1.0);
                 clip(surface - 0.002);
                 float2 uv = local.xz;
 
@@ -173,7 +180,8 @@ Shader "TechDemo/ThreatScorch"
                 float flicker = ScorchNoise(ground * 3.1 + float2(t * 1.7, -t * 1.2));
                 float broken = smoothstep(0.36, 0.7, ScorchNoise(ground * 2.2 + 5.3));
                 float rim = 1.0 - smoothstep(_Widths.x * 0.35, _Widths.x, edge);
-                float rimFloor = lerp(0.35, _Lane.x, lane);
+                float night = saturate(_Night);
+                float rimFloor = lerp(0.35, _Lane.x, lane) * (1.0 - night * _NightLook.w);
                 float rimHeat = rim * lerp(rimFloor, 1.0, broken) * lerp(0.5, 1.0, flicker) * lerp(0.55, 1.0, fill);
 
                 float behind = saturate(front / max(_Widths.z, 0.01));
@@ -191,17 +199,20 @@ Shader "TechDemo/ThreatScorch"
                     + behind * _Scorch.y * lerp(0.75, 1.15, mottle)
                     + crack * behind * _Scorch.z
                     + rim * _Scorch.w;
-                soot = saturate(soot);
+                soot = saturate(soot * lerp(1.0, _NightLook.x, night));
+                float ashFleck = smoothstep(0.5, 0.8, ScorchNoise(ground * 3.3 + 9.1)) * behind;
+                half3 sootColor = lerp(_SootColor.rgb, _AshColor.rgb, ashFleck * lerp(_NightLook.y, _NightLook.z, night));
 
-                float heat = lerp(_HeatRange.x, _HeatRange.y, saturate(_Night));
-                half3 ember = _EmberColor.rgb * (rimHeat * _Glow.x + frontLine * _Glow.y)
-                    + _CrackColor.rgb * (crackHeat * _Glow.z + flash * behind * mottle * _Glow.w)
+                float heat = lerp(_HeatRange.x, _HeatRange.y, night);
+                half3 rimColor = lerp(_EmberColor.rgb, _CrackColor.rgb, night);
+                half3 ember = rimColor * (rimHeat * _Glow.x + frontLine * _Glow.y)
+                    + _CrackColor.rgb * (crackHeat * _Glow.z + flash * behind * mottle * _Glow.w * (1.0 - night))
                     + _CrackColor.rgb * (lane * behind * lerp(0.6, 1.0, mottle) * _Lane.y);
                 ember *= heat;
                 float peak = max(max(ember.r, ember.g), 0.0001);
-                ember *= min(1.0, _HeatRange.z / peak);
+                ember *= min(1.0, lerp(_HeatRange.z, _HeatRange.w, night) / peak);
 
-                float3 color = _SootColor.rgb * soot + ember;
+                float3 color = sootColor * soot + ember;
                 float fog = ComputeFogFactor(TransformWorldToHClip(positionWS).z);
                 color = MixFogColor(color, unity_FogColor.rgb * soot, fog);
                 return half4(color * surface, soot * surface);

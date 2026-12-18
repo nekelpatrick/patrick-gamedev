@@ -578,6 +578,7 @@ namespace TechDemo
             unit.Returning = false;
             unit.Shattered = false;
             unit.Wander = false;
+            unit.Herald = false;
             unit.Asleep = false;
             unit.AtWall = false;
             unit.Lantern = null;

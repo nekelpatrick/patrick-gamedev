@@ -135,6 +135,8 @@ namespace TechDemo.Tests
             Assert.IsTrue(rig.Lingering, "the camera did not ease in on the freed man");
             var lingerAt = rig.LingerPoint;
             Assert.Less(Vector2.Distance(new Vector2(lingerAt.x, lingerAt.z), center), 0.5f, "the camera lingers away from the cocoon");
+            var vfx = _context.Vfx;
+            Assert.Greater(vfx.HushLeft, 2f, "the ambient embers kept burning through the release linger");
             var ash = survivor.Cocoon.AshTint;
             Assert.Less(ash.r + ash.g + ash.b, 0.4f, "the split cocoon turns pale instead of charcoal");
             Assert.AreEqual(0, game.StrikeSurvivor(origin, Vector2.up, 2.6f, 140f, 30f), "the open cocoon still took a blow");
@@ -148,6 +150,8 @@ namespace TechDemo.Tests
                 simulated += Time.deltaTime;
             }
             Assert.IsTrue(knelt, "he never dropped to his knees");
+            var released = new Vector3(center.x, 0f, center.y);
+            Assert.AreEqual(0, vfx.AmbientEmbersNear(released, vfx.HushRadius, 16), "an ambient ember still glows beside the freed man");
             Assert.AreEqual(SurvivorStage.Walking, survivor.Stage, "he never rose to walk");
             yield return null;
             Assert.IsFalse(survivor.Man.Bound, "the freed man still strains against the growth");

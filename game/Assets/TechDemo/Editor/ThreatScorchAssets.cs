@@ -15,9 +15,11 @@ namespace TechDemo.Editor
         private static readonly Color EmberColor = new Color(0.8f, 0.5f, 0.3f, 1f);
         private static readonly Color CrackColor = new Color(0.74f, 0.38f, 0.18f, 1f);
         private static readonly Color SootColor = new Color(0.03f, 0.025f, 0.02f, 1f);
+        private static readonly Color AshColor = new Color(0.1f, 0.095f, 0.09f, 1f);
         private static readonly Vector4 Scorch = new Vector4(0.1f, 0.42f, 0.25f, 0.4f);
         private static readonly Vector4 Glow = new Vector4(0.5f, 0.3f, 0.5f, 0.12f);
-        private static readonly Vector4 HeatRange = new Vector4(0.6f, 0.75f, 0.7f, 0f);
+        private static readonly Vector4 HeatRange = new Vector4(0.6f, 0.75f, 0.7f, 0.4f);
+        private static readonly Vector4 NightLook = new Vector4(1.5f, 0.3f, 0.8f, 0.9f);
         private static readonly Vector4 Widths = new Vector4(0.06f, 0.05f, 0.35f, 0.045f);
         private static readonly Vector4 Lane = new Vector4(0.75f, 0.16f, 0f, 0f);
         private static readonly Vector4 Height = new Vector4(0.8f, ThreatMarks.Above, ThreatMarks.Below, 0f);
@@ -82,9 +84,11 @@ namespace TechDemo.Editor
             material.SetColor("_EmberColor", EmberColor);
             material.SetColor("_CrackColor", CrackColor);
             material.SetColor("_SootColor", SootColor);
+            material.SetColor("_AshColor", AshColor);
             material.SetVector("_Scorch", Scorch);
             material.SetVector("_Glow", Glow);
             material.SetVector("_HeatRange", HeatRange);
+            material.SetVector("_NightLook", NightLook);
             material.SetVector("_Widths", Widths);
             material.SetFloat("_CrackScale", CrackScale);
             material.SetVector("_Lane", Lane);

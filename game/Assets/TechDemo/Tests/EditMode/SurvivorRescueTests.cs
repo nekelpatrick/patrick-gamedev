@@ -184,5 +184,34 @@ namespace TechDemo.Tests
             Assert.IsFalse(SurvivorRescue.FireTooClose(new Vector2(7f, 0f), 3f, Vector2.zero, 3f));
             Assert.IsFalse(SurvivorRescue.FireTooClose(new Vector2(0.5f, 0f), 0f, Vector2.zero, 0f));
         }
+
+        [Test]
+        public void ReleaseDust_BoneGrey_CarriesNoGoldOrEmberHue()
+        {
+            var tones = new[] { FxPalette.BoneGrey, FxPalette.BoneGreyDark };
+            for (var i = 0; i < tones.Length; i++)
+            {
+                var c = tones[i];
+                var chroma = Mathf.Max(c.r, Mathf.Max(c.g, c.b)) - Mathf.Min(c.r, Mathf.Min(c.g, c.b));
+                Assert.Less(chroma, 0.05f, "release dust " + i + " is tinted, not bone grey");
+                Assert.GreaterOrEqual(c.b / c.r, 0.9f, "release dust " + i + " leans to gold");
+            }
+            Assert.Less(FxPalette.BoneGreyDark.grayscale, FxPalette.BoneGrey.grayscale);
+        }
+
+        [Test]
+        public void AmbientHush_EmbersInsideEightMetres_FadeOutOverTheFade()
+        {
+            var center = new Vector3(4f, 0f, 30f);
+            Assert.IsTrue(FxAmbient.InHush(center + new Vector3(7.9f, 3f, 0f), center, 8f), "an ember high above the release kept its glow");
+            Assert.IsFalse(FxAmbient.InHush(center + new Vector3(0f, 0f, 8.1f), center, 8f), "an ember past eight metres faded");
+            var left = 1f;
+            for (var i = 0; i < 72; i++)
+            {
+                left *= FxAmbient.HushKeep(1f / 120f, 0.6f);
+            }
+            Assert.AreEqual(0.02f, left, 0.002f, "the fade did not reach the floor in its seconds");
+            Assert.AreEqual(1f, FxAmbient.HushKeep(0f, 0.6f), 1e-5f, "a frozen frame dimmed the embers");
+        }
     }
 }

@@ -28,12 +28,14 @@ Material:
     - _CrackScale: 2
     - _Night: 0
     m_Colors:
+    - _AshColor: {r: 0.1, g: 0.095, b: 0.09, a: 1}
     - _CrackColor: {r: 0.74, g: 0.38, b: 0.18, a: 1}
     - _EmberColor: {r: 0.8, g: 0.5, b: 0.3, a: 1}
     - _Glow: {r: 0.5, g: 0.3, b: 0.5, a: 0.12}
-    - _HeatRange: {r: 0.6, g: 0.75, b: 0.7, a: 0}
+    - _HeatRange: {r: 0.6, g: 0.75, b: 0.7, a: 0.4}
     - _Height: {r: 0.8, g: 1.3, b: 0.4, a: 0}
     - _Lane: {r: 0.75, g: 0.16, b: 0, a: 0}
+    - _NightLook: {r: 1.5, g: 0.3, b: 0.8, a: 0.9}
     - _Scorch: {r: 0.1, g: 0.42, b: 0.25, a: 0.4}
     - _SootColor: {r: 0.03, g: 0.025, b: 0.02, a: 1}
     - _Threat: {r: 0, g: 0, b: 1, a: 0}

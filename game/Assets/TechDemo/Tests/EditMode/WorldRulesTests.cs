@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace TechDemo.Tests
@@ -130,6 +131,24 @@ namespace TechDemo.Tests
         {
             Assert.AreEqual(4f, DemoGame.SpawnBudget(3.5f, 1f, 14f, false), 1e-5f);
             Assert.AreEqual(1.2f, DemoGame.SpawnBudget(0.5f, 0.05f, 14f, false), 1e-5f);
+        }
+
+        [Test]
+        public void SpawnRoom_RhythmQuiet_HoldsEveryRise()
+        {
+            Assert.AreEqual(0, DemoGame.SpawnRoom(true, 160, 40), "the dead rose during the lull");
+            Assert.AreEqual(120, DemoGame.SpawnRoom(false, 160, 40));
+            Assert.AreEqual(0, DemoGame.SpawnRoom(false, 160, 170), "room went negative past the cap");
+        }
+
+        [Test]
+        public void HeraldWave_Campos_FundidorComesOnTheSecondWave()
+        {
+            var host = new GameObject("Game");
+            _made.Add(host);
+            var data = new SerializedObject(host.AddComponent<DemoGame>());
+            Assert.AreEqual(2, data.FindProperty("_heraldWave").GetArrayElementAtIndex(0).intValue, "the first dodge lesson waits past the second wave");
+            Assert.AreEqual((int)UnitKind.Fundidor, data.FindProperty("_heraldKind").GetArrayElementAtIndex(0).intValue);
         }
 
         [Test]
