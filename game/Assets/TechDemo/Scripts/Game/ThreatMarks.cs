@@ -54,13 +54,35 @@ namespace TechDemo
 
         public void Add(in ThreatArea area, float fill)
         {
-            if (_count >= Capacity)
+            var clamped = Mathf.Clamp01(fill);
+            var slot = Slot(_fills, _count, Capacity, clamped);
+            if (slot < 0)
             {
                 return;
             }
-            _areas[_count] = area;
-            _fills[_count] = Mathf.Clamp01(fill);
-            _count++;
+            _areas[slot] = area;
+            _fills[slot] = clamped;
+            if (slot == _count)
+            {
+                _count++;
+            }
+        }
+
+        internal static int Slot(float[] fills, int count, int capacity, float fill)
+        {
+            if (count < capacity)
+            {
+                return count;
+            }
+            var emptiest = 0;
+            for (var i = 1; i < count; i++)
+            {
+                if (fills[i] < fills[emptiest])
+                {
+                    emptiest = i;
+                }
+            }
+            return fills[emptiest] < fill ? emptiest : -1;
         }
 
         public void End(float night)

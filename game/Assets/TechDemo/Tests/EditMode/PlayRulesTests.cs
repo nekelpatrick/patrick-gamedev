@@ -16,6 +16,15 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void ThreatSlot_PoolFull_KeepsTheBlowsClosestToLanding()
+        {
+            var fills = new[] { 0.9f, 0.2f, 0.6f };
+            Assert.AreEqual(2, ThreatMarks.Slot(fills, 2, 3, 0.1f), "a free slot is used first");
+            Assert.AreEqual(1, ThreatMarks.Slot(fills, 3, 3, 0.5f), "a fuller blow replaces the emptiest mark");
+            Assert.AreEqual(-1, ThreatMarks.Slot(fills, 3, 3, 0.2f), "a blow no fuller than every mark waits");
+        }
+
+        [Test]
         public void ThreatDisc_PointsNearTheEdge_CountTheBodyRadius()
         {
             var disc = ThreatArea.Disc(new Vector2(2f, 3f), 2.9f);
