@@ -271,6 +271,12 @@ namespace TechDemo
 
         private void Head(Vector2 position, Vector2 point, float radius, float stop)
         {
+            var via = _roster.Detour(position, point);
+            if (via != point)
+            {
+                point = via;
+                stop = 0f;
+            }
             var offset = point - position;
             var distance = offset.magnitude;
             if (distance <= stop)

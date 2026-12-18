@@ -10,6 +10,12 @@ namespace TechDemo
 
         public static void Approach(Roster roster, Unit unit, Vector2 point, float speed, float stopDistance, float deltaTime)
         {
+            var via = roster.Detour(unit.Position, point);
+            if (via != point)
+            {
+                point = via;
+                stopDistance = 0f;
+            }
             var offset = point - unit.Position;
             var distance = offset.magnitude;
             if (distance <= stopDistance || distance < 0.0001f)

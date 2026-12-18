@@ -19,6 +19,7 @@ namespace TechDemo
             new AttackStep(90f, 160f, 3f, 6f, 10f, 0.4f, 0.14f, 1.1f, 0.1f, 0.32f)
         };
         [SerializeField] private float _acceleration = 60f;
+        [SerializeField] private float _footingShare = 1f;
         [SerializeField] private float _attackMoveShare = 0.25f;
         [SerializeField] private float _chainGrace = 0.32f;
         [SerializeField] private float _attackBuffer = 0.15f;
@@ -409,7 +410,7 @@ namespace TechDemo
         private void TickFree(GameInput input, Vector2 move, float deltaTime)
         {
             var unit = _unit;
-            unit.Move = Vector2.MoveTowards(unit.Move, move * unit.Speed, _acceleration * deltaTime);
+            unit.Move = Vector2.MoveTowards(unit.Move, move * (unit.Speed * FootingMath.Share(unit.Footing, _footingShare)), _acceleration * deltaTime);
             if (input.MouseAim)
             {
                 FaceToward(new Vector2(input.AimPoint.x, input.AimPoint.z));

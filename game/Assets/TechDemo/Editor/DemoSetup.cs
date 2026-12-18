@@ -32,6 +32,7 @@ namespace TechDemo.Editor
             Guard("RustGroundAssets.Ensure", RustGroundAssets.Ensure, failures);
             Guard("BlightAssets.Ensure", BlightAssets.Ensure, failures);
             Guard("BlightAssets.EnsurePropFade", BlightAssets.EnsurePropFade, failures);
+            Guard("RootAssets.Ensure", RootAssets.Ensure, failures);
             Guard("VfxAssets.Ensure", VfxAssets.Ensure, failures);
             Guard("CardOutlineAssets.Ensure", EnsureOutline, failures);
             Guard("ThreatScorchAssets.Ensure", EnsureScorch, failures);

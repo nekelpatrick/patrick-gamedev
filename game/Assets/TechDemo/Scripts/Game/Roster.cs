@@ -45,6 +45,7 @@ namespace TechDemo
         private int _warmHead;
         private int _warmTail;
         private int _nextId = 1;
+        private int _frame;
         private Vector2 _min;
         private Vector2 _max;
 
@@ -404,8 +405,32 @@ namespace TechDemo
             {
                 return;
             }
+            _frame++;
             StepList(Order, deltaTime);
             StepList(Horde, deltaTime);
+        }
+
+        public Vector2 Detour(Vector2 from, Vector2 to)
+        {
+            var arena = _context.Arena;
+            return arena != null ? arena.Detour(from, to) : to;
+        }
+
+        public float FootingAt(Vector2 position)
+        {
+            var arena = _context.Arena;
+            if (arena == null)
+            {
+                return 1f;
+            }
+            var factor = arena.FootingAt(position);
+            if (factor >= 0.999f)
+            {
+                return 1f;
+            }
+            var rust = _context.Rust;
+            var presence = rust != null ? rust.RustAt(new Vector3(position.x, 0f, position.y)) : 1f;
+            return FootingMath.Living(factor, presence);
         }
 
         public Unit Nearest(Vector2 position, float radius, Team team)
@@ -557,6 +582,7 @@ namespace TechDemo
             unit.HitHold = 0f;
             unit.FearTimer = 0f;
             unit.RustFactor = 0f;
+            unit.Footing = 1f;
             unit.DeathTimer = 0f;
             unit.LastHurt = -100f;
             unit.WanderTimer = 0f;
@@ -611,6 +637,10 @@ namespace TechDemo
                 var unit = units[i];
                 if (unit.Alive)
                 {
+                    if (((unit.Id + _frame) & 3) == 0)
+                    {
+                        unit.Footing = FootingAt(unit.Position);
+                    }
                     StepUnit(unit, deltaTime);
                 }
             }

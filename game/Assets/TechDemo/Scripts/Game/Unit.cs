@@ -35,6 +35,7 @@ namespace TechDemo
         public float HitHold;
         public float FearTimer;
         public float RustFactor;
+        public float Footing = 1f;
         public float DeathTimer;
         public float LastHurt;
         public float Phase;

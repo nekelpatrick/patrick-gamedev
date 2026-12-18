@@ -19,6 +19,8 @@ namespace TechDemo
 
         private static readonly int RustMaskId = Shader.PropertyToID("_RustMask");
         private static readonly int RustMaskStId = Shader.PropertyToID("_RustMaskST");
+        private static readonly int GlobalMaskId = Shader.PropertyToID("_BlightRustMask");
+        private static readonly int GlobalMaskStId = Shader.PropertyToID("_BlightRustMaskST");
         private static readonly int ValleyId = Shader.PropertyToID("_Valley");
         private static readonly int CampId = Shader.PropertyToID("_Camp");
         private static readonly int PulseId = Shader.PropertyToID("_Pulse");
@@ -359,6 +361,8 @@ namespace TechDemo
 
         private void OnDestroy()
         {
+            Shader.SetGlobalVector(GlobalMaskStId, Vector4.zero);
+            Shader.SetGlobalTexture(GlobalMaskId, Texture2D.blackTexture);
             Release(_material);
             Release(_mask);
             Release(_groundMesh);
@@ -402,6 +406,10 @@ namespace TechDemo
             _mask.filterMode = FilterMode.Bilinear;
             _mask.anisoLevel = 0;
             Upload();
+            float width = _grid.Width * _grid.CellSize;
+            float depth = _grid.Height * _grid.CellSize;
+            Shader.SetGlobalTexture(GlobalMaskId, _mask);
+            Shader.SetGlobalVector(GlobalMaskStId, new Vector4(1f / width, 1f / depth, -_grid.MinX / width, -_grid.MinZ / depth));
         }
 
         private void Upload()

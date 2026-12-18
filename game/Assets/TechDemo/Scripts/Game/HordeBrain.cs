@@ -12,6 +12,7 @@ namespace TechDemo
         [SerializeField] private UnitTuning _fundidor = new UnitTuning(60f, 2.4f, 0.4f, 1.1f, 12f, 14f, 0.55f, 3.4f, 3.5f, 1f, 2);
         [SerializeField] private UnitTuning _faminto = new UnitTuning(20f, 1.4f, 0.34f, 0.8f, 6f, 3f, 0.42f, 2.2f, 1.6f, 1f, 1);
         [SerializeField] private float _rustBoost = 0.3f;
+        [SerializeField] private float _footingShare = 1f;
         [SerializeField] private float _nightBoost = 0.1f;
         [SerializeField] private float _thinkEvery = 0.3f;
         [SerializeField] private float _crowdSpread = 0.9f;
@@ -202,7 +203,7 @@ namespace TechDemo
                     UnitMotion.Brake(unit, deltaTime);
                     continue;
                 }
-                var speed = unit.Speed * (1f + _rustBoost * unit.RustFactor) * boost;
+                var speed = unit.Speed * (1f + _rustBoost * unit.RustFactor) * boost * FootingMath.Share(unit.Footing, _footingShare);
                 if (unit.FearTimer > 0f)
                 {
                     Flee(unit, commander, speed, deltaTime);

@@ -51,6 +51,7 @@ namespace TechDemo
         [SerializeField] private float _commanderLightForward = -0.3f;
         [SerializeField] private Color _commanderNightColor = new Color(0.62f, 0.44f, 0.28f, 1f);
         [SerializeField] private float _arrivalBoost = 1.35f;
+        [SerializeField] private float _footingShare = 1f;
         [SerializeField] private float _thinkEvery = 0.25f;
         [SerializeField] private float _headingTurn = 1.6f;
         [SerializeField] private float _stageReach = 7f;
@@ -398,11 +399,12 @@ namespace TechDemo
                 StepAction(unit, deltaTime);
                 return;
             }
-            var speed = unit.Speed * (unit.Arriving || unit.Returning ? _arrivalBoost : 1f);
+            var stride = unit.Speed * (unit.Arriving || unit.Returning ? _arrivalBoost : 1f);
+            var speed = stride * FootingMath.Share(unit.Footing, _footingShare);
             var threats = _game != null ? _game.Threats : null;
             if (threats != null && threats.Threatened(unit.Position, unit.Radius, _evadeFill, out var away))
             {
-                UnitMotion.Walk(_roster, unit, away, speed * _evadeSpeed, deltaTime, false);
+                UnitMotion.Walk(_roster, unit, away, stride * _evadeSpeed, deltaTime, false);
                 return;
             }
             if (staged)

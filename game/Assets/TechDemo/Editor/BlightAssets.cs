@@ -166,7 +166,7 @@ namespace TechDemo.Editor
             return problems == 0;
         }
 
-        private static void EnsureMaterial(Shader shader, string resourcePath, Action<Material> preset)
+        internal static void EnsureMaterial(Shader shader, string resourcePath, Action<Material> preset)
         {
             string path = ResourcesRoot + resourcePath + ".mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -358,7 +358,7 @@ namespace TechDemo.Editor
             return kept.ToArray();
         }
 
-        private static void EnsureFolder(string path)
+        internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path))
             {

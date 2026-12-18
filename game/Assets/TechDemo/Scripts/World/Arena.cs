@@ -37,6 +37,11 @@ namespace TechDemo
         [SerializeField] private float _propFadeKeep = 0.2f;
         [SerializeField] private float _propFadeInner = 0.55f;
         [SerializeField] private float _propFadeMargin = 0.7f;
+        [SerializeField] private float _matFooting = 1f;
+        [SerializeField] private float _thicketFooting = 0.65f;
+        [SerializeField] private float _tarFooting = 0.5f;
+        [SerializeField] private float _rootCrumbleSeconds = 3f;
+        [SerializeField] private float _rootBurnSeconds = 22f;
 
         private readonly float[] _beaconAt = new float[WorldLayout.RegionCount];
         private DemoContext _context;
@@ -51,6 +56,7 @@ namespace TechDemo
         private Beacon[] _beacons = new Beacon[0];
         private AldeiaDusk _dusk;
         private GraveField[] _graves = new GraveField[0];
+        private RootField _roots;
         private float _night;
         private int _turn;
         private bool _deepNight;
@@ -140,6 +146,7 @@ namespace TechDemo
             {
                 _graves[i] = GraveField.Build(_kit, i);
             }
+            _roots = RootField.Build(_kit, RootField.Survey(_kit), _rootCrumbleSeconds, _rootBurnSeconds);
             _kit.Points.Settle(_obstacles);
             StaticBatchingUtility.Combine(staticRoot.gameObject);
             _kit.OwnBatchedMeshes(staticRoot);
@@ -148,9 +155,23 @@ namespace TechDemo
 
         public int FadedMaterials => _kit != null && _kit.Materials != null ? _kit.Materials.FadedCount : 0;
 
+        internal RootField Roots => _roots;
+
+        public Vector2 Detour(Vector2 from, Vector2 to)
+        {
+            return _roots != null && _roots.Detour(from, to, out var via) ? via : to;
+        }
+
+        public float FootingAt(Vector2 position)
+        {
+            return _roots != null ? _roots.FootingFactor(position, _matFooting, _thicketFooting, _tarFooting) : 1f;
+        }
+
         private void OnDestroy()
         {
             OccluderFade.Clear();
+            RootField.Reset();
+            _roots = null;
             if (_kit != null)
             {
                 _kit.Release();
@@ -240,6 +261,10 @@ namespace TechDemo
                 var offset = cluster.Center - mouth;
                 offset.y = 0f;
                 cluster.Crumble(offset.magnitude / speed);
+            }
+            if (_roots != null)
+            {
+                _roots.Cleanse(region, Time.time, speed, !_ticked);
             }
             _beaconAt[region] = _beaconDelay;
             _graves[region].Begin(RustField.CleanseReach(region, mouth), _cleanseWaveSeconds, !_ticked);

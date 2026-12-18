@@ -15,6 +15,7 @@ namespace TechDemo.Tests
         private const float LoadTimeout = 30f;
         private const int TriangleBudget = 5500000;
         private const int SubmeshBudget = 1300;
+        private const int RootTriangleBudget = 1500000;
 
         private readonly List<GameObject> _parked = new List<GameObject>();
         private readonly HashSet<GameObject> _before = new HashSet<GameObject>();
@@ -153,6 +154,27 @@ namespace TechDemo.Tests
             Assert.Greater(triangles, 0, "the blight renderers hold no triangles");
             Assert.LessOrEqual(triangles, TriangleBudget, "the blight geometry is over its triangle budget");
             Assert.LessOrEqual(submeshes, SubmeshBudget, "the blight has more submeshes than its budget");
+        }
+
+        [UnityTest]
+        public IEnumerator Roots_OnLoad_StayBatchedAndSlowTheTangle()
+        {
+            yield return null;
+            var arena = _context.Arena;
+            Assert.IsNotNull(arena, "the demo has no arena");
+            var roots = arena.Roots;
+            Assert.IsNotNull(roots, "the arena grew no roots");
+            Debug.Log(roots.Summary(0, 0));
+            Assert.Greater(roots.RendererCount, 0, "the roots have no renderer");
+            Assert.LessOrEqual(roots.RendererCount, RootMesher.ChunkCount, "the roots are not batched into chunks");
+            Assert.LessOrEqual(roots.TriangleCount, RootTriangleBudget, "the roots are over their triangle budget");
+            var network = roots.Network;
+            Assert.Greater(network.Thickets.Count, 0, "no thicket was grown");
+            var thicket = network.Thickets[0];
+            Assert.Less(arena.FootingAt(new Vector2(thicket.x, thicket.y)), 0.95f, "a thicket does not slow");
+            var lane = network.Lanes[0];
+            Assert.AreEqual(1f, arena.FootingAt(lane.At(lane.Length * 0.5f, out _)), 1e-4f, "a lane slows");
+            Assert.AreEqual(1f, arena.FootingAt(new Vector2(WorldLayout.Camp.x, WorldLayout.Camp.z)), 1e-4f, "the camp slows");
         }
 
         private static bool LivingRenderer(Renderer renderer)
