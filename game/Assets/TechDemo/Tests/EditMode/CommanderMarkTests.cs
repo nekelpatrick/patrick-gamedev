@@ -22,11 +22,11 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void CommanderMark_DayAndNight_WarmGoldThenBoneWhite()
+        public void CommanderMark_DayAndNight_BoneWhiteUnlikeAThreatRim()
         {
             var day = CommanderMark.Tint(0f, 1f, false);
             var night = CommanderMark.Tint(1f, 1f, false);
-            Assert.Greater(day.r - day.b, 0.5f, "the day mark is not warm gold");
+            Assert.Less(day.r - day.b, 0.15f, "the day mark reads as an ember threat rim");
             Assert.Less(night.r - night.b, 0.15f, "the night mark is not bone white");
             Assert.Greater(night.b, 0.8f, "the night mark is too dim to find");
             Assert.AreEqual(1f, night.a, 1e-5f);
@@ -41,7 +41,7 @@ namespace TechDemo.Tests
             var night = CommanderMark.Tint(1f, 1f, false);
             var armed = CommanderMark.Tint(1f, 1f, true);
             Assert.Greater(armed.r + armed.g + armed.b, night.r + night.g + night.b + 0.8f, "the ready counter is no brighter than the night mark");
-            Assert.Greater(armed.g / armed.r, day.g / day.r + 0.1f, "the ready counter is as orange as the day mark");
+            Assert.Greater(armed.r - armed.b, day.r - day.b + 0.3f, "the ready counter looks like the day mark");
             Assert.Greater(armed.g / armed.r, 0.8f, "the ready counter reads as ember, the colour of a threat");
             Assert.Greater(armed.r - armed.b, night.r - night.b + 0.3f, "the ready counter looks like the night mark");
             Assert.AreEqual(1f, armed.a, 1e-5f);

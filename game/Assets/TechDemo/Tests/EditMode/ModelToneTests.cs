@@ -59,6 +59,27 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void ModelTone_UnitQueue_MovesOpaqueModelsAfterTheScorch()
+        {
+            var source = Lit(Color.white);
+            var tone = new ModelTone(Color.white, _made, DrawOrder.Units);
+            var late = tone.Apply(source);
+            Assert.AreNotSame(source, late);
+            Assert.AreEqual(DrawOrder.Units, late.renderQueue);
+            Assert.AreEqual(2000, source.renderQueue, "the shared model material changed");
+            Assert.AreEqual(1f, late.GetColor("_BaseColor").r, 1e-4f, "a white tone tinted the clone");
+        }
+
+        [Test]
+        public void ModelTone_UnitQueue_LeavesTransparentPartsAlone()
+        {
+            var source = Lit(Color.white);
+            source.renderQueue = 3000;
+            var tone = new ModelTone(Color.white, _made, DrawOrder.Units);
+            Assert.AreSame(source, tone.Apply(source));
+        }
+
+        [Test]
         public void ModelTone_Paint_SwapsEveryRendererSlotToItsClone()
         {
             var source = Lit(Color.white);

@@ -13,6 +13,13 @@ namespace TechDemo.Tests
             return rhythm;
         }
 
+        private static WaveRhythm Finale()
+        {
+            var rhythm = new WaveRhythm(3f, 30f, 0.25f, 0.45f, 1.25f, 0.35f, 18f);
+            rhythm.Reset(8f);
+            return rhythm;
+        }
+
         private static float Run(WaveRhythm rhythm, int remaining, float limit)
         {
             var time = 0f;
@@ -103,6 +110,89 @@ namespace TechDemo.Tests
             Assert.AreEqual(46, WaveRhythm.Size(18, 7, 6, 46), "a wave grew past the cap and buries the mouth under foes");
             Assert.AreEqual(46, WaveRhythm.Size(18, 7, 20, 46));
             Assert.AreEqual(18, WaveRhythm.Size(18, 7, 1, 10), "a cap below the first wave shrank it");
+        }
+
+        [Test]
+        public void Wound_MouthAboveTheMark_KeepsBuilding()
+        {
+            var rhythm = Finale();
+            rhythm.Wound(0.6f);
+            Assert.AreEqual(WaveShape.Build, rhythm.Shape);
+            Assert.AreEqual(56, rhythm.Sized(56, 62), "a building wave changed size");
+        }
+
+        [Test]
+        public void Wound_MouthBelowTheMark_NextWaveIsHeavy()
+        {
+            var rhythm = Finale();
+            rhythm.Wound(0.4f);
+            Assert.AreEqual(WaveShape.Heavy, rhythm.Shape);
+            Assert.AreEqual(78, rhythm.Sized(62, 62), "the heavy wave is no heavier than the cap");
+            Assert.AreEqual(78, rhythm.Sized(40, 62), "a heavy wave below the cap stayed small");
+        }
+
+        [Test]
+        public void Started_HeavyThenLight_ThenTheFieldGoesQuiet()
+        {
+            var rhythm = Finale();
+            rhythm.Wound(0.4f);
+            Run(rhythm, 0, 20f);
+            var heavy = rhythm.Sized(62, 62);
+            rhythm.Started(heavy);
+            Assert.AreEqual(WaveShape.Light, rhythm.Shape);
+            rhythm.Tick(Step, 0);
+            Assert.AreEqual(3f, Run(rhythm, 0, 10f), Step * 1.5f, "the light wave did not follow the heavy one after the lull");
+            var light = rhythm.Sized(62, 62);
+            Assert.AreEqual(22, light);
+            Assert.Less(light, heavy / 2);
+            rhythm.Started(light);
+            Assert.IsFalse(rhythm.Quiet, "the field went quiet while the light wave still stood");
+            rhythm.Tick(Step, 2);
+            Assert.IsTrue(rhythm.Quiet);
+            Assert.AreEqual(-1f, Run(rhythm, 0, 17.5f), "a wave broke the quiet before it ran out");
+        }
+
+        [Test]
+        public void Tick_QuietOutlasted_CallsAHeavyWaveAgain()
+        {
+            var rhythm = Finale();
+            rhythm.Wound(0.4f);
+            Run(rhythm, 0, 20f);
+            rhythm.Started(rhythm.Sized(62, 62));
+            rhythm.Tick(Step, 0);
+            Run(rhythm, 0, 10f);
+            rhythm.Started(rhythm.Sized(62, 62));
+            rhythm.Tick(Step, 0);
+            Assert.AreEqual(18f, Run(rhythm, 0, 30f), Step * 2f);
+            Assert.AreEqual(WaveShape.Heavy, rhythm.Shape);
+        }
+
+        [Test]
+        public void Wound_MouthHealsBackOverTheMark_StaysOnTheFinale()
+        {
+            var rhythm = Finale();
+            rhythm.Wound(0.4f);
+            rhythm.Wound(0.6f);
+            Assert.AreEqual(WaveShape.Heavy, rhythm.Shape);
+        }
+
+        [Test]
+        public void Reset_NewRegion_BuildsAgain()
+        {
+            var rhythm = Finale();
+            rhythm.Wound(0.2f);
+            rhythm.Started(60);
+            rhythm.Reset(5f);
+            Assert.AreEqual(WaveShape.Build, rhythm.Shape);
+            Assert.IsFalse(rhythm.Quiet);
+        }
+
+        [Test]
+        public void Wound_NoFinale_NeverLeavesTheBuild()
+        {
+            var rhythm = Rhythm();
+            rhythm.Wound(0f);
+            Assert.AreEqual(WaveShape.Build, rhythm.Shape);
         }
     }
 }

@@ -8,7 +8,7 @@ namespace TechDemo
         public const int Segments = 48;
         private const float ArmedBoost = 1.5f;
 
-        private static readonly Color DayColor = new Color(1f, 0.7f, 0.28f, 1f);
+        private static readonly Color DayColor = new Color(0.94f, 0.91f, 0.84f, 1f);
         private static readonly Color NightColor = new Color(0.94f, 0.91f, 0.84f, 1f);
         private static readonly Color ArmedColor = new Color(1f, 0.88f, 0.6f, 1f);
 

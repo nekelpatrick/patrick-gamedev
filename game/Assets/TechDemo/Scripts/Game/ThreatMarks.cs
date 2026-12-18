@@ -6,7 +6,8 @@ namespace TechDemo
     internal sealed class ThreatMarks
     {
         private const int Capacity = 24;
-        private const float Lift = 0.06f;
+        internal const float Below = 0.4f;
+        internal const float Above = 1.3f;
 
         private static readonly int ThreatId = Shader.PropertyToID("_Threat");
         private static readonly int NightId = Shader.PropertyToID("_Night");
@@ -25,8 +26,8 @@ namespace TechDemo
 
         public ThreatMarks(GameMaterials materials, Transform parent)
         {
-            _disc = Quad("Threat Disc", -1f);
-            _lane = Quad("Threat Lane", 0f);
+            _disc = Box("Threat Disc", -1f, -Below, Above);
+            _lane = Box("Threat Lane", 0f, -Below, Above);
             var material = materials.Make(DemoPaths.ThreatScorchMaterial, null, Color.white, null);
             var root = new GameObject("Threat Marks").transform;
             root.SetParent(parent, false);
@@ -123,7 +124,7 @@ namespace TechDemo
         {
             var area = _areas[index];
             var mark = _marks[index];
-            var origin = new Vector3(area.Origin.x, Lift, area.Origin.y);
+            var origin = new Vector3(area.Origin.x, 0f, area.Origin.y);
             if (area.IsLane)
             {
                 var rotation = Quaternion.LookRotation(new Vector3(area.Direction.x, 0f, area.Direction.y), Vector3.up);
@@ -156,26 +157,30 @@ namespace TechDemo
             }
         }
 
-        private static Mesh Quad(string name, float near)
+        internal static Mesh Box(string name, float near, float bottom, float top)
         {
-            var vertices = new[]
-            {
-                new Vector3(-1f, 0f, near),
-                new Vector3(1f, 0f, near),
-                new Vector3(-1f, 0f, 1f),
-                new Vector3(1f, 0f, 1f)
-            };
-            var uvs = new Vector2[vertices.Length];
-            for (var i = 0; i < vertices.Length; i++)
-            {
-                uvs[i] = new Vector2(vertices[i].x, vertices[i].z);
-            }
             var mesh = new Mesh();
             mesh.name = name;
-            mesh.vertices = vertices;
-            mesh.uv = uvs;
-            mesh.triangles = new[] { 0, 2, 1, 1, 2, 3 };
-            mesh.RecalculateNormals();
+            mesh.vertices = new[]
+            {
+                new Vector3(-1f, bottom, near),
+                new Vector3(1f, bottom, near),
+                new Vector3(1f, top, near),
+                new Vector3(-1f, top, near),
+                new Vector3(-1f, bottom, 1f),
+                new Vector3(1f, bottom, 1f),
+                new Vector3(1f, top, 1f),
+                new Vector3(-1f, top, 1f)
+            };
+            mesh.triangles = new[]
+            {
+                0, 3, 2, 0, 2, 1,
+                5, 6, 7, 5, 7, 4,
+                4, 7, 3, 4, 3, 0,
+                1, 2, 6, 1, 6, 5,
+                3, 7, 6, 3, 6, 2,
+                0, 1, 5, 0, 5, 4
+            };
             mesh.RecalculateBounds();
             return mesh;
         }

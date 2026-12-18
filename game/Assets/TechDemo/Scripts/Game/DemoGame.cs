@@ -32,6 +32,10 @@ namespace TechDemo
         [SerializeField] private float _waveLull = 4f;
         [SerializeField] private float _waveMaxGap = 24f;
         [SerializeField] private float _waveRelease = 0.25f;
+        [SerializeField] private float _finaleAt = 0.45f;
+        [SerializeField] private float _finaleHeavy = 1.25f;
+        [SerializeField] private float _finaleLight = 0.35f;
+        [SerializeField] private float _finaleQuiet = 18f;
         [SerializeField] private int _fallsAllowed = 3;
         [SerializeField] private float _fallMouthHeal = 0.2f;
         [SerializeField] private float _endScale = 0.05f;
@@ -251,7 +255,7 @@ namespace TechDemo
             _cleanse = gameObject.AddComponent<RegionCleanse>();
             _hud = gameObject.AddComponent<GameHud>();
             _army.Setup(this, _roster, _combat, _projectiles, _random);
-            _rhythm = new WaveRhythm(_waveLull, _waveMaxGap, _waveRelease);
+            _rhythm = new WaveRhythm(_waveLull, _waveMaxGap, _waveRelease, _finaleAt, _finaleHeavy, _finaleLight, _finaleQuiet);
             for (var i = 0; i < RecruitKinds.Length; i++)
             {
                 var tuning = _army.TuningOf(RecruitKinds[i]);
@@ -778,6 +782,11 @@ namespace TechDemo
                 }
             }
             return count;
+        }
+
+        private float MouthShare(int region)
+        {
+            return Mathf.Clamp01(_mouthHealth[region] / MouthMaxHealth(region));
         }
 
         private float MouthMaxHealth(int region)
@@ -1478,9 +1487,15 @@ namespace TechDemo
                 _spawnBudget = 0f;
                 return;
             }
+            _rhythm.Wound(MouthShare(region));
+            var quiet = _rhythm.Quiet;
             if (_rhythm.Tick(deltaTime, _queued + _waveAlive))
             {
                 StartWave(region);
+            }
+            else if (!quiet && _rhythm.Quiet)
+            {
+                _pace.Lull(region, _runSeconds, MouthShare(region));
             }
             if (_queued <= 0)
             {
@@ -1509,10 +1524,12 @@ namespace TechDemo
             var growth = _waveGrowth.Length > 0 ? _waveGrowth[Slot(_waveGrowth.Length, region)] : 8;
             var number = _rhythm.Count + 1;
             var cap = _waveCap.Length > 0 ? _waveCap[Slot(_waveCap.Length, region)] : _maxAlive;
-            var size = number == 1 && _hordeFirst > 0 ? _hordeFirst : WaveRhythm.Size(first, growth, number, cap);
+            var grown = number == 1 && _hordeFirst > 0 ? _hordeFirst : WaveRhythm.Size(first, growth, number, cap);
+            var shape = _rhythm.Shape;
+            var size = _rhythm.Sized(grown, cap);
             _queued = Mathf.Min(_queued + size, _maxAlive);
             _rhythm.Started(size);
-            _pace.Wave(region, number, size, _runSeconds);
+            _pace.Wave(region, number, size, _runSeconds, shape, MouthShare(region));
             _bigornasDue = region >= 2 ? Mathf.Min(_maxBigornasPerWave, 1 + (number - 1) / 2) : 0;
             _heraldAt = HeraldDue(_heraldWave, region, number) && region < _heraldKind.Length ? Mathf.Max(0, _queued - size / 2) : -1;
             if (_heraldAt >= 0)

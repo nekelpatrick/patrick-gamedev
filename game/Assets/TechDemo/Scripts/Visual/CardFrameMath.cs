@@ -29,6 +29,11 @@ namespace TechDemo
             return poseLead + progress * poseRecover;
         }
 
+        public static Vector3 ShadowSpot(Vector3 pose, float groundY, Vector3 lightFlat, float offset)
+        {
+            return new Vector3(pose.x + lightFlat.x * offset, groundY, pose.z + lightFlat.z * offset);
+        }
+
         public static bool Walking(bool walking, float speed, float startSpeed, float stopSpeed)
         {
             return walking ? speed > stopSpeed : speed > startSpeed;

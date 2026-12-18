@@ -798,6 +798,7 @@ namespace TechDemo
             }
             var material = Own(new Material(_outlineTemplate));
             material.name = "Card Outline " + kind;
+            material.renderQueue = DrawOrder.UnitQueue(material.renderQueue);
             material.SetTexture(BaseMapId, texture);
             if (card.HasProperty(CutoffId))
             {
@@ -814,6 +815,7 @@ namespace TechDemo
             }
             var material = Own(new Material(_cardTemplate));
             material.name = "Card " + kind;
+            material.renderQueue = DrawOrder.UnitQueue(material.renderQueue);
             if (texture != null)
             {
                 if (material.HasProperty(BaseMapId))

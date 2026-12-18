@@ -161,5 +161,25 @@ namespace TechDemo.Tests
             Assert.AreEqual(-Mathf.Cos(40f * Mathf.Deg2Rad), toCamera.z, Tolerance);
             Assert.AreEqual(1f, toCamera.magnitude, Tolerance);
         }
+
+        [Test]
+        public void Shadow_CardHopsOrLifts_ProxyStaysOnTheGround()
+        {
+            var light = new Vector3(0.6f, 0f, 0.8f);
+            var spot = CardFrameMath.ShadowSpot(new Vector3(2f, 1.4f, -3f), 0f, light, 0.15f);
+            Assert.AreEqual(0f, spot.y, Tolerance, "the shadow proxy rose with the hop");
+            Assert.AreEqual(2.09f, spot.x, Tolerance);
+            Assert.AreEqual(-2.88f, spot.z, Tolerance);
+        }
+
+        [Test]
+        public void Shadow_GroundedCard_OnlyShiftsAlongTheLight()
+        {
+            var light = new Vector3(-1f, 0f, 0f);
+            var spot = CardFrameMath.ShadowSpot(new Vector3(1f, 0.25f, 1f), 0.25f, light, 0.2f);
+            Assert.AreEqual(0.8f, spot.x, Tolerance);
+            Assert.AreEqual(0.25f, spot.y, Tolerance);
+            Assert.AreEqual(1f, spot.z, Tolerance);
+        }
     }
 }

@@ -949,7 +949,7 @@ namespace TechDemo
                 _forcePose = false;
                 _card.SetPositionAndRotation(position, cardRotation);
                 _card.localScale = new Vector3(width * scaleX, scaleY * Stretch(), 1f);
-                _shadow.SetPositionAndRotation(position + CardView.LightFlat * _shadowOffset, CardView.ShadowYaw * _shadowLean * Quaternion.Euler(0f, 0f, roll * CardView.ShadowRoll));
+                _shadow.SetPositionAndRotation(CardFrameMath.ShadowSpot(position, rootPosition.y, CardView.LightFlat, _shadowOffset), CardView.ShadowYaw * _shadowLean * Quaternion.Euler(0f, 0f, roll * CardView.ShadowRoll));
                 _shadow.localScale = new Vector3(width * scaleX * CardView.ShadowMirror, scaleY, 1f);
                 float shrink = 1f / (1f + (_lift + bob) * _blobLift);
                 _blob.SetPositionAndRotation(new Vector3(rootPosition.x + offset.x, rootPosition.y + _blobHeight, rootPosition.z + offset.z), Quaternion.identity);
@@ -1393,7 +1393,7 @@ namespace TechDemo
             }
             float share = _assets.HipHeight / Mathf.Max(0.01f, Height);
             float upright = Mathf.Clamp01(share * Mathf.Cos(legsPitch * Mathf.Deg2Rad) + (1f - share) * Mathf.Cos((legsPitch + bend) * Mathf.Deg2Rad));
-            _shadow.SetPositionAndRotation(feet + CardView.LightFlat * (_shadowOffset * upright), CardView.ShadowYaw * _shadowLean);
+            _shadow.SetPositionAndRotation(CardFrameMath.ShadowSpot(feet, rootPosition.y, CardView.LightFlat, _shadowOffset * upright), CardView.ShadowYaw * _shadowLean);
             _shadow.localScale = new Vector3(mirror * CardView.ShadowMirror, Mathf.Max(0.02f, upright) * (1f - squash), 1f);
             var along = legsRotation * Vector3.up;
             float reach = Height * 0.5f * lying;

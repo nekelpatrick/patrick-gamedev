@@ -21,11 +21,32 @@ namespace TechDemo
             _quietFrom = now;
         }
 
-        public void Wave(int region, int number, int size, float now)
+        public void Wave(int region, int number, int size, float now, WaveShape shape, float mouth01)
         {
             if (Speaks)
             {
-                Debug.Log(string.Format(CultureInfo.InvariantCulture, "Pace: wave {0} of region {1}, {2} foes, at {3:F1} s", number, region, size, now));
+                Debug.Log(string.Format(CultureInfo.InvariantCulture, "Pace: wave {0} of region {1}, {2} foes, {3}, mouth at {4:F0}%, at {5:F1} s", number, region, size, ShapeName(shape), mouth01 * 100f, now));
+            }
+        }
+
+        public void Lull(int region, float now, float mouth01)
+        {
+            if (Speaks)
+            {
+                Debug.Log(string.Format(CultureInfo.InvariantCulture, "Pace: lull in region {0}, mouth at {1:F0}%, at {2:F1} s", region, mouth01 * 100f, now));
+            }
+        }
+
+        private static string ShapeName(WaveShape shape)
+        {
+            switch (shape)
+            {
+                case WaveShape.Heavy:
+                    return "heavy";
+                case WaveShape.Light:
+                    return "light";
+                default:
+                    return "building";
             }
         }
 

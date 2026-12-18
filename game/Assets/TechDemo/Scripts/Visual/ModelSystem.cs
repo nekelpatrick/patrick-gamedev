@@ -418,7 +418,7 @@ namespace TechDemo
             var style = CardKindStyle.For(kind);
             var data = new ModelKind(kind, prefab);
             data.Rust = style.Rust;
-            data.Tone = new ModelTone(_cards != null ? _cards.TeamTone(style.Rust) : Color.white, _owned);
+            data.Tone = new ModelTone(_cards != null ? _cards.TeamTone(style.Rust) : Color.white, _owned, DrawOrder.Units);
             data.DarkFlash = CardKindTraits.DarkFlash(kind);
             data.Prop = CardKindTraits.HeldProp(kind);
             data.ArmProp = CardKindTraits.ArmProp(kind);

@@ -20,6 +20,7 @@ namespace TechDemo.Editor
         private static readonly Vector4 HeatRange = new Vector4(0.6f, 0.75f, 0.7f, 0f);
         private static readonly Vector4 Widths = new Vector4(0.06f, 0.05f, 0.35f, 0.045f);
         private static readonly Vector4 Lane = new Vector4(0.75f, 0.16f, 0f, 0f);
+        private static readonly Vector4 Height = new Vector4(0.8f, ThreatMarks.Above, ThreatMarks.Below, 0f);
 
         private const string Tag = "ThreatScorchAssets: ";
 
@@ -87,6 +88,8 @@ namespace TechDemo.Editor
             material.SetVector("_Widths", Widths);
             material.SetFloat("_CrackScale", CrackScale);
             material.SetVector("_Lane", Lane);
+            material.SetVector("_Height", Height);
+            material.renderQueue = -1;
             material.enableInstancing = false;
             material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
             if (EditorJsonUtility.ToJson(material) != before)

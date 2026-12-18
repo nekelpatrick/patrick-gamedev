@@ -11,6 +11,7 @@ Shader "TechDemo/ThreatScorch"
         _Widths ("Rim, Front, Soft, Crack", Vector) = (0.06, 0.05, 0.35, 0.045)
         _CrackScale ("Crack Cells Per Metre", Float) = 2
         _Lane ("Lane Rim Floor, Lane Trail", Vector) = (0.75, 0.16, 0, 0)
+        _Height ("Full Rise, Gone Rise, Below", Vector) = (0.8, 1.3, 0.4, 0)
         [HideInInspector] _Threat ("Fill, Lane, Size, Half Width", Vector) = (0, 0, 1, 0)
         [HideInInspector] _Night ("Night", Float) = 0
     }
@@ -20,9 +21,10 @@ Shader "TechDemo/ThreatScorch"
         Tags
         {
             "RenderType" = "Transparent"
-            "Queue" = "Transparent-100"
+            "Queue" = "AlphaTest+5"
             "RenderPipeline" = "UniversalPipeline"
             "IgnoreProjector" = "True"
+            "DisableBatching" = "True"
         }
 
         Pass
@@ -34,8 +36,8 @@ Shader "TechDemo/ThreatScorch"
             }
 
             ZWrite Off
-            ZTest LEqual
-            Cull Off
+            ZTest Always
+            Cull Front
             Blend One OneMinusSrcAlpha
 
             HLSLPROGRAM
@@ -45,6 +47,7 @@ Shader "TechDemo/ThreatScorch"
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _EmberColor;
@@ -56,6 +59,7 @@ Shader "TechDemo/ThreatScorch"
                 float4 _Widths;
                 float _CrackScale;
                 float4 _Lane;
+                float4 _Height;
                 float4 _Threat;
                 float _Night;
             CBUFFER_END
@@ -63,25 +67,17 @@ Shader "TechDemo/ThreatScorch"
             struct ScorchAttributes
             {
                 float4 positionOS : POSITION;
-                float2 uv : TEXCOORD0;
             };
 
             struct ScorchVaryings
             {
                 float4 positionCS : SV_POSITION;
-                float2 uv : TEXCOORD0;
-                float3 positionWS : TEXCOORD1;
-                half fog : TEXCOORD2;
             };
 
             ScorchVaryings ScorchVert(ScorchAttributes input)
             {
                 ScorchVaryings output = (ScorchVaryings)0;
-                VertexPositionInputs position = GetVertexPositionInputs(input.positionOS.xyz);
-                output.positionCS = position.positionCS;
-                output.positionWS = position.positionWS;
-                output.uv = input.uv;
-                output.fog = ComputeFogFactor(position.positionCS.z);
+                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 return output;
             }
 
@@ -135,6 +131,18 @@ Shader "TechDemo/ThreatScorch"
 
             half4 ScorchFrag(ScorchVaryings input) : SV_Target
             {
+                float2 screenUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                float depth = SampleSceneDepth(screenUV);
+                #if !UNITY_REVERSED_Z
+                depth = lerp(UNITY_NEAR_CLIP_VALUE, 1, depth);
+                #endif
+                float3 positionWS = ComputeWorldSpacePosition(screenUV, depth, UNITY_MATRIX_I_VP);
+                float3 local = TransformWorldToObject(positionWS);
+                clip(local.y + _Height.z);
+                float surface = 1.0 - smoothstep(_Height.x, _Height.y, local.y);
+                clip(surface - 0.002);
+                float2 uv = local.xz;
+
                 float fill = saturate(_Threat.x);
                 float size = max(_Threat.z, 0.01);
                 float lane = step(0.5, _Threat.y);
@@ -143,20 +151,23 @@ Shader "TechDemo/ThreatScorch"
                 if (lane > 0.5)
                 {
                     float halfWidth = max(_Threat.w, 0.01);
-                    float across = abs(input.uv.x);
-                    float along = saturate(input.uv.y);
+                    float across = abs(uv.x);
+                    clip(1.0 - across);
+                    clip(uv.y);
+                    clip(1.0 - uv.y);
+                    float along = saturate(uv.y);
                     edge = min((1.0 - across) * halfWidth, min(along, 1.0 - along) * size);
                     front = (fill - along) * size;
                 }
                 else
                 {
-                    float r = length(input.uv);
+                    float r = length(uv);
                     clip(1.0 - r);
                     edge = (1.0 - r) * size;
                     front = (fill - r) * size;
                 }
 
-                float2 ground = input.positionWS.xz;
+                float2 ground = positionWS.xz;
                 float t = _Time.y;
                 float mottle = ScorchNoise(ground * 1.1 + 2.7);
                 float flicker = ScorchNoise(ground * 3.1 + float2(t * 1.7, -t * 1.2));
@@ -191,8 +202,9 @@ Shader "TechDemo/ThreatScorch"
                 ember *= min(1.0, _HeatRange.z / peak);
 
                 float3 color = _SootColor.rgb * soot + ember;
-                color = MixFogColor(color, unity_FogColor.rgb * soot, input.fog);
-                return half4(color, soot);
+                float fog = ComputeFogFactor(TransformWorldToHClip(positionWS).z);
+                color = MixFogColor(color, unity_FogColor.rgb * soot, fog);
+                return half4(color * surface, soot * surface);
             }
             ENDHLSL
         }
