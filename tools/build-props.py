@@ -19,7 +19,11 @@ LEATHER = (0.75, 0.75, 1.0, 1.0)
 WOOD = (0.5, 0.5, 1.0, 0.75)
 FACE = (0.0, 0.0, 0.5, 0.5)
 HEMP = (0.5, 0.375, 0.625, 0.5)
+SLAG = (0.5, 0.0, 0.75, 0.25)
+BARK = (0.75, 0.0, 1.0, 0.25)
 PAD = 0.01
+MAUL_HEAD = 1.8
+EMBER = (1.0, 0.36, 0.08)
 SHARP = math.radians(40.0)
 
 SHIELD_TOP = 0.34
@@ -318,6 +322,142 @@ def build_crossbow():
     beam(part, IRON, (0.0, 0.03, 0.2), (0.0, 0.1, -0.12), 0.012, 0.01, (0.0, 0.0, -1.0))
     return part
 
+
+def rod(part, region, end_region, a, b, radius, wobble):
+    a = np.array(a, dtype=np.float64)
+    b = np.array(b, dtype=np.float64)
+    axis = b - a
+    axis /= np.linalg.norm(axis)
+    ref = np.array((0.0, 0.0, 1.0)) if abs(axis[2]) < 0.9 else np.array((1.0, 0.0, 0.0))
+    u = np.cross(axis, ref)
+    u /= np.linalg.norm(u)
+    v = np.cross(axis, u)
+    sides = len(wobble)
+    offsets = [(u * math.cos(2.0 * math.pi * k / sides) + v * math.sin(2.0 * math.pi * k / sides)) * radius * wobble[k] for k in range(sides)]
+    ring_a = [tuple(a + o) for o in offsets]
+    ring_b = [tuple(b + o) for o in offsets]
+    for k in range(sides):
+        k1 = (k + 1) % sides
+        part.face([ring_a[k], ring_a[k1], ring_b[k1], ring_b[k]], [region_uv(region, k / sides, 0), region_uv(region, (k + 1) / sides, 0), region_uv(region, (k + 1) / sides, 1), region_uv(region, k / sides, 1)])
+    if end_region is None:
+        return
+    circle = [region_uv(end_region, 0.5 + 0.5 * math.cos(2.0 * math.pi * k / sides), 0.5 + 0.5 * math.sin(2.0 * math.pi * k / sides)) for k in range(sides)]
+    part.face(list(reversed(ring_a)), list(reversed(circle)))
+    part.face(ring_b, circle)
+
+
+def merge(target, other):
+    mesh = bpy.data.meshes.new(other.name)
+    other.bm.to_mesh(mesh)
+    other.bm.free()
+    target.bm.from_mesh(mesh)
+    bpy.data.meshes.remove(mesh)
+
+
+def build_ladle():
+    part = Part("ladle")
+    sides = 8
+    cup = 12
+    tube(part, WOOD, [(-0.61, 0.0165), (0.32, 0.0175)], sides, (0.0, 1.0))
+    cap(part, WOOD, 0.32, 0.0175, sides, False)
+    tube(part, LEATHER, [(-0.11, 0.0195), (0.11, 0.0195)], sides, (0.0, 1.0))
+    cap(part, LEATHER, -0.11, 0.0195, sides, True)
+    cap(part, LEATHER, 0.11, 0.0195, sides, False)
+    tube(part, IRON, [(-0.67, 0.0225), (-0.57, 0.021)], sides, (0.0, 1.0))
+    cap(part, IRON, -0.67, 0.0225, sides, True)
+    cap(part, IRON, -0.57, 0.021, sides, False)
+    rim = -0.75
+    floor = -0.92
+    r_rim = 0.1
+    r_floor = 0.078
+    lip = 0.012
+    tube(part, IRON, [(floor, r_floor), (rim, r_rim)], cup, (0.0, 1.0))
+    cap(part, IRON, floor, r_floor, cup, True)
+    tube(part, IRON, [(rim, r_rim), (rim, r_rim - lip)], cup, (0.0, 0.1))
+    tube(part, IRON, [(rim, r_rim - lip), (rim - 0.035, r_rim - lip - 0.004)], cup, (0.0, 0.3))
+    cap(part, SLAG, rim - 0.035, r_rim - lip - 0.004, cup, False)
+    for z in (floor + 0.035, rim - 0.03):
+        r = r_floor + (r_rim - r_floor) * (z - floor) / (rim - floor) + 0.004
+        tube(part, IRON, [(z - 0.012, r), (z + 0.012, r)], cup, (0.0, 1.0))
+    for x in (-1.0, 1.0):
+        edge = (x * (r_rim + 0.004), 0.0, rim + 0.005)
+        beam(part, IRON, (0.0, 0.0, -0.66), edge, 0.018, 0.008, (0.0, 1.0, 0.0))
+        beam(part, IRON, edge, (x * (r_rim + 0.004), 0.0, rim - 0.06), 0.018, 0.008, (1.0, 0.0, 0.0))
+    return part
+
+
+def build_maul():
+    part = Part("maul")
+    sides = 8
+    tube(part, WOOD, [(-0.63, 0.0235), (0.18, 0.021)], sides, (0.0, 1.0))
+    tube(part, LEATHER, [(-0.12, 0.0265), (0.10, 0.0265)], sides, (0.0, 1.0))
+    cap(part, LEATHER, -0.12, 0.0265, sides, True)
+    cap(part, LEATHER, 0.10, 0.0265, sides, False)
+    tube(part, IRON, [(0.15, 0.0245), (0.20, 0.0235)], sides, (0.0, 1.0))
+    cap(part, IRON, 0.15, 0.0245, sides, True)
+    cap(part, IRON, 0.20, 0.0235, sides, False)
+    head = Part("maul_head")
+    zc = -0.7
+
+    def at(x, y, z):
+        return (x * MAUL_HEAD, y * MAUL_HEAD, zc + z * MAUL_HEAD)
+
+    box(head, IRON, at(-0.15, -0.075, -0.08), at(0.09, 0.075, 0.08))
+    box(head, STEEL, at(-0.17, -0.07, -0.075), at(-0.15, 0.07, 0.075))
+    box(head, IRON, at(-0.045, -0.045, 0.08), at(0.045, 0.045, 0.12))
+    base = [at(0.09, -0.06, -0.07), at(0.09, 0.06, -0.07), at(0.09, 0.06, 0.07), at(0.09, -0.06, 0.07)]
+    tip = [at(0.24, -0.009, 0.03), at(0.24, 0.009, 0.03), at(0.24, 0.009, 0.048), at(0.24, -0.009, 0.048)]
+    for k in range(4):
+        k1 = (k + 1) % 4
+        poly(head, [base[k], tip[k], tip[k1], base[k1]], [region_uv(IRON, k / 4.0, 0), region_uv(IRON, k / 4.0, 1), region_uv(IRON, (k + 1) / 4.0, 1), region_uv(IRON, (k + 1) / 4.0, 0)])
+    poly(head, tip, [region_uv(IRON, 0, 0), region_uv(IRON, 0.1, 0), region_uv(IRON, 0.1, 0.1), region_uv(IRON, 0, 0.1)])
+    bmesh.ops.remove_doubles(head.bm, verts=head.bm.verts, dist=1e-5)
+    bmesh.ops.bevel(head.bm, geom=list(head.bm.edges), offset=0.008, segments=2, profile=0.5, affect="EDGES", clamp_overlap=True)
+    merge(part, head)
+    return part
+
+
+def build_bucket():
+    part = Part("bucket")
+    sides = 14
+    top = -0.21
+    bottom = -0.47
+    r_top = 0.13
+    r_bot = 0.11
+    wall = 0.013
+    tube(part, WOOD, [(bottom, r_bot), (top, r_top)], sides, (0.0, 1.0))
+    cap(part, WOOD, bottom, r_bot, sides, True)
+    tube(part, WOOD, [(top, r_top), (top, r_top - wall)], sides, (0.0, 0.05))
+    tube(part, WOOD, [(top, r_top - wall), (bottom + 0.025, r_bot - wall)], sides, (0.0, 1.0))
+    cap(part, WOOD, bottom + 0.025, r_bot - wall, sides, False)
+    for z in (bottom + 0.045, top - 0.045):
+        r = r_bot + (r_top - r_bot) * (z - bottom) / (top - bottom) + 0.004
+        tube(part, IRON, [(z - 0.013, r), (z + 0.013, r)], sides, (0.0, 1.0))
+    arch = [(-math.cos(math.pi * k / 8.0) * (r_top + 0.01), 0.0, top + 0.03 + math.sin(math.pi * k / 8.0) * 0.18) for k in range(9)]
+    for k in range(8):
+        beam(part, IRON, arch[k], arch[k + 1], 0.009, 0.009, (0.0, 1.0, 0.0))
+    for x in (-1.0, 1.0):
+        box(part, IRON, (x * (r_top + 0.006) - 0.011, -0.016, top - 0.06), (x * (r_top + 0.006) + 0.011, 0.016, top + 0.035))
+    return part
+
+
+def build_firewood():
+    part = Part("firewood")
+    rng = np.random.default_rng(23)
+    zc = -0.25
+    logs = ((0.0, 0.0, 0.04), (0.072, 0.012, 0.034), (-0.07, 0.016, 0.036), (0.035, 0.066, 0.031), (-0.036, 0.068, 0.033), (0.004, -0.066, 0.035), (0.07, -0.056, 0.028))
+    for y, dz, r in logs:
+        half = 0.25 + 0.06 * rng.random()
+        shift = 0.08 * (rng.random() - 0.5)
+        tilt = 0.024 * (rng.random(4) - 0.5)
+        wobble = [0.8 + 0.4 * rng.random() for _ in range(7)]
+        rod(part, BARK, WOOD, (-half + shift, y + tilt[0], zc + dz + tilt[1]), (half + shift, y + tilt[2], zc + dz + tilt[3]), r, wobble)
+    for x in (-0.15, 0.15):
+        rod(part, HEMP, None, (x - 0.012, 0.0, zc), (x + 0.012, 0.0, zc), 0.112, [1.0] * 12)
+        beam(part, HEMP, (x, 0.0, zc + 0.112), (x * 0.2, 0.0, -0.01), 0.008, 0.008, (0.0, 1.0, 0.0))
+    return part
+
+
 def noise(shape, scale, rng):
     h, w = shape
     gh = max(2, int(h / scale) + 2)
@@ -369,6 +509,7 @@ def scratches(shape, count, rng, length):
 def paint(size, seed):
     rng = np.random.default_rng(seed)
     albedo = np.zeros((size, size, 3))
+    glow = np.zeros((size, size, 3))
     metal = np.zeros((size, size))
     smooth = np.zeros((size, size))
     height = np.zeros((size, size))
@@ -461,8 +602,35 @@ def paint(size, seed):
     smooth[ys, xs] = 0.2 * paint_mask + 0.15
     height[ys, xs] = 0.6 * paint_mask + 0.2 * stain
 
+    ys, xs = rect(SLAG)
+    shape = (ys.stop - ys.start, xs.stop - xs.start)
+    crust = fbm(shape, shape[0] / 6, rng)
+    cells = fbm(shape, shape[0] / 9, rng)
+    crack = np.clip(1.0 - np.abs(cells - 0.5) * 16.0, 0, 1) * np.clip((0.62 - crust) * 6.0, 0, 1)
+    base = np.array([0.085, 0.07, 0.062])[None, None, :] * (0.75 + 0.5 * crust[..., None])
+    ember = np.array([0.34, 0.12, 0.04])[None, None, :]
+    albedo[ys, xs] = base * (1 - crack[..., None]) + ember * crack[..., None]
+    melt = crack + 0.35 * np.clip((0.6 - crust) * 3.0, 0, 1)
+    rows = np.minimum(np.arange(shape[0]), np.arange(shape[0])[::-1])[:, None]
+    cols = np.minimum(np.arange(shape[1]), np.arange(shape[1])[::-1])[None, :]
+    inset = np.clip((np.minimum(rows, cols) - 12.0) / 12.0, 0, 1)
+    glow[ys, xs] = np.array(EMBER)[None, None, :] * (np.clip(melt, 0, 1) * inset)[..., None]
+    smooth[ys, xs] = 0.08
+    height[ys, xs] = 0.5 * crust - 0.6 * crack
+
+    ys, xs = rect(BARK)
+    shape = (ys.stop - ys.start, xs.stop - xs.start)
+    across = np.linspace(0, 1, shape[1])[None, :]
+    wave = fbm(shape, shape[0] / 3, rng)
+    fine = fbm(shape, 4, rng)
+    fissure = np.clip(1.0 - np.abs(np.sin((across * 14.0 + wave * 2.0) * math.pi)) * 3.0, 0, 1)
+    base = np.array([0.19, 0.15, 0.115])[None, None, :] * (0.7 + 0.45 * fine[..., None])
+    albedo[ys, xs] = base * (1.0 - 0.6 * fissure[..., None])
+    smooth[ys, xs] = 0.1
+    height[ys, xs] = 0.3 * fine - 0.7 * fissure
+
     albedo = np.clip(albedo, 0.0, 1.0)
-    return albedo, np.clip(metal, 0, 1), np.clip(smooth, 0, 1), height
+    return albedo, glow, np.clip(metal, 0, 1), np.clip(smooth, 0, 1), height
 
 
 def normal_from_height(height, strength):
@@ -554,7 +722,7 @@ def run(opts):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     os.makedirs(opts["out"], exist_ok=True)
     size = opts["size"]
-    albedo, metal, smooth, height = paint(size, 7)
+    albedo, glow, metal, smooth, height = paint(size, 7)
     normal = normal_from_height(height, 6.0)
     mask = np.zeros((size, size, 4))
     mask[:, :, 0] = metal
@@ -563,9 +731,10 @@ def run(opts):
     albedo_img = save_png(albedo, os.path.join(opts["out"], MATERIAL + "_albedo.png"), "sRGB")
     normal_img = save_png(normal, os.path.join(opts["out"], MATERIAL + "_normal.png"), "Non-Color")
     save_png(mask, os.path.join(opts["out"], MATERIAL + "_mask.png"), "Non-Color")
+    save_png(glow, os.path.join(opts["out"], MATERIAL + "_emission.png"), "sRGB")
     mat = make_material(albedo_img, normal_img)
     report = {"out": opts["out"], "props": {}}
-    for build in (build_spear, build_shield, build_crossbow, build_pitchfork):
+    for build in (build_spear, build_shield, build_crossbow, build_pitchfork, build_ladle, build_maul, build_bucket, build_firewood):
         part = build()
         obj = to_object(part, mat)
         path = os.path.join(opts["out"], obj.name + ".fbx")

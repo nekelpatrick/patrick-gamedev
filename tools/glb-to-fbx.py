@@ -12,7 +12,8 @@ USAGE = (
     "<in.glb> <out.fbx> <triangles> <height_m> "
     "[--clip NAME] [--skeleton-only] [--fps 30] [--max-texture 2048] [--report out.json] "
     "[--cloth-to-hips] [--pale-knee V] [--dark-cloth] [--dull-gold] [--clear-cloth-crosses] "
-    "[--short-cape H] [--smooth-red R] [--steel-lift F] [--leather-pale V] [--fur-value F] [--cut-bridges]"
+    "[--short-cape H] [--smooth-red R] [--steel-lift F] [--leather-pale V] [--fur-value F] [--cut-bridges] "
+    "[--worn-red V] [--cross-patch] [--cross-drop D] [--front-cross F] [--redden-cross]"
 )
 
 VALUES = {
@@ -26,6 +27,9 @@ VALUES = {
     "--steel-lift": ("steel_lift", float),
     "--leather-pale": ("leather_pale", float),
     "--fur-value": ("fur_value", float),
+    "--worn-red": ("worn_red", float),
+    "--cross-drop": ("cross_drop", float),
+    "--front-cross": ("front_cross", float),
 }
 
 FLAGS = {
@@ -35,6 +39,8 @@ FLAGS = {
     "--dull-gold": "dull_gold",
     "--clear-cloth-crosses": "clear_crosses",
     "--cut-bridges": "cut_bridges",
+    "--cross-patch": "cross_patch",
+    "--redden-cross": "redden_cross",
 }
 
 
@@ -44,7 +50,7 @@ def parse_args():
     opts = {"clip": "", "skeleton_only": False, "fps": 30, "max_texture": 2048, "report": "",
             "cloth_to_hips": False, "pale_knee": 0.0, "dark_cloth": False, "dull_gold": False, "clear_crosses": False,
             "short_cape": 0.0, "smooth_red": 0, "steel_lift": 1.0, "leather_pale": 0.0, "fur_value": 1.0,
-            "cut_bridges": False}
+            "cut_bridges": False, "worn_red": 0.0, "cross_patch": False, "cross_drop": 0.0, "front_cross": 1.0, "redden_cross": False}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -434,6 +440,140 @@ def short_cape(arm, meshes, height, fraction, size):
     return {"cape_faces": removed, "cut": base}
 
 
+def vertex_normals(obj):
+    me = obj.data
+    count = len(me.vertices)
+    nrm = np.empty(count * 3, dtype=np.float64)
+    if hasattr(me, "vertex_normals"):
+        me.vertex_normals.foreach_get("vector", nrm)
+    else:
+        me.vertices.foreach_get("normal", nrm)
+    nrm = nrm.reshape(count, 3) @ np.array(obj.matrix_world)[:3, :3].T
+    return nrm / np.maximum(np.linalg.norm(nrm, axis=1), 1e-6)[:, None]
+
+
+def loop_triangles(obj):
+    me = obj.data
+    if hasattr(me, "calc_loop_triangles"):
+        me.calc_loop_triangles()
+    count = len(me.loop_triangles)
+    verts = np.empty(count * 3, dtype=np.int64)
+    loops = np.empty(count * 3, dtype=np.int64)
+    me.loop_triangles.foreach_get("vertices", verts)
+    me.loop_triangles.foreach_get("loops", loops)
+    uv = np.empty(len(me.loops) * 2, dtype=np.float64)
+    me.uv_layers.active.data.foreach_get("uv", uv)
+    return verts.reshape(count, 3), uv.reshape(-1, 2)[loops.reshape(count, 3)]
+
+
+def splat(obj, values, h, w):
+    verts, uvs = loop_triangles(obj)
+    out = np.zeros((h, w, values.shape[1]), dtype=np.float32)
+    hit = np.zeros((h, w), dtype=bool)
+    pts = uvs * np.array([w, h])
+    for t in range(len(verts)):
+        a, b, c = pts[t]
+        x0 = max(int(np.floor(min(a[0], b[0], c[0]))), 0)
+        y0 = max(int(np.floor(min(a[1], b[1], c[1]))), 0)
+        x1 = min(int(np.ceil(max(a[0], b[0], c[0]))), w - 1)
+        y1 = min(int(np.ceil(max(a[1], b[1], c[1]))), h - 1)
+        d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if x1 < x0 or y1 < y0 or abs(d) < 1e-9:
+            continue
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        l1 = ((b[1] - c[1]) * (gx - c[0]) + (c[0] - b[0]) * (gy - c[1])) / d
+        l2 = ((c[1] - a[1]) * (gx - c[0]) + (a[0] - c[0]) * (gy - c[1])) / d
+        l3 = 1.0 - l1 - l2
+        inside = (l1 >= -0.01) & (l2 >= -0.01) & (l3 >= -0.01)
+        if not inside.any():
+            continue
+        block = l1[:, :, None] * values[verts[t, 0]] + l2[:, :, None] * values[verts[t, 1]] + l3[:, :, None] * values[verts[t, 2]]
+        out[y0:y1 + 1, x0:x1 + 1][inside] = block[inside]
+        hit[y0:y1 + 1, x0:x1 + 1] |= inside
+    return out, hit
+
+
+def dilate(data, hit, rounds):
+    filled = hit.astype(np.float64)
+    data = data.astype(np.float64)
+    for _ in range(rounds):
+        near = box_blur(filled, 1)
+        grow = (filled < 0.5) & (near > 1e-6)
+        if not grow.any():
+            break
+        for ch in range(data.shape[2]):
+            spread = box_blur(data[:, :, ch] * filled, 1) / np.maximum(near, 1e-6)
+            data[:, :, ch] = np.where(grow, spread, data[:, :, ch])
+        filled = np.where(grow, 1.0, filled)
+    return data, filled
+
+
+def bone_heads(arm):
+    if arm is None:
+        return {}
+    return {short_name(b.name).lower(): np.array(arm.matrix_world @ b.head_local) for b in arm.data.bones}
+
+
+def cross_patch(P, N, neck, s, drop, front):
+    u = np.abs(P[:, :, 0] - neck[0])
+    weight = np.zeros(P.shape[:2])
+    depth = np.zeros(P.shape[:2])
+    for side, lift, k in ((-1.0, -drop, front), (1.0, 0.02, 1.0)):
+        v = P[:, :, 2] - (neck[2] - (0.18 - lift) * s)
+        facing = smooth(0.1, 0.3, side * N[:, :, 1]) * (side * (P[:, :, 1] - neck[1]) > 0.0)
+        upright = np.minimum(0.019 * s * k - u, 0.0915 * s * k - np.abs(v))
+        beam = np.minimum(0.019 * s * k - np.abs(v - 0.035 * s * k), 0.0665 * s * k - u)
+        inner = np.maximum(upright, beam)
+        part = smooth(-0.002 * s, 0.002 * s, inner) * facing
+        depth = np.where(part > weight, inner / k, depth)
+        weight = np.maximum(weight, part)
+    edge = smooth(0.007 * s, 0.004 * s, depth)
+    red = np.array([0.56, 0.11, 0.08])[None, None, :] * (1.0 - 0.45 * edge)[:, :, None]
+    return red, weight, np.full(P.shape[:2], 0.35)
+
+
+def chest_region(P, N, neck, hips, s):
+    u = np.abs(P[:, :, 0] - neck[0])
+    z = P[:, :, 2]
+    return (smooth(0.17 * s, 0.15 * s, u) * smooth(hips[2] + 0.04 * s, hips[2] + 0.07 * s, z)
+            * smooth(neck[2] - 0.02 * s, neck[2] - 0.05 * s, z) * smooth(0.05, 0.2, np.abs(N[:, :, 1])))
+
+
+def paint_marks(arm, meshes, height, size, opts):
+    bones = bone_heads(arm)
+    if "neck" not in bones:
+        return {"missing": "neck"}, None, None
+    s = height / 1.8
+    neck = bones["neck"]
+    hips = bones["hips"] if "hips" in bones else neck - np.array([0.0, 0.0, 0.4 * s])
+    stats = {}
+    layer = None
+    chest = None
+    for obj in meshes:
+        px = base_pixels(obj, size)
+        if px is None:
+            continue
+        h, w = px.shape[0], px.shape[1]
+        data, hit = splat(obj, np.concatenate([world_vertices(obj), vertex_normals(obj)], axis=1), h, w)
+        data, covered = dilate(data, hit, 4)
+        P = data[:, :, 0:3]
+        N = data[:, :, 3:6]
+        if opts["cross_patch"]:
+            rgb, weight, detail = cross_patch(P, N, neck, s, opts["cross_drop"], opts["front_cross"])
+            weight = weight * covered
+            if layer is not None and layer["weight"].shape == weight.shape:
+                take = weight > layer["weight"]
+                layer["rgb"][take] = rgb[take]
+                layer["weight"] = np.maximum(layer["weight"], weight)
+            else:
+                layer = {"rgb": rgb, "weight": weight, "detail": detail}
+            stats["cross_patch_pixels"] = int((layer["weight"] > 0.5).sum())
+        if opts["redden_cross"]:
+            region = chest_region(P, N, neck, hips, s) * covered
+            chest = region if chest is None or chest.shape != region.shape else np.maximum(chest, region)
+    return stats, layer, chest
+
+
 def box_blur(a, r):
     pad = np.pad(a, ((r + 1, r), (r + 1, r)), mode="edge")
     c = pad.cumsum(0).cumsum(1)
@@ -495,6 +635,33 @@ def grade_albedo(px, metal, opts):
         keep = 0.35
         rgb = rgb + (soft * (1.0 - keep) + rgb * keep - rgb) * red[:, :, None]
         stats["red_pixels"] = int((red > 0.5).sum())
+    marked = np.zeros_like(mx)
+    chest = opts.get("chest")
+    if chest is not None and chest.shape == mx.shape:
+        h, w = mx.shape
+        r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+        pale = smooth(0.48, 0.58, mx) * cloth
+        frac = box_blur(pale, max(4, w // 80) * 2)
+        hue = ((r > g * 1.4) & (r > b * 1.4)).astype(np.float64)
+        marked = np.clip(box_blur(chest * hue * smooth(0.42, 0.34, mx) * smooth(0.08, 0.18, frac), 1) * 1.3, 0.0, 1.0)
+        detail = np.clip(mx / np.maximum(box_blur(mx, max(4, w // 128)), 1e-3), 0.8, 1.2)
+        red = np.array([0.48, 0.085, 0.065]) * detail[:, :, None]
+        rgb = rgb + (red - rgb) * marked[:, :, None]
+        stats["reddened_pixels"] = int((marked > 0.5).sum())
+    if opts["worn_red"] > 0.0:
+        r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+        red = ((r > g * 1.5) & (r > b * 1.4) & (r > 0.06)).astype(np.float64) * nonmetal * (1.0 - marked)
+        h, w = mx.shape
+        level = np.maximum(box_blur(mx, max(4, w // 64)), 1e-3)
+        fold = np.clip(mx / level, 0.6, 1.4)
+        cell = max(8, w // 40)
+        coarse = np.random.default_rng(11).random((h // cell + 1, w // cell + 1))
+        blot = box_blur(np.kron(coarse, np.ones((cell, cell)))[:h, :w], cell // 2)
+        worn = rgb * (opts["worn_red"] * fold * (0.75 + 0.5 * blot))[:, :, None]
+        dirt = np.array([0.11, 0.08, 0.06]) * fold[:, :, None]
+        worn = worn + (dirt - worn) * (smooth(0.5, 0.8, blot) * 0.65)[:, :, None]
+        rgb = rgb + (worn - rgb) * red[:, :, None]
+        stats["worn_red_pixels"] = int((red > 0.5).sum())
     if opts["steel_lift"] != 1.0 and metal is not None:
         steel = smooth(0.35, 0.65, metal)
         rgb = rgb * (1.0 + (opts["steel_lift"] - 1.0) * steel)[:, :, None]
@@ -530,6 +697,14 @@ def grade_albedo(px, metal, opts):
         graded = rgb * factor[:, :, None] * np.array([1.0, 0.95, 0.87])
         rgb = rgb + (graded - rgb) * weight[:, :, None]
         stats["pale_pixels"] = int((weight > 0.5).sum())
+    paint = opts.get("paint")
+    if paint is not None and paint["weight"].shape == mx.shape:
+        h, w = mx.shape
+        value = rgb.max(axis=2)
+        detail = np.clip(value / np.maximum(box_blur(value, max(4, w // 128)), 1e-3), 0.7, 1.3)
+        target = paint["rgb"] * (1.0 + (detail - 1.0) * paint["detail"])[:, :, None]
+        rgb = rgb + (target - rgb) * paint["weight"][:, :, None]
+        stats["painted_pixels"] = int((paint["weight"] > 0.5).sum())
     out = px.copy()
     out[:, :, :3] = np.clip(rgb, 0.0, 1.0).astype(np.float32)
     return out, stats
@@ -537,7 +712,8 @@ def grade_albedo(px, metal, opts):
 
 def wants_grade(opts):
     return (opts["dull_gold"] or opts["clear_crosses"] or opts["dark_cloth"] or opts["pale_knee"] > 0.0
-            or opts["smooth_red"] > 0 or opts["steel_lift"] != 1.0 or opts["leather_pale"] > 0.0 or opts["fur_value"] != 1.0)
+            or opts["smooth_red"] > 0 or opts["steel_lift"] != 1.0 or opts["leather_pale"] > 0.0 or opts["fur_value"] != 1.0
+            or opts["worn_red"] > 0.0 or opts.get("paint") is not None or opts.get("chest") is not None)
 
 
 def decimate(meshes, target):
@@ -662,10 +838,14 @@ def export_material(mat, stem, folder, max_size, written, opts, grades):
                 grades[stem] = stats
             albedo = write_png(px, os.path.join(folder, stem + "_albedo.png"), "sRGB")
             written.append(os.path.basename(albedo.filepath_raw))
+    paint = opts.get("paint")
     if normal_img is not None:
         px = read_pixels(normal_img, max_size)
         if px is not None:
             px[:, :, 3] = 1.0
+            if paint is not None and paint["weight"].shape == px.shape[:2]:
+                flatten = (paint["weight"] * (1.0 - paint["detail"]))[:, :, None]
+                px[:, :, :3] = px[:, :, :3] + (np.array([0.5, 0.5, 1.0]) - px[:, :, :3]) * flatten
             normal = write_png(px, os.path.join(folder, stem + "_normal.png"), "Non-Color")
             written.append(os.path.basename(normal.filepath_raw))
     if metal_img is not None or rough_img is not None:
@@ -686,6 +866,8 @@ def export_material(mat, stem, folder, max_size, written, opts, grades):
             occ_px = ref_px if occ_img is ref else read_pixels(occ_img, max_size)
             if occ_px is not None and occ_px.shape[:2] == (h, w):
                 mask[:, :, 1] = channel_of(occ_px, occ_ch, 0)
+        if paint is not None and paint["weight"].shape == (h, w):
+            mask[:, :, 1] = mask[:, :, 1] + (1.0 - mask[:, :, 1]) * paint["weight"] * (1.0 - paint["detail"])
         write_png(np.clip(mask, 0.0, 1.0), os.path.join(folder, stem + "_mask.png"), "Non-Color")
         written.append(stem + "_mask.png")
     rebuild_material(mat, stem, albedo, normal)
@@ -808,6 +990,9 @@ def run(opts):
     cape = None
     if meshes and opts["short_cape"] > 0.0 and not opts["skeleton_only"]:
         cape = short_cape(arm, meshes, opts["height"] if opts["height"] > 0.0 else 1.8, opts["short_cape"], opts["max_texture"])
+    marks = None
+    if meshes and not opts["skeleton_only"] and (opts["cross_patch"] or opts["redden_cross"]):
+        marks, opts["paint"], opts["chest"] = paint_marks(arm, meshes, opts["height"] if opts["height"] > 0.0 else 1.8, opts["max_texture"], opts)
 
     tri_before, tri_after = 0, 0
     if meshes and not opts["skeleton_only"]:
@@ -910,6 +1095,7 @@ def run(opts):
         "textures": textures,
         "cloth": cloth,
         "cape": cape,
+        "marks": marks,
         "bridges": bridges,
         "grades": grades,
     }
