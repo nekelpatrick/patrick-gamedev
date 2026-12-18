@@ -34,6 +34,14 @@ namespace TechDemo
         [SerializeField] private float _dashDistance = 6f;
         [SerializeField] private float _dashSeconds = 0.16f;
         [SerializeField] private float _dashCooldown = 0.45f;
+        [SerializeField] private float _dodgeWindow = 0.22f;
+        [SerializeField] private float _counterSeconds = 1.6f;
+        [SerializeField] private float _dodgeSlowScale = 0.35f;
+        [SerializeField] private float _dodgeSlowSeconds = 0.25f;
+        [SerializeField] private float _dodgeDust = 1.6f;
+        [SerializeField] private float _counterArc = 1.35f;
+        [SerializeField] private float _counterReach = 0.6f;
+        [SerializeField] private float _counterHold = 1.8f;
         [SerializeField] private float _howlRadius = 7f;
         [SerializeField] private float _howlCooldown = 8f;
         [SerializeField] private float _howlKnock = 13f;
@@ -62,6 +70,8 @@ namespace TechDemo
         private Combat _combat;
         private CardActor _manCard;
         private CommanderMark _mark;
+        private DodgeWindow _dodge;
+        private Vector2 _dodgeFrom;
         private float _dashLeft;
         private CardActor _wolfCard;
         private Unit _unit;
@@ -82,6 +92,8 @@ namespace TechDemo
         private int _step;
         private int _nextStep;
         private bool _queued;
+        private bool _dodging;
+        private bool _countering;
         private bool _landed;
         private bool _wolf;
         private bool _final;
@@ -108,12 +120,21 @@ namespace TechDemo
 
         public float DashLeft => Mathf.Max(0f, _dashReadyAt - Time.time);
 
+        public int Dodges => _dodge.Dodges;
+
+#if UNITY_INCLUDE_TESTS
+        public int ChainStep => _step;
+
+        public bool Countering => _state == CommanderState.Attack && _countering;
+#endif
+
         public Unit Setup(DemoGame game, DemoContext context, Roster roster, Combat combat, Transform anchor, Vector2 spawn)
         {
             _game = game;
             _context = context;
             _roster = roster;
             _combat = combat;
+            _dodge = new DodgeWindow(_dodgeWindow, _counterSeconds);
             var world = new Vector3(spawn.x, 0f, spawn.y);
             anchor.position = world;
             _manCard = CardFactory.Create(UnitKind.Commander, world, anchor, context);
@@ -143,7 +164,12 @@ namespace TechDemo
             var unit = _unit;
             if (_mark != null)
             {
-                _mark.Tick(_context.Lighting != null ? _context.Lighting.Night : 0f, _markStrength, _state != CommanderState.Down);
+                _mark.Tick(_context.Lighting != null ? _context.Lighting.Night : 0f, _markStrength, _state != CommanderState.Down, _dodge.CounterReady(now));
+            }
+            if (_dodging && !_dodge.IsOpen(now))
+            {
+                _dodging = false;
+                unit.Invulnerable = _state == CommanderState.Down;
             }
             if (unit.HitHold > 0f && _state != CommanderState.Down)
             {
@@ -282,6 +308,7 @@ namespace TechDemo
         {
             var unit = _unit;
             EndDash();
+            _dodge.Close();
             _final = final;
             _state = CommanderState.Down;
             _stateTime = 0f;
@@ -413,7 +440,8 @@ namespace TechDemo
         private void StartAttack(int step, GameInput input)
         {
             _state = CommanderState.Attack;
-            _step = Mathf.Clamp(step, 0, ChainLength - 1);
+            _countering = _dodge.TakeCounter(Time.time);
+            _step = _countering ? ChainLength - 1 : Mathf.Clamp(step, 0, ChainLength - 1);
             _stateTime = 0f;
             _landed = false;
             _queued = false;
@@ -506,16 +534,21 @@ namespace TechDemo
             var unit = _unit;
             var origin = unit.Position;
             var facing = unit.Facing;
-            var reach = step.Reach + _reachBonus;
+            var reach = step.Reach + _reachBonus + (_countering ? _counterReach : 0f);
+            var arc = _countering ? Mathf.Min(360f, step.Arc * _counterArc) : step.Arc;
             var stun = heavy ? 0.45f : 0.2f;
-            var hits = _combat.Sweep(unit, origin, facing, reach, step.Arc, step.Damage, step.Knock, step.Lift, stun, Team.Rust, true);
+            var hits = _combat.Sweep(unit, origin, facing, reach, arc, step.Damage, step.Knock, step.Lift, stun, Team.Rust, true);
             Weigh(facing, heavy);
-            hits += _game.StrikeMouths(origin, facing, reach, step.Arc, step.Damage);
-            hits += _game.StrikeSurvivor(origin, facing, reach, step.Arc, step.Damage);
-            hits += _combat.HitProps(origin, facing, reach, step.Arc, step.Damage, step.Knock * 1.5f + 3f, Team.Order);
+            hits += _game.StrikeMouths(origin, facing, reach, arc, step.Damage);
+            hits += _game.StrikeSurvivor(origin, facing, reach, arc, step.Damage);
+            hits += _combat.HitProps(origin, facing, reach, arc, step.Damage, step.Knock * 1.5f + 3f, Team.Order);
             var facing3 = new Vector3(facing.x, 0f, facing.y);
             var slashAt = unit.World + Vector3.up * (unit.Lift + unit.Card.Height * 0.5f) + facing3 * (reach * 0.45f);
             _combat.Effect(_wolf ? VfxKind.ClawSlash : VfxKind.Slash, slashAt, facing3, reach / 2.6f * (heavy ? 1.35f : 1f));
+            if (_countering)
+            {
+                _combat.Effect(VfxKind.GoldSparks, slashAt, facing3, 1.1f);
+            }
             if (heavy || _wolf)
             {
                 _game.BurnStrike(origin + facing * (reach * _burnReachShare), _wolf ? (heavy ? _clawHeavyBurn : _clawBurn) : _heavyBurn);
@@ -530,7 +563,7 @@ namespace TechDemo
             }
             if (_context.HitStop != null)
             {
-                _context.HitStop.Freeze(step.Freeze);
+                _context.HitStop.Freeze(_countering ? step.Freeze * _counterHold : step.Freeze);
             }
             if (_context.CameraRig != null)
             {
@@ -599,6 +632,9 @@ namespace TechDemo
             _queued = false;
             unit.Invulnerable = true;
             unit.Ghost = true;
+            _dodge.Open(now);
+            _dodging = true;
+            _dodgeFrom = unit.Position;
             _dashLeft = _dashDistance;
             unit.Move = _dashDirection * (_dashDistance / _dashSeconds);
             _combat.Effect(VfxKind.Dust, unit.World, new Vector3(-_dashDirection.x, 0.2f, -_dashDirection.y), 1.1f);
@@ -637,8 +673,34 @@ namespace TechDemo
 
         private void EndDash()
         {
-            _unit.Invulnerable = false;
             _unit.Ghost = false;
+        }
+
+        internal bool TryDodge(in ThreatArea area, float now)
+        {
+            var unit = _unit;
+            if (_state == CommanderState.Down || !_dodge.IsOpen(now))
+            {
+                return false;
+            }
+            if (!area.Covers(unit.Position, unit.Radius) && !area.Covers(_dodgeFrom, unit.Radius))
+            {
+                return false;
+            }
+            if (!_dodge.TryDodge(now))
+            {
+                return false;
+            }
+            var from = new Vector3(_dodgeFrom.x, 0f, _dodgeFrom.y);
+            _combat.Effect(VfxKind.Dust, from, Vector3.up, _dodgeDust);
+            _combat.Effect(VfxKind.GoldSparks, unit.Chest, Vector3.up, 0.7f);
+            _combat.Sound(SfxKind.Dash, unit.World, 1f, 0.04f);
+            _combat.Sound(SfxKind.Swing, from, 0.6f, 0.04f);
+            if (_context.HitStop != null)
+            {
+                _context.HitStop.SlowMotion(_dodgeSlowScale, _dodgeSlowSeconds);
+            }
+            return true;
         }
 
         private void TryHowl(float now)

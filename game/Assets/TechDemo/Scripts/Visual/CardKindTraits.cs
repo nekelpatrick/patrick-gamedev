@@ -40,6 +40,11 @@ namespace TechDemo
             return kind == UnitKind.Aldeao || kind == UnitKind.Aldea || kind == UnitKind.Chaplain;
         }
 
+        public static bool Upright(UnitKind kind)
+        {
+            return kind == UnitKind.CaoDeFerro;
+        }
+
         public static ModelProp HeldProp(UnitKind kind)
         {
             switch (kind)
@@ -54,6 +59,12 @@ namespace TechDemo
                     return ModelProp.Crossbow;
                 case UnitKind.Aldeao:
                     return ModelProp.Pitchfork;
+                case UnitKind.Aldea:
+                    return ModelProp.Bucket;
+                case UnitKind.Fundidor:
+                    return ModelProp.Ladle;
+                case UnitKind.Bigorna:
+                    return ModelProp.Maul;
                 default:
                     return ModelProp.None;
             }
@@ -61,7 +72,15 @@ namespace TechDemo
 
         public static ModelProp ArmProp(UnitKind kind)
         {
-            return kind == UnitKind.Templar ? ModelProp.Shield : ModelProp.None;
+            switch (kind)
+            {
+                case UnitKind.Templar:
+                    return ModelProp.Shield;
+                case UnitKind.Aldea:
+                    return ModelProp.Firewood;
+                default:
+                    return ModelProp.None;
+            }
         }
 
         public static CardKindTraits For(UnitKind kind)
@@ -73,7 +92,7 @@ namespace TechDemo
                 case UnitKind.Aldea:
                     return new CardKindTraits(CardGait.Wary, 3f, 0.8f, 1f, 0f, 0f, false, true, new Color(0.88f, 0.8f, 0.68f), new Color(1.03f, 0.95f, 0.83f), 0.08f, 7.5f, 0f);
                 case UnitKind.Faminto:
-                    return new CardKindTraits(CardGait.Shamble, 4f, 1.9f, 0.45f, 1.1f, 0.45f, true, true, new Color(0.8f, 0.82f, 0.79f), new Color(1.06f, 0.86f, 0.7f), 0.1f, 0f, 0.9f);
+                    return new CardKindTraits(CardGait.Shamble, 4f, 1.9f, 0.45f, 1.1f, 0.45f, true, true, new Color(0.86f, 0.89f, 0.86f), new Color(0.98f, 0.94f, 0.87f), 0.1f, 0f, 0.9f);
                 default:
                     return new CardKindTraits(CardGait.Steady, 0f, 1f, 1f, 0f, 0.7f, true, false, Color.white, Color.white, 0f, 0f, 0f);
             }

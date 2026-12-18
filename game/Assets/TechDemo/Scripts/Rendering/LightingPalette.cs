@@ -39,7 +39,7 @@ namespace TechDemo
         public static readonly Color DayFog = new Color(0.64f, 0.6f, 0.52f);
         public static readonly Color DayFilter = new Color(1f, 0.98f, 0.95f);
 
-        public static readonly Color NightTakenSky = new Color(0.2f, 0.21f, 0.23f);
+        public static readonly Color NightTakenSky = new Color(0.21f, 0.21f, 0.215f);
         public static readonly Color NightTakenEquator = new Color(0.2f, 0.2f, 0.2f);
         public static readonly Color NightTakenGround = new Color(0.1f, 0.097f, 0.094f);
         public static readonly Color NightTakenFog = new Color(0.085f, 0.09f, 0.1f);
@@ -90,8 +90,8 @@ namespace TechDemo
 
         public static LightLook Day => new LightLook(DaySky, DayEquator, DayGround, DayFog, DayFogStart, DayFogEnd, 0.1f, 12f, -5f, DayFilter, 0.24f, 4f);
 
-        public static LightLook NightTaken => new LightLook(NightTakenSky, NightTakenEquator, NightTakenGround, NightTakenFog, NightTakenFogStart, NightTakenFogEnd, 0.27f, 14f, -20f, NightFilter, 0.4f, -2f);
+        public static LightLook NightTaken => new LightLook(NightTakenSky, NightTakenEquator, NightTakenGround, NightTakenFog, NightTakenFogStart, NightTakenFogEnd, 0.27f, 4f, -20f, NightFilter, 0.3f, -2f);
 
-        public static LightLook Night => new LightLook(NightSky, NightEquator, NightGround, NightFog, NightFogStart, NightFogEnd, 0.25f, 14f, -22f, NightFilter, 0.42f, -2f);
+        public static LightLook Night => new LightLook(NightSky, NightEquator, NightGround, NightFog, NightFogStart, NightFogEnd, 0.25f, 4f, -22f, NightFilter, 0.3f, -2f);
     }
 }

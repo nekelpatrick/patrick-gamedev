@@ -6,15 +6,18 @@ namespace TechDemo
     public sealed class CommanderMark
     {
         public const int Segments = 48;
+        private const float ArmedBoost = 1.5f;
 
         private static readonly Color DayColor = new Color(1f, 0.7f, 0.28f, 1f);
         private static readonly Color NightColor = new Color(0.94f, 0.91f, 0.84f, 1f);
+        private static readonly Color ArmedColor = new Color(1f, 0.88f, 0.6f, 1f);
 
         private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
         private readonly Renderer _renderer;
         private Mesh _mesh;
         private float _night = -1f;
         private bool _shown = true;
+        private bool _armed;
 
         public CommanderMark(Transform anchor, Material glow, float radius, float width)
         {
@@ -57,9 +60,10 @@ namespace TechDemo
             _mesh = null;
         }
 
-        public static Color Tint(float night, float strength)
+        public static Color Tint(float night, float strength, bool armed)
         {
-            var color = Color.Lerp(DayColor, NightColor, Mathf.Clamp01(night)) * Mathf.Max(0f, strength);
+            var power = Mathf.Max(0f, strength);
+            var color = armed ? ArmedColor * (power * ArmedBoost) : Color.Lerp(DayColor, NightColor, Mathf.Clamp01(night)) * power;
             color.a = 1f;
             return color;
         }
@@ -105,7 +109,7 @@ namespace TechDemo
             return mesh;
         }
 
-        public void Tick(float night, float strength, bool shown)
+        public void Tick(float night, float strength, bool shown, bool armed)
         {
             if (_renderer == null)
             {
@@ -116,12 +120,13 @@ namespace TechDemo
                 _shown = shown;
                 _renderer.enabled = shown;
             }
-            if (Mathf.Abs(night - _night) < 0.02f)
+            if (armed == _armed && Mathf.Abs(night - _night) < 0.02f)
             {
                 return;
             }
+            _armed = armed;
             _night = night;
-            var color = Tint(night, strength);
+            var color = Tint(night, strength, armed);
             _block.SetColor(ArenaMaterials.BaseColorId, color);
             _block.SetColor(ArenaMaterials.ColorId, color);
             _renderer.SetPropertyBlock(_block);

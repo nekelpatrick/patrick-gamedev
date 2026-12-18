@@ -475,6 +475,10 @@ namespace TechDemo
             _model.SetPositionAndRotation(position, rotation);
             Paint();
             _player.Tick(dt);
+            if (_attackTime >= 0f && _kind.Prop == ModelProp.Crossbow)
+            {
+                ModelReach.Grip(_rig.LeftUpperArm, _rig.LeftLowerArm, _rig.LeftHand, _rig.Prop, _model, ModelReach.Weight(_attackTime, _strikeEnd));
+            }
             if (_riseFromLie)
             {
                 _liePose.Blend(_rig.Bones, ModelMotionMath.RiseBlend(_riseTime, _riseLength, _system.RiseFromLieShare));

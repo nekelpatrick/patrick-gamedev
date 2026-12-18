@@ -22,6 +22,7 @@ namespace TechDemo
         public const string RustGroundMaterial = Materials + "RustGround";
         public const string FxAdditiveMaterial = Materials + "FxAdditive";
         public const string FxAlphaMaterial = Materials + "FxAlpha";
+        public const string ThreatScorchMaterial = Materials + "ThreatScorch";
 
         public const string GrassAlbedo = Textures + "grass_albedo";
         public const string GrassHeight = Textures + "grass_height";

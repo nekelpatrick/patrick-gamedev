@@ -67,6 +67,8 @@ namespace TechDemo
         [SerializeField] private bool _cullOffscreen = true;
         [SerializeField] private float _cullMargin = 4.5f;
         [SerializeField] private int _seed = 1337;
+        [SerializeField] private Color _orderTone = new Color(1.04f, 1f, 0.92f, 1f);
+        [SerializeField] private Color _hordeTone = new Color(0.66f, 0.7f, 0.66f, 1f);
 
         private readonly List<Object> _owned = new List<Object>(128);
         private readonly CardKindAssets[] _assets = new CardKindAssets[KindCount];
@@ -140,6 +142,11 @@ namespace TechDemo
         public float NextRandom()
         {
             return _random != null ? _random.Value() : 0.5f;
+        }
+
+        public Color TeamTone(bool rust)
+        {
+            return rust ? _hordeTone : _orderTone;
         }
 
         public void Register(CardActor actor)

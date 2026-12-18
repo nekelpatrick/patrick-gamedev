@@ -54,7 +54,6 @@ namespace TechDemo
                 case UnitKind.Wolf:
                 case UnitKind.Enferrujado:
                 case UnitKind.CaoDeFerro:
-                case UnitKind.Bigorna:
                 case UnitKind.Fundidor:
                 case UnitKind.Faminto:
                     return ClawClip;
@@ -85,6 +84,14 @@ namespace TechDemo
                     return "shield";
                 case ModelProp.Pitchfork:
                     return "pitchfork";
+                case ModelProp.Ladle:
+                    return "ladle";
+                case ModelProp.Maul:
+                    return "maul";
+                case ModelProp.Bucket:
+                    return "bucket";
+                case ModelProp.Firewood:
+                    return "firewood";
                 default:
                     return null;
             }

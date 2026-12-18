@@ -79,11 +79,6 @@ namespace TechDemo
             return new BannerCloth(cloth, wind, kit.Range(0f, 100f));
         }
 
-        public void Tick(float time)
-        {
-            Tick(time, true);
-        }
-
         public void Tick(float time, bool near)
         {
             if (_cloth == null)
@@ -95,15 +90,14 @@ namespace TechDemo
                 if (!_still)
                 {
                     _still = true;
-                    _cloth.randomAcceleration = Vector3.zero;
-                    _cloth.externalAcceleration = Vector3.zero;
+                    _cloth.enabled = false;
                 }
                 return;
             }
             if (_still)
             {
                 _still = false;
-                _cloth.randomAcceleration = RandomGust;
+                _cloth.enabled = true;
             }
             var gust = 0.35f + 1.1f * Mathf.PerlinNoise(time * 0.31f, _seed) + 0.35f * Mathf.PerlinNoise(time * 1.7f, _seed + 9.4f);
             _cloth.externalAcceleration = _wind * gust;

@@ -34,6 +34,7 @@ namespace TechDemo.Editor
             Guard("BlightAssets.EnsurePropFade", BlightAssets.EnsurePropFade, failures);
             Guard("VfxAssets.Ensure", VfxAssets.Ensure, failures);
             Guard("CardOutlineAssets.Ensure", EnsureOutline, failures);
+            Guard("ThreatScorchAssets.Ensure", EnsureScorch, failures);
             AssetDatabase.SaveAssets();
             RenderSceneSetup.Run();
             AssetDatabase.SaveAssets();
@@ -80,6 +81,14 @@ namespace TechDemo.Editor
             if (!CardOutlineAssets.Ensure())
             {
                 throw new InvalidOperationException("CardOutlineAssets.Ensure could not make the outline material");
+            }
+        }
+
+        private static void EnsureScorch()
+        {
+            if (!ThreatScorchAssets.Ensure())
+            {
+                throw new InvalidOperationException("ThreatScorchAssets.Ensure could not make the scorch material");
             }
         }
 

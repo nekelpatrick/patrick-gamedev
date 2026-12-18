@@ -43,7 +43,6 @@ namespace TechDemo
         public static readonly Color MistDay = new Color(0.86f, 0.76f, 0.6f);
         public static readonly Color MistNight = new Color(0.32f, 0.36f, 0.42f);
         public static readonly Color CleanseFire = new Color(1f, 0.72f, 0.3f);
-        public static readonly Color CleanseFireMid = new Color(1f, 0.8f, 0.55f);
         public static readonly Color CleanseFireCool = new Color(0.86f, 0.36f, 0.14f);
         public static readonly Color Iron = new Color(0.16f, 0.13f, 0.12f);
         public static readonly Color ThornDust = new Color(0.38f, 0.25f, 0.18f);

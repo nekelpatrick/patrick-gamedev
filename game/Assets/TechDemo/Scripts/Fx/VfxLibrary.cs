@@ -542,7 +542,7 @@ namespace TechDemo
             _crumble.Play(position, direction, scale);
             if (_flashes != null && scale <= _crumbleFlashScale)
             {
-                _flashes.Flash(new Vector3(position.x, 0.9f, position.z), FxPalette.LightEmber, 1.6f, 4.5f * Mathf.Max(0.6f, scale), 0.3f);
+                _flashes.Flash(new Vector3(position.x, 0.9f, position.z), FxPalette.LightEmber, 1.2f, 3f * Mathf.Max(0.6f, scale), 0.25f);
             }
         }
 
@@ -557,7 +557,7 @@ namespace TechDemo
             switch (kind)
             {
                 case VfxKind.DeathBurst:
-                    _flashes.Flash(position + Vector3.up * 0.3f, HitTones.For(night).DeathLight, 4.5f, 5f * s, 0.22f);
+                    _flashes.Flash(position + Vector3.up * 0.3f, HitTones.For(night).DeathLight, 2.4f, 3f * s, 0.18f);
                     break;
                 case VfxKind.CleanseRing:
                     _flashes.Flash(new Vector3(position.x, 1.2f, position.z), FxPalette.LightGold, _ringFlash, Mathf.Min(9f * s, 12f), _ringFlashSeconds);
@@ -566,7 +566,7 @@ namespace TechDemo
                     _flashes.Flash(position, FxPalette.LightWolf, 7f, 8f * s, 0.9f);
                     break;
                 case VfxKind.SlagSplash:
-                    _burns.Burn(new Vector3(position.x, 0.6f, position.z), FxPalette.LightEmber, 4f, 5f * s, 3f);
+                    _burns.Burn(new Vector3(position.x, 0.6f, position.z), FxPalette.LightEmber, 1.6f, 2.4f * s, 3f);
                     break;
                 case VfxKind.MouthCollapse:
                     _burns.Burn(new Vector3(position.x, 1f, position.z), FxPalette.LightEmber, _collapseBurn, Mathf.Min(10f * s, 12f), _collapseBurnSeconds);

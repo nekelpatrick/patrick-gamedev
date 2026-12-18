@@ -1,0 +1,161 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace TechDemo
+{
+    internal sealed class ThreatMarks
+    {
+        private const int Capacity = 24;
+        private const float Lift = 0.06f;
+
+        private static readonly int ThreatId = Shader.PropertyToID("_Threat");
+        private static readonly int NightId = Shader.PropertyToID("_Night");
+
+        private readonly ThreatArea[] _areas = new ThreatArea[Capacity];
+        private readonly float[] _fills = new float[Capacity];
+        private readonly Transform[] _marks = new Transform[Capacity];
+        private readonly MeshFilter[] _meshes = new MeshFilter[Capacity];
+        private readonly MeshRenderer[] _renderers = new MeshRenderer[Capacity];
+        private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
+        private readonly Mesh _disc;
+        private readonly Mesh _lane;
+        private int _count;
+        private int _published;
+        private int _shown;
+
+        public ThreatMarks(GameMaterials materials, Transform parent)
+        {
+            _disc = Quad("Threat Disc", -1f);
+            _lane = Quad("Threat Lane", 0f);
+            var material = materials.Make(DemoPaths.ThreatScorchMaterial, null, Color.white, null);
+            var root = new GameObject("Threat Marks").transform;
+            root.SetParent(parent, false);
+            for (var i = 0; i < Capacity; i++)
+            {
+                var host = new GameObject("Threat Mark");
+                _marks[i] = host.transform;
+                _marks[i].SetParent(root, false);
+                _meshes[i] = host.AddComponent<MeshFilter>();
+                var renderer = host.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                renderer.lightProbeUsage = LightProbeUsage.Off;
+                renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                renderer.enabled = false;
+                _renderers[i] = renderer;
+            }
+        }
+
+        public void Begin()
+        {
+            _count = 0;
+        }
+
+        public void Add(in ThreatArea area, float fill)
+        {
+            if (_count >= Capacity)
+            {
+                return;
+            }
+            _areas[_count] = area;
+            _fills[_count] = Mathf.Clamp01(fill);
+            _count++;
+        }
+
+        public void End(float night)
+        {
+            for (var i = 0; i < _count; i++)
+            {
+                Place(i, night);
+            }
+            for (var i = _count; i < _shown; i++)
+            {
+                _renderers[i].enabled = false;
+            }
+            _shown = _count;
+            _published = _count;
+        }
+
+        public bool Threatened(Vector2 point, float pad, float minFill, out Vector2 away)
+        {
+            for (var i = 0; i < _published; i++)
+            {
+                if (_fills[i] >= minFill && _areas[i].Covers(point, pad))
+                {
+                    away = _areas[i].Away(point);
+                    return true;
+                }
+            }
+            away = Vector2.zero;
+            return false;
+        }
+
+        public void Release()
+        {
+            Object.Destroy(_disc);
+            Object.Destroy(_lane);
+        }
+
+        private void Place(int index, float night)
+        {
+            var area = _areas[index];
+            var mark = _marks[index];
+            var origin = new Vector3(area.Origin.x, Lift, area.Origin.y);
+            if (area.IsLane)
+            {
+                var rotation = Quaternion.LookRotation(new Vector3(area.Direction.x, 0f, area.Direction.y), Vector3.up);
+                mark.SetPositionAndRotation(origin, rotation);
+                mark.localScale = new Vector3(Mathf.Max(0.01f, area.HalfWidth), 1f, Mathf.Max(0.01f, area.Size));
+                Swap(_meshes[index], _lane);
+            }
+            else
+            {
+                var radius = Mathf.Max(0.01f, area.Size);
+                mark.SetPositionAndRotation(origin, Quaternion.identity);
+                mark.localScale = new Vector3(radius, 1f, radius);
+                Swap(_meshes[index], _disc);
+            }
+            var renderer = _renderers[index];
+            _block.SetVector(ThreatId, new Vector4(_fills[index], area.IsLane ? 1f : 0f, area.Size, area.HalfWidth));
+            _block.SetFloat(NightId, night);
+            renderer.SetPropertyBlock(_block);
+            if (index >= _shown)
+            {
+                renderer.enabled = true;
+            }
+        }
+
+        private static void Swap(MeshFilter filter, Mesh mesh)
+        {
+            if (filter.sharedMesh != mesh)
+            {
+                filter.sharedMesh = mesh;
+            }
+        }
+
+        private static Mesh Quad(string name, float near)
+        {
+            var vertices = new[]
+            {
+                new Vector3(-1f, 0f, near),
+                new Vector3(1f, 0f, near),
+                new Vector3(-1f, 0f, 1f),
+                new Vector3(1f, 0f, 1f)
+            };
+            var uvs = new Vector2[vertices.Length];
+            for (var i = 0; i < vertices.Length; i++)
+            {
+                uvs[i] = new Vector2(vertices[i].x, vertices[i].z);
+            }
+            var mesh = new Mesh();
+            mesh.name = name;
+            mesh.vertices = vertices;
+            mesh.uv = uvs;
+            mesh.triangles = new[] { 0, 2, 1, 1, 2, 3 };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+    }
+}

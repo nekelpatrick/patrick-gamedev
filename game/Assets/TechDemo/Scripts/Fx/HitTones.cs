@@ -57,8 +57,8 @@ namespace TechDemo
             }
             return new HitTones(
                 FxPalette.WarmWhite, FxPalette.GoldPale,
-                FxPalette.WarmWhite, FxPalette.GoldPale, FxPalette.Gold, FxPalette.EmberDeep,
-                FxPalette.GoldPale, FxPalette.Gold, FxPalette.Gold, FxPalette.Ember,
+                FxPalette.SlagHot, FxPalette.Slag, FxPalette.Ember, FxPalette.EmberDeep,
+                FxPalette.Gold, FxPalette.Slag, FxPalette.Slag, FxPalette.EmberDeep,
                 FxPalette.SlagHot, FxPalette.Ember, FxPalette.Ember, FxPalette.EmberDeep,
                 FxPalette.Slag, FxPalette.Ember,
                 FxPalette.LightEmber);

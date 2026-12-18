@@ -31,6 +31,18 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void HitTones_Day_SparksBurnOrangeNotPaleGold()
+        {
+            var day = HitTones.For(false);
+            var sparks = new[] { day.SparkHot, day.SparkCool, day.SparkMiddle, day.MoteCool, day.MoteMiddle };
+            for (var i = 0; i < sparks.Length; i++)
+            {
+                Assert.Less(sparks[i].b, 0.55f, "day spark tone " + i + " is pale: " + sparks[i]);
+                Assert.Greater(sparks[i].r - sparks[i].b, 0.45f, "day spark tone " + i + " lost its heat: " + sparks[i]);
+            }
+        }
+
+        [Test]
         public void HitTones_NightVariant_OnlyForTheHitAndTheKill()
         {
             Assert.IsTrue(HitTones.HasNightVariant(VfxKind.HitSpark));

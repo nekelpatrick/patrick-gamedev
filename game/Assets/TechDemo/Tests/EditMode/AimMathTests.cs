@@ -87,5 +87,19 @@ namespace TechDemo.Tests
             Assert.AreEqual(1, AimMath.StepIndex(2, 4, 3));
             Assert.AreEqual(2, AimMath.StepIndex(3, 4, 3));
         }
+
+        [Test]
+        public void Lead_TargetRunsSideways_AimsWhereItWillBe()
+        {
+            var aim = AimMath.Lead(Vector2.zero, new Vector2(3f, 0f), new Vector2(0f, 6f), 0.2f, Vector2.up);
+            Assert.AreEqual(1f, aim.magnitude, 1e-4f);
+            Assert.AreEqual(Mathf.Atan2(1.2f, 3f), Mathf.Atan2(aim.y, aim.x), 1e-4f);
+        }
+
+        [Test]
+        public void Lead_TargetOnTopOfTheHunter_KeepsTheFallback()
+        {
+            Assert.AreEqual(Vector2.left, AimMath.Lead(Vector2.one, Vector2.one, Vector2.zero, 0.2f, Vector2.left));
+        }
     }
 }

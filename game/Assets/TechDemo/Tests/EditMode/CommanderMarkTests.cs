@@ -24,14 +24,29 @@ namespace TechDemo.Tests
         [Test]
         public void CommanderMark_DayAndNight_WarmGoldThenBoneWhite()
         {
-            var day = CommanderMark.Tint(0f, 1f);
-            var night = CommanderMark.Tint(1f, 1f);
+            var day = CommanderMark.Tint(0f, 1f, false);
+            var night = CommanderMark.Tint(1f, 1f, false);
             Assert.Greater(day.r - day.b, 0.5f, "the day mark is not warm gold");
             Assert.Less(night.r - night.b, 0.15f, "the night mark is not bone white");
             Assert.Greater(night.b, 0.8f, "the night mark is too dim to find");
             Assert.AreEqual(1f, night.a, 1e-5f);
-            var off = CommanderMark.Tint(0.5f, 0f);
+            var off = CommanderMark.Tint(0.5f, 0f, false);
             Assert.AreEqual(0f, off.r + off.g + off.b, 1e-5f, "zero strength still glows");
+        }
+
+        [Test]
+        public void CommanderMark_CounterReady_BurnsPaleGoldUnlikeAThreat()
+        {
+            var day = CommanderMark.Tint(0f, 1f, false);
+            var night = CommanderMark.Tint(1f, 1f, false);
+            var armed = CommanderMark.Tint(1f, 1f, true);
+            Assert.Greater(armed.r + armed.g + armed.b, night.r + night.g + night.b + 0.8f, "the ready counter is no brighter than the night mark");
+            Assert.Greater(armed.g / armed.r, day.g / day.r + 0.1f, "the ready counter is as orange as the day mark");
+            Assert.Greater(armed.g / armed.r, 0.8f, "the ready counter reads as ember, the colour of a threat");
+            Assert.Greater(armed.r - armed.b, night.r - night.b + 0.3f, "the ready counter looks like the night mark");
+            Assert.AreEqual(1f, armed.a, 1e-5f);
+            var off = CommanderMark.Tint(0f, 0f, true);
+            Assert.AreEqual(0f, off.r + off.g + off.b, 1e-5f, "zero strength still glows when armed");
         }
 
         [Test]
@@ -60,7 +75,7 @@ namespace TechDemo.Tests
             var mark = new CommanderMark(anchor.transform, null, 0.7f, 0.2f);
             Assert.IsFalse(mark.Built);
             Assert.AreEqual(0, anchor.transform.childCount);
-            Assert.DoesNotThrow(() => mark.Tick(1f, 1f, false));
+            Assert.DoesNotThrow(() => mark.Tick(1f, 1f, false, false));
         }
 
         [Test]
@@ -78,9 +93,9 @@ namespace TechDemo.Tests
             var child = anchor.transform.GetChild(0);
             _made.Add(child.GetComponent<MeshFilter>().sharedMesh);
             Assert.AreEqual(0.05f, child.localPosition.y, 1e-5f);
-            mark.Tick(0f, 1f, false);
+            mark.Tick(0f, 1f, false, false);
             Assert.IsFalse(mark.Shown, "the mark stays lit while he is down");
-            mark.Tick(0f, 1f, true);
+            mark.Tick(0f, 1f, true, false);
             Assert.IsTrue(mark.Shown, "the mark does not come back when he rises");
         }
 

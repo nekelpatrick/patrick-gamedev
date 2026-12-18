@@ -25,6 +25,7 @@ namespace TechDemo
         private const float SlagDamage = 12f;
         private const float SlagKnock = 3.5f;
         private const float SlagEmberEvery = 0.08f;
+        private const float SlagGrace = 0.6f;
         private const float PatchSeconds = 4.5f;
         private const float PatchTick = 0.3f;
         private const float PatchDamage = 3.2f;
@@ -56,7 +57,10 @@ namespace TechDemo
         private readonly Vector3[] _slagVelocities = new Vector3[SlagCapacity];
         private readonly float[] _slagEmber = new float[SlagCapacity];
         private readonly float[] _slagLife = new float[SlagCapacity];
+        private readonly float[] _slagFlight = new float[SlagCapacity];
+        private readonly Vector2[] _slagTargets = new Vector2[SlagCapacity];
         private readonly bool[] _slagActive = new bool[SlagCapacity];
+        private readonly ThreatMarks _threats;
 
         private readonly Transform[] _patchBodies = new Transform[PatchCapacity];
         private readonly MeshRenderer[] _patchMeshes = new MeshRenderer[PatchCapacity];
@@ -67,11 +71,12 @@ namespace TechDemo
         private readonly float[] _patchPhase = new float[PatchCapacity];
         private readonly bool[] _patchActive = new bool[PatchCapacity];
 
-        public Projectiles(Roster roster, Combat combat, SeededRandom random, GameMaterials materials, Transform parent)
+        public Projectiles(Roster roster, Combat combat, SeededRandom random, GameMaterials materials, ThreatMarks threats, Transform parent)
         {
             _roster = roster;
             _combat = combat;
             _random = random;
+            _threats = threats;
             var root = new GameObject("Projectiles").transform;
             root.SetParent(parent, false);
             var boltMaterial = materials.Make(DemoPaths.WoodMaterial, DemoPaths.IronMaterial, GamePalette.BoltShaft, null);
@@ -183,7 +188,9 @@ namespace TechDemo
             _slagPositions[slot] = from;
             _slagVelocities[slot] = velocity;
             _slagEmber[slot] = 0f;
-            _slagLife[slot] = flightTime + 0.6f;
+            _slagLife[slot] = flightTime + SlagGrace;
+            _slagFlight[slot] = flightTime;
+            _slagTargets[slot] = new Vector2(to.x, to.z);
             _slagActive[slot] = true;
             var body = _slagBodies[slot];
             body.position = from;
@@ -326,6 +333,8 @@ namespace TechDemo
                     continue;
                 }
                 _slagBodies[i].SetPositionAndRotation(position, facingCamera);
+                var left = _slagLife[i] - SlagGrace;
+                _threats.Add(ThreatArea.Disc(_slagTargets[i], SlagRadius), ThreatArea.Fill(_slagFlight[i] - left, _slagFlight[i]));
             }
         }
 
@@ -337,6 +346,7 @@ namespace TechDemo
             _combat.Effect(VfxKind.SlagSplash, position, Vector3.up, 1.2f);
             _combat.Sound(SfxKind.Slag, position, 0.75f, 0.05f);
             var center = new Vector2(position.x, position.z);
+            _combat.Evade(ThreatArea.Disc(center, SlagRadius));
             var order = _roster.Order;
             for (var i = 0; i < order.Count; i++)
             {

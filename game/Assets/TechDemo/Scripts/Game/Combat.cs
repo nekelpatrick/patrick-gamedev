@@ -173,6 +173,11 @@ namespace TechDemo
             return true;
         }
 
+        public bool Evade(in ThreatArea area)
+        {
+            return _game.Dodged(area);
+        }
+
         public void Burn(Unit target, float damage)
         {
             if (!target.Alive || target.Invulnerable || _game.Spared(target))

@@ -10,6 +10,13 @@ namespace TechDemo
         private static readonly Plane Ground = new Plane(Vector3.up, Vector3.zero);
 
         private readonly MouseIntent _mouse = new MouseIntent();
+#if UNITY_INCLUDE_TESTS
+        private Vector2 _fedMove;
+        private bool _fed;
+        private bool _fedAttack;
+        private bool _fedDash;
+        private bool _fedRestart;
+#endif
 
         public Vector2 Move;
         public Vector3 AimPoint;
@@ -40,13 +47,39 @@ namespace TechDemo
             Focus = 0;
         }
 
+#if UNITY_INCLUDE_TESTS
+        public void Feed(Vector2 move, bool attack, bool dash, bool restart)
+        {
+            _fed = true;
+            _fedMove = move;
+            _fedAttack = attack;
+            _fedDash = dash;
+            _fedRestart = restart;
+        }
+#endif
+
         public void Read(Camera camera, float now, bool keyboardOnly)
         {
             Clear();
-            if (!Application.isFocused)
+            if (Application.isFocused)
+            {
+                ReadDevices(camera, now, keyboardOnly);
+            }
+#if UNITY_INCLUDE_TESTS
+            if (!_fed)
             {
                 return;
             }
+            _fed = false;
+            Move = _fedMove;
+            Attack |= _fedAttack;
+            Dash |= _fedDash;
+            Restart |= _fedRestart;
+#endif
+        }
+
+        private void ReadDevices(Camera camera, float now, bool keyboardOnly)
+        {
             if (keyboardOnly)
             {
                 UsingPad = false;

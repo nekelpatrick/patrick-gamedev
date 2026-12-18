@@ -17,14 +17,16 @@ namespace TechDemo.Editor
         public const string AlbedoSuffix = "_albedo";
         public const string NormalSuffix = "_normal";
         public const string MaskSuffix = "_mask";
+        public const string EmissionSuffix = "_emission";
         public const string ModelExtension = ".fbx";
         public const string TextureExtension = ".png";
         public const int TextureMaxSize = 2048;
         public const float Smoothness = 0.5f;
         public const float BareSmoothness = 0.2f;
+        public static readonly Color EmberEmission = new Color(3.5f, 3.5f, 3.5f, 1f);
         public static readonly string[] SharedClips = { "idle", "walk", "run", "attack_sword", "attack_shoot", "attack_claw", "hit", "shamble" };
         public static readonly string[] LoopingClips = { "idle", "walk", "run", "shamble" };
-        private const uint ImportVersion = 2;
+        private const uint ImportVersion = 4;
         private const int Order = 100;
 
         public override uint GetVersion()
@@ -268,7 +270,7 @@ namespace TechDemo.Editor
             importer.mipmapFilter = TextureImporterMipFilter.KaiserFilter;
             importer.npotScale = TextureImporterNPOTScale.ToNearest;
             importer.isReadable = false;
-            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.wrapMode = name.EndsWith(EmissionSuffix, StringComparison.Ordinal) ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
             importer.filterMode = FilterMode.Trilinear;
             importer.anisoLevel = 4;
             importer.maxTextureSize = TextureMaxSize;
@@ -311,6 +313,13 @@ namespace TechDemo.Editor
             material.SetFloat("_SmoothnessTextureChannel", 0f);
             material.SetFloat("_Metallic", 0f);
             material.SetFloat("_Smoothness", mask != null ? Smoothness : BareSmoothness);
+            var emission = LoadTexture(folder, name, EmissionSuffix);
+            if (emission != null)
+            {
+                material.SetTexture("_EmissionMap", emission);
+                material.SetColor("_EmissionColor", EmberEmission);
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            }
             BaseShaderGUI.SetMaterialKeywords(material, UrpLitGUI.SetMaterialKeywords);
             if (albedo == null)
             {

@@ -8,6 +8,10 @@ namespace TechDemo
         Spear,
         Crossbow,
         Shield,
-        Pitchfork
+        Pitchfork,
+        Ladle,
+        Maul,
+        Bucket,
+        Firewood
     }
 }

@@ -78,18 +78,25 @@ namespace TechDemo
 
         private static void Settle(List<Vector3> points, int region, ObstacleSet obstacles, float margin, bool keepFromCamp)
         {
-            for (var i = 0; i < points.Count; i++)
+            for (var i = points.Count - 1; i >= 0; i--)
             {
-                points[i] = Free(points[i], region, obstacles, margin, keepFromCamp);
+                if (TryFree(points[i], region, obstacles, margin, keepFromCamp, out var free))
+                {
+                    points[i] = free;
+                }
+                else
+                {
+                    points.RemoveAt(i);
+                }
             }
         }
 
-        private static Vector3 Free(Vector3 point, int region, ObstacleSet obstacles, float margin, bool keepFromCamp)
+        internal static bool TryFree(Vector3 point, int region, ObstacleSet obstacles, float margin, bool keepFromCamp, out Vector3 free)
         {
-            var best = Clamp(point, region);
-            if (Open(best, region, obstacles, margin, keepFromCamp))
+            free = Clamp(point, region);
+            if (Open(free, region, obstacles, margin, keepFromCamp))
             {
-                return best;
+                return true;
             }
             for (var ring = 1; ring <= 10; ring++)
             {
@@ -100,11 +107,12 @@ namespace TechDemo
                     var probe = Clamp(point + new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius), region);
                     if (Open(probe, region, obstacles, margin, keepFromCamp))
                     {
-                        return probe;
+                        free = probe;
+                        return true;
                     }
                 }
             }
-            return best;
+            return false;
         }
 
         private static bool Open(Vector3 point, int region, ObstacleSet obstacles, float margin, bool keepFromCamp)

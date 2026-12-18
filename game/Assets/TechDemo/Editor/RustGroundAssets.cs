@@ -500,8 +500,37 @@ namespace TechDemo.Editor
 
         private static Shader LoadShader()
         {
-            var shader = AssetDatabase.LoadAssetAtPath<Shader>(ShaderPath);
-            return shader != null ? shader : Shader.Find(ShaderName);
+            return AssetDatabase.LoadAssetAtPath<Shader>(ShaderPath);
+        }
+
+        private static Shader RequireLit(string material)
+        {
+            var lit = Shader.Find(LitShaderName);
+            if (lit == null)
+            {
+                throw new InvalidOperationException(Tag + "shader " + LitShaderName + " not found, so " + material + " was not written");
+            }
+            return lit;
+        }
+
+        private static Material LoadOrCreateMaterial(Shader shader, string name, string path)
+        {
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material != null)
+            {
+                return material;
+            }
+            material = new Material(shader);
+            material.name = name;
+            AssetDatabase.CreateAsset(material, path);
+            AssetDatabase.SaveAssets();
+            material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null || string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(path)))
+            {
+                throw new InvalidOperationException(Tag + "could not save " + path);
+            }
+            Debug.Log(Tag + "created " + path);
+            return material;
         }
 
         private static void EnsureFolder(string path)
@@ -517,16 +546,7 @@ namespace TechDemo.Editor
 
         private static void EnsureGroundMaterial(Shader shader)
         {
-            string path = ResourcesRoot + DemoPaths.RustGroundMaterial + ".mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null)
-            {
-                material = new Material(shader);
-                material.name = "RustGround";
-                AssetDatabase.CreateAsset(material, path);
-                material = AssetDatabase.LoadAssetAtPath<Material>(path);
-                Debug.Log(Tag + "created " + path);
-            }
+            var material = LoadOrCreateMaterial(shader, "RustGround", ResourcesRoot + DemoPaths.RustGroundMaterial + ".mat");
             string before = EditorJsonUtility.ToJson(material);
             if (material.shader != shader)
             {
@@ -733,22 +753,8 @@ namespace TechDemo.Editor
 
         private static void EnsureTuftMaterial(Texture2D blades)
         {
-            var lit = Shader.Find(LitShaderName);
-            if (lit == null)
-            {
-                Debug.LogWarning(Tag + "shader " + LitShaderName + " not found, grass tuft material skipped");
-                return;
-            }
-            string path = ResourcesRoot + RustField.TuftMaterialPath + ".mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null)
-            {
-                material = new Material(lit);
-                material.name = "GrassTuft";
-                AssetDatabase.CreateAsset(material, path);
-                material = AssetDatabase.LoadAssetAtPath<Material>(path);
-                Debug.Log(Tag + "created " + path);
-            }
+            var lit = RequireLit("GrassTuft");
+            var material = LoadOrCreateMaterial(lit, "GrassTuft", ResourcesRoot + RustField.TuftMaterialPath + ".mat");
             string before = EditorJsonUtility.ToJson(material);
             if (material.shader != lit)
             {
@@ -789,22 +795,8 @@ namespace TechDemo.Editor
 
         private static void EnsureThornMaterial()
         {
-            var lit = Shader.Find(LitShaderName);
-            if (lit == null)
-            {
-                Debug.LogWarning(Tag + "shader " + LitShaderName + " not found, thorn material skipped");
-                return;
-            }
-            string path = ResourcesRoot + RustField.ThornMaterialPath + ".mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null)
-            {
-                material = new Material(lit);
-                material.name = "RustThorn";
-                AssetDatabase.CreateAsset(material, path);
-                material = AssetDatabase.LoadAssetAtPath<Material>(path);
-                Debug.Log(Tag + "created " + path);
-            }
+            var lit = RequireLit("RustThorn");
+            var material = LoadOrCreateMaterial(lit, "RustThorn", ResourcesRoot + RustField.ThornMaterialPath + ".mat");
             string before = EditorJsonUtility.ToJson(material);
             if (material.shader != lit)
             {

@@ -49,7 +49,7 @@ struct BlightLifeState
     float near;
 };
 
-BlightLifeState BlightDeform(inout float3 positionWS, float3 normalWS, float4 color)
+BlightLifeState BlightDeformCore(inout float3 positionWS, float3 normalWS, float4 color, bool lit)
 {
     BlightLifeState state;
     float time = _BlightClock.x;
@@ -65,6 +65,7 @@ BlightLifeState BlightDeform(inout float3 positionWS, float3 normalWS, float4 co
     float flash = 0.0;
     float2 away = float2(0.0, 0.0);
     float flinchReach = max(_BlightSense.w, 0.1);
+    float settled = max(_BlightTiming.x, 0.001) + max(_BlightTiming.y, 0.001);
     for (int f = 0; f < BLIGHT_FIRE_SLOTS; f++)
     {
         float4 fire = _BlightFire[f];
@@ -73,6 +74,10 @@ BlightLifeState BlightDeform(inout float3 positionWS, float3 normalWS, float4 co
             continue;
         }
         float age = time - fire.w;
+        if (!lit && (age < 0.0 || age >= settled))
+        {
+            continue;
+        }
         float2 offset = positionWS.xz - fire.xy;
         float d = length(offset);
         float influence = saturate(1.0 - (d - fire.z) / flinchReach);
@@ -149,6 +154,16 @@ BlightLifeState BlightDeform(inout float3 positionWS, float3 normalWS, float4 co
         positionWS.y -= (span * 0.18 * saturate(dot(push, push) / max(span * span, 0.01)) + recoil * span * 0.12) * bend;
     }
     return state;
+}
+
+BlightLifeState BlightDeform(inout float3 positionWS, float3 normalWS, float4 color)
+{
+    return BlightDeformCore(positionWS, normalWS, color, true);
+}
+
+void BlightDeformShape(inout float3 positionWS, float3 normalWS, float4 color)
+{
+    BlightDeformCore(positionWS, normalWS, color, false);
 }
 
 float BlightFold(float3 positionWS, float3 normalWS)

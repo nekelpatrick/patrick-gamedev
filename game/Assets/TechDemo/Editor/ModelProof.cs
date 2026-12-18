@@ -43,6 +43,7 @@ namespace TechDemo.Editor
 
         private static readonly StringBuilder Log = new StringBuilder();
         private static readonly HashSet<GameObject> Posed = new HashSet<GameObject>();
+        private static readonly List<UnityEngine.Object> Toned = new List<UnityEngine.Object>();
         private static int _failures;
 
         public static void Run()
@@ -63,6 +64,7 @@ namespace TechDemo.Editor
             }
             finally
             {
+                ReleaseTones();
                 Line("finished with " + _failures + " failures");
                 WriteReport(folder);
             }
@@ -92,6 +94,10 @@ namespace TechDemo.Editor
             {
                 Debug.LogException(exception);
                 Fail("threw " + exception.GetType().Name + ": " + exception.Message);
+            }
+            finally
+            {
+                ReleaseTones();
             }
             Line("portraits finished with " + _failures + " failures");
             if (_failures == 0)
@@ -738,6 +744,7 @@ namespace TechDemo.Editor
                     }
                     instance.transform.rotation = Quaternion.Euler(0f, 90f - aimYaw, 0f);
                     PoseAt(graph, instance, clip, aimTime);
+                    Grip(instance);
                     Line(kind + ": aims at " + Format(aimTime) + " s, " + Format(aimYaw) + " deg from the root");
                     Capture(camera, folder, kind + "-aim", Vector3.up * 1.2f, ClosePitch, 0f, CloseDistance * 0.5f, CloseFieldOfView);
                     Capture(camera, folder, kind + "-aim-game", Vector3.up * 0.9f, GamePitch, 30f, GameDistance * 0.5f, GameFieldOfView);
@@ -747,6 +754,22 @@ namespace TechDemo.Editor
                     Release(row, graphs);
                 }
             }
+        }
+
+        private static void Grip(GameObject instance)
+        {
+            var animator = instance.GetComponent<Animator>();
+            var hand = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.RightHand) : null;
+            var crossbow = hand != null ? hand.Find("Held " + ModelLibrary.PropName(ModelProp.Crossbow)) : null;
+            if (crossbow == null)
+            {
+                Fail(instance.name + ": no crossbow in the right hand to grip");
+                return;
+            }
+            var free = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            ModelReach.Grip(animator.GetBoneTransform(HumanBodyBones.LeftUpperArm), animator.GetBoneTransform(HumanBodyBones.LeftLowerArm), free, crossbow, instance.transform, 1f);
+            var miss = free != null ? Vector3.Distance(free.position, crossbow.TransformPoint(ModelReach.StockPoint)) : 1f;
+            Report(miss < 0.02f, instance.name + ": the free hand holds the crossbow stock, " + Format(miss) + " m off");
         }
 
         private static void ShootPortraits(Camera camera, string folder, List<string> models)
@@ -1017,6 +1040,40 @@ namespace TechDemo.Editor
         }
 
         private static PlayableGraph Arm(GameObject instance, string kind)
+        {
+            var graph = Equip(instance, kind);
+            if (TryKind(kind, out var unit))
+            {
+                Tone(instance, unit);
+            }
+            return graph;
+        }
+
+        private static void Tone(GameObject instance, UnitKind unit)
+        {
+            var host = new GameObject("ModelProof Tone");
+            host.hideFlags = HideFlags.HideAndDontSave;
+            try
+            {
+                var tone = new ModelTone(host.AddComponent<CardSystem>().TeamTone(CardKindStyle.For(unit).Rust), Toned);
+                tone.Paint(instance.GetComponentsInChildren<Renderer>(true));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(host);
+            }
+        }
+
+        private static void ReleaseTones()
+        {
+            for (var i = 0; i < Toned.Count; i++)
+            {
+                UnityEngine.Object.DestroyImmediate(Toned[i]);
+            }
+            Toned.Clear();
+        }
+
+        private static PlayableGraph Equip(GameObject instance, string kind)
         {
             var graph = NewGraph(instance);
             var animator = instance.GetComponent<Animator>();

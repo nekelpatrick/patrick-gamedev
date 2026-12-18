@@ -67,6 +67,8 @@ namespace TechDemo
 
         public bool Rust { get; set; }
 
+        public ModelTone Tone { get; set; }
+
         public bool Shamble { get; set; }
 
         public bool Human { get; set; }

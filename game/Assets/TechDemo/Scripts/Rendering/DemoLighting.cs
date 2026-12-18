@@ -28,7 +28,7 @@ namespace TechDemo
 
         [Header("Moon")]
         [SerializeField] private Color _moonColor = LightingPalette.MoonColor;
-        [SerializeField] private float _moonIntensity = 2f;
+        [SerializeField] private float _moonIntensity = 2.6f;
         [SerializeField] private float _moonElevation = 42f;
         [SerializeField] private float _moonHeading = 22f;
         [SerializeField] private float _moonShadowStrength = 0.7f;
@@ -42,7 +42,7 @@ namespace TechDemo
         [SerializeField] private Color _dayFillColor = LightingPalette.DayFillColor;
         [SerializeField] private Color _nightFillColor = LightingPalette.NightFillColor;
         [SerializeField] private float _dayFillIntensity = 0.28f;
-        [SerializeField] private float _nightFillIntensity = 1.7f;
+        [SerializeField] private float _nightFillIntensity = 1.4f;
         [SerializeField] private float _fillElevation = 30f;
         [SerializeField] private float _fillHeading = 14f;
 
@@ -68,7 +68,7 @@ namespace TechDemo
         [SerializeField] private int _cookieResolution = 256;
         [SerializeField] private float _cookieMargin = 18f;
         [SerializeField] private float _sunTaken = 0.3f;
-        [SerializeField] private float _moonTaken = 0.65f;
+        [SerializeField] private float _moonTaken = 0.8f;
         [SerializeField] private float _takenVariation = 0.22f;
         [SerializeField] private float _cookieEdge = 4.5f;
         [SerializeField] private float _cookieRagged = 3f;

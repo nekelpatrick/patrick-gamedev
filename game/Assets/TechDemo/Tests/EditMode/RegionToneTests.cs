@@ -200,6 +200,17 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void LightingPalette_Night_KeepsItsShadowsOpen()
+        {
+            var looks = new[] { LightingPalette.NightTaken, LightingPalette.Night };
+            for (var i = 0; i < looks.Length; i++)
+            {
+                Assert.Less(looks[i].Contrast, LightingPalette.Gloom.Contrast, "night look " + i + " crushes the ground into black");
+                Assert.LessOrEqual(looks[i].Vignette, 0.32f, "night look " + i + " darkens the edges where the horde comes from");
+            }
+        }
+
+        [Test]
         public void DemoLighting_Aperture_PlayLensKeepsTheFieldSharp()
         {
             var focus = LightingPalette.DefaultFocusDistance;

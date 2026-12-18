@@ -22,14 +22,15 @@ namespace TechDemo
         private static readonly UnitKind[] StartArmy = { UnitKind.Templar, UnitKind.Templar, UnitKind.Crossbowman, UnitKind.Chaplain };
         private static readonly Vector2[] StartOffsets = { new Vector2(-1.4f, -1.6f), new Vector2(1.4f, -1.6f), new Vector2(-0.2f, -2.8f), new Vector2(1f, -3.4f) };
 
-        [SerializeField] private float[] _mouthMaxHealth = { 900f, 1200f, 2100f };
-        [SerializeField] private int[] _firstWave = { 16, 21, 26 };
-        [SerializeField] private int[] _waveGrowth = { 8, 10, 12 };
+        [SerializeField] private float[] _mouthMaxHealth = { 11000f, 7600f, 9600f };
+        [SerializeField] private int[] _firstWave = { 14, 18, 22 };
+        [SerializeField] private int[] _waveGrowth = { 6, 7, 8 };
+        [SerializeField] private int[] _waveCap = { 62, 46, 54 };
         [SerializeField] private float[] _famintoShare = { 0.45f, 0.28f, 0.2f };
-        [SerializeField] private float _firstWaveDelay = 8f;
-        [SerializeField] private float _regionWaveDelay = 6f;
-        [SerializeField] private float _waveLull = 3f;
-        [SerializeField] private float _waveMaxGap = 30f;
+        [SerializeField] private float _firstWaveDelay = 6f;
+        [SerializeField] private float _regionWaveDelay = 5f;
+        [SerializeField] private float _waveLull = 4f;
+        [SerializeField] private float _waveMaxGap = 24f;
         [SerializeField] private float _waveRelease = 0.25f;
         [SerializeField] private int _fallsAllowed = 3;
         [SerializeField] private float _fallMouthHeal = 0.2f;
@@ -38,6 +39,8 @@ namespace TechDemo
         [SerializeField] private int _maxAlive = 160;
         [SerializeField] private float _spawnPerSecond = 14f;
         [SerializeField] private int _maxBigornasPerWave = 4;
+        [SerializeField] private int[] _heraldWave = { 3, 2, 0 };
+        [SerializeField] private UnitKind[] _heraldKind = { UnitKind.Fundidor, UnitKind.Bigorna, UnitKind.Bigorna };
         [SerializeField] private float _caoShare = 0.22f;
         [SerializeField] private float _caoNightShare = 0.35f;
         [SerializeField] private float _fundidorShare = 0.12f;
@@ -52,8 +55,8 @@ namespace TechDemo
         [SerializeField] private float _dayLength = 240f;
         [SerializeField] private float _nightLength = 90f;
         [SerializeField] private float _blendSeconds = 4f;
-        [SerializeField] private int[] _levelSteps = { 20, 50, 90, 140 };
-        [SerializeField] private int _levelStepAfter = 60;
+        [SerializeField] private int[] _levelSteps = { 40, 130, 280, 460, 680 };
+        [SerializeField] private int _levelStepAfter = 240;
         [SerializeField] private float _levelFxGap = 1.2f;
         [SerializeField] private float _levelFxScale = 0.9f;
         [SerializeField] private float _choiceSeconds = 6f;
@@ -66,12 +69,14 @@ namespace TechDemo
         [SerializeField] private int _prewarmPerFrame = 6;
         [SerializeField] private int _seed = 1207;
         [SerializeField] private float _survivorFireClear = 3f;
+        [SerializeField] private float _dodgeLessonFill = 0.15f;
 
         private readonly float[] _mouthHealth = new float[WorldLayout.RegionCount];
         private readonly float[] _mouthHitRadius = new float[WorldLayout.RegionCount];
         private readonly bool[] _entered = new bool[WorldLayout.RegionCount];
         private readonly bool[] _pendingCleanse = new bool[WorldLayout.RegionCount];
         private readonly RecruitOption[] _options = new RecruitOption[RecruitKinds.Length];
+        private readonly PaceLog _pace = new PaceLog();
         private WaveRhythm _rhythm;
         private DemoContext _context;
         private SeededRandom _random;
@@ -80,6 +85,7 @@ namespace TechDemo
         private Roster _roster;
         private Combat _combat;
         private Projectiles _projectiles;
+        private ThreatMarks _threats;
         private CommanderControl _commander;
         private ArmyBrain _army;
         private HordeBrain _horde;
@@ -122,6 +128,8 @@ namespace TechDemo
         private int _menLost;
         private int _queued;
         private int _bigornasDue;
+        private int _heraldAt = -1;
+        private UnitKind _herald;
         private int _kills;
         private int _xp;
         private int _pendingXp;
@@ -139,6 +147,7 @@ namespace TechDemo
         private bool _usedMove;
         private bool _usedAttack;
         private bool _usedDash;
+        private bool _taughtDodge;
 
         public Transform Commander { get; private set; }
 
@@ -176,6 +185,10 @@ namespace TechDemo
         internal Vector2 RallyPoint => IsNight ? _cleanse.Beacon : ArmyCenter();
 
         internal CocoonSurvivor Survivor => _survivor;
+
+        internal ThreatMarks Threats => _threats;
+
+        internal GameInput Input => _input;
 
         internal bool Warmed { get; private set; }
 
@@ -229,7 +242,8 @@ namespace TechDemo
             _roster = new Roster(context, transform);
             _roster.CacheObstacles();
             _combat = new Combat(context, this, _roster, _combo);
-            _projectiles = new Projectiles(_roster, _combat, _random, _materials, transform);
+            _threats = new ThreatMarks(_materials, transform);
+            _projectiles = new Projectiles(_roster, _combat, _random, _materials, _threats, transform);
             _commander = gameObject.AddComponent<CommanderControl>();
             _army = gameObject.AddComponent<ArmyBrain>();
             _horde = gameObject.AddComponent<HordeBrain>();
@@ -243,7 +257,7 @@ namespace TechDemo
                 var tuning = _army.TuningOf(RecruitKinds[i]);
                 _options[i] = new RecruitOption(RecruitKinds[i], tuning.MaxHealth, tuning.Damage, tuning.Reach);
             }
-            _horde.Setup(context, _roster, _combat, _projectiles, _random);
+            _horde.Setup(context, _roster, _combat, _projectiles, _threats, _random);
             var cleansed = Mathf.Clamp(CommandLine.Int("-cleansed", 0), 0, WorldLayout.RegionCount);
             for (var r = 0; r < cleansed; r++)
             {
@@ -307,6 +321,7 @@ namespace TechDemo
             {
                 _autopilot = new Autopilot(_roster, this);
             }
+            _pace.Speaks = _autopilot != null;
             _built = true;
             TrackRegion();
             if (IsNight || CommandLine.Has("-night"))
@@ -432,6 +447,7 @@ namespace TechDemo
         {
             AliveEnemies = Mathf.Max(0, AliveEnemies - 1);
             _kills++;
+            _pace.Beat(_runSeconds);
             if (_cleanse.Killing)
             {
                 return;
@@ -484,6 +500,16 @@ namespace TechDemo
             var away = cover.Position - _hero.Position;
             _combat.Kill(cover, away.sqrMagnitude > 0.0001f ? away.normalized : Vector2.down, 5f);
             HealObjective(_fallMouthHeal);
+        }
+
+        internal bool Dodged(in ThreatArea area)
+        {
+            if (_over || !_commander.TryDodge(area, Time.time))
+            {
+                return false;
+            }
+            _pace.Dodged(_runSeconds, Time.unscaledTime);
+            return true;
         }
 
         internal void CommanderRose()
@@ -944,6 +970,11 @@ namespace TechDemo
             var canAct = !_choosing && !_over && Time.frameCount != _choiceClosedFrame;
             _commander.Tick(_input, deltaTime, now, canAct);
             var fieldDelta = _over ? 0f : deltaTime;
+            var marking = deltaTime > 0f;
+            if (marking)
+            {
+                _threats.Begin();
+            }
             _army.Tick(fieldDelta, now, _hero, _commander.IsDown, IsNight, _nightBlend, _cleanse.Beacon, _cleanse.BeaconRadius);
             _horde.Tick(fieldDelta, _hero, _commander.IsDown, IsNight, _awakeMin, _awakeMax);
             _roster.Step(deltaTime);
@@ -953,6 +984,11 @@ namespace TechDemo
             }
             WallBump(now);
             _projectiles.Tick(deltaTime, _cameraTransform != null ? _cameraTransform.rotation : Quaternion.identity);
+            if (marking)
+            {
+                _threats.End(_nightBlend);
+                TeachDodge();
+            }
             _roster.TickDying(deltaTime);
             TickBurnAt(realNow);
             _cleanse.Tick(deltaTime, _hero);
@@ -974,9 +1010,24 @@ namespace TechDemo
             RefreshHud(real, now, realNow);
         }
 
+        private void TeachDodge()
+        {
+            if (_taughtDodge || _over || !_threats.Threatened(_hero.Position, _hero.Radius, _dodgeLessonFill, out _))
+            {
+                return;
+            }
+            _taughtDodge = true;
+            _hud.Banner(GameText.DodgeLesson);
+        }
+
         private void OnDestroy()
         {
             _built = false;
+            if (_threats != null)
+            {
+                _threats.Release();
+                _threats = null;
+            }
             if (_materials != null)
             {
                 _materials.Release();
@@ -1053,6 +1104,7 @@ namespace TechDemo
             if (_cleanse.Begin(region))
             {
                 SendMotes(WorldLayout.MouthPosition(region) + Vector3.up, _mouthXp);
+                _pace.Burned(region, _runSeconds, Level, _rhythm.Count, _commander.Dodges);
             }
         }
 
@@ -1417,6 +1469,7 @@ namespace TechDemo
                 _waveRegion = region;
                 _queued = 0;
                 _bigornasDue = 0;
+                _heraldAt = -1;
                 _spawnBudget = 0f;
                 _rhythm.Reset(_wave == 0 ? _firstWaveDelay : _regionWaveDelay);
             }
@@ -1455,10 +1508,17 @@ namespace TechDemo
             var first = _firstWave.Length > 0 ? _firstWave[Slot(_firstWave.Length, region)] : 12;
             var growth = _waveGrowth.Length > 0 ? _waveGrowth[Slot(_waveGrowth.Length, region)] : 8;
             var number = _rhythm.Count + 1;
-            var size = number == 1 && _hordeFirst > 0 ? _hordeFirst : WaveRhythm.Size(first, growth, number);
+            var cap = _waveCap.Length > 0 ? _waveCap[Slot(_waveCap.Length, region)] : _maxAlive;
+            var size = number == 1 && _hordeFirst > 0 ? _hordeFirst : WaveRhythm.Size(first, growth, number, cap);
             _queued = Mathf.Min(_queued + size, _maxAlive);
             _rhythm.Started(size);
+            _pace.Wave(region, number, size, _runSeconds);
             _bigornasDue = region >= 2 ? Mathf.Min(_maxBigornasPerWave, 1 + (number - 1) / 2) : 0;
+            _heraldAt = HeraldDue(_heraldWave, region, number) && region < _heraldKind.Length ? Mathf.Max(0, _queued - size / 2) : -1;
+            if (_heraldAt >= 0)
+            {
+                _herald = _heraldKind[region];
+            }
             if (number == 1 && region == 1)
             {
                 _hud.Banner(GameText.WaveFundidores);
@@ -1471,8 +1531,19 @@ namespace TechDemo
             _combat.Sound(SfxKind.Groan, WorldLayout.MouthPosition(region), 0.6f, 2f);
         }
 
+        public static bool HeraldDue(int[] heraldWave, int region, int number)
+        {
+            return heraldWave != null && region >= 0 && region < heraldWave.Length && heraldWave[region] > 0 && heraldWave[region] == number;
+        }
+
         private UnitKind NextKind(int region)
         {
+            if (_heraldAt >= 0 && _queued <= _heraldAt)
+            {
+                _heraldAt = -1;
+                AnnounceHerald(_herald);
+                return _herald;
+            }
             if (_bigornasDue > 0 && (_random.Value() < 0.12f || _queued < _bigornasDue))
             {
                 _bigornasDue--;
@@ -1495,6 +1566,18 @@ namespace TechDemo
             }
             roll -= _fundidorShare;
             return roll < (IsNight ? _caoNightShare : _caoShare) ? UnitKind.CaoDeFerro : UnitKind.Enferrujado;
+        }
+
+        private void AnnounceHerald(UnitKind kind)
+        {
+            if (kind == UnitKind.Fundidor)
+            {
+                _hud.Banner(GameText.HeraldFundidor);
+            }
+            else if (kind == UnitKind.Bigorna)
+            {
+                _hud.Banner(GameText.HeraldBigorna);
+            }
         }
 
         private Vector2 SpawnSpot(int region, Vector2 mouth)
@@ -1604,6 +1687,7 @@ namespace TechDemo
 
         private void LevelUp()
         {
+            _pace.Leveled(Level, _runSeconds);
             _pendingLevels++;
             _commander.ApplyGain(GainPlan.ForLevel(Level));
             var realNow = Time.unscaledTime;

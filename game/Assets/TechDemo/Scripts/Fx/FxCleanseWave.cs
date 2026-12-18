@@ -8,8 +8,8 @@ namespace TechDemo
         private const int Slots = WorldLayout.RegionCount;
         private const int LightCount = 3;
         private const float TailSeconds = 0.6f;
-        private const float FireDensity = 4.5f;
-        private const float FireIntensity = 0.8f;
+        private const float FireDensity = 3f;
+        private const float FireIntensity = 0.55f;
         private const float EmberShare = 0.55f;
         private const float SmokeShare = 0.13f;
         private const float FlakeShare = 0.62f;
@@ -24,8 +24,8 @@ namespace TechDemo
         private const float MaxRide = 12f;
         private const float RustFloor = 0.35f;
         private const float CampBurn = 0.1f;
-        private const float LightIntensity = 2.4f;
-        private const float LightRange = 9f;
+        private const float LightIntensity = 1.3f;
+        private const float LightRange = 7f;
         private const float LightSpacing = 6.5f;
         private const float LightHeight = 1.3f;
         private const float Tau = Mathf.PI * 2f;
@@ -60,10 +60,10 @@ namespace TechDemo
 
             _fire = FxParticles.Layer(root, "Fire", m.Get(FxMaterialKind.Fire, FireIntensity), 900, 5f);
             FxParticles.Loop(_fire, 0f);
-            FxParticles.Grow(_fire, 0.7f, 1.25f);
-            FxParticles.Spin(_fire, 1.4f);
+            FxParticles.Grow(_fire, 0.8f, 1.1f);
             FxParticles.Noise(_fire, 0.5f, 1.2f);
-            FxParticles.Colors(_fire, FxParticles.Fire(Color.white, FxPalette.CleanseFireMid, FxPalette.Gold, 0.06f));
+            FxParticles.Stretch(_fire, 0.06f, 1.5f);
+            FxParticles.Colors(_fire, FxParticles.Fire(FxPalette.CleanseFire, FxPalette.CleanseFireCool, FxPalette.EmberDeep, 0.06f));
             FxParticles.Sort(_fire, -10f);
             FxParticles.Cap(_fire, FireScreenCap);
 
@@ -106,14 +106,14 @@ namespace TechDemo
                 var light = host.AddComponent<Light>();
                 light.type = LightType.Point;
                 light.shadows = LightShadows.None;
-                light.color = FxPalette.LightGold;
+                light.color = FxPalette.LightEmber;
                 light.range = LightRange;
                 light.intensity = 0f;
                 light.enabled = false;
                 _lights[i] = light;
             }
 
-            _fireColor = FxParticles.Rgba(FxPalette.CleanseFire, 1f);
+            _fireColor = FxParticles.Rgba(Color.white, 1f);
             _emberColor = FxParticles.Rgba(new Color(1f, 0.8f, 0.44f), 1f);
             _smokeColor = FxParticles.Rgba(FxPalette.Soot, 0.5f);
             _ashColor = FxParticles.Rgba(FxPalette.Ash, 0.75f);
@@ -309,7 +309,7 @@ namespace TechDemo
         {
             var velocity = outward * (ride * _random.Range(0.45f, 0.7f) + _random.Range(0.2f, 0.8f)) + Vector3.up * _random.Range(1.6f, 3.2f);
             var position = point + Vector3.up * _random.Range(0.05f, 0.45f);
-            FxParticles.Emit(_fire, position, velocity, _random.Range(1.1f, 2.1f), _random.Range(0.55f, 0.95f), _fireColor);
+            FxParticles.Emit(_fire, position, velocity, _random.Range(0.4f, 0.8f), _random.Range(0.3f, 0.55f), _fireColor);
         }
 
         private void Ember(Vector3 point, Vector3 outward, float ride)

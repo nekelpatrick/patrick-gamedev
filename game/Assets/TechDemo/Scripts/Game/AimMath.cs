@@ -36,6 +36,12 @@ namespace TechDemo
             return Mathf.Min(duration, Mathf.Max(hitAt + afterHit, duration * share));
         }
 
+        public static Vector2 Lead(Vector2 from, Vector2 target, Vector2 targetMove, float seconds, Vector2 fallback)
+        {
+            var aim = target + targetMove * seconds - from;
+            return aim.sqrMagnitude > 0.0001f ? aim.normalized : fallback;
+        }
+
         public static int StepIndex(int chainIndex, int chainLength, int steps)
         {
             if (steps <= 1)

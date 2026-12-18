@@ -93,8 +93,16 @@ namespace TechDemo.Tests
         [Test]
         public void Size_LaterWaves_Grow()
         {
-            Assert.AreEqual(16, WaveRhythm.Size(16, 8, 1));
-            Assert.AreEqual(32, WaveRhythm.Size(16, 8, 3));
+            Assert.AreEqual(16, WaveRhythm.Size(16, 8, 1, 60));
+            Assert.AreEqual(32, WaveRhythm.Size(16, 8, 3, 60));
+        }
+
+        [Test]
+        public void Size_PastTheCap_HoldsAtTheCap()
+        {
+            Assert.AreEqual(46, WaveRhythm.Size(18, 7, 6, 46), "a wave grew past the cap and buries the mouth under foes");
+            Assert.AreEqual(46, WaveRhythm.Size(18, 7, 20, 46));
+            Assert.AreEqual(18, WaveRhythm.Size(18, 7, 1, 10), "a cap below the first wave shrank it");
         }
     }
 }

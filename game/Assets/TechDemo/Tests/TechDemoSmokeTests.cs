@@ -1,10 +1,12 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using NUnit.Framework;
 using PatrickGamedev.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 namespace TechDemo.Tests
 {
@@ -18,6 +20,7 @@ namespace TechDemo.Tests
 
         private readonly List<GameObject> _parked = new List<GameObject>();
         private readonly HashSet<GameObject> _before = new HashSet<GameObject>();
+        private readonly List<GameObject> _pinned = new List<GameObject>();
         private Scene _previous;
         private Scene _scene;
         private DemoContext _context;
@@ -56,13 +59,26 @@ namespace TechDemo.Tests
         {
             if (_scene.IsValid() && _scene.isLoaded)
             {
+                if (SceneManager.loadedSceneCount < 2)
+                {
+                    SceneManager.SetActiveScene(SceneManager.CreateScene("Test Hold"));
+                }
                 var unload = SceneManager.UnloadSceneAsync(_scene);
                 while (unload != null && !unload.isDone)
                 {
                     yield return null;
                 }
             }
-            if (_previous.IsValid())
+            var home = _previous.IsValid() && _previous.isLoaded ? _previous : SceneManager.GetActiveScene();
+            for (var i = 0; i < _pinned.Count; i++)
+            {
+                if (_pinned[i] != null && _pinned[i].scene != home)
+                {
+                    SceneManager.MoveGameObjectToScene(_pinned[i], home);
+                }
+            }
+            _pinned.Clear();
+            if (_previous.IsValid() && _previous.isLoaded)
             {
                 SceneManager.SetActiveScene(_previous);
                 var roots = _previous.GetRootGameObjects();
@@ -456,6 +472,241 @@ namespace TechDemo.Tests
             Assert.AreEqual(0, run.Falls, "the falls carried over");
             Assert.AreEqual(1f, Time.timeScale, 0.05f, "the reloaded world runs slow");
             Assert.AreEqual(_fixedDeltaTime, Time.fixedDeltaTime, 1e-5f, "the physics step stayed scaled");
+        }
+
+        [UnityTest]
+        public IEnumerator LostRun_RestartInput_ShowsTheEndThenStartsAFreshRunThatTeachesAgain()
+        {
+            yield return null;
+            var game = _context.Game;
+            var control = game.GetComponent<CommanderControl>();
+            var lessons = FindDeep(game.transform, "Lessons");
+            Assert.IsNotNull(lessons, "the hud has no lessons");
+            Assert.AreEqual(LessonStack.Count, lessons.childCount, "the hud does not hold one row per lesson");
+            for (var i = 0; i < LessonStack.Count; i++)
+            {
+                Assert.IsTrue(lessons.GetChild(i).gameObject.activeSelf, "lesson " + i + " left before the player did anything");
+            }
+            yield return Learn(game, lessons, LessonStack.Move, Vector2.right, false, false);
+            yield return Learn(game, lessons, LessonStack.Strike, Vector2.zero, true, false);
+            yield return Learn(game, lessons, LessonStack.Dash, Vector2.zero, false, true);
+            var mouth = game.MouthCenter(0);
+            game.StrikeMouths(mouth + Vector2.left * 1.5f, Vector2.right, 3f, 140f, 50f);
+            var taught = Time.realtimeSinceStartup + 5f;
+            while (lessons.GetChild(LessonStack.Goal).gameObject.activeSelf && Time.realtimeSinceStartup < taught)
+            {
+                yield return null;
+            }
+            Assert.IsFalse(lessons.GetChild(LessonStack.Goal).gameObject.activeSelf, "the goal lesson stayed after the mouth was struck");
+            for (var fall = 0; fall < 2; fall++)
+            {
+                game.CommanderDowned(Vector2.right);
+                var deadline = Time.realtimeSinceStartup + 20f;
+                while (control.IsDown && Time.realtimeSinceStartup < deadline)
+                {
+                    yield return null;
+                }
+                Assert.IsFalse(control.IsDown, "the commander never rose");
+            }
+            game.CommanderDowned(Vector2.right);
+            for (var frame = 0; frame < 30; frame++)
+            {
+                yield return null;
+            }
+            Assert.IsTrue(game.Run.Over, "the third fall did not end the run");
+            var end = FindDeep(game.transform, "Run End");
+            Assert.IsNotNull(end, "the hud has no end screen");
+            Assert.IsTrue(end.gameObject.activeSelf, "the lost run shows no end screen");
+            Assert.AreEqual(GameText.RunLost, end.Find("Headline").GetComponent<Text>().text);
+            Assert.AreEqual(string.Format(CultureInfo.InvariantCulture, GameText.RunLostFallsFormat, 3), end.Find("Detail").GetComponent<Text>().text);
+            Assert.IsFalse(string.IsNullOrEmpty(end.Find("Restart").GetComponent<Text>().text), "the end screen does not say how to start again");
+            Assert.AreEqual(0f, lessons.gameObject.GetComponent<CanvasGroup>().alpha, 1e-4f, "the lessons stay on screen over the end");
+            KeepRunner();
+            game.Input.Feed(Vector2.zero, false, false, true);
+            var gone = Time.realtimeSinceStartup + LoadTimeout;
+            while (game != null && Time.realtimeSinceStartup < gone)
+            {
+                yield return null;
+            }
+            Assert.IsTrue(game == null, "the restart input did not restart the run");
+            _scene = SceneManager.GetSceneByName(SceneName);
+            Assert.IsTrue(_scene.IsValid() && _scene.isLoaded, "the restart input did not load the demo again");
+            var bootstrap = FindBootstrap();
+            Assert.IsNotNull(bootstrap, "the restarted scene has no TechDemoBootstrap");
+            var built = Time.realtimeSinceStartup + LoadTimeout;
+            while (bootstrap.Context == null && Time.realtimeSinceStartup < built)
+            {
+                yield return null;
+            }
+            _context = bootstrap.Context;
+            Assert.IsNotNull(_context, "the restarted bootstrap never built its context");
+            for (var frame = 0; frame < 10; frame++)
+            {
+                yield return null;
+            }
+            var run = _context.Game.Run;
+            Assert.IsFalse(run.Over, "the restarted run starts over");
+            Assert.AreEqual(0, run.Falls, "the falls carried over");
+            Assert.AreEqual(1f, Time.timeScale, 0.05f, "the restarted world runs slow");
+            var fresh = FindDeep(_context.Game.transform, "Lessons");
+            for (var i = 0; i < LessonStack.Count; i++)
+            {
+                Assert.IsTrue(fresh.GetChild(i).gameObject.activeSelf, "the restarted run skipped lesson " + i);
+            }
+            Assert.IsFalse(FindDeep(_context.Game.transform, "Run End").gameObject.activeSelf, "the end screen came back with the new run");
+        }
+
+        [UnityTest]
+        public IEnumerator Dodge_DashThroughAMarkedBlow_CountsOnceThenTheNextStrikeIsTheHeavyCounter()
+        {
+            yield return null;
+            var game = _context.Game;
+            var control = game.GetComponent<CommanderControl>();
+            var unit = control.Unit;
+            var start = unit.Position;
+            var blow = ThreatArea.Disc(start, 1.2f);
+            Assert.IsFalse(game.Dodged(blow), "a blow counted as dodged without a dash");
+            game.Input.Feed(Vector2.right, false, true, false);
+            var deadline = Time.realtimeSinceStartup + 5f;
+            while (!control.IsDashing && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            Assert.IsTrue(control.IsDashing, "the dash never started");
+            var opened = Time.time;
+            Assert.IsTrue(unit.Invulnerable, "the dash is not invulnerable");
+            Assert.IsFalse(game.Dodged(ThreatArea.Disc(start + new Vector2(0f, 6f), 1f)), "a blow that covered neither end of the dash counted");
+            Assert.IsTrue(game.Dodged(blow), "a blow over the dash start was not dodged");
+            Assert.AreEqual(1, control.Dodges);
+            Assert.IsFalse(game.Dodged(blow), "one dash dodged twice");
+            Assert.AreEqual(1, control.Dodges);
+            while (unit.Invulnerable && Time.time < opened + 1f)
+            {
+                Assert.Less(Time.time - opened, 0.22f + Time.deltaTime + 1e-3f, "the dash stayed invulnerable after its window");
+                yield return null;
+            }
+            Assert.IsFalse(unit.Invulnerable, "the dash never lost its invulnerability");
+            Assert.GreaterOrEqual(Time.time - opened, 0.22f - 1e-3f, "the invulnerability ended before the window closed");
+            while (control.IsDashing && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            game.Input.Feed(Vector2.zero, true, false, false);
+            var struck = Time.realtimeSinceStartup + 2f;
+            while (!control.Countering && Time.realtimeSinceStartup < struck)
+            {
+                yield return null;
+            }
+            Assert.IsTrue(control.Countering, "the strike after a clean dodge was not the counter");
+            Assert.AreEqual(control.ChainLength - 1, control.ChainStep, "the counter did not open with the heavy blow");
+        }
+
+        [UnityTest]
+        public IEnumerator PropYard_EveryPropShattered_ChunksStayPooledAndEverythingComesBack()
+        {
+            yield return null;
+            var yard = _context.Arena.Yard;
+            var debris = FindDeep(_context.Arena.transform, "Debris");
+            Assert.IsNotNull(debris, "the arena has no debris pool");
+            Assert.Greater(yard.Count, 7, "too few props to drain a chunk pool");
+            Assert.AreEqual(0, yard.BrokenCount, "props start broken");
+            Assert.AreEqual(0, yard.LiveChunks, "chunks are live before anything broke");
+            var first = yard.PropAt(0);
+            yard.Shatter(first, Vector3.forward, 5f);
+            Assert.IsTrue(first.Broken, "the shattered prop is not broken");
+            Assert.IsFalse(first.Root.activeSelf, "the shattered prop is still on the field");
+            Assert.AreEqual(1, yard.BrokenCount);
+            Assert.AreEqual(ActiveChildren(debris), yard.LiveChunks, "the live list and the active chunks disagree");
+            Assert.Greater(yard.LiveChunks, 0, "the shattered prop threw no chunks");
+            for (var i = 1; i < yard.Count; i++)
+            {
+                yard.Shatter(yard.PropAt(i), Vector3.forward, 5f);
+            }
+            Assert.AreEqual(yard.Count, yard.BrokenCount, "a prop did not break");
+            Assert.AreEqual(ActiveChildren(debris), yard.LiveChunks, "a drained pool left a chunk out of the live list");
+            Assert.LessOrEqual(yard.LiveChunks, debris.childCount, "more live chunks than the pool holds");
+            yard.Tick(0.5f);
+            Assert.AreEqual(ActiveChildren(debris), yard.LiveChunks, "a tick lost track of a chunk");
+            for (var i = 0; i < 200; i++)
+            {
+                yard.Tick(0.5f);
+            }
+            Assert.AreEqual(0, yard.BrokenCount, "a prop never came back");
+            Assert.AreEqual(0, yard.LiveChunks, "a chunk never sank");
+            Assert.AreEqual(0, ActiveChildren(debris), "a retired chunk stayed on the field");
+            for (var i = 0; i < yard.Count; i++)
+            {
+                Assert.IsFalse(yard.PropAt(i).Broken, "prop " + i + " is still broken");
+                Assert.IsTrue(yard.PropAt(i).Root.activeSelf, "prop " + i + " did not come back");
+            }
+            yard.Shatter(first, Vector3.back, 5f);
+            yard.RestoreAll();
+            Assert.AreEqual(0, yard.BrokenCount, "RestoreAll left a prop broken");
+            Assert.IsTrue(first.Root.activeSelf, "RestoreAll did not bring the prop back");
+        }
+
+        private static int ActiveChildren(Transform root)
+        {
+            var active = 0;
+            for (var i = 0; i < root.childCount; i++)
+            {
+                active += root.GetChild(i).gameObject.activeSelf ? 1 : 0;
+            }
+            return active;
+        }
+
+        private static IEnumerator Learn(DemoGame game, Transform lessons, int lesson, Vector2 move, bool attack, bool dash)
+        {
+            var row = lessons.GetChild(lesson).gameObject;
+            game.Input.Feed(move, attack, dash, false);
+            var deadline = Time.realtimeSinceStartup + 5f;
+            while (row.activeSelf && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+            }
+            Assert.IsFalse(row.activeSelf, "lesson " + lesson + " stayed after the player did it");
+            for (var i = lesson + 1; i < LessonStack.Count; i++)
+            {
+                Assert.IsTrue(lessons.GetChild(i).gameObject.activeSelf, "lesson " + i + " left with lesson " + lesson);
+            }
+        }
+
+        private void KeepRunner()
+        {
+            for (var s = 0; s < SceneManager.sceneCount; s++)
+            {
+                var scene = SceneManager.GetSceneAt(s);
+                if (!scene.isLoaded)
+                {
+                    continue;
+                }
+                var roots = scene.GetRootGameObjects();
+                for (var i = 0; i < roots.Length; i++)
+                {
+                    if (RunsTheTests(roots[i]))
+                    {
+                        Object.DontDestroyOnLoad(roots[i]);
+                        _pinned.Add(roots[i]);
+                    }
+                }
+            }
+        }
+
+        private static Transform FindDeep(Transform root, string name)
+        {
+            if (root.name == name)
+            {
+                return root;
+            }
+            for (var i = 0; i < root.childCount; i++)
+            {
+                var found = FindDeep(root.GetChild(i), name);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+            return null;
         }
 
         private void Park()

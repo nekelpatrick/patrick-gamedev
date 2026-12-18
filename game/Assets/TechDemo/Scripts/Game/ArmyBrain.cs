@@ -58,6 +58,8 @@ namespace TechDemo
         [SerializeField] private float _stageStagger = 0.8f;
         [SerializeField] private float _stageClearDegrees = 62f;
         [SerializeField] private float _stageRobedRadius = 5.5f;
+        [SerializeField] private float _evadeFill = 0.35f;
+        [SerializeField] private float _evadeSpeed = 1.2f;
 
         private const int StageCapacity = 32;
         private const float BoltRetry = 0.2f;
@@ -397,6 +399,12 @@ namespace TechDemo
                 return;
             }
             var speed = unit.Speed * (unit.Arriving || unit.Returning ? _arrivalBoost : 1f);
+            var threats = _game != null ? _game.Threats : null;
+            if (threats != null && threats.Threatened(unit.Position, unit.Radius, _evadeFill, out var away))
+            {
+                UnitMotion.Walk(_roster, unit, away, speed * _evadeSpeed, deltaTime, false);
+                return;
+            }
             if (staged)
             {
                 StepStaged(unit, home, stageCenter, speed, deltaTime);

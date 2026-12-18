@@ -11,6 +11,7 @@ namespace TechDemo
         private const float SinkSpeed = 0.4f;
         private const float LostDepth = -6f;
         private const int KindCount = 4;
+        private const int LostChecksPerTick = 4;
 
         private static readonly float[] _crateSizes = { 0.72f, 0.92f, 1.12f };
         private static readonly float[] _crateMasses = { 12f, 18f, 26f };
@@ -24,6 +25,8 @@ namespace TechDemo
         private readonly Transform _chunkRoot;
         private readonly List<ArenaProp> _props = new List<ArenaProp>(32);
         private readonly PropChunk[][] _pools = new PropChunk[KindCount][];
+        private readonly List<PropChunk> _live = new List<PropChunk>(96);
+        private readonly List<ArenaProp> _broken = new List<ArenaProp>(32);
         private readonly int[] _cursors = new int[KindCount];
         private readonly Mesh[] _crateMeshes = new Mesh[3];
         private readonly Mesh _barrelMesh;
@@ -35,6 +38,7 @@ namespace TechDemo
         private readonly float _crateBreak;
         private readonly float _barrelBreak;
         private readonly float _shatterForce;
+        private int _lostCursor;
 
         public PropYard(ArenaKit kit, float respawnSeconds, float settleSeconds, float sinkSeconds, float crateBreak, float barrelBreak, float shatterForce)
         {
@@ -64,6 +68,17 @@ namespace TechDemo
         }
 
         public int Count => _props.Count;
+
+#if UNITY_INCLUDE_TESTS
+        public int LiveChunks => _live.Count;
+
+        public int BrokenCount => _broken.Count;
+
+        public ArenaProp PropAt(int index)
+        {
+            return _props[index];
+        }
+#endif
 
         public ArenaProp AddCrate(Vector3 floor, float yaw, int sizeIndex)
         {
@@ -147,13 +162,11 @@ namespace TechDemo
             {
                 return;
             }
-            prop.Broken = true;
-            prop.RespawnTimer = _respawnSeconds;
             var body = prop.Body;
             var center = body.worldCenterOfMass;
             var rotation = prop.Transform.rotation;
             var velocity = body.linearVelocity;
-            prop.Root.SetActive(false);
+            Lose(prop);
             var pieces = prop.IsBarrel ? _barrelPieces : _cratePieces;
             var push = direction * (Mathf.Clamp(force, 0f, 10f) * 0.35f);
             var random = _kit.Random;
@@ -206,93 +219,88 @@ namespace TechDemo
                 }
                 body.AddExplosionForce(force * Mathf.Sqrt(body.mass * ReferenceMass), center, radius, 0.5f, ForceMode.Impulse);
             }
-            for (var k = 0; k < KindCount; k++)
+            for (var i = 0; i < _live.Count; i++)
             {
-                var pool = _pools[k];
-                for (var i = 0; i < pool.Length; i++)
+                var chunk = _live[i];
+                if (chunk.Sinking)
                 {
-                    var chunk = pool[i];
-                    if (!chunk.Active || chunk.Sinking)
-                    {
-                        continue;
-                    }
-                    var body = chunk.Body;
-                    if ((body.position - center).sqrMagnitude > r2)
-                    {
-                        continue;
-                    }
-                    body.AddExplosionForce(force * Mathf.Sqrt(body.mass * ReferenceMass) * 0.5f, center, radius, 0.6f, ForceMode.Impulse);
+                    continue;
                 }
+                var body = chunk.Body;
+                if ((body.position - center).sqrMagnitude > r2)
+                {
+                    continue;
+                }
+                body.AddExplosionForce(force * Mathf.Sqrt(body.mass * ReferenceMass) * 0.5f, center, radius, 0.6f, ForceMode.Impulse);
             }
         }
 
         public void Tick(float deltaTime)
         {
-            for (var k = 0; k < KindCount; k++)
+            for (var i = _live.Count - 1; i >= 0; i--)
             {
-                var pool = _pools[k];
-                for (var i = 0; i < pool.Length; i++)
+                var chunk = _live[i];
+                chunk.Age += deltaTime;
+                if (!chunk.Sinking)
                 {
-                    var chunk = pool[i];
-                    if (!chunk.Active)
+                    if (chunk.Age >= chunk.Life)
                     {
-                        continue;
+                        BeginSink(chunk);
                     }
-                    chunk.Age += deltaTime;
-                    if (!chunk.Sinking)
-                    {
-                        if (chunk.Age >= chunk.Life)
-                        {
-                            BeginSink(chunk);
-                        }
-                        else if (chunk.Transform.position.y < LostDepth)
-                        {
-                            Retire(chunk);
-                        }
-                        continue;
-                    }
-                    var position = chunk.Transform.position;
-                    position.y -= SinkSpeed * deltaTime;
-                    chunk.Transform.position = position;
-                    if (chunk.Age >= chunk.Life + _sinkSeconds)
+                    else if (chunk.Transform.position.y < LostDepth)
                     {
                         Retire(chunk);
                     }
+                    continue;
+                }
+                var position = chunk.Transform.position;
+                position.y -= SinkSpeed * deltaTime;
+                chunk.Transform.position = position;
+                if (chunk.Age >= chunk.Life + _sinkSeconds)
+                {
+                    Retire(chunk);
                 }
             }
-            for (var i = 0; i < _props.Count; i++)
+            for (var i = _broken.Count - 1; i >= 0; i--)
             {
-                var prop = _props[i];
-                if (prop.Broken)
+                var prop = _broken[i];
+                prop.RespawnTimer -= deltaTime;
+                if (prop.RespawnTimer <= 0f)
                 {
-                    prop.RespawnTimer -= deltaTime;
-                    if (prop.RespawnTimer <= 0f)
-                    {
-                        Respawn(prop);
-                    }
+                    Respawn(prop);
                 }
-                else if (prop.Transform.position.y < LostDepth)
+            }
+            var checks = Mathf.Min(LostChecksPerTick, _props.Count);
+            for (var n = 0; n < checks; n++)
+            {
+                _lostCursor = (_lostCursor + 1) % _props.Count;
+                var prop = _props[_lostCursor];
+                if (!prop.Broken && prop.Transform.position.y < LostDepth)
                 {
-                    prop.Broken = true;
-                    prop.RespawnTimer = _respawnSeconds;
-                    prop.Root.SetActive(false);
+                    Lose(prop);
                 }
             }
         }
 
         public void RestoreAll()
         {
-            for (var i = 0; i < _props.Count; i++)
+            for (var i = _broken.Count - 1; i >= 0; i--)
             {
-                if (_props[i].Broken)
-                {
-                    Respawn(_props[i]);
-                }
+                Respawn(_broken[i]);
             }
+        }
+
+        private void Lose(ArenaProp prop)
+        {
+            prop.Broken = true;
+            prop.RespawnTimer = _respawnSeconds;
+            prop.Root.SetActive(false);
+            _broken.Add(prop);
         }
 
         private void Respawn(ArenaProp prop)
         {
+            _broken.Remove(prop);
             prop.Broken = false;
             prop.Damage = 0f;
             prop.RespawnTimer = 0f;
@@ -323,6 +331,7 @@ namespace TechDemo
             body.linearVelocity = velocity;
             body.angularVelocity = spin;
             chunk.Active = true;
+            _live.Add(chunk);
             chunk.Sinking = false;
             chunk.Age = 0f;
             chunk.Life = _settleSeconds + _kit.Random.Range(0f, 2.5f);
@@ -349,8 +358,15 @@ namespace TechDemo
             chunk.Body.interpolation = RigidbodyInterpolation.None;
         }
 
-        private static void Retire(PropChunk chunk)
+        private void Retire(PropChunk chunk)
         {
+            var index = _live.IndexOf(chunk);
+            if (index >= 0)
+            {
+                var last = _live.Count - 1;
+                _live[index] = _live[last];
+                _live.RemoveAt(last);
+            }
             chunk.Active = false;
             chunk.Sinking = false;
             chunk.Root.SetActive(false);

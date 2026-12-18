@@ -57,9 +57,9 @@ namespace TechDemo
             return remaining < size * share;
         }
 
-        public static int Size(int first, int growth, int wave)
+        public static int Size(int first, int growth, int wave, int cap)
         {
-            return first + growth * Mathf.Max(0, wave - 1);
+            return Mathf.Min(Mathf.Max(first, cap), first + growth * Mathf.Max(0, wave - 1));
         }
     }
 }

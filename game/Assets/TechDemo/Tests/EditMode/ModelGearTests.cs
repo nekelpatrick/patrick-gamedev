@@ -13,8 +13,39 @@ namespace TechDemo.Tests
             Assert.AreEqual(ModelProp.Crossbow, CardKindTraits.HeldProp(UnitKind.Crossbowman));
             Assert.AreEqual(ModelProp.None, CardKindTraits.ArmProp(UnitKind.Crossbowman));
             Assert.AreEqual(ModelProp.Pitchfork, CardKindTraits.HeldProp(UnitKind.Aldeao));
-            Assert.AreEqual(ModelProp.None, CardKindTraits.HeldProp(UnitKind.Aldea));
             Assert.AreEqual(ModelProp.Sword, CardKindTraits.HeldProp(UnitKind.Commander));
+        }
+
+        [Test]
+        public void HeldProp_VillageWoman_CarriesWorkInBothHands()
+        {
+            Assert.AreEqual(ModelProp.Bucket, CardKindTraits.HeldProp(UnitKind.Aldea));
+            Assert.AreEqual(ModelProp.Firewood, CardKindTraits.ArmProp(UnitKind.Aldea));
+            Assert.AreNotEqual(ModelGear.Bone(CardKindTraits.HeldProp(UnitKind.Aldea)), ModelGear.Bone(CardKindTraits.ArmProp(UnitKind.Aldea)));
+        }
+
+        [Test]
+        public void HeldProp_SmelterAndAnvil_CarryTheirTools()
+        {
+            Assert.AreEqual(ModelProp.Ladle, CardKindTraits.HeldProp(UnitKind.Fundidor));
+            Assert.AreEqual(ModelProp.Maul, CardKindTraits.HeldProp(UnitKind.Bigorna));
+            Assert.AreEqual(ModelProp.None, CardKindTraits.ArmProp(UnitKind.Bigorna));
+            Assert.AreEqual(ModelProp.None, CardKindTraits.HeldProp(UnitKind.CaoDeFerro));
+        }
+
+        [Test]
+        public void Upright_IronHound_IsTheOnlyCardThatNeverRolls()
+        {
+            Assert.IsTrue(CardKindTraits.Upright(UnitKind.CaoDeFerro));
+            Assert.IsFalse(CardKindTraits.Upright(UnitKind.Faminto));
+            Assert.IsFalse(CardKindTraits.Upright(UnitKind.Bigorna));
+        }
+
+        [Test]
+        public void AttackClip_AnvilWithAMaul_SwingsItLikeAWeapon()
+        {
+            Assert.AreEqual(ModelLibrary.AttackClip(UnitKind.Commander), ModelLibrary.AttackClip(UnitKind.Bigorna));
+            Assert.AreEqual(ModelLibrary.AttackClip(UnitKind.Wolf), ModelLibrary.AttackClip(UnitKind.Fundidor));
         }
 
         [Test]
@@ -27,12 +58,44 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void Bone_Firewood_HangsFromTheLeftHand()
+        {
+            Assert.AreEqual(HumanBodyBones.LeftHand, ModelGear.Bone(ModelProp.Firewood));
+            Assert.AreEqual(HumanBodyBones.RightHand, ModelGear.Bone(ModelProp.Bucket));
+            Assert.AreEqual(HumanBodyBones.RightHand, ModelGear.Bone(ModelProp.Ladle));
+            Assert.AreEqual(HumanBodyBones.RightHand, ModelGear.Bone(ModelProp.Maul));
+        }
+
+        [Test]
+        public void Tilt_HangingLoads_HangPlumbAndTheMaulHeadLeadsDown()
+        {
+            Assert.AreEqual(0f, ModelGear.Tilt(ModelProp.Bucket));
+            Assert.AreEqual(0f, ModelGear.Tilt(ModelProp.Firewood));
+            Assert.AreEqual(0f, ModelGear.Tilt(ModelProp.Ladle));
+            Assert.AreEqual(ModelGear.SpearLean, ModelGear.Tilt(ModelProp.Pitchfork));
+            var haft = ModelGear.Lean(Vector3.up, Vector3.forward, ModelGear.Tilt(ModelProp.Maul));
+            Assert.Less(haft.z, 0f);
+        }
+
+        [Test]
+        public void Drop_RaisedCrossbow_SinksUnderTheBrimAndAHangingOneDoesNot()
+        {
+            Assert.AreEqual(0f, ModelGear.Drop(0.9f));
+            Assert.AreEqual(1f, ModelGear.Drop(1.5f));
+            Assert.Greater(ModelGear.Drop(1.25f), 0f);
+        }
+
+        [Test]
         public void Fitted_BuiltProps_AreFittedAndTheOldOnesAreNot()
         {
             Assert.IsTrue(ModelGear.Fitted(ModelProp.Spear));
             Assert.IsTrue(ModelGear.Fitted(ModelProp.Shield));
             Assert.IsTrue(ModelGear.Fitted(ModelProp.Crossbow));
             Assert.IsTrue(ModelGear.Fitted(ModelProp.Pitchfork));
+            Assert.IsTrue(ModelGear.Fitted(ModelProp.Ladle));
+            Assert.IsTrue(ModelGear.Fitted(ModelProp.Maul));
+            Assert.IsTrue(ModelGear.Fitted(ModelProp.Bucket));
+            Assert.IsTrue(ModelGear.Fitted(ModelProp.Firewood));
             Assert.IsFalse(ModelGear.Fitted(ModelProp.Sword));
             Assert.IsFalse(ModelGear.Fitted(ModelProp.Lantern));
             Assert.IsFalse(ModelGear.Fitted(ModelProp.None));
@@ -71,6 +134,10 @@ namespace TechDemo.Tests
             Assert.AreEqual("shield", ModelLibrary.PropName(ModelProp.Shield));
             Assert.AreEqual("crossbow", ModelLibrary.PropName(ModelProp.Crossbow));
             Assert.AreEqual("pitchfork", ModelLibrary.PropName(ModelProp.Pitchfork));
+            Assert.AreEqual("ladle", ModelLibrary.PropName(ModelProp.Ladle));
+            Assert.AreEqual("maul", ModelLibrary.PropName(ModelProp.Maul));
+            Assert.AreEqual("bucket", ModelLibrary.PropName(ModelProp.Bucket));
+            Assert.AreEqual("firewood", ModelLibrary.PropName(ModelProp.Firewood));
             Assert.IsNull(ModelLibrary.PropName(ModelProp.Sword));
         }
     }

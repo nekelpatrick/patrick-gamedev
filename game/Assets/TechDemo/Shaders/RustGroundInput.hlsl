@@ -106,17 +106,17 @@ void RustGroundRingVisual(float x, float width, half strength, half lick, half c
     if (strength > 0.001h)
     {
         float scale = clamp(width * 0.45, 0.45, 1.3);
-        float reach = (x - (lick - 0.35h) * 2.2 * scale) / scale;
-        float sharp = reach > 0.0 ? 5.0 : 1.8;
+        float reach = (x - (lick - 0.45h) * 0.8 * scale) / scale;
+        float sharp = reach > 0.0 ? 7.0 : 3.0;
         half band = (half)exp2(-reach * reach * sharp);
         half trail = (half)(smoothstep(-_TrailLength * scale, -0.6 * scale, x) * (1.0 - smoothstep(-0.6 * scale, 0.4 * scale, x)));
         half scorched = saturate(trail + band) * (half)(1.0 - smoothstep(-0.2 * scale, 0.6 * scale, x));
         albedo = lerp(albedo, _BurnColor.rgb * 0.4h, scorched * strength * 0.85h);
         smoothness *= 1.0h - scorched * strength * 0.8h;
-        half heat = band * (0.3h + 0.7h * lick);
-        half3 flame = lerp(_CleanseColor.rgb * 0.6h, lerp(_CleanseColor.rgb, half3(1.0h, 0.82h, 0.52h), 0.15h) * 1.15h, (half)smoothstep(0.45, 0.9, heat));
-        glow += flame * (heat * 0.85h * strength);
-        glow += _CleanseColor.rgb * (0.3h * trail * trail * trail * strength * cracks * (0.45h + 0.55h * lick));
+        half heat = band * (0.35h + 0.65h * lick);
+        half3 flame = lerp(_EmberColor.rgb, _CleanseColor.rgb * half3(1.0h, 0.72h, 0.55h), (half)smoothstep(0.5, 0.95, heat));
+        glow += flame * (heat * 0.7h * strength);
+        glow += _EmberColor.rgb * (0.2h * trail * trail * trail * strength * cracks * (0.4h + 0.6h * lick));
     }
 }
 
@@ -478,7 +478,7 @@ void InitializeRustGroundSurfaceData(float3 positionWS, out SurfaceData outSurfa
     if (rings)
     {
         half lick = (half)RustFbm(xz * 1.9 + float2(time * 2.6, -time * 2.0));
-        half bed = max(crackLine, (half)smoothstep(0.62, 0.9, noiseB));
+        half bed = crackLine;
         half3 ringGlow = half3(0.0h, 0.0h, 0.0h);
         RustGroundRingVisual(ringX.x, _CleanseRing.w, ringOn.x, lick, bed, albedo, ringGlow, smoothness);
         RustGroundRingVisual(ringX.y, _CleanseRing1.w, ringOn.y, lick, bed, albedo, ringGlow, smoothness);

@@ -143,6 +143,7 @@ namespace TechDemo
         private bool _built;
         private bool _dead;
         private bool _forcePose;
+        private bool _upright;
         private Quaternion _tilt = Quaternion.identity;
         private Quaternion _shadowLean = Quaternion.identity;
         private float _speed;
@@ -251,6 +252,7 @@ namespace TechDemo
         {
             Kind = kind;
             _darkens = CardKindTraits.DarkFlash(kind);
+            _upright = CardKindTraits.Upright(kind);
             _system = CardSystem.Ensure(context);
             _assets = _system.Assets(kind);
             _style = _assets.Style;
@@ -938,7 +940,7 @@ namespace TechDemo
             }
             var position = rootPosition + offset;
             position.y += bob + _lift;
-            var cardRotation = CardView.Yaw * _tilt * Quaternion.Euler(0f, 0f, roll);
+            var cardRotation = CardView.Yaw * _tilt * Quaternion.Euler(0f, 0f, _upright ? 0f : roll);
             _poseOffset = position - rootPosition;
             _poseRotation = cardRotation;
             _poseMirror = width >= 0f ? 1f : -1f;
@@ -1690,20 +1692,21 @@ namespace TechDemo
 
         private Color PickVariety()
         {
+            var tone = _system.TeamTone(_style.Rust);
             if (Kind == UnitKind.Commander || Kind == UnitKind.Wolf)
             {
-                return Color.white;
+                return new Color(tone.r, tone.g, tone.b, 1f);
             }
             if (_traits.Varied)
             {
                 var tint = Color.Lerp(_traits.TintA, _traits.TintB, _system.NextRandom());
                 float shade = 1f + (_system.NextRandom() * 2f - 1f) * _traits.TintValue;
-                return new Color(tint.r * shade, tint.g * shade, tint.b * shade, 1f);
+                return new Color(tint.r * shade * tone.r, tint.g * shade * tone.g, tint.b * shade * tone.b, 1f);
             }
             float spread = _style.Rust ? 1f : 0.6f;
             float value = 1f + (_system.NextRandom() * 2f - 1f) * _varietyValue * spread;
             float warmth = (_system.NextRandom() * 2f - 1f) * _varietyWarmth * spread;
-            return new Color(value * (1f + warmth), value, value * (1f - warmth * 1.5f), 1f);
+            return new Color(value * (1f + warmth) * tone.r, value * tone.g, value * (1f - warmth * 1.5f) * tone.b, 1f);
         }
 
         private float Stretch()

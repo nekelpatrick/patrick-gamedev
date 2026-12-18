@@ -112,7 +112,7 @@ namespace TechDemo
             }
         }
 
-        public void Tick(float deltaTime, float time, float night)
+        public void Tick(float deltaTime, float time, float night, bool near)
         {
             if (!Lit)
             {
@@ -125,8 +125,8 @@ namespace TechDemo
                 _fire.Level = t < 0.2f ? t * 7f : Mathf.Lerp(1.4f, 1f, (t - 0.2f) / 0.8f);
             }
             _fire.Tick(time, night);
-            _bannerA.Tick(time);
-            _bannerB.Tick(time);
+            _bannerA.Tick(time, near);
+            _bannerB.Tick(time, near);
         }
     }
 }

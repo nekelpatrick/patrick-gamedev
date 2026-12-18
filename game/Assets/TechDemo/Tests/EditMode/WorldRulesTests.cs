@@ -19,6 +19,60 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void Obstacles_GridLookup_MatchesALinearScan()
+        {
+            var area = new Bounds(new Vector3(0f, 0f, 40f), new Vector3(60f, 1f, 120f));
+            var set = new ObstacleSet(area);
+            var centers = new List<Vector3>();
+            var radii = new List<float>();
+            var random = new System.Random(11);
+            for (var i = 0; i < 300; i++)
+            {
+                var center = new Vector3((float)(random.NextDouble() * 64.0 - 32.0), 0f, (float)(random.NextDouble() * 124.0 - 22.0));
+                var radius = 0.2f + (float)random.NextDouble() * 1.4f;
+                set.Add(center, radius);
+                if (area.Contains(new Vector3(center.x, 0f, center.z)))
+                {
+                    centers.Add(center);
+                    radii.Add(radius);
+                }
+            }
+            Assert.AreEqual(centers.Count, set.Count, "the set kept an obstacle outside its area or lost one inside");
+            set.Disable(0, 40);
+            set.EnableOne(5, 3.2f);
+            for (var i = 0; i < 40; i++)
+            {
+                radii[i] = i == 5 ? 3.2f : 0f;
+            }
+            for (var q = 0; q < 3000; q++)
+            {
+                var point = new Vector3((float)(random.NextDouble() * 70.0 - 35.0), 0f, (float)(random.NextDouble() * 130.0 - 25.0));
+                var margin = (float)random.NextDouble() * 1.2f;
+                var expected = false;
+                for (var i = 0; i < centers.Count && !expected; i++)
+                {
+                    var reach = radii[i] + margin;
+                    var dx = point.x - centers[i].x;
+                    var dz = point.z - centers[i].z;
+                    expected = radii[i] > 0f && dx * dx + dz * dz < reach * reach;
+                }
+                Assert.AreEqual(expected, set.Blocked(point, margin), "the grid disagrees with a full scan at " + point + " with margin " + margin);
+            }
+        }
+
+        [Test]
+        public void RegionPoint_EveryCandidateBlocked_FailsInsteadOfReturningIt()
+        {
+            var set = new ObstacleSet(new Bounds(new Vector3(0f, 0f, 40f), new Vector3(80f, 1f, 160f)));
+            var mouth = WorldLayout.MouthPosition(0);
+            var spot = new Vector3(mouth.x > 0f ? mouth.x - 14f : mouth.x + 14f, 0f, mouth.z);
+            Assert.IsTrue(RegionPoints.TryFree(spot, 0, set, 0.9f, false, out var free), "an open spot was refused");
+            Assert.Less(Vector3.Distance(spot, free), 0.01f, "an open spot moved");
+            set.Add(spot, 9f);
+            Assert.IsFalse(RegionPoints.TryFree(spot, 0, set, 0.9f, false, out _), "a spot buried under an obstacle still came back as free");
+        }
+
+        [Test]
         public void Obstacles_Disabled_StopBlocking()
         {
             var set = new ObstacleSet(new Bounds(Vector3.zero, Vector3.one * 100f));
@@ -76,6 +130,19 @@ namespace TechDemo.Tests
         {
             Assert.AreEqual(4f, DemoGame.SpawnBudget(3.5f, 1f, 14f, false), 1e-5f);
             Assert.AreEqual(1.2f, DemoGame.SpawnBudget(0.5f, 0.05f, 14f, false), 1e-5f);
+        }
+
+        [Test]
+        public void HeraldDue_ListedWaveOfItsRegion_SendsOneHeavyThenOnlyThere()
+        {
+            var waves = new[] { 3, 2, 0 };
+            Assert.IsTrue(DemoGame.HeraldDue(waves, 0, 3), "the Campos herald skipped its wave");
+            Assert.IsTrue(DemoGame.HeraldDue(waves, 1, 2), "the Aldeia herald skipped its wave");
+            Assert.IsFalse(DemoGame.HeraldDue(waves, 0, 2), "the Campos herald came a wave early");
+            Assert.IsFalse(DemoGame.HeraldDue(waves, 0, 4), "the Campos herald came twice");
+            Assert.IsFalse(DemoGame.HeraldDue(waves, 2, 0), "a zero wave sent a herald");
+            Assert.IsFalse(DemoGame.HeraldDue(waves, 3, 3), "a region past the list sent a herald");
+            Assert.IsFalse(DemoGame.HeraldDue(null, 0, 3), "no list sent a herald");
         }
 
         [Test]

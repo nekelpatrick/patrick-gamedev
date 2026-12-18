@@ -13,6 +13,9 @@ namespace TechDemo
         private ModelPaint _paint;
         private Transform _hips;
         private Transform _head;
+        private Transform _leftUpperArm;
+        private Transform _leftLowerArm;
+        private Transform _leftHand;
         private int _hipsIndex = -1;
         private bool _cached;
 
@@ -21,6 +24,12 @@ namespace TechDemo
         internal Transform Hips => _hips;
 
         internal Transform Head => _head;
+
+        internal Transform LeftUpperArm => _leftUpperArm;
+
+        internal Transform LeftLowerArm => _leftLowerArm;
+
+        internal Transform LeftHand => _leftHand;
 
         internal int HipsIndex => _hipsIndex;
 
@@ -36,7 +45,7 @@ namespace TechDemo
 
         internal Transform ArmProp { get; set; }
 
-        internal void Cache(uint renderingLayers)
+        internal void Cache(uint renderingLayers, ModelTone tone)
         {
             if (_cached)
             {
@@ -60,11 +69,18 @@ namespace TechDemo
                     skinned.skinnedMotionVectors = false;
                 }
             }
+            if (tone != null)
+            {
+                tone.Paint(_renderers);
+            }
             _paint = new ModelPaint(_renderers);
             if (_animator != null && _animator.isHuman)
             {
                 _hips = _animator.GetBoneTransform(HumanBodyBones.Hips);
                 _head = _animator.GetBoneTransform(HumanBodyBones.Head);
+                _leftUpperArm = _animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+                _leftLowerArm = _animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+                _leftHand = _animator.GetBoneTransform(HumanBodyBones.LeftHand);
                 _hipsIndex = System.Array.IndexOf(_bones, _hips);
             }
         }

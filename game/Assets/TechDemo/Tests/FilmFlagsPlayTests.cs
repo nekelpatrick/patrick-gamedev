@@ -15,7 +15,7 @@ namespace TechDemo.Tests
         private const float LoadTimeout = 30f;
         private const float HangGuard = 120f;
         private const float ChoiceWait = 4f;
-        private const int FirstLevelXp = 20;
+        private const int FirstLevelXp = 40;
 
         private readonly List<GameObject> _parked = new List<GameObject>();
         private readonly HashSet<GameObject> _before = new HashSet<GameObject>();

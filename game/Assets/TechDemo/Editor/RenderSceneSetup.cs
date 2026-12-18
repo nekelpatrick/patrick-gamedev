@@ -45,6 +45,13 @@ namespace TechDemo.Editor
                 settings.bakedGI = false;
                 settings.realtimeGI = false;
                 AssetDatabase.CreateAsset(settings, LightingPath);
+                AssetDatabase.SaveAssets();
+                settings = AssetDatabase.LoadAssetAtPath<LightingSettings>(LightingPath);
+                if (settings == null || string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(LightingPath)))
+                {
+                    throw new System.InvalidOperationException("RenderSceneSetup: could not save " + LightingPath);
+                }
+
                 RenderSetupLog.Change("created " + LightingPath + " with baked and realtime GI off");
                 return settings;
             }

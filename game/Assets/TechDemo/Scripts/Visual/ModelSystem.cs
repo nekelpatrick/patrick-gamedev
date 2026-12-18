@@ -418,6 +418,7 @@ namespace TechDemo
             var style = CardKindStyle.For(kind);
             var data = new ModelKind(kind, prefab);
             data.Rust = style.Rust;
+            data.Tone = new ModelTone(_cards != null ? _cards.TeamTone(style.Rust) : Color.white, _owned);
             data.DarkFlash = CardKindTraits.DarkFlash(kind);
             data.Prop = CardKindTraits.HeldProp(kind);
             data.ArmProp = CardKindTraits.ArmProp(kind);
@@ -495,7 +496,7 @@ namespace TechDemo
             var animator = instance.GetComponent<Animator>();
             rig.Prop = Hold(data.Prop, instance.transform, animator, data.HandFit);
             rig.ArmProp = Hold(data.ArmProp, instance.transform, animator, data.ArmFit);
-            rig.Cache(_renderingLayers);
+            rig.Cache(_renderingLayers, data.Tone);
             if (rig.Animator == null)
             {
                 Object.Destroy(instance);

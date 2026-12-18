@@ -7,7 +7,7 @@ namespace TechDemo
     internal sealed class HordeBrain : MonoBehaviour
     {
         [SerializeField] private UnitTuning _enferrujado = new UnitTuning(30f, 2.6f, 0.36f, 1f, 8f, 0.95f, 0.38f, 1.2f, 2.5f, 1f, 1);
-        [SerializeField] private UnitTuning _cao = new UnitTuning(25f, 5.5f, 0.34f, 0.7f, 6f, 0.9f, 0.24f, 1.7f, 2f, 1f, 1);
+        [SerializeField] private UnitTuning _cao = new UnitTuning(25f, 5.5f, 0.34f, 0.7f, 6f, 0.9f, 0.6f, 1.7f, 2f, 1f, 1);
         [SerializeField] private UnitTuning _bigorna = new UnitTuning(300f, 1.8f, 0.8f, 6f, 22f, 2.3f, 0.8f, 3.2f, 10f, 1f, 6);
         [SerializeField] private UnitTuning _fundidor = new UnitTuning(60f, 2.4f, 0.4f, 1.1f, 12f, 14f, 0.55f, 3.4f, 3.5f, 1f, 2);
         [SerializeField] private UnitTuning _faminto = new UnitTuning(20f, 1.4f, 0.34f, 0.8f, 6f, 3f, 0.42f, 2.2f, 1.6f, 1f, 1);
@@ -20,12 +20,15 @@ namespace TechDemo
         [SerializeField] private float _lungeSpeed = 11f;
         [SerializeField] private float _lungeSeconds = 0.28f;
         [SerializeField] private float _lungeHop = 3.2f;
+        [SerializeField] private float _lungeContact = 0.35f;
+        [SerializeField] private float _lungeLead = 0.2f;
         [SerializeField] private float _famintoLungeDistance = 2.6f;
         [SerializeField] private float _famintoLungeSeconds = 0.34f;
         [SerializeField] private float _famintoHop = 1.6f;
         [SerializeField] private float _famintoFlare = 0.35f;
         [SerializeField] private float _flankOffset = 1.6f;
         [SerializeField] private float _slamRadius = 2.9f;
+        [SerializeField] private float _slamForward = 0.6f;
         [SerializeField] private float _slamLift = 8f;
         [SerializeField] private float _slamStun = 0.5f;
         [SerializeField] private float _slamShockwave = 10f;
@@ -51,17 +54,19 @@ namespace TechDemo
         private Roster _roster;
         private Combat _combat;
         private Projectiles _projectiles;
+        private ThreatMarks _threats;
         private SeededRandom _random;
         private int _frame;
 
         public UnitTuning Faminto => _faminto;
 
-        public void Setup(DemoContext context, Roster roster, Combat combat, Projectiles projectiles, SeededRandom random)
+        public void Setup(DemoContext context, Roster roster, Combat combat, Projectiles projectiles, ThreatMarks threats, SeededRandom random)
         {
             _context = context;
             _roster = roster;
             _combat = combat;
             _projectiles = projectiles;
+            _threats = threats;
             _random = random;
         }
 
@@ -167,6 +172,10 @@ namespace TechDemo
                     }
                     Shamble(unit, unit.Speed * _dozeShare, _dozeRadius, deltaTime);
                     continue;
+                }
+                if (unit.Action == UnitAction.Windup)
+                {
+                    Warn(unit);
                 }
                 if (rust != null && ((unit.Id + _frame) & 3) == 0)
                 {
@@ -395,15 +404,12 @@ namespace TechDemo
                 case UnitAction.Windup:
                     unit.ActionTime += deltaTime;
                     UnitMotion.Brake(unit, deltaTime);
-                    UnitMotion.Turn(unit, offset, deltaTime);
                     if (unit.ActionTime >= unit.Tuning.Windup)
                     {
-                        var aim = target.Position + target.Move * 0.2f - unit.Position;
-                        unit.Heading = aim.sqrMagnitude > 0.0001f ? aim.normalized : unit.Facing;
                         unit.Facing = unit.Heading;
                         unit.Action = UnitAction.Lunge;
                         unit.ActionTime = 0f;
-                        unit.Skill = 0;
+                        unit.Skill = _combat.Evade(LungeArea(unit, unit.Heading)) ? 1 : 0;
                         unit.Lift = 0.01f;
                         unit.LiftSpeed = _lungeHop;
                         unit.Quiet = true;
@@ -418,7 +424,8 @@ namespace TechDemo
             {
                 unit.Action = UnitAction.Windup;
                 unit.ActionTime = 0f;
-                UnitMotion.FaceNow(unit, target.Position);
+                unit.Heading = AimMath.Lead(unit.Position, target.Position, target.Move, _lungeLead, unit.Facing);
+                unit.Facing = unit.Heading;
                 return;
             }
             var point = ApproachPoint(unit, target);
@@ -447,7 +454,7 @@ namespace TechDemo
                     {
                         continue;
                     }
-                    var reach = unit.Radius + other.Radius + 0.35f;
+                    var reach = unit.Radius + other.Radius + _lungeContact;
                     if ((other.Position - unit.Position).sqrMagnitude > reach * reach)
                     {
                         continue;
@@ -501,10 +508,36 @@ namespace TechDemo
             UnitMotion.Approach(_roster, unit, ApproachPoint(unit, target), speed, reach * 0.75f, deltaTime);
         }
 
+        private void Warn(Unit unit)
+        {
+            var fill = ThreatArea.Fill(unit.ActionTime, unit.Tuning.Windup);
+            switch (unit.Kind)
+            {
+                case UnitKind.Bigorna:
+                    _threats.Add(ThreatArea.Disc(SlamCenter(unit), _slamRadius), fill);
+                    break;
+                case UnitKind.CaoDeFerro:
+                    _threats.Add(LungeArea(unit, unit.Heading), fill);
+                    break;
+            }
+        }
+
+        private Vector2 SlamCenter(Unit unit)
+        {
+            return unit.Position + unit.Facing * (unit.Radius + _slamForward);
+        }
+
+        private ThreatArea LungeArea(Unit unit, Vector2 heading)
+        {
+            var contact = unit.Radius + _lungeContact;
+            return ThreatArea.Lane(unit.Position, heading, _lungeSpeed * _lungeSeconds + contact, contact);
+        }
+
         private void Slam(Unit unit, Unit commander)
         {
-            var center = unit.Position + unit.Facing * (unit.Radius + 0.6f);
+            var center = SlamCenter(unit);
             var center3 = new Vector3(center.x, 0f, center.y);
+            _combat.Evade(ThreatArea.Disc(center, _slamRadius));
             var order = _roster.Order;
             for (var i = 0; i < order.Count; i++)
             {

@@ -24,6 +24,7 @@ namespace TechDemo
         private const float SurvivorDetour = 30f;
         private const float WatchRadius = 3f;
         private const float WatchDegrees = 72f;
+        private const float DodgeAtFill = 0.8f;
 
         private readonly Roster _roster;
         private readonly DemoGame _game;
@@ -63,12 +64,29 @@ namespace TechDemo
                 _thinkTimer = ThinkEvery;
                 Think(commander, now);
             }
+            Evade(commander);
             input.Move = _move;
             input.Attack = _attack;
             input.Dash = _dash;
             input.Howl = _howl;
             _dash = false;
             _howl = false;
+        }
+
+        private void Evade(CommanderControl commander)
+        {
+            var threats = _game.Threats;
+            var self = commander.Unit;
+            if (threats == null || commander.IsDashing || commander.DashLeft > 0f)
+            {
+                return;
+            }
+            if (!threats.Threatened(self.Position, self.Radius, DodgeAtFill, out var away))
+            {
+                return;
+            }
+            _move = _roster.Steer(self.Position, away, self.Radius);
+            _dash = true;
         }
 
         private void Think(CommanderControl commander, float now)

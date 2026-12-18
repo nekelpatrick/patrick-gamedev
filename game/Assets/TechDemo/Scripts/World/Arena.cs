@@ -69,6 +69,10 @@ namespace TechDemo
 
         public int PropCount => _yard != null ? _yard.Count : 0;
 
+#if UNITY_INCLUDE_TESTS
+        public PropYard Yard => _yard;
+#endif
+
         public Material GlowMaterial => _kit != null && _kit.Materials != null ? _kit.Materials.FxGlow : null;
 
         public void Build(DemoContext context)
@@ -419,7 +423,7 @@ namespace TechDemo
                         _beacons[i].Light();
                     }
                 }
-                _beacons[i].Tick(deltaTime, time, _night);
+                _beacons[i].Tick(deltaTime, time, _night, NearFocus(_beacons[i].Position));
             }
             _kit.Chunks.Tick(deltaTime);
             _yard.Tick(deltaTime);
