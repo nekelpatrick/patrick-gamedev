@@ -74,7 +74,8 @@ namespace Slice.Editor
             var profile = BuildProfile();
             var lighting = BuildLighting();
             var rendererIndex = RendererIndex();
-            BuildScene(tuning, hero, barbarian, rogue, skeleton, profile, lighting, rendererIndex);
+            var scans = PolyHavenSetup.Configure();
+            BuildScene(tuning, hero, barbarian, rogue, skeleton, profile, lighting, rendererIndex, scans);
             var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
             scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
@@ -92,6 +93,14 @@ namespace Slice.Editor
                 idle.SampleAnimation(unit.gameObject, 0.4f);
             }
             var camera = Camera.main;
+            var focus = CommandLine.Value("-snapFocus");
+            if (!string.IsNullOrEmpty(focus))
+            {
+                var parts = focus.Split(',');
+                var at = new Vector3(float.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture), 1f, float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture));
+                var offset = new Vector3(0f, 14f, -13.5f);
+                camera.transform.SetPositionAndRotation(at + offset, Quaternion.LookRotation(-offset));
+            }
             var target = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             camera.targetTexture = target;
             camera.Render();
@@ -360,7 +369,7 @@ namespace Slice.Editor
             throw new InvalidOperationException("SliceSetup: " + RendererPath + " is not listed in " + PipelinePath);
         }
 
-        private static void BuildScene(SliceTuning tuning, GameObject heroPrefab, GameObject barbarianPrefab, GameObject roguePrefab, GameObject skeletonPrefab, VolumeProfile profile, LightingSettings lighting, int rendererIndex)
+        private static void BuildScene(SliceTuning tuning, GameObject heroPrefab, GameObject barbarianPrefab, GameObject roguePrefab, GameObject skeletonPrefab, VolumeProfile profile, LightingSettings lighting, int rendererIndex, Dictionary<string, Material> scans)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             tuning = AssetDatabase.LoadAssetAtPath<SliceTuning>(TuningPath);
@@ -397,76 +406,93 @@ namespace Slice.Editor
             var world = new GameObject("World").transform;
             var rng = new System.Random(1207);
             var mouthCenter = new Vector3(0f, 0f, 18f);
-            for (var x = -20; x <= 20; x += 4)
+            var mud = PolyHavenSetup.Load("brown_mud_leaves_01");
+            Flat(world, "Ground", new Vector3(0f, 0f, 2f), new Vector2(84f, 84f), 0f, Tiled(mud, "Ground", 84f / 2.5f, 84f / 2.5f));
+
+            for (var x = -22f; x <= 22f; x += 3.1f)
             {
-                for (var z = -22; z <= 26; z += 4)
+                var big = rng.NextDouble() < 0.75;
+                if (big)
                 {
-                    if (x == 0 && z == 18)
+                    Scan("boulder_01", world, new Vector3(x + Jitter(rng, 0.8f), 0f, 28.2f + Jitter(rng, 0.8f)), (float)rng.NextDouble() * 360f, 2.4f + (float)rng.NextDouble() * 1.2f, 0.12f, true, 2);
+                }
+                else
+                {
+                    Scan("dead_tree_trunk_02", world, new Vector3(x, 0f, 27.4f + Jitter(rng, 0.6f)), Jitter(rng, 25f), 1.5f, 0.1f, true, 2);
+                }
+            }
+            for (var z = -24f; z <= 26f; z += 3.3f)
+            {
+                foreach (var side in new[] { -1f, 1f })
+                {
+                    var roll = rng.NextDouble();
+                    var at = new Vector3(side * (23.2f + Jitter(rng, 0.7f)), 0f, z + Jitter(rng, 0.8f));
+                    if (roll < 0.6)
                     {
-                        continue;
+                        Scan("boulder_01", world, at, (float)rng.NextDouble() * 360f, 2.2f + (float)rng.NextDouble() * 1.3f, 0.12f, true, 2);
                     }
-                    var courtyard = Mathf.Abs(x) <= 8 && z >= -10 && z <= 14;
-                    string tile;
-                    if (courtyard)
+                    else if (roll < 0.85)
                     {
-                        tile = rng.NextDouble() < 0.78 ? "floor_tile_large" : "floor_dirt_large";
+                        Scan("dead_tree_trunk_02", world, at, 90f + Jitter(rng, 20f), 1.4f, 0.1f, true, 2);
                     }
                     else
                     {
-                        tile = rng.NextDouble() < 0.65 ? "floor_dirt_large" : "floor_dirt_large_rocky";
+                        Scan("root_cluster_01", world, at, side < 0f ? 90f : -90f, 1.3f, 0.05f, true, 0);
                     }
-                    Place(tile, world, new Vector3(x, 0f, z), 90f * rng.Next(4), Fit.TopAtZero, false);
                 }
             }
-
-            for (var x = -18; x <= 18; x += 4)
+            for (var x = -20f; x <= 20f; x += 4.4f)
             {
-                Place(WallKind(rng), world, new Vector3(x, 0f, 28.5f), 0f, Fit.OnGround, true);
-            }
-            for (var z = -22; z <= 26; z += 4)
-            {
-                Place(WallKind(rng), world, new Vector3(-22.5f, 0f, z), 90f, Fit.OnGround, true);
-                Place(WallKind(rng), world, new Vector3(22.5f, 0f, z), 90f, Fit.OnGround, true);
-            }
-            Place("pillar", world, new Vector3(-22.5f, 0f, 28.5f), 0f, Fit.OnGround, true);
-            Place("pillar", world, new Vector3(22.5f, 0f, 28.5f), 0f, Fit.OnGround, true);
-            for (var x = -20; x <= 20; x += 5)
-            {
-                var low = rng.NextDouble() < 0.5 ? "barrel_small" : "rubble_half";
-                Place(low, world, new Vector3(x + (float)rng.NextDouble(), 0f, -25.5f), (float)rng.NextDouble() * 360f, Fit.OnGround, false);
+                var roll = rng.NextDouble();
+                var at = new Vector3(x + Jitter(rng, 0.8f), 0f, -26.4f + Jitter(rng, 0.5f));
+                if (roll < 0.45)
+                {
+                    Scan("dead_tree_trunk", world, at, Jitter(rng, 15f), 1.6f, 0.05f, true, 0);
+                }
+                else if (roll < 0.75)
+                {
+                    Scan("tree_stump_01", world, at, (float)rng.NextDouble() * 360f, 1.3f, 0.05f, true, 0);
+                }
+                else
+                {
+                    Scan("boulder_01", world, at, (float)rng.NextDouble() * 360f, 1.6f, 0.12f, true, 2);
+                }
             }
             Bound(world, new Vector3(0f, 2f, -26.5f), new Vector3(48f, 4f, 1f));
             Bound(world, new Vector3(0f, 2f, 29f), new Vector3(48f, 4f, 1f));
             Bound(world, new Vector3(-23f, 2f, 1f), new Vector3(1f, 4f, 60f));
             Bound(world, new Vector3(23f, 2f, 1f), new Vector3(1f, 4f, 60f));
 
-            Place("crates_stacked", world, new Vector3(-10f, 0f, -21f), 15f, Fit.OnGround, true);
-            Place("barrel_large", world, new Vector3(-13f, 0f, -18f), 0f, Fit.OnGround, true);
-            Place("keg", world, new Vector3(10f, 0f, -20.5f), 80f, Fit.OnGround, true);
-            Place("box_large", world, new Vector3(12.5f, 0f, -17f), 30f, Fit.OnGround, true);
-            Place("trunk_large_A", world, new Vector3(-7f, 0f, -18.5f), 200f, Fit.OnGround, true);
-            Place("table_medium_broken", world, new Vector3(6.5f, 0f, -16.5f), 25f, Fit.OnGround, true);
-            Place("banner_shield_red", world, new Vector3(-21.6f, 0f, -14f), 90f, Fit.OnGround, false);
-            Place("banner_patternA_red", world, new Vector3(21.6f, 0f, -14f), -90f, Fit.OnGround, false);
-            Place("banner_shield_red", world, new Vector3(-21.6f, 0f, -2f), 90f, Fit.OnGround, false);
+            Scan("tree_stump_01", world, new Vector3(-9f, 0f, -4f), 40f, 1.1f, 0.05f, true, 0);
+            Scan("tree_stump_01", world, new Vector3(11f, 0f, -9f), 200f, 1.2f, 0.05f, true, 0);
+            Scan("tree_stump_01", world, new Vector3(-14f, 0f, 10f), 120f, 1f, 0.05f, true, 0);
+            Scan("tree_stump_01", world, new Vector3(15f, 0f, 14f), 300f, 1.3f, 0.05f, true, 0);
+            Scan("boulder_01", world, new Vector3(-6f, 0f, -14f), 30f, 1.3f, 0.12f, true, 1);
+            Scan("boulder_01", world, new Vector3(8f, 0f, -1f), 140f, 1.6f, 0.12f, true, 1);
+            Scan("boulder_01", world, new Vector3(-10f, 0f, 9f), 260f, 1.2f, 0.12f, true, 1);
+            Scan("boulder_01", world, new Vector3(13f, 0f, 4f), 75f, 1.8f, 0.12f, true, 1);
+            Scan("boulder_01", world, new Vector3(-16f, 0f, -12f), 10f, 1.5f, 0.12f, true, 1);
+            Scan("dead_tree_trunk_02", world, new Vector3(-12f, 0f, 2f), 30f, 1.2f, 0.1f, true, 1);
+            Scan("dead_tree_trunk_02", world, new Vector3(9f, 0f, 9f), -50f, 1.1f, 0.1f, true, 1);
+            Scan("dead_tree_trunk_02", world, new Vector3(14f, 0f, -16f), 80f, 1.2f, 0.1f, true, 1);
+            Scan("dead_tree_trunk", world, new Vector3(-4f, 0f, 7f), 70f, 1.3f, 0.05f, true, 0);
+            Scan("dead_tree_trunk", world, new Vector3(6f, 0f, -13f), 20f, 1.2f, 0.05f, true, 0);
+            Scan("dead_tree_trunk", world, new Vector3(-15f, 0f, -19f), -30f, 1.4f, 0.05f, true, 0);
 
-            Place("rubble_half", world, new Vector3(-12f, 0f, 3f), 30f, Fit.OnGround, true);
-            Place("rubble_large", world, new Vector3(14f, 0f, 7f), -20f, Fit.OnGround, true);
-            Place("column", world, new Vector3(-6f, 0f, -4f), 0f, Fit.OnGround, true);
-            Place("column", world, new Vector3(7f, 0f, -2f), 45f, Fit.OnGround, true);
-            Place("column", world, new Vector3(-8f, 0f, 9f), 10f, Fit.OnGround, true);
-            Place("pillar", world, new Vector3(-15f, 0f, 13f), 0f, Fit.OnGround, true);
-            Place("pillar", world, new Vector3(15f, 0f, -7f), 0f, Fit.OnGround, true);
-            Place("sword_shield_broken", world, new Vector3(-3f, 0f, 3f), 40f, Fit.OnGround, false);
-            Place("sword_shield_broken", world, new Vector3(5f, 0f, 7f), -70f, Fit.OnGround, false);
-            Place("sword_shield_broken", world, new Vector3(2f, 0f, -7f), 160f, Fit.OnGround, false);
-            Place("barrel_small", world, new Vector3(9f, 0f, 11f), 0f, Fit.OnGround, true);
-            Place("trunk_medium_A", world, new Vector3(-11f, 0f, -6f), 70f, Fit.OnGround, true);
-
-            Place("rubble_half", world, mouthCenter + new Vector3(-5.5f, 0f, 4f), 15f, Fit.OnGround, true);
-            Place("rubble_half", world, mouthCenter + new Vector3(5.5f, 0f, 4.5f), -12f, Fit.OnGround, true);
-            Place("pillar", world, mouthCenter + new Vector3(-6.5f, 0f, -1.5f), 0f, Fit.OnGround, true);
-            Place("column", world, mouthCenter + new Vector3(6f, 0f, -2.5f), 20f, Fit.OnGround, true);
+            for (var i = 0; i < 8; i++)
+            {
+                var angle = i * 45f + Jitter(rng, 14f);
+                var radius = 4.6f + (float)rng.NextDouble() * 4.5f;
+                var at = mouthCenter + Quaternion.Euler(0f, angle, 0f) * Vector3.forward * radius;
+                Scan("root_cluster_01", world, at, angle + 90f + Jitter(rng, 30f), 0.55f + (float)rng.NextDouble() * 0.35f, 0.15f, false, 0);
+            }
+            for (var i = 0; i < 14; i++)
+            {
+                var angle = (float)rng.NextDouble() * 360f;
+                var radius = 3.4f + (float)rng.NextDouble() * 11f;
+                var at = mouthCenter + Quaternion.Euler(0f, angle, 0f) * Vector3.forward * radius;
+                Scan("single_root", world, at, angle + 180f + Jitter(rng, 35f), 1.2f + (float)rng.NextDouble() * 0.8f, 0f, false, 1);
+            }
 
             var torches = new[] { new Vector3(-4f, 0f, -13f), new Vector3(4f, 0f, -13f), new Vector3(-11f, 0f, 0f), new Vector3(11f, 0f, 3f), new Vector3(-6f, 0f, 12f), new Vector3(7f, 0f, 13f) };
             for (var i = 0; i < torches.Length; i++)
@@ -485,7 +511,19 @@ namespace Slice.Editor
 
             var mouthGo = new GameObject("Mouth");
             mouthGo.transform.position = mouthCenter;
-            Place("floor_tile_big_grate_open", mouthGo.transform, mouthCenter, 0f, Fit.TopAtZero, false);
+            var pit = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.DestroyImmediate(pit.GetComponent<Collider>());
+            pit.name = "Pit";
+            pit.transform.SetParent(mouthGo.transform, false);
+            pit.transform.localPosition = new Vector3(0f, 0.015f, 0f);
+            pit.transform.localScale = new Vector3(3.6f, 0.01f, 3.6f);
+            pit.GetComponent<Renderer>().sharedMaterial = Mat("M_Pit", Shader.Find("Universal Render Pipeline/Lit"), null, new Color(0.012f, 0.008f, 0.008f), 0.55f);
+            for (var i = 0; i < 3; i++)
+            {
+                var angle = 25f + i * 120f;
+                var at = mouthCenter + Quaternion.Euler(0f, angle, 0f) * Vector3.forward * 1.6f;
+                Scan("root_cluster_01", mouthGo.transform, at, angle, 1.15f, 0.08f, false, 0);
+            }
             var glow = new GameObject("Glow").AddComponent<Light>();
             glow.transform.SetParent(mouthGo.transform, false);
             glow.transform.localPosition = new Vector3(0f, 0.9f, 0f);
@@ -642,26 +680,127 @@ namespace Slice.Editor
             return go;
         }
 
+        private static float Jitter(System.Random rng, float amount)
+        {
+            return ((float)rng.NextDouble() * 2f - 1f) * amount;
+        }
+
+        private static Material Tiled(Material source, string name, float tileX, float tileY)
+        {
+            var path = MatDir + "/PolyHaven/Tiled_" + name + ".mat";
+            AssetDatabase.DeleteAsset(path);
+            var mat = new Material(source);
+            mat.SetTextureScale("_BaseMap", new Vector2(tileX, tileY));
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
+        }
+
+        private static void Flat(Transform parent, string name, Vector3 center, Vector2 size, float yaw, Material mat)
+        {
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.DestroyImmediate(quad.GetComponent<Collider>());
+            quad.name = name;
+            quad.transform.SetParent(parent, false);
+            quad.transform.SetPositionAndRotation(center, Quaternion.Euler(90f, yaw, 0f));
+            quad.transform.localScale = new Vector3(size.x, size.y, 1f);
+            var renderer = quad.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = mat;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            GameObjectUtility.SetStaticEditorFlags(quad, StaticEditorFlags.BatchingStatic);
+        }
+
+        private static GameObject Scan(string name, Transform parent, Vector3 position, float yaw, float scale, float sink, bool solid, int lod)
+        {
+            var mat = PolyHavenSetup.Load(name);
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(PolyHavenSetup.Model(name), parent);
+            go.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            go.transform.localScale *= scale;
+            var hasGroup = go.GetComponentInChildren<LODGroup>() != null;
+            var lodCount = LodCount(go);
+            var chosen = Mathf.Min(lod, Mathf.Max(0, lodCount - 1));
+            var shown = new List<MeshFilter>();
+            foreach (var filter in go.GetComponentsInChildren<MeshFilter>(true))
+            {
+                var renderer = filter.GetComponent<MeshRenderer>();
+                var materials = new Material[Mathf.Max(1, filter.sharedMesh.subMeshCount)];
+                for (var i = 0; i < materials.Length; i++)
+                {
+                    materials[i] = mat;
+                }
+                renderer.sharedMaterials = materials;
+                var index = LodIndex(filter.name);
+                var visible = hasGroup || index < 0 || index == chosen;
+                renderer.enabled = visible;
+                if (index < 0 || index == (hasGroup ? 0 : chosen))
+                {
+                    shown.Add(filter);
+                }
+            }
+            if (shown.Count == 0)
+            {
+                throw new InvalidOperationException("SliceSetup: no visible mesh for " + name + " at LOD " + lod);
+            }
+            var local = LocalBounds(go.transform, shown);
+            var world = go.transform.TransformPoint(local.min).y;
+            var top = go.transform.TransformPoint(local.max).y;
+            var lift = position.y - Mathf.Min(world, top) - Mathf.Abs(top - world) * sink;
+            go.transform.position += Vector3.up * lift;
+            if (solid)
+            {
+                var box = go.AddComponent<BoxCollider>();
+                box.center = local.center;
+                box.size = local.size;
+            }
+            GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
+            return go;
+        }
+
+        private static int LodIndex(string name)
+        {
+            var at = name.LastIndexOf("_LOD", StringComparison.Ordinal);
+            if (at < 0 || at + 4 >= name.Length)
+            {
+                return -1;
+            }
+            return int.TryParse(name.Substring(at + 4), out var index) ? index : -1;
+        }
+
+        private static int LodCount(GameObject go)
+        {
+            return go.GetComponentsInChildren<MeshFilter>(true).Count(f => LodIndex(f.name) >= 0);
+        }
+
+        private static Bounds LocalBounds(Transform root, List<MeshFilter> filters)
+        {
+            var first = true;
+            var bounds = new Bounds();
+            foreach (var filter in filters)
+            {
+                var mesh = filter.sharedMesh.bounds;
+                for (var c = 0; c < 8; c++)
+                {
+                    var corner = mesh.center + Vector3.Scale(mesh.extents, new Vector3((c & 1) == 0 ? -1f : 1f, (c & 2) == 0 ? -1f : 1f, (c & 4) == 0 ? -1f : 1f));
+                    var point = root.InverseTransformPoint(filter.transform.TransformPoint(corner));
+                    if (first)
+                    {
+                        bounds = new Bounds(point, Vector3.zero);
+                        first = false;
+                    }
+                    else
+                    {
+                        bounds.Encapsulate(point);
+                    }
+                }
+            }
+            return bounds;
+        }
+
         private static void Bound(Transform parent, Vector3 center, Vector3 size)
         {
             var go = new GameObject("Bound");
             go.transform.SetParent(parent, false);
             go.transform.position = center;
             go.AddComponent<BoxCollider>().size = size;
-        }
-
-        private static string WallKind(System.Random rng)
-        {
-            var roll = rng.NextDouble();
-            if (roll < 0.3)
-            {
-                return "wall";
-            }
-            if (roll < 0.6)
-            {
-                return "wall_cracked";
-            }
-            return roll < 0.85 ? "wall_broken" : "wall_half";
         }
 
         private static GameObject Spawn(GameObject prefab, Transform parent, Vector3 position)
