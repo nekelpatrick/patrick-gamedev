@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Slice/Slice.unity
+    guid: b1d4279e502b4fa45804a7341f471b02
+  - enabled: 1
     path: Assets/TechDemo/TechDemo.unity
     guid: 59936abb7afbdf94ebfb3afb4c5fc2d5
   - enabled: 1

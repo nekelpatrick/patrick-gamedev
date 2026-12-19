@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6c29991858ad3445aee06d732262191, type: 3}
+  m_Name: SliceTuning
+  m_EditorClassIdentifier: Slice::Slice.SliceTuning
+  _hero:
+    _maxHealth: 170
+    _moveSpeed: 5.6
+    _turnSpeed: 900
+    _damage: 34
+    _range: 2.4
+    _arc: 130
+    _attackTime: 0.44
+    _hitAt: 0.16
+    _cooldown: 0.03
+    _knockback: 6
+    _stun: 0
+  _soldier:
+    _maxHealth: 90
+    _moveSpeed: 5.2
+    _turnSpeed: 720
+    _damage: 16
+    _range: 2.1
+    _arc: 100
+    _attackTime: 0.8
+    _hitAt: 0.36
+    _cooldown: 0.4
+    _knockback: 3
+    _stun: 0.3
+  _skeleton:
+    _maxHealth: 44
+    _moveSpeed: 2.8
+    _turnSpeed: 540
+    _damage: 12
+    _range: 1.9
+    _arc: 80
+    _attackTime: 1.05
+    _hitAt: 0.58
+    _cooldown: 0.8
+    _knockback: 2.5
+    _stun: 0.42
+  _dashSpeed: 17
+  _dashTime: 0.17
+  _dashCooldown: 0.55
+  _mouthHealth: 3000
+  _mouthRadius: 2.2
+  _spawnInterval: 1.1
+  _spawnIntervalLate: 0.6
+  _maxAlive: 18
+  _openingBurst: 8
+  _spawnRiseTime: 1.2
+  _hitStop: 0.055
+  _shakeOnHit: 0.22
+  _shakeOnHurt: 0.35
+  _healPerKill: 1
+  _corpseSinkDelay: 2.2
+  _corpseSinkTime: 1.4
+  _soldierLeash: 7
+  _soldierAggro: 7
+  _skeletonAggro: 40
+  _separation: 1.15
+  _dawnTime: 5
+  _poolSize: 24

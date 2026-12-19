@@ -10,6 +10,7 @@ namespace Prototype
     public class GameController : MonoBehaviour
     {
         private const string TechDemoScene = "TechDemo";
+        private const string SliceScene = "Slice";
         private const string WorldName = "World";
         private const float RecruitScale = 0.7f;
         private const float EnemyScale = 0.8f;
@@ -272,7 +273,8 @@ namespace Prototype
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
         {
-            if (SceneManager.GetActiveScene().name == TechDemoScene)
+            var active = SceneManager.GetActiveScene().name;
+            if (active == TechDemoScene || active == SliceScene)
             {
                 return;
             }
