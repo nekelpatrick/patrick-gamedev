@@ -23,6 +23,8 @@ namespace TechDemo
 
         public List<ClimbSpot> Climbs { get; } = new List<ClimbSpot>(64);
 
+        public List<Vector3> Mounds { get; } = new List<Vector3>(8);
+
         public bool Kept(Vector2 point, float margin)
         {
             for (var i = 0; i < KeepOuts.Count; i++)
@@ -41,7 +43,23 @@ namespace TechDemo
 
         public bool Solid(Vector2 point, float margin)
         {
-            return Blocked != null && Blocked(point, margin);
+            return InMound(point, margin) || (Blocked != null && Blocked(point, margin));
+        }
+
+        public bool InMound(Vector2 point, float margin)
+        {
+            for (var i = 0; i < Mounds.Count; i++)
+            {
+                var mound = Mounds[i];
+                var dx = point.x - mound.x;
+                var dz = point.y - mound.y;
+                var reach = mound.z + margin;
+                if (dx * dx + dz * dz < reach * reach)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public static RootSite Plain(int seed)

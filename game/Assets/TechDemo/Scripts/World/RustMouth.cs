@@ -26,10 +26,11 @@ namespace TechDemo
         private const float RootSinkSeconds = 2.6f;
         private const float CloseSeconds = 3.4f;
         private const float OpenSeconds = 1.6f;
-        private const float RestEmberRate = 4f;
-        private const float DangerEmberRate = 14f;
+        private const float RestEmberRate = 0f;
+        private const float DangerEmberRate = 0f;
         private const float RestSmokeRate = 3.2f;
-        private const float LightShare = 0.4f;
+        private const float LightShare = 0.14f;
+        private const float LightReach = 2.4f;
         private const float FlinchDecay = 5f;
         private const float FlinchGlow = 1.4f;
         private const float FlinchSink = 0.1f;
@@ -41,11 +42,11 @@ namespace TechDemo
             new Vector2(4.1f, -0.06f)
         };
 
-        private static readonly Color _coreColor = new Color(0.5f, 0.1f, 0.018f, 1f);
-        private static readonly Color _heartColor = new Color(0.85f, 0.26f, 0.05f, 1f);
-        private static readonly Color _hazeColor = new Color(0.8f, 0.2f, 0.04f, 1f);
-        private static readonly Color _rootColor = new Color(0.42f, 0.085f, 0.015f, 1f);
-        private static readonly Color _lightColor = new Color(1f, 0.32f, 0.12f);
+        private static readonly Color _coreColor = new Color(0.1f, 0.022f, 0.018f, 1f);
+        private static readonly Color _heartColor = new Color(0.26f, 0.05f, 0.04f, 1f);
+        private static readonly Color _hazeColor = new Color(0.2f, 0.04f, 0.03f, 1f);
+        private static readonly Color _rootColor = new Color(0.12f, 0.022f, 0.018f, 1f);
+        private static readonly Color _lightColor = new Color(1f, 0.16f, 0.11f);
         private static readonly List<Vector4> _blobs = new List<Vector4>(192);
         private static readonly List<int> _blobBands = new List<int>(192);
         private static readonly List<Transform> _thornList = new List<Transform>(16);
@@ -124,13 +125,13 @@ namespace TechDemo
                 mesh.Offset(new Vector2(random.Value(), random.Value()));
                 mesh.Rock(new Vector3(Mathf.Cos(angle) * distance, height, Mathf.Sin(angle) * distance), radii, seed * 31 + i, 0.32f, 0.35f);
             }
-            kit.Piece(name + " Rim Rocks", kit.StaticRoot, center, Quaternion.identity, mesh.ToMesh(name + " Rim Rocks"), ArenaMaterials.Set(materials.StoneDark), true, true);
+            kit.Piece(name + " Rim Rocks", kit.StaticRoot, center, Quaternion.identity, mesh.ToMesh(name + " Rim Rocks"), ArenaMaterials.Set(materials.StoneBlack), true, true);
             mouth.BuildRoots(kit, name, host, random);
             mouth.BuildThorns(kit, host, random);
             mouth.BuildCollapseRocks(kit, host, seed);
             mouth._intensity = kit.MouthIntensity * scale * LightShare;
             mouth._seed = random.Range(0f, 100f);
-            mouth._light = kit.PointLight("Mouth Light", host, center + Vector3.up * (1.8f * scale), _lightColor, mouth._intensity, kit.MouthRange * scale, false);
+            mouth._light = kit.PointLight("Mouth Light", host, center + Vector3.up * (1.8f * scale), _lightColor, mouth._intensity, Mathf.Min(kit.MouthRange, LightReach) * scale, false);
             mouth._core = kit.Glow(host, center + Vector3.up * 0.1f, Quaternion.Euler(90f, 0f, 0f), FloorRadius * 1.05f * scale, _coreColor);
             mouth._heart = kit.Glow(host, center + Vector3.up * 0.14f, Quaternion.Euler(90f, 0f, 0f), FloorRadius * 0.32f * scale, _heartColor);
             mouth._haze = null;
@@ -142,12 +143,7 @@ namespace TechDemo
 
         public void SetHealth(float health01)
         {
-            var health = Mathf.Clamp01(health01);
-            if (_state == StateOpen && health < _health - 0.004f && _embers != null)
-            {
-                _embers.Emit(Mathf.Clamp(Mathf.RoundToInt((_health - health) * 70f), 1, 24));
-            }
-            _health = health;
+            _health = Mathf.Clamp01(health01);
         }
 
         public void Hit(float strength)
@@ -157,10 +153,6 @@ namespace TechDemo
                 return;
             }
             _flinch = Mathf.Max(_flinch, Mathf.Clamp01(strength));
-            if (_embers != null)
-            {
-                _embers.Emit(Mathf.RoundToInt(2f + 4f * strength));
-            }
         }
 
         public bool Close()
@@ -214,10 +206,6 @@ namespace TechDemo
             {
                 Erupt();
             }
-            if (_embers != null)
-            {
-                _embers.Emit(120);
-            }
             ParticleKit.SetRate(_embers, RestEmberRate * _scale);
             _emberRate = RestEmberRate * _scale;
             ParticleKit.SetRate(_smoke, RestSmokeRate * _scale);
@@ -268,7 +256,7 @@ namespace TechDemo
             var flicker = Mathf.PerlinNoise(time * 4.3f, _seed);
             var tremor = danger * 0.24f * (0.5f + 0.5f * Mathf.Sin(time * 23f + _seed));
             var flare = 1f + FlinchGlow * _flinch;
-            var level = (0.62f + 0.12f * beat + 0.12f * flicker + tremor) * (1f + 0.6f * danger) * Mathf.Lerp(1f, 1.3f, night) * flare;
+            var level = (0.04f + 0.96f * beat * beat + 0.08f * flicker * beat + tremor) * (1f + 0.6f * danger) * Mathf.Lerp(1f, 1.3f, night) * flare;
             Apply(level);
             ApplyRoots(time, Mathf.Lerp(1f, 1.25f, night) * (1f + 0.4f * danger) * flare);
             if (_flinch > 0f || _thornsFlinched)
@@ -444,7 +432,7 @@ namespace TechDemo
         {
             _light.intensity = _intensity * level;
             Tint(_core, _coreColor * level);
-            Tint(_heart, _heartColor * (0.35f + 0.65f * level));
+            Tint(_heart, _heartColor * level);
             Tint(_haze, _hazeColor * level);
         }
 
@@ -458,7 +446,7 @@ namespace TechDemo
                     continue;
                 }
                 var beat = BlightLife.Wave(time, _bandDistance[b]);
-                Tint(band, _rootColor * (strength * (0.15f + 0.85f * beat)));
+                Tint(band, _rootColor * (strength * beat * beat));
             }
         }
 
@@ -667,7 +655,7 @@ namespace TechDemo
             for (var i = 0; i < RockCount; i++)
             {
                 var shape = shapes[i % shapes.Length];
-                var rock = kit.Piece("Collapse Rock", parent, host.position, Quaternion.identity, shape, ArenaMaterials.Set(kit.Materials.StoneDark), true, false);
+                var rock = kit.Piece("Collapse Rock", parent, host.position, Quaternion.identity, shape, ArenaMaterials.Set(kit.Materials.StoneBlack), true, false);
                 var collider = rock.AddComponent<MeshCollider>();
                 collider.sharedMesh = shape;
                 collider.convex = true;

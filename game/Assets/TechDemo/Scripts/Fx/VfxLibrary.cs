@@ -19,6 +19,10 @@ namespace TechDemo
 
         private static readonly VfxKind[] NightOrder = { VfxKind.HitSpark, VfxKind.DeathBurst };
 
+        internal static readonly Color ClawInner = FxPalette.Rot;
+        internal static readonly Color ClawCore = FxPalette.Bone;
+        internal static readonly Color ClawEdge = FxPalette.RotDark;
+
         [SerializeField] private int _seed = 1337;
         [SerializeField] private bool _ambientEnabled = true;
         [SerializeField] private bool _deferPools = true;
@@ -183,6 +187,15 @@ namespace TechDemo
 
             pool.Play(position, direction, scale);
             Light(kind, position, scale, night);
+        }
+
+        public void Deflect(Vector3 position, Vector3 direction, float scale)
+        {
+            var pool = _built ? _nightPools[(int)VfxKind.HitSpark] : null;
+            if (pool != null)
+            {
+                pool.Play(position, direction, scale);
+            }
         }
 
         public void GoldStream(Vector3 from, Transform target, int count, Action<int> arrived)
@@ -438,7 +451,7 @@ namespace TechDemo
         private void BuildMeshes()
         {
             var slashMesh = FxMeshes.Crescent("Slash", 28, 140f, 2f, 0.42f, new Vector3(0f, 0f, -1.06f), new Color(0.55f, 0.45f, 0.3f), FxPalette.WarmWhite, FxPalette.Gold);
-            var clawMesh = FxMeshes.Crescent("Claw", 24, 120f, 2f, 0.16f, new Vector3(0f, 0f, -1.1f), new Color(0.5f, 0.05f, 0.03f), FxPalette.Bone, FxPalette.WolfRed);
+            var clawMesh = FxMeshes.Crescent("Claw", 24, 120f, 2f, 0.16f, new Vector3(0f, 0f, -1.1f), ClawInner, ClawCore, ClawEdge);
             var columnMesh = FxMeshes.Column("Column", 24);
             _materials.Own(slashMesh);
             _materials.Own(clawMesh);
@@ -563,7 +576,7 @@ namespace TechDemo
             _crumble.Play(position, direction, scale);
             if (_flashes != null && scale <= _crumbleFlashScale)
             {
-                _flashes.Flash(new Vector3(position.x, 0.9f, position.z), FxPalette.LightEmber, 1.2f, 3f * Mathf.Max(0.6f, scale), 0.25f);
+                _flashes.Flash(new Vector3(position.x, 0.9f, position.z), FxPalette.LightEmber, 0.45f, 2.4f * Mathf.Max(0.6f, scale), 0.2f);
             }
         }
 
@@ -578,16 +591,13 @@ namespace TechDemo
             switch (kind)
             {
                 case VfxKind.DeathBurst:
-                    _flashes.Flash(position + Vector3.up * 0.3f, HitTones.For(night).DeathLight, 2.4f, 3f * s, 0.18f);
+                    _flashes.Flash(position + Vector3.up * 0.3f, HitTones.For(night).DeathLight, 1.3f, 2.6f * s, 0.16f);
                     break;
                 case VfxKind.CleanseRing:
                     _flashes.Flash(new Vector3(position.x, 1.2f, position.z), FxPalette.LightGold, _ringFlash, Mathf.Min(9f * s, 12f), _ringFlashSeconds);
                     break;
                 case VfxKind.WolfTransform:
                     _flashes.Flash(position, FxPalette.LightWolf, 7f, 8f * s, 0.9f);
-                    break;
-                case VfxKind.SlagSplash:
-                    _burns.Burn(new Vector3(position.x, 0.6f, position.z), FxPalette.LightEmber, 1.6f, 2.4f * s, 3f);
                     break;
                 case VfxKind.MouthCollapse:
                     _burns.Burn(new Vector3(position.x, 1f, position.z), FxPalette.LightEmber, _collapseBurn, Mathf.Min(10f * s, 12f), _collapseBurnSeconds);

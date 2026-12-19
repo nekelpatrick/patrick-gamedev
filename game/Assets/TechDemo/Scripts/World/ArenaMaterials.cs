@@ -17,11 +17,17 @@ namespace TechDemo
         public static readonly int CutoffId = Shader.PropertyToID("_Cutoff");
         public static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
         public static readonly int BumpScaleId = Shader.PropertyToID("_BumpScale");
+        public static readonly int SpecularHighlightsId = Shader.PropertyToID("_SpecularHighlights");
+        public static readonly int EnvironmentReflectionsId = Shader.PropertyToID("_EnvironmentReflections");
+
+        public const string NoSpecularKeyword = "_SPECULARHIGHLIGHTS_OFF";
+        public const string NoReflectionsKeyword = "_ENVIRONMENTREFLECTIONS_OFF";
 
         public const int DecalCorpses = 0;
         public const int DecalTemplar = 1;
         public const int DecalBones = 2;
         public const int DecalKinds = 3;
+        public const float DecalSmoothness = 0.4f;
 
         public const string PropFadePath = DemoPaths.Materials + "PropFade";
         public const string PropFadeShaderName = OccluderFade.ShaderName;
@@ -185,7 +191,7 @@ namespace TechDemo
                 Banner.name = "Banner Two Sided";
                 Banner.SetFloat(CullId, 0f);
             }
-            StoneDark = Keep(Tinted(Stone, new Color(0.6f, 0.58f, 0.56f), "Stone Dark"));
+            StoneDark = Keep(Tinted(Stone, new Color(0.36f, 0.28f, 0.22f), "Stone Dark"));
             StoneRust = Keep(Tinted(Stone, new Color(0.62f, 0.42f, 0.32f), "Stone Rust"));
             StoneBlack = Keep(Tinted(Stone, new Color(0.11f, 0.085f, 0.07f), "Stone Black"));
             WoodDark = Keep(Tinted(Wood, new Color(0.55f, 0.5f, 0.47f), "Wood Dark"));
@@ -206,7 +212,7 @@ namespace TechDemo
             Cliff = Keep(Tinted(Stone, new Color(0.48f, 0.43f, 0.4f), "Cliff"));
             CliffTop = Keep(Tinted(Dirt, new Color(0.42f, 0.38f, 0.35f), "Cliff Top"));
             Tumor = Surface(Keep(Tinted(Dirt, new Color(0.94f, 0.82f, 0.8f), "Tumor")), 0.24f, 1.25f);
-            StoneChar = Keep(Tinted(Stone, new Color(0.27f, 0.24f, 0.22f), "Stone Char"));
+            StoneChar = Keep(Tinted(Stone, new Color(0.17f, 0.13f, 0.105f), "Stone Char"));
             DaubCold = Keep(Tinted(Daub, AldeiaGloom.Shade(0.8f), "Daub Cold"));
             WoodCold = Keep(Tinted(WoodCharred, AldeiaGloom.Shade(0.8f), "Wood Cold"));
             ThatchCold = Keep(Tinted(Thatch, AldeiaGloom.Shade(0.78f), "Thatch Cold"));
@@ -326,20 +332,31 @@ namespace TechDemo
                 {
                     material.SetColor(BaseColorId, material.GetColor(BaseColorId) * DecalTint(i));
                 }
+                if (material.HasProperty(SmoothnessId))
+                {
+                    material.SetFloat(SmoothnessId, DecalSmoothness);
+                }
+                Dull(material);
                 Decals[i] = material;
             }
         }
 
-        private static Color DecalTint(int kind)
+        internal static Color DecalTint(int kind)
         {
-            switch (kind)
+            return Color.white;
+        }
+
+        internal static void Dull(Material material)
+        {
+            if (material.HasProperty(SpecularHighlightsId))
             {
-                case DecalCorpses:
-                    return new Color(0.74f, 0.77f, 0.79f, 1f);
-                case DecalTemplar:
-                    return new Color(0.86f, 0.87f, 0.88f, 1f);
-                default:
-                    return new Color(0.92f, 0.9f, 0.88f, 1f);
+                material.SetFloat(SpecularHighlightsId, 0f);
+                material.EnableKeyword(NoSpecularKeyword);
+            }
+            if (material.HasProperty(EnvironmentReflectionsId))
+            {
+                material.SetFloat(EnvironmentReflectionsId, 0f);
+                material.EnableKeyword(NoReflectionsKeyword);
             }
         }
 

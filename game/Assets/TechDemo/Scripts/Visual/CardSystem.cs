@@ -55,7 +55,7 @@ namespace TechDemo
         [SerializeField] private float _shardSettleSeconds = 1.5f;
         [SerializeField] private float _shardThickness = 0.06f;
         [SerializeField] private float _rustCrumbleSeconds = 0.75f;
-        [SerializeField] private Color _emberColor = new Color(1f, 0.3f, 0.05f, 1f);
+        [SerializeField] private Color _emberColor = new Color(0.29f, 0.11f, 0.1f, 1f);
         [SerializeField] private float _emberIntensity = 0.55f;
         [SerializeField] private float _pieceCameraCut = 6f;
         [SerializeField] private Color _eyeColor = new Color(1f, 0.32f, 0.06f, 1f);
@@ -68,7 +68,7 @@ namespace TechDemo
         [SerializeField] private float _cullMargin = 4.5f;
         [SerializeField] private int _seed = 1337;
         [SerializeField] private Color _orderTone = new Color(1.04f, 1f, 0.92f, 1f);
-        [SerializeField] private Color _hordeTone = new Color(0.66f, 0.7f, 0.66f, 1f);
+        [SerializeField] private Color _hordeTone = new Color(0.78f, 0.78f, 0.76f, 1f);
 
         private readonly List<Object> _owned = new List<Object>(128);
         private readonly CardKindAssets[] _assets = new CardKindAssets[KindCount];

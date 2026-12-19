@@ -52,15 +52,24 @@ namespace TechDemo.Editor
         {
             material.SetColor("_BodyColor", RootPalette.Body);
             material.SetColor("_TopColor", RootPalette.Top);
-            material.SetColor("_CrustColor", RootPalette.Crust);
+            material.SetColor("_CreaseColor", RootPalette.Crease);
             material.SetColor("_BoneColor", RootPalette.Bone);
+            material.SetColor("_SacColor", RootPalette.Sac);
+            material.SetColor("_SacVeinColor", RootPalette.SacVein);
+            material.SetColor("_MudColor", RootPalette.Mud);
+            material.SetColor("_MudLightColor", RootPalette.MudLight);
+            material.SetColor("_DebrisColor", RootPalette.Debris);
+            material.SetColor("_BloodColor", RootPalette.Blood);
             material.SetColor("_CharColor", RootPalette.Char);
-            material.SetColor("_CharLightColor", RootPalette.CharLight);
-            material.SetColor("_AshCrustColor", RootPalette.AshCrust);
-            material.SetColor("_AshColor", RootPalette.Ash);
+            material.SetColor("_EarthColor", RootPalette.Earth);
             material.SetColor("_TarDeepColor", RootPalette.TarDeep);
             material.SetColor("_TarLightColor", RootPalette.TarLight);
-            material.SetColor("_TarSkinColor", RootPalette.TarRim);
+            material.SetColor("_TarSkinColor", RootPalette.TarSkin);
+            material.SetFloat("_TopSmoothness", RootPalette.TopSmoothness);
+            material.SetFloat("_WetSmoothness", RootPalette.WetSmoothness);
+            material.SetFloat("_SacSmoothness", RootPalette.SacSmoothness);
+            material.SetFloat("_MudSmoothness", RootPalette.MudSmoothness);
+            material.SetFloat("_TarSmoothness", RootPalette.TarSmoothness);
         }
 
         private static void ApplyRoot(Material material)
@@ -68,8 +77,6 @@ namespace TechDemo.Editor
             ApplyPalette(material);
             material.SetFloat("_Tar", 0f);
             material.SetFloat("_EmberGlow", 1.1f);
-            material.SetFloat("_TopSmoothness", 0.3f);
-            material.SetFloat("_WetSmoothness", 0.74f);
         }
 
         private static void ApplyTar(Material material)

@@ -49,9 +49,9 @@ namespace TechDemo
             {
                 return new HitTones(
                     FxPalette.Bone, FxPalette.BoneDim,
-                    FxPalette.Bone, FxPalette.BoneDim, FxPalette.Bone, FxPalette.AshDark,
-                    FxPalette.Bone, FxPalette.BoneDim, FxPalette.BoneDim, FxPalette.AshDark,
-                    FxPalette.Bone, FxPalette.BoneDim, FxPalette.BoneDim, FxPalette.AshDark,
+                    FxPalette.Bone, FxPalette.BoneDim, FxPalette.Bone, FxPalette.CharDark,
+                    FxPalette.Bone, FxPalette.BoneDim, FxPalette.BoneDim, FxPalette.CharDark,
+                    FxPalette.Bone, FxPalette.BoneDim, FxPalette.BoneDim, FxPalette.CharDark,
                     FxPalette.Bone, FxPalette.BoneDim,
                     FxPalette.LightBone);
             }

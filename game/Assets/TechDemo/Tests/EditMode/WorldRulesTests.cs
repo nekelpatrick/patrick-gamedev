@@ -142,16 +142,6 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void HeraldWave_Campos_FundidorComesOnTheSecondWave()
-        {
-            var host = new GameObject("Game");
-            _made.Add(host);
-            var data = new SerializedObject(host.AddComponent<DemoGame>());
-            Assert.AreEqual(2, data.FindProperty("_heraldWave").GetArrayElementAtIndex(0).intValue, "the first dodge lesson waits past the second wave");
-            Assert.AreEqual((int)UnitKind.Fundidor, data.FindProperty("_heraldKind").GetArrayElementAtIndex(0).intValue);
-        }
-
-        [Test]
         public void HeraldDue_ListedWaveOfItsRegion_SendsOneHeavyThenOnlyThere()
         {
             var waves = new[] { 3, 2, 0 };

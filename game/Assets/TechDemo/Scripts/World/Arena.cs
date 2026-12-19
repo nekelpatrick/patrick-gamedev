@@ -26,9 +26,9 @@ namespace TechDemo
         [SerializeField] private int _rustChunks = 72;
         [SerializeField] private float _rustChunkSettleSeconds = 4f;
         [SerializeField] private float _rustChunkSinkSeconds = 2.4f;
-        [SerializeField] private float _wallRoadHalfWidth = 22f;
-        [SerializeField] private float _wallLightIntensity = 3f;
-        [SerializeField] private float _wallLightRange = 13f;
+        [SerializeField] private float _wallRoadHalfWidth = 22f * WorldLayout.Scale;
+        [SerializeField] private float _wallLightIntensity = 2.4f;
+        [SerializeField] private float _wallLightRange = 3f;
         [SerializeField] private float _cleanseWaveSeconds = 5f;
         [SerializeField] private float _cleanseWaveMargin = 2f;
         [SerializeField] private float _beaconDelay = 1.1f;
@@ -52,7 +52,7 @@ namespace TechDemo
         private ObstacleSet _obstacles;
         private PropYard _yard;
         private RustMouth[] _mouths = new RustMouth[0];
-        private ThornWall[] _walls = new ThornWall[0];
+        private CystWall[] _walls = new CystWall[0];
         private Beacon[] _beacons = new Beacon[0];
         private AldeiaDusk _dusk;
         private GraveField[] _graves = new GraveField[0];
@@ -110,7 +110,7 @@ namespace TechDemo
                 floor.transform.SetParent(staticRoot, false);
                 var box = floor.AddComponent<BoxCollider>();
                 box.center = new Vector3(0f, -0.5f, WorldLayout.PlayArea.center.z);
-                box.size = new Vector3(200f, 1f, 240f);
+                box.size = new Vector3(WorldLayout.Width + 136f, 1f, WorldLayout.PlayArea.size.z + 120f);
             }
             _yard = new PropYard(_kit, _propRespawnSeconds, _chunkSettleSeconds, _chunkSinkSeconds, _crateBreakDamage, _barrelBreakDamage, _shatterForce);
             _kit.Chunks = new RustChunks(_kit, _rustChunks, _rustChunkSettleSeconds, _rustChunkSinkSeconds);
@@ -123,10 +123,10 @@ namespace TechDemo
             {
                 _mouths[i] = RustMouth.Create(_kit, "Mouth " + WorldLayout.RegionName(i), WorldLayout.MouthPosition(i), WorldLayout.MouthRadius(i), _seed + 11 + i * 12);
             }
-            _walls = new ThornWall[WorldLayout.WallCount];
+            _walls = new CystWall[WorldLayout.WallCount];
             for (var w = 0; w < _walls.Length; w++)
             {
-                _walls[w] = ThornWall.Create(_kit, w, WorldLayout.WallZ(w), _wallRoadHalfWidth, _wallLightIntensity, _wallLightRange);
+                _walls[w] = CystWall.Create(_kit, w, _wallRoadHalfWidth, _wallLightIntensity, _wallLightRange);
             }
             AbbeyBuilder.Build(_kit);
             RegionDressing.Build(_kit, _yard);
@@ -237,8 +237,44 @@ namespace TechDemo
             {
                 return;
             }
-            var origin = Mathf.Clamp(WorldLayout.MouthPosition(wall).x, -WorldLayout.Width * 0.5f, WorldLayout.Width * 0.5f);
-            _walls[wall].Open(origin);
+            _walls[wall].Open();
+        }
+
+        public void WakeWall(int wall)
+        {
+            if (ValidWall(wall))
+            {
+                _walls[wall].Wake();
+            }
+        }
+
+        public void PulseWall(int wall)
+        {
+            if (ValidWall(wall))
+            {
+                _walls[wall].Pulse();
+            }
+        }
+
+        public void SetWallSwell(int wall, float swell01)
+        {
+            if (ValidWall(wall))
+            {
+                _walls[wall].SetSwell(swell01);
+            }
+        }
+
+        public void FlinchWall(int wall, int cyst, float strength)
+        {
+            if (ValidWall(wall))
+            {
+                _walls[wall].Flinch(cyst, strength);
+            }
+        }
+
+        private bool ValidWall(int wall)
+        {
+            return wall >= 0 && wall < _walls.Length && _walls[wall] != null;
         }
 
         public void SetRegionCleansed(int region)

@@ -112,6 +112,40 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void BodyLift_DarkHordeKinds_RaiseTheirAlbedoToMidDark()
+        {
+            var host = new GameObject("Lift Cards");
+            _made.Add(host);
+            var horde = host.AddComponent<CardSystem>().TeamTone(true);
+            var lifted = horde.g * CardKindTraits.BodyLift(UnitKind.Enferrujado);
+            Assert.That(28f * lifted, Is.InRange(35f, 45f));
+            Assert.AreEqual(1f, CardKindTraits.BodyLift(UnitKind.Faminto), 1e-5f);
+            Assert.AreEqual(1f, CardKindTraits.BodyLift(UnitKind.Templar), 1e-5f);
+        }
+
+        [Test]
+        public void EmberEyes_HordeKinds_OnlyTheDarkTaken()
+        {
+            Assert.IsTrue(CardKindTraits.EmberEyes(UnitKind.Enferrujado));
+            Assert.IsTrue(CardKindTraits.EmberEyes(UnitKind.Fundidor));
+            Assert.IsTrue(CardKindTraits.EmberEyes(UnitKind.Bigorna));
+            Assert.IsTrue(CardKindTraits.EmberEyes(UnitKind.CaoDeFerro));
+            Assert.IsFalse(CardKindTraits.EmberEyes(UnitKind.Faminto));
+            Assert.IsFalse(CardKindTraits.EmberEyes(UnitKind.Commander));
+            Assert.IsFalse(CardKindTraits.EmberEyes(UnitKind.Templar));
+        }
+
+        [Test]
+        public void BodyTint_DarkHordeKinds_PullTheRustOutOfTheSkin()
+        {
+            var tint = CardKindTraits.BodyTint(UnitKind.Enferrujado);
+            Assert.Less(tint.r, tint.g);
+            Assert.Less(tint.g, tint.b);
+            Assert.Less(tint.b - tint.r, 0.15f, "the cooled skin turns blue or purple");
+            Assert.AreEqual(Color.white, CardKindTraits.BodyTint(UnitKind.Templar));
+        }
+
+        [Test]
         public void Traits_FamintoTint_StaysAshNotWarm()
         {
             var traits = CardKindTraits.For(UnitKind.Faminto);

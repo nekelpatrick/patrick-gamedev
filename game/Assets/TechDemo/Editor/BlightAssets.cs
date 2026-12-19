@@ -239,9 +239,9 @@ namespace TechDemo.Editor
 
         private static void ApplyFlesh(Material material)
         {
-            material.SetColor("_FleshColor", new Color(0.25f, 0.238f, 0.225f, 1f));
-            material.SetColor("_DarkColor", new Color(0.078f, 0.067f, 0.06f, 1f));
-            material.SetColor("_UmberColor", new Color(0.29f, 0.278f, 0.265f, 1f));
+            material.SetColor("_FleshColor", RootPalette.Lump);
+            material.SetColor("_DarkColor", RootPalette.Crease);
+            material.SetColor("_UmberColor", RootPalette.Top);
             material.SetFloat("_CellScale", 4.2f);
             material.SetFloat("_Bump", 2.4f);
             material.SetFloat("_KnotAmount", 0.35f);
@@ -257,22 +257,23 @@ namespace TechDemo.Editor
             material.SetFloat("_VeinAmount", 0f);
             material.SetFloat("_HeatReach", LivingHeatReach);
             material.SetFloat("_CreaseGlow", LivingCreaseGlow);
-            material.SetFloat("_WetSmoothness", 0.22f);
-            material.SetFloat("_DrySmoothness", 0.12f);
-            material.SetColor("_BoneColor", new Color(0.38f, 0.36f, 0.33f, 1f));
+            material.SetFloat("_WetSmoothness", 0.72f);
+            material.SetFloat("_DrySmoothness", 0.62f);
+            material.SetColor("_BoneColor", RootPalette.Sac);
         }
 
         private static void ApplySinew(Material material)
         {
-            material.SetColor("_FleshColor", new Color(0.052f, 0.044f, 0.04f, 1f));
-            material.SetColor("_DarkColor", new Color(0.026f, 0.023f, 0.021f, 1f));
-            material.SetColor("_UmberColor", new Color(0.075f, 0.058f, 0.048f, 1f));
+            material.SetColor("_FleshColor", RootPalette.Body);
+            material.SetColor("_DarkColor", RootPalette.Crease);
+            material.SetColor("_UmberColor", RootPalette.Top);
             material.SetFloat("_CellScale", 2.4f);
             material.SetFloat("_KnotAmount", 0.12f);
             material.SetFloat("_CreaseDark", 0f);
             material.SetFloat("_RibFrequency", 4.5f);
             material.SetFloat("_RibDepth", 0.7f);
-            material.SetFloat("_WetSmoothness", 0.24f);
+            material.SetFloat("_WetSmoothness", 0.75f);
+            material.SetFloat("_DrySmoothness", 0.62f);
             material.SetFloat("_VeinAmount", 0f);
             material.SetFloat("_HeatReach", LivingHeatReach);
             material.SetFloat("_CreaseGlow", LivingCreaseGlow);
@@ -281,15 +282,16 @@ namespace TechDemo.Editor
 
         private static void ApplyCrust(Material material)
         {
-            material.SetColor("_FleshColor", new Color(0.112f, 0.088f, 0.078f, 1f));
-            material.SetColor("_DarkColor", new Color(0.058f, 0.049f, 0.045f, 1f));
-            material.SetColor("_UmberColor", new Color(0.15f, 0.116f, 0.09f, 1f));
+            material.SetColor("_FleshColor", RootPalette.Old);
+            material.SetColor("_DarkColor", RootPalette.Crease);
+            material.SetColor("_UmberColor", RootPalette.Body);
             material.SetFloat("_CellScale", 2.1f);
-            material.SetFloat("_KnotAmount", 0.55f);
+            material.SetFloat("_KnotAmount", 0.65f);
             material.SetFloat("_RibDepth", 0.3f);
             material.SetFloat("_Bump", 1.7f);
-            material.SetFloat("_WetSmoothness", 0.22f);
-            material.SetFloat("_DrySmoothness", 0.11f);
+            material.SetFloat("_WetSmoothness", 0.78f);
+            material.SetFloat("_DrySmoothness", 0.66f);
+            material.SetFloat("_CystShare", 0.09f);
             material.SetFloat("_VeinAmount", 0f);
             material.SetFloat("_HeatReach", LivingHeatReach);
             material.SetFloat("_CreaseGlow", LivingCreaseGlow);
@@ -299,8 +301,10 @@ namespace TechDemo.Editor
 
         private static void ApplyCinder(Material material)
         {
-            material.SetFloat("_Ash", 1f);
-            material.SetColor("_AshColor", new Color(0.21f, 0.2f, 0.19f, 1f));
+            material.SetFloat("_Ash", 0f);
+            material.SetColor("_FleshColor", RootPalette.Body);
+            material.SetFloat("_KnotAmount", 0.2f);
+            material.SetFloat("_CystShare", 0f);
             material.SetFloat("_VeinAmount", 0f);
             material.SetFloat("_Breath", 0f);
             material.SetFloat("_HeartSwell", 0f);

@@ -33,6 +33,7 @@ namespace TechDemo
         public const string Survivors = "Sobreviventes saem dos escombros";
         public const string SurvivorFreed = "Estava vivo lá dentro. Vai para a casa da ordem.";
         public const string ThornsFall = "O espinheiro se desfaz";
+        public const string WallLesson = "Bata quando o cisto incha. Quieto, ele não sente o ferro.";
         public const string ValleyClean = "O vale está limpo";
         public const string PluralCleansed = " estão limpos";
         public const string SingularCleansed = " está limpa";
@@ -46,6 +47,8 @@ namespace TechDemo
         public const string HeraldBigorna = "Uma bigorna sobe da boca";
 
         public static readonly string[] Objectives = { "Feche a boca dos Campos", "Feche a boca da Aldeia", "Feche a grande boca da Abadia" };
+        public static readonly string[] WallObjectives = { "Rompa o cisto que fecha a Aldeia", "Rompa os dois cistos da Abadia" };
+        public static readonly string[] WallBroken = { "O cisto estoura. A passagem abre.", "Os cistos estouram. A Abadia abre." };
         public static readonly string[] RecruitNames = { "Templário", "Besteiro", "Capelão" };
         public static readonly string[] RecruitArrivals = { "Um templário chega", "Um besteiro chega", "Um capelão chega" };
         public static readonly string[] RecruitFallen = { "Caiu um templário", "Caiu um besteiro", "Caiu um capelão" };

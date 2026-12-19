@@ -95,7 +95,7 @@ namespace TechDemo
                 + " renderers, trunk " + network.Length(RootStrand.Trunk).ToString("0") + " m, branch " + network.Length(RootStrand.Branch).ToString("0")
                 + " m, cover " + network.RegionCover(0).ToString("0.00") + "/" + network.RegionCover(1).ToString("0.00") + "/" + network.RegionCover(2).ToString("0.00")
                 + ", thickets " + network.Thickets.Count + ", pools " + network.Pools.Count + ", chokes " + network.Chokes.Count + ", snags " + network.Snags.Count
-                + ", debris " + network.Debris.Count + ", lanes " + network.Lanes.Count + ", grown in " + grownMs + " ms, built in " + totalMs + " ms" + ChokeList();
+                + ", debris " + network.Debris.Count + ", mounds " + network.Mounds.Count + ", lanes " + network.Lanes.Count + ", grown in " + grownMs + " ms, built in " + totalMs + " ms" + ChokeList();
         }
 
         private string ChokeList()
@@ -159,6 +159,14 @@ namespace TechDemo
                     if (WorldLayout.RegionAt(new Vector3(snag.x, 0f, snag.y)) == region)
                     {
                         obstacles.Add(new Vector3(snag.x, 0f, snag.y), snag.z + SnagPad);
+                    }
+                }
+                for (var i = 0; i < Network.Mounds.Count; i++)
+                {
+                    var mound = Network.Mounds[i];
+                    if ((int)mound.w == region)
+                    {
+                        obstacles.Add(new Vector3(mound.x, 0f, mound.y), mound.z + SnagPad);
                     }
                 }
                 _wallTo[region] = obstacles.Count;

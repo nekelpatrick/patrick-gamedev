@@ -18,7 +18,11 @@ namespace TechDemo
         public const float MouthRing = 5f;
         public const float RouteClear = 7f;
         public const float SnagMouthGap = 6f;
-        public const int MaxNodes = 240000;
+        public const int MaxNodes = 240000 * Area;
+        public const int MoundsPerRegion = 2;
+        public const float MoundMinRadius = 1.6f;
+        public const float MoundMaxRadius = 2.1f;
+        public const float MoundSpacing = 18f;
         public const int DebrisRibs = 0;
         public const int DebrisSkull = 1;
         public const int DebrisBones = 2;
@@ -29,17 +33,20 @@ namespace TechDemo
         private const float LaneSlack = 0.36f;
         private const float FarClear = 99f;
         private const float LaneReach = 7f;
-        private const float EdgeX = 30.5f;
+        private const float EdgeX = WorldLayout.HalfWidth - 1.5f;
+        private const int Area = (int)(WorldLayout.Scale * WorldLayout.Scale);
         private const float BandMargin = 1.2f;
         private const float FillNear = 0.36f;
         private const float FillFar = 0.18f;
         private const float Patch = 10f;
+        private const int PatchColumns = (int)(WorldLayout.Width / Patch) + 1;
+        private const int PatchRows = (int)(WorldLayout.RegionDepth / Patch);
         private const float TipBone = 0.32f;
         private const float SnagClearance = 3.2f;
         private const float MinArm = 1.6f;
 
         private const float Tau = Mathf.PI * 2f;
-        private static readonly int[] ChokesPerRegion = { 1, 2, 2 };
+        private static readonly int[] ChokesPerRegion = { 2, 2, 2 };
         private static readonly int[] ThicketsPerRegion = { 3, 4, 4 };
         private static readonly int[] PoolsPerRegion = { 1, 2, 1 };
 
@@ -72,7 +79,14 @@ namespace TechDemo
             _laneClear = new float[_laneColumns * _laneRows];
             _occupied = new byte[_occupyColumns * _occupyRows];
             Footing = new FootingGrid(area);
+            site.Mounds.Clear();
             RootLanes.Plan(site, Lanes);
+            PlaceMounds();
+            if (Mounds.Count > 0)
+            {
+                Lanes.Clear();
+                RootLanes.Plan(site, Lanes);
+            }
             RasterLanes();
             for (var region = 0; region < WorldLayout.RegionCount; region++)
             {
@@ -88,6 +102,10 @@ namespace TechDemo
                 Trunks(region);
             }
             ChokeWalls();
+            for (var i = 0; i < Mounds.Count; i++)
+            {
+                Mound(Mounds[i]);
+            }
             Tangles();
             Climbers();
             for (var region = 0; region < WorldLayout.RegionCount; region++)
@@ -120,6 +138,8 @@ namespace TechDemo
         public List<Vector4> Debris { get; } = new List<Vector4>(32);
 
         public List<Vector4> Snags { get; } = new List<Vector4>(24);
+
+        public List<Vector4> Mounds { get; } = new List<Vector4>(8);
 
         public FootingGrid Footing { get; }
 
@@ -456,7 +476,7 @@ namespace TechDemo
                 {
                     continue;
                 }
-                var arm = _random.Range(3.4f, 4.6f);
+                var arm = _random.Range(3.4f, 4.6f) * WorldLayout.Scale;
                 var armA = ArmReach(center, along, 0, arm, region);
                 var armB = ArmReach(center, along, 1, arm, region);
                 if (armA < MinArm || armB < MinArm)
@@ -584,9 +604,9 @@ namespace TechDemo
 
         private void PlaceThickets(int region)
         {
-            var wanted = ThicketsPerRegion[region];
+            var wanted = ThicketsPerRegion[region] * Area;
             var placed = 0;
-            for (var attempt = 0; attempt < 90 && placed < wanted; attempt++)
+            for (var attempt = 0; attempt < 90 * Area && placed < wanted; attempt++)
             {
                 var radius = _random.Range(2.6f, 3.8f);
                 var center = RandomIn(region, radius + 0.5f);
@@ -609,9 +629,9 @@ namespace TechDemo
 
         private void PlacePools(int region)
         {
-            var wanted = PoolsPerRegion[region];
+            var wanted = PoolsPerRegion[region] * Area;
             var placed = 0;
-            for (var attempt = 0; attempt < 90 && placed < wanted; attempt++)
+            for (var attempt = 0; attempt < 90 * Area && placed < wanted; attempt++)
             {
                 var radius = _random.Range(1.1f, 2.4f);
                 var center = RandomIn(region, radius + 2f);
@@ -667,7 +687,7 @@ namespace TechDemo
                 }
             }
             targets.Sort((a, b) => (a - mouthXz).sqrMagnitude.CompareTo((b - mouthXz).sqrMagnitude));
-            var north = new Vector2(_random.Range(-12f, 12f), WorldLayout.RegionMaxZ(region)) - mouthXz;
+            var north = new Vector2(_random.Range(-12f, 12f) * WorldLayout.Scale, WorldLayout.RegionMaxZ(region)) - mouthXz;
             for (var k = 0; k < count; k++)
             {
                 var angle = spin + (k + _random.Range(-0.3f, 0.3f)) * Tau / count;
@@ -675,7 +695,7 @@ namespace TechDemo
                 var sprout = new RootSprout
                 {
                     Radius = _random.Range(0.18f, 0.3f),
-                    Length = _random.Range(16f, 30f),
+                    Length = _random.Range(16f, 30f) * WorldLayout.Scale,
                     Region = region,
                     Depth = 0,
                     Emerge = true
@@ -954,6 +974,120 @@ namespace TechDemo
             }
             BoneTips(first, TipBone);
             Commit(first, region, RootStrand.Twig);
+        }
+
+        private void PlaceMounds()
+        {
+            for (var l = 0; l < Lanes.Count; l++)
+            {
+                var lane = Lanes[l];
+                if (!lane.Main)
+                {
+                    continue;
+                }
+                var placed = 0;
+                for (var d = lane.Length * 0.25f + _random.Range(0f, 4f); d < lane.Length * 0.8f && placed < MoundsPerRegion; d += 2f)
+                {
+                    var center = lane.At(d, out var along);
+                    var radius = _random.Range(MoundMinRadius, MoundMaxRadius);
+                    if (!InBand(center, lane.Region, radius + 2.5f) || MouthGap(center, lane.Region) < radius + MouthRing + 4f || NearSurvivor(center, radius + 5f))
+                    {
+                        continue;
+                    }
+                    if (NearMound(center, MoundSpacing) || _site.Kept(center, radius + 2f) || _site.Solid(center, radius + 0.5f))
+                    {
+                        continue;
+                    }
+                    var side = new Vector2(-along.y, along.x);
+                    var pass = radius + RootLanes.MainHalfWidth + 1f;
+                    var room = RootLanes.MainHalfWidth + 0.8f;
+                    if (_site.Solid(center + side * pass, room) && _site.Solid(center - side * pass, room))
+                    {
+                        continue;
+                    }
+                    _site.Mounds.Add(new Vector3(center.x, center.y, radius));
+                    Mounds.Add(new Vector4(center.x, center.y, radius, lane.Region));
+                    placed++;
+                    d += MoundSpacing;
+                }
+            }
+        }
+
+        private bool NearMound(Vector2 point, float distance)
+        {
+            for (var i = 0; i < Mounds.Count; i++)
+            {
+                if ((new Vector2(Mounds[i].x, Mounds[i].y) - point).sqrMagnitude < distance * distance)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void Mound(Vector4 mound)
+        {
+            var center = new Vector2(mound.x, mound.y);
+            var radius = mound.z;
+            var region = (int)mound.w;
+            var height = radius * _random.Range(1f, 1.2f);
+            var layers = _random.Range(5, 7);
+            for (var k = 0; k < layers; k++)
+            {
+                var u = (k + 0.4f) / layers;
+                var ring = radius * Mathf.Sqrt(Mathf.Max(0.04f, 1f - u * u)) * 0.92f;
+                var tube = Mathf.Lerp(0.34f, 0.17f, u) * _random.Range(0.9f, 1.1f);
+                var turns = _random.Range(0.85f, 1.35f);
+                var phase = _random.Range(0f, Tau);
+                var seed = ++_noise;
+                var steps = Mathf.Max(8, Mathf.CeilToInt(Tau * ring * turns / 0.24f));
+                var first = Nodes.Count;
+                for (var i = 0; i <= steps; i++)
+                {
+                    var s = (float)i / steps;
+                    var angle = phase + Tau * turns * s;
+                    var reach = ring * (0.88f + WorldNoise.Smooth(s * 6f, seed) * 0.24f);
+                    var p = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * reach;
+                    var y = height * u + Mathf.Sin(angle * 3f + phase) * 0.1f - tube * 0.3f;
+                    var ends = Mathf.Clamp01(Mathf.Min(s, 1f - s) * steps / 3f);
+                    Add(new Vector3(p.x, Mathf.Lerp(y - tube, y, ends), p.y), tube * Mathf.Lerp(0.6f, 1f, ends), 1.12f, Vector3.up, 0f, 0.45f);
+                }
+                Commit(first, region, RootStrand.Wall);
+            }
+            var arches = _random.Range(7, 11);
+            for (var k = 0; k < arches; k++)
+            {
+                var angle = _random.Range(0f, Tau);
+                var along = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                var across = new Vector2(-along.y, along.x);
+                var offset = _random.Range(-0.6f, 0.6f) * radius;
+                var cover = Mathf.Sqrt(Mathf.Max(0.05f, 1f - offset * offset / (radius * radius)));
+                var half = radius * cover + _random.Range(0.4f, 0.9f);
+                var peak = height * cover * _random.Range(0.9f, 1.08f);
+                var tube = _random.Range(0.13f, 0.24f);
+                var mid = center + across * offset;
+                var steps = Mathf.Max(8, Mathf.CeilToInt(half * 2f / 0.24f));
+                var first = Nodes.Count;
+                for (var i = 0; i <= steps; i++)
+                {
+                    var s = (float)i / steps;
+                    var x = s * 2f - 1f;
+                    var p = mid + along * (x * half) + across * (Mathf.Sin(s * Mathf.PI * 2f + angle) * 0.12f);
+                    var y = peak * Mathf.Sqrt(Mathf.Max(0f, 1f - x * x)) - tube * 0.5f;
+                    Add(new Vector3(p.x, y, p.y), tube * Mathf.Lerp(1f, 0.7f, Mathf.Abs(x)), 1.15f, Vector3.up, 0f, 0.4f);
+                }
+                Commit(first, region, RootStrand.Wall);
+            }
+            var fingers = _random.Range(6, 10);
+            for (var k = 0; k < fingers; k++)
+            {
+                var angle = Tau * (k + _random.Range(0f, 0.7f)) / fingers;
+                var outward = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                var from = center + outward * (radius * 0.85f);
+                var to = center + outward * (radius + _random.Range(1.2f, 2.6f)) + new Vector2(-outward.y, outward.x) * _random.Range(-0.8f, 0.8f);
+                var tube = _random.Range(0.07f, 0.14f);
+                Path(from, to, tube, _random.Range(0.2f, 0.45f), 0.25f, region, KindOf(tube), true, 0.5f);
+            }
         }
 
         private void ChokeWalls()
@@ -1366,9 +1500,9 @@ namespace TechDemo
         {
             for (var region = 0; region < WorldLayout.RegionCount; region++)
             {
-                var wanted = 7 + region;
+                var wanted = (7 + region) * Area;
                 var placed = 0;
-                for (var attempt = 0; attempt < 120 && placed < wanted; attempt++)
+                for (var attempt = 0; attempt < 120 * Area && placed < wanted; attempt++)
                 {
                     var spot = RandomIn(region, 1.5f);
                     if (FastClearance(spot) < 1.4f || !Open(spot, 0.9f, region) || NearPatch(spot, 0.8f, 0.2f) || NearDebris(spot, 3.5f) || NearSurvivor(spot, 3f))
@@ -1405,12 +1539,12 @@ namespace TechDemo
             var mouthXz = new Vector2(mouth.x, mouth.z);
             var minZ = WorldLayout.RegionMinZ(region);
             var eligible = new List<int>(512);
-            for (var pz = 0; pz < 4; pz++)
+            for (var pz = 0; pz < PatchRows; pz++)
             {
-                for (var px = 0; px < 7; px++)
+                for (var px = 0; px < PatchColumns; px++)
                 {
-                    var min = new Vector2(-32f + px * Patch, minZ + pz * Patch);
-                    var max = new Vector2(Mathf.Min(32f, min.x + Patch), min.y + Patch);
+                    var min = new Vector2(-WorldLayout.HalfWidth + px * Patch, minZ + pz * Patch);
+                    var max = new Vector2(Mathf.Min(WorldLayout.HalfWidth, min.x + Patch), min.y + Patch);
                     var centerPatch = (min + max) * 0.5f;
                     var target = Mathf.Lerp(FillNear, FillFar, Mathf.Clamp01(((centerPatch - mouthXz).magnitude - 4f) / 30f));
                     Eligible(min, max, region, eligible);
@@ -1481,7 +1615,7 @@ namespace TechDemo
         public float RegionCover(int region)
         {
             var cells = new List<int>(4096);
-            Eligible(new Vector2(-32f, WorldLayout.RegionMinZ(region)), new Vector2(32f, WorldLayout.RegionMaxZ(region)), region, cells);
+            Eligible(new Vector2(-WorldLayout.HalfWidth, WorldLayout.RegionMinZ(region)), new Vector2(WorldLayout.HalfWidth, WorldLayout.RegionMaxZ(region)), region, cells);
             return Cover(cells);
         }
 

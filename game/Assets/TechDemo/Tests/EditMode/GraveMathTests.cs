@@ -190,5 +190,69 @@ namespace TechDemo.Tests
             Assert.AreEqual(0f, GraveMath.Body(0f));
             Assert.AreEqual(1f, GraveMath.Body(GraveMath.BodySeconds));
         }
+
+        [TestCase("corpses")]
+        [TestCase("bones")]
+        [TestCase("deadtemplar")]
+        public void Decal_OpaquePixels_StayOutOfTheRustBand(string name)
+        {
+            var path = System.IO.Path.Combine(Application.dataPath, "TechDemo/Resources/TechDemo/Decals/" + name + ".png");
+            var texture = new Texture2D(2, 2);
+            try
+            {
+                Assert.IsTrue(texture.LoadImage(System.IO.File.ReadAllBytes(path)));
+                var pixels = texture.GetPixels32();
+                var rust = 0;
+                var solid = 0;
+                var lit = 0f;
+                for (var i = 0; i < pixels.Length; i++)
+                {
+                    var p = pixels[i];
+                    if (p.a <= 127)
+                    {
+                        continue;
+                    }
+                    solid++;
+                    lit += 0.299f * p.r + 0.587f * p.g + 0.114f * p.b;
+                    Color.RGBToHSV(p, out var hue, out var saturation, out _);
+                    if (hue * 360f >= 8f && hue * 360f <= 35f && saturation > 0.35f)
+                    {
+                        rust++;
+                    }
+                }
+                Assert.Greater(solid, 0);
+                Assert.AreEqual(0, rust, name + " has rust-orange pixels");
+                Assert.Less(lit / solid, 45f, name + " is lighter than the wet black-brown dead");
+            }
+            finally
+            {
+                Object.DestroyImmediate(texture);
+            }
+        }
+
+        [Test]
+        public void Decal_Material_IsWetAndUntinted()
+        {
+            Assert.That(ArenaMaterials.DecalSmoothness, Is.InRange(0.35f, 0.45f), "a flat decal over 0.45 mirrors the sun as a pale sheet");
+            Assert.AreEqual(Color.white, ArenaMaterials.DecalTint(ArenaMaterials.DecalTemplar));
+        }
+
+        [Test]
+        public void Decal_Dull_DropsTheSunSheetAndTheSkyReflection()
+        {
+            var material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            try
+            {
+                ArenaMaterials.Dull(material);
+                Assert.IsTrue(material.IsKeywordEnabled(ArenaMaterials.NoSpecularKeyword));
+                Assert.IsTrue(material.IsKeywordEnabled(ArenaMaterials.NoReflectionsKeyword));
+                Assert.AreEqual(0f, material.GetFloat(ArenaMaterials.SpecularHighlightsId));
+                Assert.AreEqual(0f, material.GetFloat(ArenaMaterials.EnvironmentReflectionsId));
+            }
+            finally
+            {
+                Object.DestroyImmediate(material);
+            }
+        }
     }
 }

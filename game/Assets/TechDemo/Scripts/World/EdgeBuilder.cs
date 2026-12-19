@@ -5,8 +5,8 @@ namespace TechDemo
 {
     public static class EdgeBuilder
     {
-        private const float SideX = 31.4f;
-        private const float StakeX = 30.6f;
+        private const float SideX = WorldLayout.HalfWidth - 0.6f;
+        private const float StakeX = WorldLayout.HalfWidth - 1.4f;
 
         private static readonly Vector2[] _westWalls = { new Vector2(-29f, -21f), new Vector2(-12f, -3f), new Vector2(14f, 25f), new Vector2(31f, 42f), new Vector2(55f, 64f), new Vector2(70f, 80f) };
         private static readonly Vector2[] _eastWalls = { new Vector2(-25f, -16f), new Vector2(-2f, 5f), new Vector2(17f, 27f), new Vector2(36f, 45f), new Vector2(57f, 67f), new Vector2(74f, 82f) };
@@ -41,11 +41,11 @@ namespace TechDemo
         {
             for (var i = 0; i < _westWalls.Length; i++)
             {
-                SideWall(kit, mesh, random.Range(1.2f, 3.4f), random.Range(-1.2f, 1.2f), -SideX, _westWalls[i], Quaternion.Euler(0f, -90f, 0f), kit.Seed + 70 + i);
+                SideWall(kit, mesh, random.Range(1.2f, 3.4f), random.Range(-1.2f, 1.2f), -SideX, WorldLayout.Scaled(_westWalls[i]), Quaternion.Euler(0f, -90f, 0f), kit.Seed + 70 + i);
             }
             for (var i = 0; i < _eastWalls.Length; i++)
             {
-                SideWall(kit, mesh, random.Range(1.2f, 3.4f), random.Range(-1.2f, 1.2f), SideX, _eastWalls[i], Quaternion.Euler(0f, 90f, 0f), kit.Seed + 80 + i);
+                SideWall(kit, mesh, random.Range(1.2f, 3.4f), random.Range(-1.2f, 1.2f), SideX, WorldLayout.Scaled(_eastWalls[i]), Quaternion.Euler(0f, 90f, 0f), kit.Seed + 80 + i);
             }
             mesh.Place(Vector3.zero);
         }
@@ -77,7 +77,7 @@ namespace TechDemo
                     if (!NearWall(z, 2.5f))
                     {
                         var size = random.Range(1.1f, 2.4f);
-                        var foot = new Vector3(side * random.Range(30.4f, 31.8f), 0f, z);
+                        var foot = new Vector3(side * random.Range(WorldLayout.HalfWidth - 1.6f, WorldLayout.HalfWidth - 0.2f), 0f, z);
                         var radii = new Vector3(size * random.Range(0.8f, 1.1f), size * random.Range(0.7f, 1.05f), size * random.Range(0.9f, 1.3f));
                         mesh.Offset(new Vector2(random.Value(), random.Value()));
                         mesh.Rock(foot + Vector3.up * (radii.y * 0.2f), radii, kit.Seed + 400 + index * 3 + side, 0.34f, 0.45f);
@@ -92,9 +92,9 @@ namespace TechDemo
         private static void BuildSouthRocks(ArenaKit kit, MeshBuilder mesh, SeededRandom random)
         {
             mesh.Place(Vector3.zero);
-            var x = -29f;
+            var x = 3f - WorldLayout.HalfWidth;
             var index = 0;
-            while (x < 29f)
+            while (x < WorldLayout.HalfWidth - 3f)
             {
                 var foot = new Vector3(x, 0f, WorldLayout.SouthZ + random.Range(0.3f, 1.4f));
                 var dx = foot.x - WorldLayout.Camp.x;
@@ -115,11 +115,11 @@ namespace TechDemo
         {
             for (var i = 0; i < _westStakes.Length; i++)
             {
-                Palisade(kit, mesh, random, -StakeX, _westStakes[i], -1f);
+                Palisade(kit, mesh, random, -StakeX, WorldLayout.Scaled(_westStakes[i]), -1f);
             }
             for (var i = 0; i < _eastStakes.Length; i++)
             {
-                Palisade(kit, mesh, random, StakeX, _eastStakes[i], 1f);
+                Palisade(kit, mesh, random, StakeX, WorldLayout.Scaled(_eastStakes[i]), 1f);
             }
             mesh.Place(Vector3.zero);
         }
@@ -155,7 +155,7 @@ namespace TechDemo
                 if (!NearWall(z, 3f))
                 {
                     var side = (count & 1) == 0 ? -1f : 1f;
-                    var root = new Vector3(side * random.Range(28.6f, 30f), 0f, z);
+                    var root = new Vector3(side * random.Range(WorldLayout.HalfWidth - 3.4f, WorldLayout.HalfWidth - 2f), 0f, z);
                     var dx = root.x - WorldLayout.Camp.x;
                     var dz = root.z - WorldLayout.Camp.z;
                     if (dx * dx + dz * dz > 14f * 14f)

@@ -22,7 +22,7 @@ namespace TechDemo
         private static readonly UnitKind[] StartArmy = { UnitKind.Templar, UnitKind.Templar, UnitKind.Crossbowman, UnitKind.Chaplain };
         private static readonly Vector2[] StartOffsets = { new Vector2(-1.4f, -1.6f), new Vector2(1.4f, -1.6f), new Vector2(-0.2f, -2.8f), new Vector2(1f, -3.4f) };
 
-        [SerializeField] private float[] _mouthMaxHealth = { 11000f, 7600f, 9600f };
+        [SerializeField] private float[] _mouthMaxHealth = { 13000f, 8000f, 8000f };
         [SerializeField] private int[] _firstWave = { 14, 18, 22 };
         [SerializeField] private int[] _waveGrowth = { 6, 7, 8 };
         [SerializeField] private int[] _waveCap = { 62, 46, 54 };
@@ -48,7 +48,7 @@ namespace TechDemo
         [SerializeField] private UnitKind[] _heraldKind = { UnitKind.Fundidor, UnitKind.Bigorna, UnitKind.Bigorna };
         [SerializeField] private float _caoShare = 0.22f;
         [SerializeField] private float _caoNightShare = 0.35f;
-        [SerializeField] private float _fundidorShare = 0.12f;
+        [SerializeField] private float _fundidorShare = 0.08f;
         [SerializeField] private float _mouthHitShare = 0.85f;
         [SerializeField] private float _mouthHitPad = 0.4f;
         [SerializeField] private int _mouthXp = 10;
@@ -75,6 +75,9 @@ namespace TechDemo
         [SerializeField] private int _seed = 1207;
         [SerializeField] private float _survivorFireClear = 3f;
         [SerializeField] private float _dodgeLessonFill = 0.15f;
+        [SerializeField] private bool _dayNight = false;
+        [SerializeField] private bool _heralds = false;
+        [SerializeField] private bool _dodgeLesson = false;
 
         private readonly float[] _mouthHealth = new float[WorldLayout.RegionCount];
         private readonly float[] _mouthHitRadius = new float[WorldLayout.RegionCount];
@@ -190,6 +193,8 @@ namespace TechDemo
 
         internal bool CleanseBusy => _cleanse.Busy;
 
+        internal CystWalls Walls => _cleanse != null ? _cleanse.Walls : null;
+
         internal Vector2 RallyPoint => IsNight ? _cleanse.Beacon : ArmyCenter();
 
         internal CocoonSurvivor Survivor => _survivor;
@@ -221,6 +226,12 @@ namespace TechDemo
                 if (region < 0)
                 {
                     return new ObjectiveState(-1, Vector3.zero, 0f, 0f);
+                }
+                var walls = Walls;
+                if (walls != null && !IsAwake(region) && walls.Blocking(region, _hero.Position, out var wall, out var cyst))
+                {
+                    var reach = Mathf.Max(0f, (cyst - _hero.Position).magnitude - walls.HitRadius);
+                    return new ObjectiveState(region, new Vector3(cyst.x, 0f, cyst.y), reach, walls.State(wall).Strength01, wall);
                 }
                 var distance = Mathf.Max(0f, (MouthCenter(region) - _hero.Position).magnitude - _mouthHitRadius[region]);
                 return new ObjectiveState(region, WorldLayout.MouthPosition(region), distance, Mathf.Clamp01(_mouthHealth[region] / MouthMaxHealth(region)));
@@ -332,7 +343,7 @@ namespace TechDemo
             _pace.Speaks = _autopilot != null;
             _built = true;
             TrackRegion();
-            if (IsNight || CommandLine.Has("-night"))
+            if (IsNight || (_dayNight && CommandLine.Has("-night")))
             {
                 IsNight = false;
                 ForceNight(true);
@@ -427,7 +438,7 @@ namespace TechDemo
         internal Vector2 WaitPoint(int region, Vector2 position)
         {
             var from = WorldLayout.RegionAt(World(position));
-            var x = Mathf.Clamp(position.x, -18f, 18f);
+            var x = Mathf.Clamp(position.x, -18f * WorldLayout.Scale, 18f * WorldLayout.Scale);
             if (from < region)
             {
                 for (var w = from; w < region; w++)
@@ -758,9 +769,9 @@ namespace TechDemo
             }
             if (taken >= WorldLayout.RegionCount)
             {
-                return new Vector2(0f, WorldLayout.RegionMinZ(WorldLayout.RegionCount - 1) + 12f);
+                return new Vector2(0f, WorldLayout.RegionMinZ(WorldLayout.RegionCount - 1) + 12f * WorldLayout.Scale);
             }
-            return new Vector2(0f, WorldLayout.RegionMinZ(taken) + 4f);
+            return new Vector2(0f, WorldLayout.RegionMinZ(taken) + 4f * WorldLayout.Scale);
         }
 
         private int FirstPending()
@@ -882,7 +893,7 @@ namespace TechDemo
                     _roster.PrewarmStep(_prewarmPerFrame);
                     yield return null;
                 }
-                _population.Populate(r, false);
+                _population.LayDead(r);
                 yield return null;
             }
             _roster.QueuePrewarm(UnitKind.Enferrujado, 76);
@@ -984,11 +995,7 @@ namespace TechDemo
             {
                 _autopilot.Drive(_input, _commander, deltaTime, now);
             }
-            if (_input.ToggleNight)
-            {
-                ToggleNight();
-            }
-            _usedMove |= _input.Move.sqrMagnitude > 0.04f;
+            _usedMove |=_input.Move.sqrMagnitude > 0.04f;
             _usedAttack |= _input.Attack;
             _usedDash |= _input.Dash;
             SteerCamera();
@@ -1048,7 +1055,7 @@ namespace TechDemo
 
         private void TeachDodge()
         {
-            if (_taughtDodge || _over || !_threats.Threatened(_hero.Position, _hero.Radius, _dodgeLessonFill, out _))
+            if (!_dodgeLesson || _taughtDodge || _over || !_threats.Threatened(_hero.Position, _hero.Radius, _dodgeLessonFill, out _))
             {
                 return;
             }
@@ -1115,6 +1122,7 @@ namespace TechDemo
             }
             _awakeMin = min;
             _awakeMax = max;
+            _population.Wake(min, max, _hero.Position);
             if (region == _heroRegion)
             {
                 return;
@@ -1220,16 +1228,13 @@ namespace TechDemo
             }
         }
 
-        private void ToggleNight()
+        public static bool NightTurns(bool cycles, bool night, float phaseTime, float dayLength, float nightLength, bool toggle)
         {
-            if (IsNight)
+            if (!cycles)
             {
-                BeginDay();
+                return false;
             }
-            else
-            {
-                BeginNight();
-            }
+            return toggle || phaseTime >= (night ? nightLength : dayLength);
         }
 
         private void BeginNight()
@@ -1253,13 +1258,16 @@ namespace TechDemo
         private void TickPhase(float deltaTime, float real)
         {
             _phaseTime += deltaTime;
-            if (!IsNight && _phaseTime >= _dayLength)
+            if (NightTurns(_dayNight, IsNight, _phaseTime, _dayLength, _nightLength, _input.ToggleNight))
             {
-                BeginNight();
-            }
-            else if (IsNight && _phaseTime >= _nightLength)
-            {
-                BeginDay();
+                if (IsNight)
+                {
+                    BeginDay();
+                }
+                else
+                {
+                    BeginNight();
+                }
             }
             var target = IsNight ? 1f : 0f;
             if (!Mathf.Approximately(_nightBlend, target))
@@ -1570,7 +1578,7 @@ namespace TechDemo
             _rhythm.Started(size);
             _pace.Wave(region, number, size, _runSeconds, shape, MouthShare(region));
             _bigornasDue = region >= 2 ? Mathf.Min(_maxBigornasPerWave, 1 + (number - 1) / 2) : 0;
-            _heraldAt = HeraldDue(_heraldWave, region, number) && region < _heraldKind.Length ? Mathf.Max(0, _queued - size / 2) : -1;
+            _heraldAt = _heralds && HeraldDue(_heraldWave, region, number) && region < _heraldKind.Length ? Mathf.Max(0, _queued - size / 2) : -1;
             if (_heraldAt >= 0)
             {
                 _herald = _heraldKind[region];

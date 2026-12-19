@@ -6,7 +6,7 @@ namespace TechDemo
 {
     public static class BackdropBuilder
     {
-        private const float EdgeX = 32.4f;
+        private const float EdgeX = WorldLayout.HalfWidth + 0.4f;
         private const float Sink = 0.06f;
 
         private static readonly List<float> _xs = new List<float>(96);
@@ -39,8 +39,8 @@ namespace TechDemo
         {
             BuildTerrain(kit);
             BuildForest(kit);
-            BuildHeadframe(kit, new Vector3(-47f, 0f, 22f), 12f, 20f, 1);
-            BuildHeadframe(kit, new Vector3(49f, 0f, 63f), 11f, -12f, 2);
+            BuildHeadframe(kit, new Vector3(-EdgeX - 14.6f, 0f, 22f * WorldLayout.Scale), 12f, 20f, 1);
+            BuildHeadframe(kit, new Vector3(EdgeX + 16.6f, 0f, 63f * WorldLayout.Scale), 11f, -12f, 2);
         }
 
         private static float Cliff(float d, float x, float z, bool east)
@@ -78,19 +78,22 @@ namespace TechDemo
 
         private static void BuildTerrain(ArenaKit kit)
         {
+            const float half = WorldLayout.HalfWidth;
+            const float south = WorldLayout.SouthZ;
+            const float north = WorldLayout.NorthZ;
             _xs.Clear();
-            Steps(_xs, -92f, -46f, 4f);
-            Steps(_xs, -46f, -30f, 1f);
-            Steps(_xs, -30f, 30f, 2f);
-            Steps(_xs, 30f, 46f, 1f);
-            Steps(_xs, 46f, 92f, 4f);
-            _xs.Add(92f);
+            Steps(_xs, -half - 60f, -half - 14f, 4f);
+            Steps(_xs, -half - 14f, 2f - half, 1f);
+            Steps(_xs, 2f - half, half - 2f, 2f);
+            Steps(_xs, half - 2f, half + 14f, 1f);
+            Steps(_xs, half + 14f, half + 60f, 4f);
+            _xs.Add(half + 60f);
             _zs.Clear();
-            Steps(_zs, -58f, -34f, 3f);
-            Steps(_zs, -34f, 86f, 2f);
-            Steps(_zs, 86f, 104f, 1f);
-            Steps(_zs, 104f, 152f, 3f);
-            _zs.Add(152f);
+            Steps(_zs, south - 26f, south - 2f, 3f);
+            Steps(_zs, south - 2f, north - 2f, 2f);
+            Steps(_zs, north - 2f, north + 16f, 1f);
+            Steps(_zs, north + 16f, north + 64f, 3f);
+            _zs.Add(north + 64f);
             var columns = _xs.Count;
             var rows = _zs.Count;
             var grid = new Vector3[columns * rows];
@@ -146,12 +149,12 @@ namespace TechDemo
             var random = new SeededRandom(kit.Seed * 5 + 17);
             var placed = 0;
             var tries = 0;
-            while (placed < 72 && tries < 1200)
+            while (placed < 72 * WorldLayout.Scale && tries < 1200 * WorldLayout.Scale)
             {
                 tries++;
-                var x = random.Range(-72f, 72f);
-                var z = random.Range(-44f, 124f);
-                var beyondSides = Mathf.Abs(x) > 36.5f;
+                var x = random.Range(-WorldLayout.HalfWidth - 40f, WorldLayout.HalfWidth + 40f);
+                var z = random.Range(WorldLayout.SouthZ - 12f, WorldLayout.NorthZ + 36f);
+                var beyondSides = Mathf.Abs(x) > WorldLayout.HalfWidth + 4.5f;
                 var beyondNorth = z > WorldLayout.NorthZ + 6f;
                 if (!beyondSides && !beyondNorth)
                 {

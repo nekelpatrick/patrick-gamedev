@@ -237,6 +237,124 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void Mounds_MainLane_SitInTheLaneItBendsRound()
+        {
+            Assert.Greater(_network.Mounds.Count, 0);
+            for (var i = 0; i < _network.Mounds.Count; i++)
+            {
+                var mound = _network.Mounds[i];
+                var main = MainLane(_network, (int)mound.w);
+                var distance = main.Distance(new Vector2(mound.x, mound.y));
+                Assert.LessOrEqual(distance, mound.z + RootLanes.MainHalfWidth + 2.5f, "a mound stands off its lane at " + mound);
+            }
+        }
+
+        [Test]
+        public void Mounds_LaneBendsRound_KeepsTheFullWidth()
+        {
+            for (var i = 0; i < _network.Mounds.Count; i++)
+            {
+                var mound = _network.Mounds[i];
+                var center = new Vector2(mound.x, mound.y);
+                for (var l = 0; l < _network.Lanes.Count; l++)
+                {
+                    var lane = _network.Lanes[l];
+                    Assert.GreaterOrEqual(lane.Clearance(center), mound.z, "a lane runs into the mound at " + mound);
+                }
+                Assert.AreEqual(RootLanes.MainHalfWidth * 2f, MainLane(_network, (int)mound.w).HalfWidth * 2f, 1e-4f);
+            }
+        }
+
+        [Test]
+        public void Mounds_EachSeed_StayFewAndSpaced()
+        {
+            var seeds = new[] { 1207, 11, 7 };
+            for (var s = 0; s < seeds.Length; s++)
+            {
+                var network = new RootNetwork(RootTestSites.Field(seeds[s]));
+                Assert.Greater(network.Mounds.Count, 0, "seed " + seeds[s] + " grows no mound");
+                for (var region = 0; region < WorldLayout.RegionCount; region++)
+                {
+                    var count = 0;
+                    for (var i = 0; i < network.Mounds.Count; i++)
+                    {
+                        count += (int)network.Mounds[i].w == region ? 1 : 0;
+                    }
+                    Assert.LessOrEqual(count, RootNetwork.MoundsPerRegion);
+                }
+                for (var i = 0; i < network.Mounds.Count; i++)
+                {
+                    var a = network.Mounds[i];
+                    Assert.That(a.z, Is.InRange(RootNetwork.MoundMinRadius, RootNetwork.MoundMaxRadius));
+                    for (var j = i + 1; j < network.Mounds.Count; j++)
+                    {
+                        var b = network.Mounds[j];
+                        Assert.GreaterOrEqual((new Vector2(a.x, a.y) - new Vector2(b.x, b.y)).magnitude, RootNetwork.MoundSpacing);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Footing_EveryPoint_LiesWithinSixMetresOfFullSpeed()
+        {
+            var footing = _network.Footing;
+            var area = WorldLayout.PlayArea;
+            for (var z = area.min.z + 0.5f; z < area.max.z; z += 1f)
+            {
+                for (var x = area.min.x + 0.5f; x < area.max.x; x += 1f)
+                {
+                    if (FullSpeed(footing.StateAt(x, z)))
+                    {
+                        continue;
+                    }
+                    Assert.IsTrue(NearFullSpeed(footing, x, z, 6f), "slow ground runs more than 6 m deep at " + x + "/" + z);
+                }
+            }
+        }
+
+        [Test]
+        public void Lanes_MainWidth_StaysThreeToFourMetres()
+        {
+            Assert.That(RootLanes.MainHalfWidth * 2f, Is.InRange(3f, 4f));
+            for (var region = 0; region < WorldLayout.RegionCount; region++)
+            {
+                Assert.AreEqual(RootLanes.MainHalfWidth, MainLane(_network, region).HalfWidth, 1e-4f);
+            }
+        }
+
+        private static bool FullSpeed(byte state)
+        {
+            return state == FootingMath.Open || state == FootingMath.Mat;
+        }
+
+        private static bool NearFullSpeed(FootingGrid footing, float x, float z, float reach)
+        {
+            for (var dz = -reach; dz <= reach; dz += 0.5f)
+            {
+                for (var dx = -reach; dx <= reach; dx += 0.5f)
+                {
+                    if (dx * dx + dz * dz <= reach * reach && FullSpeed(footing.StateAt(x + dx, z + dz)))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static RootLane MainLane(RootNetwork network, int region)
+        {
+            for (var i = 0; i < network.Lanes.Count; i++)
+            {
+                if (network.Lanes[i].Region == region && network.Lanes[i].Main)
+                {
+                    return network.Lanes[i];
+                }
+            }
+            return null;
+        }
+        [Test]
         public void Network_Debris_LiesOffTheLanes()
         {
             Assert.Greater(_network.Debris.Count, 0);
@@ -268,11 +386,37 @@ namespace TechDemo.Tests
             for (var i = 0; i < writers.Length; i++)
             {
                 triangles += writers[i].TriangleCount;
+                Assert.Less(writers[i].TriangleCount, 120000, "chunk " + i + " is too heavy for one view");
             }
             Assert.Greater(triangles, 20000);
-            Assert.Less(triangles, 1200000);
+            Assert.Less(triangles, 2000000);
         }
 
+        [Test]
+        public void Mesher_Chunks_WriteOnlyFiniteVertices()
+        {
+            var writers = RootMesher.Write(_network, Seed);
+            for (var i = 0; i < writers.Length; i++)
+            {
+                if (writers[i].Empty)
+                {
+                    continue;
+                }
+                var mesh = writers[i].ToMesh("Finite " + i);
+                var vertices = mesh.vertices;
+                Object.DestroyImmediate(mesh);
+                var broken = -1;
+                for (var v = 0; v < vertices.Length && broken < 0; v++)
+                {
+                    var p = vertices[v];
+                    if (float.IsNaN(p.x + p.y + p.z) || float.IsInfinity(p.x + p.y + p.z))
+                    {
+                        broken = v;
+                    }
+                }
+                Assert.Less(broken, 0, "chunk " + i + " writes a broken vertex");
+            }
+        }
         [Test]
         public void Paint_WallAndClimbRoots_KeepTheirRigidFlags()
         {

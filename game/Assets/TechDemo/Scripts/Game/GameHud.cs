@@ -421,11 +421,13 @@ namespace TechDemo
         private void ShowObjective(ObjectiveState objective)
         {
             var region = objective.Region;
-            if (region != _shownObjective)
+            var wall = objective.AtWall && objective.Wall < GameText.WallObjectives.Length ? objective.Wall : -1;
+            var key = wall >= 0 ? GameText.Objectives.Length + wall : region;
+            if (key != _shownObjective)
             {
-                _shownObjective = region;
+                _shownObjective = key;
                 var done = region < 0 || region >= GameText.Objectives.Length;
-                _objective.text = done ? GameText.ValleyClean : GameText.Objectives[region];
+                _objective.text = done ? GameText.ValleyClean : wall >= 0 ? GameText.WallObjectives[wall] : GameText.Objectives[region];
                 _objective.color = done ? GamePalette.Gold : GamePalette.Bone;
                 _mouthBar.SetActive(!done);
                 _distance.gameObject.SetActive(!done);

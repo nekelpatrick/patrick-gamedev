@@ -4,6 +4,7 @@ namespace TechDemo
 {
     internal sealed class CocoonSurvivor : MonoBehaviour
     {
+        [SerializeField] private bool _inPlay = false;
         [SerializeField] private int _region = 1;
         [SerializeField] private Vector2[] _offsets = { new Vector2(-6.5f, -0.5f), new Vector2(-5.2f, -4.6f), new Vector2(0.5f, -7.2f), new Vector2(3.8f, -6.4f), new Vector2(-6.8f, 1.6f), new Vector2(-7.4f, -2.6f), new Vector2(-3.2f, -6.2f), new Vector2(5.6f, -2.4f), new Vector2(6.8f, 1.2f), new Vector2(-6f, 4.2f) };
         [SerializeField] private float _clearance = 1.1f;
@@ -90,7 +91,7 @@ namespace TechDemo
             _combat = combat;
             _hud = hud;
             _hero = hero;
-            if (cleansed || !FindSpot(out var spot))
+            if (!_inPlay || cleansed || !FindSpot(out var spot))
             {
                 return;
             }

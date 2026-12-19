@@ -8,7 +8,7 @@ namespace TechDemo
         private const float WallThickness = 1.3f;
         private const float FrontZ = WallZ - WallThickness * 0.5f;
         private const float ArcadeZ = 26f;
-        private const float Shift = 54.5f;
+        private const float Shift = WorldLayout.NorthZ - 1.7f - WallZ;
         private const float MainWallWestX = -27.6f;
         private const float MainWallEastX = 21.6f;
 

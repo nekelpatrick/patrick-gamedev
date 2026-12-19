@@ -12,16 +12,16 @@ namespace TechDemo.Editor
 
         private const float CrackScale = 2f;
 
-        private static readonly Color EmberColor = new Color(0.8f, 0.5f, 0.3f, 1f);
-        private static readonly Color CrackColor = new Color(0.74f, 0.38f, 0.18f, 1f);
+        private static readonly Color EmberColor = new Color(0.62f, 0.55f, 0.45f, 1f);
+        private static readonly Color CrackColor = new Color(0.29f, 0.11f, 0.1f, 1f);
         private static readonly Color SootColor = new Color(0.03f, 0.025f, 0.02f, 1f);
-        private static readonly Color AshColor = new Color(0.1f, 0.095f, 0.09f, 1f);
+        private static readonly Color AshColor = new Color(0.05f, 0.038f, 0.03f, 1f);
         private static readonly Vector4 Scorch = new Vector4(0.1f, 0.42f, 0.25f, 0.4f);
         private static readonly Vector4 Glow = new Vector4(0.5f, 0.3f, 0.5f, 0.12f);
         private static readonly Vector4 HeatRange = new Vector4(0.6f, 0.75f, 0.7f, 0.4f);
         private static readonly Vector4 NightLook = new Vector4(1.5f, 0.3f, 0.8f, 0.9f);
         private static readonly Vector4 Widths = new Vector4(0.06f, 0.05f, 0.35f, 0.045f);
-        private static readonly Vector4 Lane = new Vector4(0.75f, 0.16f, 0f, 0f);
+        private static readonly Vector4 Lane = new Vector4(0.75f, 0.05f, 0f, 0f);
         private static readonly Vector4 Height = new Vector4(0.8f, ThreatMarks.Above, ThreatMarks.Below, 0f);
 
         private const string Tag = "ThreatScorchAssets: ";

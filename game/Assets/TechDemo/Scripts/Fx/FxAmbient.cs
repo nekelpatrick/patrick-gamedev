@@ -15,9 +15,9 @@ namespace TechDemo
         private const float HalfWidth = 20f;
         private const float Behind = 12f;
         private const float Ahead = 24f;
-        private const float ValleyHalf = 36f;
+        private const float ValleyHalf = WorldLayout.HalfWidth + 4f;
         private const float AshRate = 30f;
-        private const float CinderRate = 1f;
+        private const float CinderRate = 0f;
         private const float SporeShare = 0.42f;
         private const float MoteRate = 18f;
         private const float SeedRate = 5f;
@@ -247,13 +247,7 @@ namespace TechDemo
                             var spore = FxParticles.Rgba(new Color(FxPalette.Spore.r * dim, FxPalette.Spore.g * dim, FxPalette.Spore.b * dim), 0.85f);
                             var drift = new Vector3(_random.Range(-0.12f, 0.2f), _random.Range(-0.1f, 0.12f), _random.Range(-0.08f, 0.08f));
                             FxParticles.Emit(system, new Vector3(x, _random.Range(0.3f, 3.4f), z), drift, _random.Range(0.025f, 0.05f), _random.Range(9f, 13f), spore);
-                            return;
                         }
-
-                        var shade = Color.Lerp(FxPalette.AshFallDark, FxPalette.AshFall, _random.Value());
-                        var color = FxParticles.Rgba(new Color(shade.r * dim, shade.g * dim, shade.b * dim), 0.9f);
-                        var velocity = new Vector3(_random.Range(0.1f, 0.35f), _random.Range(-0.5f, -0.28f), _random.Range(-0.05f, 0.05f));
-                        FxParticles.Emit(system, new Vector3(x, _random.Range(4f, 9f), z), velocity, _random.Range(0.035f, 0.085f), _random.Range(11f, 15f), color);
                     }
 
                     return;

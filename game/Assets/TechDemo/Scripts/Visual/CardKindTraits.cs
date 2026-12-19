@@ -40,6 +40,21 @@ namespace TechDemo
             return kind == UnitKind.Aldeao || kind == UnitKind.Aldea || kind == UnitKind.Chaplain;
         }
 
+        public static bool EmberEyes(UnitKind kind)
+        {
+            return kind == UnitKind.Enferrujado || kind == UnitKind.Fundidor || kind == UnitKind.Bigorna || kind == UnitKind.CaoDeFerro;
+        }
+
+        public static float BodyLift(UnitKind kind)
+        {
+            return EmberEyes(kind) ? 1.83f : 1f;
+        }
+
+        public static Color BodyTint(UnitKind kind)
+        {
+            return EmberEyes(kind) ? new Color(0.94f, 1f, 1.06f, 1f) : Color.white;
+        }
+
         public static bool Upright(UnitKind kind)
         {
             return kind == UnitKind.CaoDeFerro;

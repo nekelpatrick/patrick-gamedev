@@ -45,6 +45,8 @@ namespace TechDemo
 
         public bool DarkFlash { get; set; }
 
+        public bool Eyes { get; set; }
+
         public float RunRateMax { get; set; } = 1.6f;
 
         public bool Lurch { get; set; }

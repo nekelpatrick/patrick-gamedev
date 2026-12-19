@@ -90,16 +90,20 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void ScorchMaterial_Night_StaysUnderTheBloomKneeInEmberOrange()
+        public void ScorchMaterial_Night_StaysUnderTheBloomKneeInBoneAndCrimsonVein()
         {
             var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
             Assert.IsNotNull(material, MaterialPath);
             var heat = material.GetVector("_HeatRange");
             Assert.Greater(heat.w, 0f, "the night cracks went dark");
             Assert.Less(heat.w, 0.5f, "the night glow reaches the bloom knee and reads as a lens");
-            Color.RGBToHSV(material.GetColor("_CrackColor"), out var hue, out _, out _);
-            Assert.Greater(hue * 360f, 15f, "the night cracks drift toward the cross red");
-            Assert.Less(hue * 360f, 45f, "the night cracks drift toward gold");
+            Color.RGBToHSV(material.GetColor("_CrackColor"), out var hue, out _, out var value);
+            Assert.IsTrue(hue * 360f <= 5f || hue * 360f >= 355f, "the cracks drift from crimson vein toward rust");
+            Assert.Less(value, 0.35f, "the cracks glow like embers");
+            Color.RGBToHSV(material.GetColor("_EmberColor"), out var rimHue, out var rimSaturation, out _);
+            Assert.Less(rimSaturation, 0.35f, "the rim reads as ember, not bone");
+            Assert.Greater(rimHue * 360f, 20f, "the rim drifts toward the cross red");
+            Assert.Less(rimHue * 360f, 50f, "the rim drifts toward green");
             var ash = material.GetColor("_AshColor");
             var soot = material.GetColor("_SootColor");
             Assert.Greater(ash.grayscale, soot.grayscale, "no ash flecks to read the burn as ground");

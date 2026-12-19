@@ -32,7 +32,10 @@ Material:
     - _CellScale: 2.4
     - _CreaseDark: 0
     - _CreaseGlow: 0.1
-    - _DrySmoothness: 0.14
+    - _CystPulseGlow: 0.6
+    - _CystShare: 0.06
+    - _CystSmoothness: 0.85
+    - _DrySmoothness: 0.62
     - _FlashGlow: 1.4
     - _Flinch: 0.25
     - _HeartHeave: 0.14
@@ -48,16 +51,19 @@ Material:
     - _SwellSize: 0.7
     - _TendrilLength: 6
     - _VeinAmount: 0
-    - _VeinGlow: 0.2
+    - _VeinGlow: 0
     - _VeinWidth: 0.06
-    - _WetSmoothness: 0.24
+    - _WetSmoothness: 0.75
     m_Colors:
-    - _AshColor: {r: 0.34, g: 0.33, b: 0.32, a: 1}
+    - _AshColor: {r: 0.125, g: 0.11, b: 0.106, a: 1}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
-    - _BoneColor: {r: 0.42, g: 0.4, b: 0.37, a: 1}
-    - _DarkColor: {r: 0.026, g: 0.023, b: 0.021, a: 1}
-    - _FleshColor: {r: 0.052, g: 0.044, b: 0.04, a: 1}
-    - _UmberColor: {r: 0.075, g: 0.058, b: 0.048, a: 1}
-    - _VeinColor: {r: 0.62, g: 0.075, b: 0.03, a: 1}
+    - _BoneColor: {r: 0.478, g: 0.431, b: 0.369, a: 1}
+    - _CystColor: {r: 0.11, g: 0.063, b: 0.055, a: 1}
+    - _DarkColor: {r: 0.05882353, g: 0.047058824, b: 0.039215688, a: 1}
+    - _FireColor: {r: 2.2, g: 0.75, b: 0.2, a: 1}
+    - _FleshColor: {r: 0.10980392, g: 0.09019608, b: 0.078431375, a: 1}
+    - _SacVeinColor: {r: 0.227, g: 0.18, b: 0.149, a: 1}
+    - _UmberColor: {r: 0.18039216, g: 0.14117648, b: 0.11764706, a: 1}
+    - _VeinColor: {r: 0.29, g: 0.11, b: 0.102, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

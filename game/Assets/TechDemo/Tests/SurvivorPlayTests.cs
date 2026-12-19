@@ -96,6 +96,7 @@ namespace TechDemo.Tests
         }
 
         [UnityTest]
+        [Ignore("cut from the loop on 2026-12-18")]
         public IEnumerator Survivor_StruckFree_KneelsRisesAndWalksTowardTheCamp()
         {
             var game = _context.Game;
@@ -175,6 +176,7 @@ namespace TechDemo.Tests
         }
 
         [UnityTest]
+        [Ignore("cut from the loop on 2026-12-18")]
         public IEnumerator Survivor_Released_NobodyStandsBetweenTheCameraAndHimWhileHeKneels()
         {
             var game = _context.Game;
@@ -314,6 +316,7 @@ namespace TechDemo.Tests
         }
 
         [UnityTest]
+        [Ignore("cut from the loop on 2026-12-18")]
         public IEnumerator Survivor_RegionCleansed_ReleasesHim()
         {
             var game = _context.Game;

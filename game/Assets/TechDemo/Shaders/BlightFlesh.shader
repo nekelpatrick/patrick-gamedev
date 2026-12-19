@@ -3,12 +3,18 @@ Shader "TechDemo/BlightFlesh"
     Properties
     {
         _BaseColor ("Tint", Color) = (1, 1, 1, 1)
-        _FleshColor ("Flesh", Color) = (0.15, 0.118, 0.104, 1)
-        _DarkColor ("Dark Flesh", Color) = (0.074, 0.062, 0.057, 1)
-        _UmberColor ("Umber", Color) = (0.2, 0.158, 0.128, 1)
-        _BoneColor ("Bone", Color) = (0.42, 0.4, 0.37, 1)
-        _AshColor ("Ash", Color) = (0.34, 0.33, 0.32, 1)
-        [HDR] _VeinColor ("Vein Ember", Color) = (0.62, 0.075, 0.03, 1)
+        _FleshColor ("Flesh", Color) = (0.11, 0.09, 0.078, 1)
+        _DarkColor ("Dark Flesh", Color) = (0.059, 0.047, 0.039, 1)
+        _UmberColor ("Umber", Color) = (0.18, 0.141, 0.118, 1)
+        _BoneColor ("Sac", Color) = (0.478, 0.431, 0.369, 1)
+        _AshColor ("Char", Color) = (0.125, 0.11, 0.106, 1)
+        [HDR] _VeinColor ("Cyst Vein", Color) = (0.29, 0.11, 0.102, 1)
+        _CystColor ("Cyst", Color) = (0.11, 0.063, 0.055, 1)
+        _SacVeinColor ("Sac Vein", Color) = (0.227, 0.18, 0.149, 1)
+        [HDR] _FireColor ("Burn Fire", Color) = (2.2, 0.75, 0.2, 1)
+        _CystSmoothness ("Cyst Smoothness", Range(0, 1)) = 0.85
+        _CystShare ("Cyst Share", Range(0, 0.3)) = 0.06
+        _CystPulseGlow ("Cyst Heartbeat Glow", Float) = 0.6
         _Bone ("Calcified", Range(0, 1)) = 0
         _Ash ("Ash", Range(0, 1)) = 0
         _CellScale ("Cell Scale", Float) = 1.7
@@ -16,11 +22,11 @@ Shader "TechDemo/BlightFlesh"
         _RibFrequency ("Rib Frequency", Float) = 3.2
         _RibDepth ("Rib Depth", Range(0, 1)) = 0.8
         _Bump ("Bump", Float) = 1.2
-        _WetSmoothness ("Sheen Smoothness", Range(0, 1)) = 0.26
-        _DrySmoothness ("Dry Smoothness", Range(0, 1)) = 0.14
+        _WetSmoothness ("Sheen Smoothness", Range(0, 1)) = 0.74
+        _DrySmoothness ("Top Smoothness", Range(0, 1)) = 0.6
         _VeinAmount ("Veins", Range(0, 1)) = 1
         _VeinWidth ("Vein Width", Range(0.01, 0.5)) = 0.06
-        _VeinGlow ("Vein Glow", Float) = 0.2
+        _VeinGlow ("Cyst Swell Glow", Float) = 0
         _FlashGlow ("Burn Flash", Float) = 1.4
         _HeatReach ("Heartbeat Reach", Float) = 10
         _SwellSize ("Swell Size", Float) = 0.7
@@ -69,9 +75,7 @@ Shader "TechDemo/BlightFlesh"
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile _ EVALUATE_SH_MIXED EVALUATE_SH_VERTEX
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
+            #define _ENVIRONMENTREFLECTIONS_OFF 1
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fragment _ _SCREEN_SPACE_IRRADIANCE

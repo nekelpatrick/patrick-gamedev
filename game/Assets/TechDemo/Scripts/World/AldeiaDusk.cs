@@ -33,7 +33,7 @@ namespace TechDemo
             var moons = new Light[_moonSpots.Length];
             for (var i = 0; i < moons.Length; i++)
             {
-                moons[i] = kit.PointLight("Moon Fill", parent, _moonSpots[i], AldeiaGloom.MoonFill, MoonIntensity, MoonRange, false);
+                moons[i] = kit.PointLight("Moon Fill", parent, WorldLayout.Scaled(_moonSpots[i]), AldeiaGloom.MoonFill, MoonIntensity, MoonRange * WorldLayout.Scale, false);
             }
             var center = WorldLayout.RegionCenter(AldeiaGloom.Region);
             var size = new Vector3(WorldLayout.Width - 8f, 0.8f, WorldLayout.RegionDepth - 8f);

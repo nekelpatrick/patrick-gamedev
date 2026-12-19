@@ -69,14 +69,14 @@ namespace TechDemo
 
             _chunkColors = new[]
             {
-                FxParticles.Rgba(FxPalette.Rust, 1f),
-                FxParticles.Rgba(FxPalette.RustDark, 1f),
+                FxParticles.Rgba(FxPalette.Rot, 1f),
+                FxParticles.Rgba(FxPalette.RotDark, 1f),
                 FxParticles.Rgba(FxPalette.Iron, 1f),
                 FxParticles.Rgba(FxPalette.Soot, 1f)
             };
             _dustColor = FxParticles.Rgba(FxPalette.ThornDust, 0.55f);
             _emberColor = FxParticles.Rgba(FxPalette.Ember, 1f);
-            _gritColor = FxParticles.Rgba(FxPalette.RustDark, 1f);
+            _gritColor = FxParticles.Rgba(FxPalette.RotDark, 1f);
 
             root.gameObject.SetActive(true);
             _chunks.Play(false);

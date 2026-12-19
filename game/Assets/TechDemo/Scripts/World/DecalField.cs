@@ -10,7 +10,7 @@ namespace TechDemo
         private const float LayerStep = 0.0016f;
         private const int Layers = 24;
         private const float PieceLift = 0.0025f;
-        private const float EdgeX = 31f;
+        private const float EdgeX = WorldLayout.HalfWidth - 1f;
         private const int Skulls = 2;
         private const int LongBones = 2;
         private const int FirstMid = 4;

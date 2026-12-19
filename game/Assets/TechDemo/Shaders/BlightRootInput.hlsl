@@ -11,19 +11,26 @@
 CBUFFER_START(UnityPerMaterial)
 half4 _BodyColor;
 half4 _TopColor;
-half4 _CrustColor;
+half4 _CreaseColor;
 half4 _BoneColor;
+half4 _SacColor;
+half4 _SacVeinColor;
+half4 _MudColor;
+half4 _MudLightColor;
+half4 _DebrisColor;
+half4 _BloodColor;
 half4 _CharColor;
-half4 _CharLightColor;
-half4 _AshCrustColor;
-half4 _AshColor;
+half4 _EarthColor;
 half4 _TarDeepColor;
 half4 _TarLightColor;
 half4 _TarSkinColor;
 half4 _EmberColor;
 half _WetSmoothness;
 half _TopSmoothness;
+half _SacSmoothness;
+half _MudSmoothness;
 half _TarSmoothness;
+half _RibDepth;
 half _Bump;
 half _Breath;
 half _BreathWave;
@@ -92,7 +99,6 @@ float RootCrumble(float3 restWS, float4 color, bool always, out float ember, out
         float since = (1.0 - mask.g) * max(_BlightRootTiming.y, 0.5);
         crumble = max(crumble, dead * saturate(since / crumbleSeconds));
         settle = max(settle, dead * saturate((since - crumbleSeconds - 10.0) / 8.0));
-        ember = max(ember, dead * saturate(mask.g * 1.4 - 0.3) * (1.0 - saturate(since / (crumbleSeconds * 1.7))));
     }
     return crumble;
 }
@@ -105,6 +111,7 @@ BlightLifeState BlightDeformCore(inout float3 positionWS, float3 normalWS, float
     bool tar = _Tar > 0.5;
     float crumble = RootCrumble(positionWS, color, tar, ember, settle);
     state.heat = crumble;
+    state.recoil = settle;
     [branch] if (!tar && !RootInert(color))
     {
         float time = _BlightClock.x;
@@ -237,10 +244,14 @@ void InitializeBlightSurface(float3 restWS, float3 positionWS, float3 normalWS, 
 {
     float crumble = life.x;
     float ember = life.y;
-    float3 n = normalize(normalWS);
+    float settle = life.z;
+    float3 n = normalize(lerp(normalize(normalWS), float3(0.0, 1.0, 0.0), crumble));
     float3 p = restWS * 2.1;
     float broad = BlightNoise3(p * 0.45 + 7.1);
     float fine = BlightNoise3(p * 7.3 + 1.7);
+    float around = frac(uv.y);
+    float flag = floor(uv.y * 0.5 + 0.25);
+    float bump = _Bump * (1.0 - crumble);
     half3 albedo;
     half smoothness;
     float height;
@@ -252,51 +263,101 @@ void InitializeBlightSurface(float3 restWS, float3 positionWS, float3 normalWS, 
         float skin = saturate(crumble * 1.5);
         float bubbles = TarBubbles(restWS.xz, _BlightClock.x) * (1.0 - skin);
         albedo = lerp(_TarDeepColor.rgb, _TarLightColor.rgb, (half)saturate(swirl * 0.8 + color.g * 0.5));
-        smoothness = (half)lerp(_TarSmoothness, 0.62, color.g * 0.6);
+        albedo = lerp(albedo, _MudColor.rgb, (half)(smoothstep(0.75, 1.0, color.g) * 0.5));
+        smoothness = (half)lerp(_TarSmoothness, _MudSmoothness, color.g * 0.6);
         float crack = smoothstep(0.62, 0.7, BlightNoise3(float3(restWS.xz * 3.1, 1.3)));
-        albedo = lerp(albedo, lerp(_TarSkinColor.rgb, _CharColor.rgb, (half)crack), (half)skin);
-        smoothness = lerp(smoothness, (half)0.12, (half)skin);
+        albedo = lerp(albedo, _TarSkinColor.rgb * (half)lerp(1.0, 0.55, crack), (half)skin);
+        smoothness = lerp(smoothness, (half)lerp(0.45, 0.2, crack), (half)skin);
         height = bubbles + swirl * 0.004 + skin * crack * 0.01;
         bumpedNormalWS = BlightBumpNormal(positionWS, n, height, 1.0);
         occlusion = 1.0;
     }
+    else if (flag > 2.5)
+    {
+        float rut = BlightNoise3(float3(restWS.xz * 2.6, 4.1));
+        float pebble = BlightNoise3(float3(restWS.xz * 11.0, 9.3));
+        float puddle = 1.0 - smoothstep(0.32, 0.52, rut);
+        albedo = lerp(_MudColor.rgb, _MudLightColor.rgb, (half)saturate(rut * 0.7 + pebble * 0.3 - 0.15));
+        albedo *= (half)lerp(1.0, 0.72, puddle);
+        smoothness = (half)lerp(_MudSmoothness - 0.08, 0.9, puddle);
+        height = rut * 0.5 + pebble * 0.3 - puddle * 0.3;
+        bumpedNormalWS = BlightBumpNormal(positionWS, n, height * 0.02, bump * (1.0 - puddle));
+        occlusion = 1.0;
+    }
+    else if (flag > 1.5)
+    {
+        float3 q = restWS * 6.0;
+        float veinLine = 1.0 - abs(BlightNoise3(q) * 2.0 - 1.0);
+        float veinFine = 1.0 - abs(BlightNoise3(q * 2.3 + 5.1) * 2.0 - 1.0);
+        float vein = max(smoothstep(0.9, 0.97, veinLine), smoothstep(0.93, 0.985, veinFine) * 0.7);
+        float mottle = BlightNoise3(q * 0.5 + 2.2);
+        albedo = _SacColor.rgb * (half)lerp(0.76, 1.08, mottle) * (half)lerp(0.92, 1.04, fine);
+        albedo = lerp(albedo, _SacVeinColor.rgb, (half)(vein * 0.85));
+        float foot = 1.0 - smoothstep(0.0, 0.3, positionWS.y);
+        albedo = lerp(albedo, _BodyColor.rgb, (half)(foot * 0.6));
+        smoothness = (half)lerp(_SacSmoothness, _WetSmoothness, foot);
+        height = mottle * 0.3 - vein * 0.5 + fine * 0.15;
+        bumpedNormalWS = BlightBumpNormal(positionWS, n, height * 0.012, bump);
+        occlusion = lerp(0.55, 1.0, saturate(n.y * 0.5 + 0.5));
+    }
     else
     {
         float up = saturate(n.y);
-        float fibre = lerp(BlightNoise3(float3(uv.x * 2.3, frac(uv.y) * 8.0, broad * 3.0 + 4.0)), 0.5, crumble);
-        albedo = lerp(_BodyColor.rgb, _TopColor.rgb, (half)(smoothstep(0.35, 0.95, up) * (0.3 + 0.45 * broad)));
-        albedo *= (half)(lerp(0.72, 1.1, fibre) * lerp(0.9, 1.06, fine));
-        float crustMask = smoothstep(0.64, 0.8, broad * 0.75 + fine * 0.25) * smoothstep(0.3, 0.8, up) * color.g;
-        albedo = lerp(albedo, _CrustColor.rgb * (half)lerp(0.55, 0.85, fine), (half)(crustMask * 0.8));
+        float spacing = lerp(0.055, 0.14, saturate(color.r));
+        float tip = RootFlex(color);
+        float ends = color.a > 0.905 ? 1.0 : smoothstep(0.03, 0.11, tip) * (1.0 - smoothstep(0.62, 0.9, tip));
+        float calm = smoothstep(0.4, 0.54, BlightNoise3(restWS * 0.38 + 29.1));
+        float deep = lerp(0.3, 1.0, smoothstep(0.3, 0.7, BlightNoise3(restWS * 1.1 + 17.3)));
+        float ribbed = flag > 0.5 ? saturate(1.6 - fwidth(uv.x / spacing) * 2.5) * ends * calm * deep : 0.0;
+        float warp = BlightNoise3(restWS * 1.8 + 5.9) * 3.2;
+        float phase = uv.x / spacing + warp + broad * 1.7 + around * 0.35;
+        float ring = floor(phase + 0.5);
+        float rib = 0.5 + 0.5 * cos(phase * 6.2831853);
+        rib = pow(rib, lerp(1.4, 4.0, BlightHash31(float3(ring, 3.1, 7.7)))) * lerp(0.3, 1.0, BlightHash31(float3(ring, 11.9, 2.3)));
+        float groove = 1.0 - rib;
+        float ribVein = smoothstep(0.86, 0.97, 1.0 - abs(BlightNoise3(float3(uv.x * 9.0, around * 6.0, broad * 4.0)) * 2.0 - 1.0)) * rib;
+        float marble = 1.0 - abs(BlightNoise3(p * 1.6 + float3(uv.x * 0.8, 0.0, 3.0)) * 2.0 - 1.0);
+        float marbleVein = smoothstep(0.88, 0.98, marble);
+        albedo = lerp(_BodyColor.rgb, _TopColor.rgb, (half)(smoothstep(0.35, 0.95, up) * (0.25 + 0.4 * broad)));
+        albedo *= (half)lerp(0.9, 1.06, fine);
+        albedo = lerp(albedo, _CreaseColor.rgb, (half)(ribbed * groove * _RibDepth * 0.85));
+        albedo = lerp(albedo, _TopColor.rgb * 1.25h, (half)(ribbed * ribVein * 0.5 + (1.0 - ribbed) * marbleVein * 0.45));
+        float old = saturate(color.g);
+        albedo = lerp(albedo, _CreaseColor.rgb, (half)(old * 0.35));
         float bone = saturate(color.b);
         albedo = lerp(albedo, _BoneColor.rgb * (half)lerp(0.78, 1.04, fine), (half)bone);
-        float lower = 1.0 - smoothstep(-0.15, 0.4, n.y);
-        float streak = smoothstep(0.58, 0.8, BlightNoise3(float3(uv.x * 0.85, frac(uv.y) * 4.0, 3.3)));
         float crease = BlightFold(positionWS, n);
-        float wet = saturate(max(lower, streak * 0.85) + crease) * (1.0 - crustMask) * (1.0 - bone * 0.75);
+        float ground = 1.0 - smoothstep(0.02, 0.4, positionWS.y);
+        float lower = 1.0 - smoothstep(-0.15, 0.4, n.y);
+        float wet = saturate(max(ground, lower * 0.8) + crease * 0.6 + old * 0.4);
         smoothness = (half)lerp(_TopSmoothness, _WetSmoothness, wet);
-        albedo *= (half)lerp(1.0, 0.75, wet * 0.6);
-        height = fibre * 0.6 + fine * 0.22 + crustMask * 0.45;
-        float3 flatNormal = normalize(lerp(n, float3(0.0, 1.0, 0.0), crumble));
-        bumpedNormalWS = BlightBumpNormal(positionWS, flatNormal, height * 0.022, _Bump * (1.0 - crumble));
-        occlusion = lerp(0.32, 0.6, saturate(n.y * 0.5 + 0.5)) * lerp(0.6, 1.0, smoothstep(-0.02, 0.22, positionWS.y)) * lerp(1.0, 1.6, bone);
-        if (crumble > 0.001)
-        {
-            float charred = saturate(crumble * 2.2);
-            albedo = lerp(albedo, lerp(_CharColor.rgb, _CharLightColor.rgb, (half)(fine * 0.8)), (half)charred);
-            float drift = smoothstep(0.58, 0.72, broad * 0.8 + fine * 0.2);
-            half3 ash = lerp(_AshCrustColor.rgb * 0.34h, _AshColor.rgb * 0.46h, (half)drift);
-            albedo = lerp(albedo, ash, (half)(smoothstep(0.6, 1.0, crumble) * drift));
-            smoothness = lerp(smoothness, (half)0.04, (half)charred);
-            occlusion = lerp(occlusion, 1.0, crumble);
-        }
+        smoothness -= (half)(ribbed * groove * 0.04);
+        smoothness = lerp(smoothness, (half)0.5, (half)(bone * 0.6));
+        albedo *= (half)lerp(1.0, 0.8, wet * 0.5);
+        height = ribbed * rib * _RibDepth + (1.0 - ribbed) * marble * 0.12 + fine * 0.12;
+        bumpedNormalWS = BlightBumpNormal(positionWS, n, height * 0.03, bump);
+        occlusion = lerp(0.35, 0.65, saturate(n.y * 0.5 + 0.5)) * lerp(0.6, 1.0, smoothstep(-0.02, 0.22, positionWS.y)) * lerp(1.0, 1.6, bone);
+        float debris = RootInert(color) && color.g > 0.6 ? 1.0 : 0.0;
+        albedo = lerp(albedo, _DebrisColor.rgb * (half)lerp(0.8, 1.1, fine), (half)debris);
+        smoothness = lerp(smoothness, (half)0.6, (half)debris);
+        float blood = RootInert(color) && color.r > 0.9 ? 1.0 : 0.0;
+        albedo = lerp(albedo, _BloodColor.rgb * (half)lerp(0.85, 1.15, broad), (half)blood);
+        smoothness = lerp(smoothness, (half)0.88, (half)blood);
+    }
+
+    if (_Tar < 0.5 && crumble > 0.001)
+    {
+        float charred = saturate(crumble * 2.2);
+        half3 burnt = lerp(_CharColor.rgb * (half)lerp(0.4, 0.55, fine), _EarthColor.rgb * (half)lerp(0.6, 0.75, broad), (half)settle);
+        albedo = lerp(albedo, burnt, (half)charred);
+        smoothness = lerp(smoothness, (half)lerp(0.08, 0.2, settle), (half)charred);
+        occlusion = lerp(occlusion, 0.55, crumble);
     }
 
     half3 emission = half3(0.0h, 0.0h, 0.0h);
     if (ember > 0.001)
     {
-        float cracks = smoothstep(0.66, 0.84, broad * 0.75 + fine * 0.25);
-        emission = _EmberColor.rgb * (half)(ember * cracks * _EmberGlow);
+        emission = _EmberColor.rgb * (half)(ember * ember * ember * (1.0 - crumble) * _EmberGlow * 0.06);
     }
 
     albedo = BlightGloomShade(albedo, restWS.z, (half)_BlightGloomFlesh.x);

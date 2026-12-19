@@ -4,8 +4,6 @@ namespace TechDemo
 {
     internal sealed class RegionCleanse : MonoBehaviour
     {
-        private const int WallSteps = 100;
-
         [SerializeField] private float _waveSeconds = 5f;
         [SerializeField] private float _waveLinger = 0.3f;
         [SerializeField] private int _killsPerFrame = 6;
@@ -16,11 +14,6 @@ namespace TechDemo
         [SerializeField] private float _collapseRadius = 7f;
         [SerializeField] private float _collapseDamage = 80f;
         [SerializeField] private float _shockwaveForce = 14f;
-        [SerializeField] private float _wallMinSeconds = 3f;
-        [SerializeField] private float _wallMaxSeconds = 5.5f;
-        [SerializeField] private float _crumbleStagger = 0.07f;
-        [SerializeField] private float _crumbleScale = 1.4f;
-        [SerializeField] private float _crumbleInset = 4f;
         [SerializeField] private float _wallTrauma = 0.25f;
         [SerializeField] private int _survivorBase = 3;
         [SerializeField] private int _survivorMax = 5;
@@ -31,16 +24,13 @@ namespace TechDemo
         [SerializeField] private float _survivorSide = 6f;
         [SerializeField] private float _beaconPad = 0.8f;
         [SerializeField] private float _campBeaconRadius = 2.4f;
-        [SerializeField] private float _wallPassDelay = 0.9f;
-        [SerializeField] private int _crumbleBursts = 8;
+        [SerializeField] private CystWallTuning _wallTuning = new CystWallTuning();
 
         private readonly bool[] _cleansed = new bool[WorldLayout.RegionCount];
         private readonly bool[] _active = new bool[WorldLayout.RegionCount];
         private readonly float[] _elapsed = new float[WorldLayout.RegionCount];
         private readonly float[] _radius = new float[WorldLayout.RegionCount];
-        private readonly float[] _wallAt = new float[WorldLayout.RegionCount];
         private readonly float[] _survivorsAt = new float[WorldLayout.RegionCount];
-        private readonly int[] _crumbled = new int[WorldLayout.RegionCount];
         private readonly int[] _survivorsDue = new int[WorldLayout.RegionCount];
         private readonly int[] _survivorsOut = new int[WorldLayout.RegionCount];
         private readonly bool[] _wallOpen = new bool[WorldLayout.WallCount];
@@ -51,9 +41,12 @@ namespace TechDemo
         private ArmyBrain _army;
         private Population _population;
         private GameHud _hud;
+        private CystWalls _walls;
         private bool _announced;
 
         public int Count { get; private set; }
+
+        internal CystWalls Walls => _walls;
 
         public bool Busy { get; private set; }
 
@@ -71,6 +64,7 @@ namespace TechDemo
             _army = army;
             _population = population;
             _hud = hud;
+            _walls = new CystWalls(_wallTuning, context, combat, GetComponent<HordeBrain>(), hud);
             Beacon = new Vector2(WorldLayout.Camp.x, WorldLayout.Camp.z);
             BeaconRadius = _campBeaconRadius;
         }
@@ -160,11 +154,9 @@ namespace TechDemo
             _population.Rest(region);
             _active[region] = true;
             _elapsed[region] = 0f;
-            _crumbled[region] = 0;
-            _wallAt[region] = region < WorldLayout.WallCount ? WallSeconds(region, radius) : -1f;
             _survivorsDue[region] = Mathf.Min(_survivorBase + region, _survivorMax);
             _survivorsOut[region] = 0;
-            _survivorsAt[region] = region < WorldLayout.WallCount ? _wallAt[region] + _survivorDelay : _lastSurvivorsAt;
+            _survivorsAt[region] = Mathf.Max(_lastSurvivorsAt, _waveSeconds * 0.5f + _survivorDelay);
             Busy = true;
             _hud.Banner(GameText.Cleansed(region), true);
             return true;
@@ -207,6 +199,7 @@ namespace TechDemo
             }
             if (region < WorldLayout.WallCount)
             {
+                _walls.Open(region);
                 _wallOpen[region] = true;
                 Pass(region);
                 if (arena != null)
@@ -235,7 +228,12 @@ namespace TechDemo
 
         public void Tick(float deltaTime, Unit commander)
         {
-            if (!Busy || deltaTime <= 0f)
+            if (deltaTime <= 0f)
+            {
+                return;
+            }
+            TickWalls(deltaTime, commander);
+            if (!Busy)
             {
                 return;
             }
@@ -252,29 +250,16 @@ namespace TechDemo
                 {
                     Sweep(r, t);
                 }
-                if (_wallAt[r] >= 0f && t >= _wallAt[r])
+                if (r < WorldLayout.WallCount && t > _waveSeconds + _waveLinger)
                 {
-                    if (!_wallOpen[r])
-                    {
-                        OpenWall(r, commander);
-                    }
-                    while (_crumbled[r] < _crumbleBursts && t >= _wallAt[r] + _crumbled[r] * _crumbleStagger)
-                    {
-                        Crumble(r, _crumbled[r]);
-                        _crumbled[r]++;
-                    }
-                    if (!_wallPassable[r] && t >= _wallAt[r] + _wallPassDelay)
-                    {
-                        Pass(r);
-                    }
+                    _walls.Wake(r);
                 }
                 while (_survivorsOut[r] < _survivorsDue[r] && t >= _survivorsAt[r] + _survivorsOut[r] * _survivorStagger)
                 {
                     Release(r, _survivorsOut[r], commander);
                     _survivorsOut[r]++;
                 }
-                var wallDone = _wallAt[r] < 0f || (_crumbled[r] >= _crumbleBursts && _wallPassable[r]);
-                if (t > _waveSeconds + _waveLinger && wallDone && _survivorsOut[r] >= _survivorsDue[r])
+                if (t > _waveSeconds + _waveLinger && _survivorsOut[r] >= _survivorsDue[r])
                 {
                     _active[r] = false;
                     Finish(commander);
@@ -384,7 +369,23 @@ namespace TechDemo
             _roster.SetWallClosed(wall, false);
         }
 
-        private void OpenWall(int wall, Unit commander)
+        private void TickWalls(float deltaTime, Unit commander)
+        {
+            _walls.Tick(deltaTime, commander);
+            for (var w = 0; w < WorldLayout.WallCount; w++)
+            {
+                if (!_wallOpen[w] && _walls.IsBroken(w))
+                {
+                    OpenWall(w);
+                }
+                if (_wallOpen[w] && !_wallPassable[w] && _walls.SinceBroken(w) >= _wallTuning.PassDelay)
+                {
+                    Pass(w);
+                }
+            }
+        }
+
+        private void OpenWall(int wall)
         {
             _wallOpen[wall] = true;
             var arena = _context.Arena;
@@ -392,24 +393,11 @@ namespace TechDemo
             {
                 arena.OpenWall(wall);
             }
-            _roster.CacheObstacles();
-            var half = WorldLayout.Width * 0.5f - _crumbleInset;
-            var x = Mathf.Clamp(commander.Position.x, -half, half);
-            _combat.Sound(SfxKind.Crumble, new Vector3(x, 0f, WorldLayout.WallZ(wall)), 1f, 0.3f);
             if (_context.CameraRig != null)
             {
                 _context.CameraRig.AddTrauma(_wallTrauma);
             }
-            _hud.Banner(GameText.ThornsFall, false);
-        }
-
-        private void Crumble(int wall, int index)
-        {
-            var half = WorldLayout.Width * 0.5f - _crumbleInset;
-            var share = _crumbleBursts > 1 ? (float)index / (_crumbleBursts - 1) : 0.5f;
-            var fromWest = WorldLayout.MouthPosition(wall).x < 0f;
-            var x = fromWest ? Mathf.Lerp(-half, half, share) : Mathf.Lerp(half, -half, share);
-            _combat.Effect(VfxKind.ThornCrumble, new Vector3(x, 0f, WorldLayout.WallZ(wall)), Vector3.up, _crumbleScale);
+            _hud.Banner(GameText.WallBroken[Mathf.Clamp(wall, 0, GameText.WallBroken.Length - 1)], false);
         }
 
         private void Release(int region, int index, Unit commander)
@@ -469,26 +457,6 @@ namespace TechDemo
                     _roster.DismissHordeAt(i);
                 }
             }
-        }
-
-        private float WallSeconds(int wall, float radius)
-        {
-            var mouth = WorldLayout.MouthPosition(wall);
-            var half = WorldLayout.Width * 0.5f - _crumbleInset;
-            var dx = Mathf.Max(Mathf.Abs(-half - mouth.x), Mathf.Abs(half - mouth.x));
-            var dz = Mathf.Abs(WorldLayout.WallZ(wall) - mouth.z);
-            var distance = Mathf.Sqrt(dx * dx + dz * dz);
-            var time = _waveSeconds;
-            for (var i = 1; i <= WallSteps; i++)
-            {
-                var at = _waveSeconds * i / WallSteps;
-                if (RustField.CleanseFront(radius, _waveSeconds, at) >= distance)
-                {
-                    time = at;
-                    break;
-                }
-            }
-            return Mathf.Clamp(time, _wallMinSeconds, _wallMaxSeconds);
         }
     }
 }

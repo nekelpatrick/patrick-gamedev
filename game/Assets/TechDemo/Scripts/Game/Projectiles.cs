@@ -81,8 +81,8 @@ namespace TechDemo
             root.SetParent(parent, false);
             var boltMaterial = materials.Make(DemoPaths.WoodMaterial, DemoPaths.IronMaterial, GamePalette.BoltShaft, null);
             var trailMaterial = materials.Make(DemoPaths.FxAdditiveMaterial, DemoPaths.FxAlphaMaterial, Color.white, null);
-            var slagMaterial = materials.Make(DemoPaths.FxAdditiveMaterial, DemoPaths.FxAlphaMaterial, GamePalette.MoltenCore, materials.Glow);
-            var patchMaterial = materials.Make(DemoPaths.FxAdditiveMaterial, DemoPaths.FxAlphaMaterial, GamePalette.MoltenPool, materials.Splat);
+            var slagMaterial = materials.Make(DemoPaths.FxAlphaMaterial, DemoPaths.FxAdditiveMaterial, GamePalette.MoltenCore, materials.Glow);
+            var patchMaterial = materials.Make(DemoPaths.FxAlphaMaterial, DemoPaths.FxAdditiveMaterial, GamePalette.MoltenPool, materials.Splat);
             _patchColorId = GameMaterials.ColorProperty(patchMaterial);
             var trailColors = new Gradient();
             trailColors.SetKeys(
@@ -325,7 +325,7 @@ namespace TechDemo
                 if (_slagEmber[i] <= 0f)
                 {
                     _slagEmber[i] = SlagEmberEvery;
-                    _combat.Effect(VfxKind.Embers, position, -velocity.normalized, 0.3f);
+                    _combat.Effect(VfxKind.SlagSplash, position, -velocity.normalized, 0.25f);
                 }
                 if ((position.y <= 0.05f && velocity.y < 0f) || _slagLife[i] <= 0f)
                 {
@@ -427,7 +427,7 @@ namespace TechDemo
                 {
                     _patchEmber[i] = PatchEmberEvery;
                     var center = _patchCenters[i];
-                    _combat.Effect(VfxKind.Embers, new Vector3(center.x, 0.1f, center.y), Vector3.up, 0.6f * fade + 0.2f);
+                    _combat.Effect(VfxKind.SlagSplash, new Vector3(center.x, 0.1f, center.y), Vector3.up, 0.4f * fade + 0.15f);
                 }
             }
         }

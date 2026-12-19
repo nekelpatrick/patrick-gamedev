@@ -5,6 +5,7 @@
         "TechDemo",
         "TechDemo.Editor",
         "PatrickGamedev.Core",
+        "Unity.InputSystem",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

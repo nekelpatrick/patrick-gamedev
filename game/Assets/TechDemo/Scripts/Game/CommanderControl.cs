@@ -36,6 +36,7 @@ namespace TechDemo
         [SerializeField] private float _dashSeconds = 0.16f;
         [SerializeField] private float _dashCooldown = 0.45f;
         [SerializeField] private float _dodgeWindow = 0.22f;
+        [SerializeField] private bool _dodgeCounter = false;
         [SerializeField] private float _counterSeconds = 1.6f;
         [SerializeField] private float _dodgeSlowScale = 0.35f;
         [SerializeField] private float _dodgeSlowSeconds = 0.25f;
@@ -75,6 +76,7 @@ namespace TechDemo
         private Vector2 _dodgeFrom;
         private float _dashLeft;
         private CardActor _wolfCard;
+        private Transform _anchor;
         private Unit _unit;
         private CommanderState _state;
         private Vector2 _dashDirection;
@@ -135,16 +137,13 @@ namespace TechDemo
             _context = context;
             _roster = roster;
             _combat = combat;
-            _dodge = new DodgeWindow(_dodgeWindow, _counterSeconds);
+            _dodge = new DodgeWindow(_dodgeWindow, _dodgeCounter ? _counterSeconds : 0f);
+            _anchor = anchor;
             var world = new Vector3(spawn.x, 0f, spawn.y);
             anchor.position = world;
             _manCard = CardFactory.Create(UnitKind.Commander, world, anchor, context);
-            _wolfCard = CardFactory.Create(UnitKind.Wolf, world, anchor, context);
-            _wolfCard.gameObject.SetActive(false);
             _manCard.WarmTint(GamePalette.DownTint);
-            _wolfCard.WarmTint(GamePalette.DownTint);
             _manCard.SetFlashShare(_heroFlashShare);
-            _wolfCard.SetFlashShare(_heroFlashShare);
             _unit = roster.Adopt(_manCard, anchor, UnitKind.Commander, _knight, spawn);
             _unit.Facing = Vector2.right;
             _state = CommanderState.Free;
@@ -254,7 +253,7 @@ namespace TechDemo
                 return;
             }
             _wolf = true;
-            Swap(_wolfCard, _manCard, UnitKind.Wolf, _beast);
+            Swap(WolfCard(), _manCard, UnitKind.Wolf, _beast);
             if (!loud)
             {
                 return;
@@ -355,6 +354,17 @@ namespace TechDemo
             _attackAt = float.NegativeInfinity;
             _dashAt = float.NegativeInfinity;
             _howlAt = float.NegativeInfinity;
+        }
+
+        private CardActor WolfCard()
+        {
+            if (_wolfCard == null)
+            {
+                _wolfCard = CardFactory.Create(UnitKind.Wolf, _anchor.position, _anchor, _context);
+                _wolfCard.gameObject.SetActive(false);
+                _wolfCard.WarmTint(GamePalette.DownTint);
+            }
+            return _wolfCard;
         }
 
         private void Swap(CardActor next, CardActor previous, UnitKind kind, UnitTuning tuning)
@@ -487,6 +497,11 @@ namespace TechDemo
                 FaceToward(cocoon);
                 return;
             }
+            if (_game.Walls != null && _game.Walls.NearestCyst(unit.Position, Reach + 2f, out var cyst))
+            {
+                FaceToward(cyst);
+                return;
+            }
             if (_game.NearestOpenMouth(unit.Position, Reach + 5f, out var mouth))
             {
                 FaceToward(mouth);
@@ -542,6 +557,16 @@ namespace TechDemo
             Weigh(facing, heavy);
             hits += _game.StrikeMouths(origin, facing, reach, arc, step.Damage);
             hits += _game.StrikeSurvivor(origin, facing, reach, arc, step.Damage);
+            hits += _game.Walls != null ? _game.Walls.Strike(origin, facing, reach, arc, unit, hits > 0) : 0;
+            if (_game.Walls != null && _game.Walls.Deflected)
+            {
+                _state = CommanderState.Free;
+                _stateTime = 0f;
+                _step = 0;
+                _nextStep = 0;
+                _queued = false;
+                _graceUntil = 0f;
+            }
             hits += _combat.HitProps(origin, facing, reach, arc, step.Damage, step.Knock * 1.5f + 3f, Team.Order);
             var facing3 = new Vector3(facing.x, 0f, facing.y);
             var slashAt = unit.World + Vector3.up * (unit.Lift + unit.Card.Height * 0.5f) + facing3 * (reach * 0.45f);
@@ -694,9 +719,13 @@ namespace TechDemo
             }
             var from = new Vector3(_dodgeFrom.x, 0f, _dodgeFrom.y);
             _combat.Effect(VfxKind.Dust, from, Vector3.up, _dodgeDust);
-            _combat.Effect(VfxKind.GoldSparks, unit.Chest, Vector3.up, 0.7f);
             _combat.Sound(SfxKind.Dash, unit.World, 1f, 0.04f);
             _combat.Sound(SfxKind.Swing, from, 0.6f, 0.04f);
+            if (!_dodgeCounter)
+            {
+                return true;
+            }
+            _combat.Effect(VfxKind.GoldSparks, unit.Chest, Vector3.up, 0.7f);
             if (_context.HitStop != null)
             {
                 _context.HitStop.SlowMotion(_dodgeSlowScale, _dodgeSlowSeconds);

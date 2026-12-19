@@ -18,19 +18,19 @@ namespace TechDemo
         public static readonly Color NightFillColor = new Color(0.72f, 0.68f, 0.62f);
         public static readonly Color ShaftColor = new Color(1f, 0.88f, 0.66f);
 
-        public static readonly Color GloomSky = new Color(0.55f, 0.55f, 0.56f);
-        public static readonly Color GloomEquator = new Color(0.45f, 0.43f, 0.4f);
-        public static readonly Color GloomGround = new Color(0.2f, 0.185f, 0.17f);
-        public static readonly Color GloomFog = new Color(0.4f, 0.385f, 0.36f);
+        public static readonly Color GloomSky = new Color(1.156f, 1.148f, 1.14f);
+        public static readonly Color GloomEquator = new Color(0.805f, 0.795f, 0.784f);
+        public static readonly Color GloomGround = new Color(0.291f, 0.285f, 0.279f);
+        public static readonly Color GloomFog = new Color(0.18f, 0.149f, 0.125f);
         public static readonly Color GloomFilter = new Color(0.97f, 0.96f, 0.945f);
 
         public static readonly Color ColdSunColor = new Color(0.86f, 0.84f, 0.8f);
         public static readonly Color ColdFillColor = new Color(0.8f, 0.8f, 0.8f);
         public static readonly Color ColdHighlights = new Color(0.58f, 0.56f, 0.53f);
-        public static readonly Color ColdSky = new Color(0.31f, 0.31f, 0.315f);
-        public static readonly Color ColdEquator = new Color(0.19f, 0.185f, 0.18f);
-        public static readonly Color ColdGround = new Color(0.065f, 0.062f, 0.06f);
-        public static readonly Color ColdFog = new Color(0.2f, 0.2f, 0.21f);
+        public static readonly Color ColdSky = new Color(1.12f, 1.12f, 1.122f);
+        public static readonly Color ColdEquator = new Color(0.671f, 0.669f, 0.667f);
+        public static readonly Color ColdGround = new Color(0.221f, 0.217f, 0.214f);
+        public static readonly Color ColdFog = new Color(0.118f, 0.098f, 0.082f);
         public static readonly Color ColdFilter = new Color(0.96f, 0.955f, 0.95f);
 
         public static readonly Color DaySky = new Color(0.46f, 0.48f, 0.52f);
@@ -42,7 +42,7 @@ namespace TechDemo
         public static readonly Color NightTakenSky = new Color(0.21f, 0.21f, 0.215f);
         public static readonly Color NightTakenEquator = new Color(0.2f, 0.2f, 0.2f);
         public static readonly Color NightTakenGround = new Color(0.1f, 0.097f, 0.094f);
-        public static readonly Color NightTakenFog = new Color(0.085f, 0.09f, 0.1f);
+        public static readonly Color NightTakenFog = new Color(0.036f, 0.031f, 0.027f);
 
         public static readonly Color NightSky = new Color(0.21f, 0.21f, 0.215f);
         public static readonly Color NightEquator = new Color(0.19f, 0.19f, 0.19f);
@@ -50,14 +50,14 @@ namespace TechDemo
         public static readonly Color NightFog = new Color(0.09f, 0.09f, 0.092f);
         public static readonly Color NightFilter = new Color(0.98f, 0.98f, 0.99f);
 
-        public static readonly Color SplitShadows = new Color(0.47f, 0.47f, 0.48f);
-        public static readonly Color SplitHighlights = new Color(0.6f, 0.52f, 0.42f);
+        public static readonly Color SplitShadows = new Color(0.5f, 0.485f, 0.47f);
+        public static readonly Color SplitHighlights = new Color(0.55f, 0.54f, 0.53f);
 
         public const FogMode Fog = FogMode.Linear;
         public const float DefaultFocusDistance = 27f;
         public const float MinFogStart = 1.15f;
         public const float GloomFogStart = 1.25f;
-        public const float GloomFogEnd = 3.8f;
+        public const float GloomFogEnd = 3.2f;
         public const float GloomSunIntensity = 0.95f;
         public const float GloomShadowStrength = 0.45f;
         public const float GloomFillIntensity = 0.95f;
@@ -73,9 +73,9 @@ namespace TechDemo
         public const float NightFogStart = 1.2f;
         public const float NightFogEnd = 2.9f;
 
-        public static LightLook Gloom => new LightLook(GloomSky, GloomEquator, GloomGround, GloomFog, GloomFogStart, GloomFogEnd, 0.58f, 12f, -8f, GloomFilter, 0.2f, 2f);
+        public static LightLook Gloom => new LightLook(GloomSky, GloomEquator, GloomGround, GloomFog, GloomFogStart, GloomFogEnd, 0.98f, 12f, -16f, GloomFilter, 0.2f, 2f);
 
-        public static LightLook Cold => new LightLook(ColdSky, ColdEquator, ColdGround, ColdFog, ColdFogStart, ColdFogEnd, 0.72f, 15f, -14f, ColdFilter, 0.28f, -3f);
+        public static LightLook Cold => new LightLook(ColdSky, ColdEquator, ColdGround, ColdFog, ColdFogStart, ColdFogEnd, 1.27f, 15f, -22f, ColdFilter, 0.28f, -3f);
 
         public static RegionMood Campos => new RegionMood(Gloom, GloomSunColor, GloomSunIntensity, GloomShadowStrength, GloomFillColor, GloomFillIntensity, SplitHighlights, 1f);
 

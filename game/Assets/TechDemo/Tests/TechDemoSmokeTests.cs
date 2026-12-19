@@ -204,21 +204,47 @@ namespace TechDemo.Tests
         }
 
         [UnityTest]
-        public IEnumerator ForceCleanseRegion_First_OpensWallAndCleansLand()
+        public IEnumerator ForceCleanseRegion_First_WakesTheCystWallButLeavesItClosed()
         {
             var game = _context.Game;
+            var walls = game.Walls;
+            Assert.IsNotNull(walls, "the cyst walls were not set up");
             game.ForceCleanseRegion(0);
             var simulated = 0f;
             var guard = Time.realtimeSinceStartup + HangGuard;
-            while (!(_context.Arena.IsWallOpen(0) && _context.Rust.CleansedFraction > 0.2f) && simulated < CleanseSimSeconds && Time.realtimeSinceStartup < guard)
+            while (!(walls.State(0).Awake && _context.Rust.CleansedFraction > 0.2f && simulated > 12f) && simulated < CleanseSimSeconds && Time.realtimeSinceStartup < guard)
             {
                 yield return null;
                 simulated += Time.deltaTime;
             }
             Assert.AreEqual(1, game.CleansedRegions, "the region did not count as cleansed");
-            Assert.IsTrue(_context.Arena.IsWallOpen(0), "the thorn wall did not open");
+            Assert.IsTrue(walls.State(0).Awake, "the cyst wall did not wake");
+            Assert.IsFalse(_context.Arena.IsWallOpen(0), "the cyst wall opened without a strike");
             Assert.Greater(_context.Rust.CleansedFraction, 0.2f, "the land did not turn clean");
-            Assert.IsFalse(_context.Arena.IsWallOpen(1), "the cleanse opened the next wall too");
+            Assert.IsFalse(walls.State(1).Awake, "the cleanse woke the next wall too");
+        }
+
+        [UnityTest]
+        public IEnumerator CystWall_StruckOnEveryPulse_Opens()
+        {
+            var game = _context.Game;
+            var walls = game.Walls;
+            game.ForceCleanseRegion(0);
+            var cyst = CystWallLayout.Cyst(0, 0);
+            var origin = cyst - Vector2.up * 1.6f;
+            var simulated = 0f;
+            var guard = Time.realtimeSinceStartup + HangGuard;
+            while (!_context.Arena.IsWallOpen(0) && simulated < CleanseSimSeconds + 20f && Time.realtimeSinceStartup < guard)
+            {
+                if (walls.State(0).Pulsing)
+                {
+                    walls.Strike(origin, Vector2.up, 2.6f, 120f);
+                }
+                yield return null;
+                simulated += Time.deltaTime;
+            }
+            Assert.IsTrue(_context.Arena.IsWallOpen(0), "the cyst wall did not open after its pulse hits");
+            Assert.IsFalse(_context.Arena.IsWallOpen(1), "breaking the first wall opened the next one");
         }
 
         [UnityTest]
@@ -557,7 +583,7 @@ namespace TechDemo.Tests
         }
 
         [UnityTest]
-        public IEnumerator Dodge_DashThroughAMarkedBlow_CountsOnceThenTheNextStrikeIsTheHeavyCounter()
+        public IEnumerator Dodge_DashThroughAMarkedBlow_CountsOnceInsideTheInvulnerableWindow()
         {
             yield return null;
             var game = _context.Game;
@@ -587,18 +613,27 @@ namespace TechDemo.Tests
             }
             Assert.IsFalse(unit.Invulnerable, "the dash never lost its invulnerability");
             Assert.GreaterOrEqual(Time.time - opened, 0.22f - 1e-3f, "the invulnerability ended before the window closed");
-            while (control.IsDashing && Time.realtimeSinceStartup < deadline)
+        }
+
+        [UnityTest]
+        public IEnumerator Loop_OnLoad_CutFeaturesStayOutOfPlay()
+        {
+            yield return null;
+            yield return null;
+            var game = _context.Game;
+            var control = game.GetComponent<CommanderControl>();
+            Assert.IsFalse(game.IsNight, "the run starts at night");
+            Assert.IsFalse(control.IsWolf, "the commander starts as the wolf");
+            var cards = game.Commander.GetComponentsInChildren<CardActor>(true);
+            for (var i = 0; i < cards.Length; i++)
             {
-                yield return null;
+                Assert.AreNotEqual(UnitKind.Wolf, cards[i].Kind, "the wolf was built for a run that never calls him");
             }
-            game.Input.Feed(Vector2.zero, true, false, false);
-            var struck = Time.realtimeSinceStartup + 2f;
-            while (!control.Countering && Time.realtimeSinceStartup < struck)
-            {
-                yield return null;
-            }
-            Assert.IsTrue(control.Countering, "the strike after a clean dodge was not the counter");
-            Assert.AreEqual(control.ChainLength - 1, control.ChainStep, "the counter did not open with the heavy blow");
+            var survivor = game.Survivor;
+            Assert.IsTrue(survivor != null, "the game made no survivor component");
+            Assert.AreEqual(SurvivorStage.Gone, survivor.Stage, "a villager is held in the Aldeia cocoon");
+            Assert.IsTrue(survivor.Man == null, "the held villager's card was built");
+            Assert.IsTrue(survivor.Cocoon == null, "the Aldeia cocoon was built");
         }
 
         [UnityTest]

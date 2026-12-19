@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 
 namespace TechDemo
@@ -25,6 +26,14 @@ namespace TechDemo
         private const float WatchRadius = 3f;
         private const float WatchDegrees = 72f;
         private const float DodgeAtFill = 0.8f;
+        private const float ReportEvery = 5f;
+        private const float ThreatRadius = 7f;
+        private const float RallyReach = 20f;
+        private const float FleeStep = 8f;
+        private const float PressRadius = 10f;
+        private const int PressCount = 10;
+        private const float HuntRadius = 9f;
+        private const float HuntHealth = 0.45f;
 
         private readonly Roster _roster;
         private readonly DemoGame _game;
@@ -42,6 +51,8 @@ namespace TechDemo
         private bool _dash;
         private bool _howl;
         private bool _retreat;
+        private string _state = "start";
+        private float _reportAt;
 
         public Autopilot(Roster roster, DemoGame game)
         {
@@ -65,12 +76,24 @@ namespace TechDemo
                 Think(commander, now);
             }
             Evade(commander);
+            Report(commander, now);
             input.Move = _move;
             input.Attack = _attack;
             input.Dash = _dash;
             input.Howl = _howl;
             _dash = false;
             _howl = false;
+        }
+
+        private void Report(CommanderControl commander, float now)
+        {
+            if (now < _reportAt)
+            {
+                return;
+            }
+            _reportAt = now + ReportEvery;
+            var self = commander.Unit;
+            Debug.Log(string.Format(CultureInfo.InvariantCulture, "Pace: autopilot {0}, {1} men, commander at {2:F0}%, at ({3:F0}, {4:F0}), {5} foes alive, {7} smelters, at {6:F1} s", _state, _game.AliveAllies, self.Health / Mathf.Max(1f, self.MaxHealth) * 100f, self.Position.x, self.Position.y, _game.AliveEnemies, _game.Run.Seconds, Smelters()));
         }
 
         private void Evade(CommanderControl commander)
@@ -118,6 +141,7 @@ namespace TechDemo
                 _move = away.sqrMagnitude > 0.01f ? away.normalized : -self.Facing;
                 _move = _roster.Steer(position, _move, self.Radius);
                 _dash = true;
+                _state = "breaks out";
                 return;
             }
             if (commander.IsWolf && around >= HowlCount && commander.HowlLeft <= 0f)
@@ -126,28 +150,46 @@ namespace TechDemo
             }
             var nearest = _roster.Nearest(position, 40f, Team.Rust);
             var nearestDistance = nearest != null ? (nearest.Position - position).magnitude : float.MaxValue;
+            if (StrikeFirst(position, reach, nearestDistance, now))
+            {
+                return;
+            }
             if (nearest != null && nearestDistance <= reach + nearest.Radius + 0.2f)
             {
                 _attack = true;
                 _move = (nearest.Position - position).normalized * 0.35f;
+                _state = "fights";
                 return;
             }
             if (WatchRelease(position, self.Radius))
             {
                 return;
             }
-            if (_retreat)
+            if (_retreat && nearest != null && nearestDistance <= ThreatRadius)
             {
-                Head(position, _game.RallyPoint, self.Radius, 1.5f);
+                _state = "retreats";
+                Head(position, RetreatPoint(position, nearest), self.Radius, 1.5f);
                 return;
+            }
+            if (health > HuntHealth)
+            {
+                var smelter = Smelter(position);
+                if (smelter != null)
+                {
+                    _state = "hunts a smelter";
+                    Close(position, smelter, reach, self.Radius);
+                    return;
+                }
             }
             if (now < _musterUntil)
             {
+                _state = "musters";
                 Head(position, _musterPoint, self.Radius, 0.6f);
                 return;
             }
             if (_game.CleanseBusy)
             {
+                _state = "lingers";
                 if (nearest != null && nearestDistance <= EngageRadius)
                 {
                     Close(position, nearest, reach, self.Radius);
@@ -169,12 +211,20 @@ namespace TechDemo
             }
             if (!_game.IsAwake(region))
             {
+                _state = "waits at the wall";
+                if (_game.Walls != null && _game.Walls.Pulsing && StrikeWall(position, reach, self.Radius))
+                {
+                    return;
+                }
                 if (nearest != null && nearestDistance <= WaitEngageRadius)
                 {
                     Close(position, nearest, reach, self.Radius);
                     return;
                 }
-                Head(position, _game.WaitPoint(region, position), self.Radius, 0.6f);
+                if (!StrikeWall(position, reach, self.Radius))
+                {
+                    Head(position, _game.WaitPoint(region, position), self.Radius, 0.6f);
+                }
                 return;
             }
             if (FreeSurvivor(position, nearest, nearestDistance, reach, self.Radius))
@@ -186,6 +236,7 @@ namespace TechDemo
             var mouthDistance = toMouth.magnitude;
             if (_game.MouthHeld)
             {
+                _state = "holds the burn";
                 if (nearest != null && nearestDistance <= WaitEngageRadius)
                 {
                     Close(position, nearest, reach, self.Radius);
@@ -205,8 +256,15 @@ namespace TechDemo
                 _offSideSince = now;
             }
             var late = _offSideSince >= 0f && now - _offSideSince > OffSideGrace;
+            if (nearest != null && nearestDistance <= WaitEngageRadius && _roster.CountAround(position, PressRadius, Team.Rust) >= PressCount)
+            {
+                _state = "defends the line";
+                Close(position, nearest, reach, self.Radius);
+                return;
+            }
             if (mouthDistance <= strike && (onSide || late))
             {
+                _state = "strikes the mouth";
                 _attack = true;
                 _move = toMouth / Mathf.Max(0.01f, mouthDistance) * 0.3f;
                 return;
@@ -216,7 +274,102 @@ namespace TechDemo
                 Close(position, nearest, reach, self.Radius);
                 return;
             }
+            _state = "heads to the mouth";
             Head(position, mouth + Vector2.right * (strike * 0.85f), self.Radius, 0.6f);
+        }
+
+        private bool StrikeFirst(Vector2 position, float reach, float nearestDistance, float now)
+        {
+            if ((_retreat && nearestDistance <= ThreatRadius) || now < _musterUntil || _game.CleanseBusy || _game.MouthHeld)
+            {
+                return false;
+            }
+            var region = _game.ObjectiveRegion;
+            if (region < 0 || !_game.IsAwake(region))
+            {
+                return false;
+            }
+            var toMouth = _game.MouthCenter(region) - position;
+            var distance = toMouth.magnitude;
+            if (distance > reach + _game.MouthHitRadius(region) - StrikeSlack || _roster.CountAround(position, PressRadius, Team.Rust) >= PressCount)
+            {
+                return false;
+            }
+            _state = "strikes the mouth";
+            _attack = true;
+            _move = toMouth / Mathf.Max(0.01f, distance) * 0.3f;
+            return true;
+        }
+
+        private Unit Smelter(Vector2 position)
+        {
+            var horde = _roster.Horde;
+            Unit best = null;
+            var bestSqr = HuntRadius * HuntRadius;
+            for (var i = 0; i < horde.Count; i++)
+            {
+                var unit = horde[i];
+                if (!unit.Alive || unit.Asleep || unit.Kind != UnitKind.Fundidor)
+                {
+                    continue;
+                }
+                var sqr = (unit.Position - position).sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = unit;
+                }
+            }
+            return best;
+        }
+
+        private int Smelters()
+        {
+            var horde = _roster.Horde;
+            var count = 0;
+            for (var i = 0; i < horde.Count; i++)
+            {
+                var unit = horde[i];
+                if (unit.Alive && !unit.Asleep && unit.Kind == UnitKind.Fundidor)
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        private Vector2 RetreatPoint(Vector2 position, Unit nearest)
+        {
+            if (_game.AliveAllies >= 2)
+            {
+                var rally = _game.RallyPoint;
+                if ((rally - position).sqrMagnitude <= RallyReach * RallyReach)
+                {
+                    return rally;
+                }
+            }
+            var away = position - nearest.Position;
+            away = away.sqrMagnitude > 0.01f ? away.normalized : Vector2.down;
+            return position + (away + Vector2.down * 0.5f).normalized * FleeStep;
+        }
+
+        private bool StrikeWall(Vector2 position, float reach, float radius)
+        {
+            var walls = _game.Walls;
+            if (walls == null || !walls.Approach(position, out var spot, out var cyst))
+            {
+                return false;
+            }
+            var offset = cyst - position;
+            var distance = offset.magnitude;
+            if (distance > reach + walls.HitRadius - StrikeSlack)
+            {
+                Head(position, spot, radius, 0.3f);
+                return true;
+            }
+            _move = offset / Mathf.Max(0.01f, distance) * 0.2f;
+            _attack = walls.Pulsing;
+            return true;
         }
 
         private bool FreeSurvivor(Vector2 position, Unit nearest, float nearestDistance, float reach, float radius)

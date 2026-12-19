@@ -19,7 +19,7 @@ namespace TechDemo
         private const float BeaconKeep = 2.4f;
         private const float CampKeep = 1.5f;
         private const float WallKeep = 1.6f;
-        private const float EdgeX = 29f;
+        private const float EdgeX = WorldLayout.HalfWidth - 3f;
         private const float StoneShare = 0.3f;
         private const float DustScale = 0.55f;
         private const float GrassClear = 1.1f;

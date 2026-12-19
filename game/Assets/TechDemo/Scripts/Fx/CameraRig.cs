@@ -17,7 +17,7 @@ namespace TechDemo
         [SerializeField] private float _pitch = 40f;
         [SerializeField] private float _distance = 14f;
         [SerializeField] private float _nearDistance = 10f;
-        [SerializeField] private float _farDistance = 37f;
+        [SerializeField] private float _farDistance = 28f;
         [SerializeField] private float _wheelStep = 0.12f;
         [SerializeField] private float _targetHeight = 0.9f;
         [SerializeField] private float _followFrequency = 5f;
@@ -206,7 +206,7 @@ namespace TechDemo
 
         private float SessionDistance()
         {
-            return _sessionDistance > 0f ? _sessionDistance : _distance;
+            return _sessionDistance > 0f ? Mathf.Min(_sessionDistance, _farDistance) : _distance;
         }
 
         private void LateUpdate()

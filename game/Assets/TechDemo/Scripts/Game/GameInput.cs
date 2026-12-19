@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace TechDemo
 {
@@ -8,6 +9,12 @@ namespace TechDemo
         private const float StickActiveSqr = 0.04f;
 
         private static readonly Plane Ground = new Plane(Vector3.up, Vector3.zero);
+        private static readonly Key[] ActionKeys =
+        {
+            Key.Space, Key.LeftShift, Key.RightShift, Key.R, Key.Enter, Key.NumpadEnter,
+            Key.Digit1, Key.Numpad1, Key.Digit2, Key.Numpad2, Key.Digit3, Key.Numpad3
+        };
+        private static readonly GamepadButton[] PadButtons = { GamepadButton.South, GamepadButton.East, GamepadButton.North, GamepadButton.West, GamepadButton.Start };
 
         private readonly MouseIntent _mouse = new MouseIntent();
 #if UNITY_INCLUDE_TESTS
@@ -114,27 +121,84 @@ namespace TechDemo
             {
                 Move.x -= 1f;
             }
-            Attack |= keyboard.spaceKey.wasPressedThisFrame;
-            Dash |= keyboard.leftShiftKey.wasPressedThisFrame || keyboard.rightShiftKey.wasPressedThisFrame;
-            Howl |= keyboard.qKey.wasPressedThisFrame;
-            ToggleNight |= keyboard.nKey.wasPressedThisFrame;
-            Restart |= keyboard.rKey.wasPressedThisFrame;
-            Confirm |= keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame;
-            if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame)
+            for (var i = 0; i < ActionKeys.Length; i++)
             {
-                Pick = 0;
-            }
-            else if (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame)
-            {
-                Pick = 1;
-            }
-            else if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame)
-            {
-                Pick = 2;
+                if (keyboard[ActionKeys[i]].wasPressedThisFrame)
+                {
+                    Press(ActionKeys[i]);
+                }
             }
             if (keyboard.anyKey.wasPressedThisFrame)
             {
                 UsingPad = false;
+            }
+        }
+
+        internal void Press(Key key)
+        {
+            switch (key)
+            {
+                case Key.Space:
+                    Attack = true;
+                    break;
+                case Key.LeftShift:
+                case Key.RightShift:
+                    Dash = true;
+                    break;
+                case Key.R:
+                    Restart = true;
+                    break;
+                case Key.Enter:
+                case Key.NumpadEnter:
+                    Confirm = true;
+                    break;
+                case Key.Digit1:
+                case Key.Numpad1:
+                    PickFirst(0);
+                    break;
+                case Key.Digit2:
+                case Key.Numpad2:
+                    PickFirst(1);
+                    break;
+                case Key.Digit3:
+                case Key.Numpad3:
+                    PickFirst(2);
+                    break;
+            }
+        }
+
+        internal void Press(GamepadButton button)
+        {
+            switch (button)
+            {
+                case GamepadButton.South:
+                    Attack = true;
+                    Confirm = true;
+                    break;
+                case GamepadButton.East:
+                    Dash = true;
+                    Pick = 2;
+                    break;
+                case GamepadButton.North:
+                    Pick = 1;
+                    break;
+                case GamepadButton.West:
+                    Pick = 0;
+                    break;
+                case GamepadButton.Start:
+                    Restart = true;
+                    break;
+                default:
+                    return;
+            }
+            UsingPad = true;
+        }
+
+        private void PickFirst(int index)
+        {
+            if (Pick < 0)
+            {
+                Pick = index;
             }
         }
 
@@ -183,28 +247,12 @@ namespace TechDemo
                 _mouse.Drop();
                 MouseAim = false;
             }
-            if (pad.buttonSouth.wasPressedThisFrame)
+            for (var i = 0; i < PadButtons.Length; i++)
             {
-                Attack = true;
-                Confirm = true;
-                UsingPad = true;
-            }
-            if (pad.buttonEast.wasPressedThisFrame)
-            {
-                Dash = true;
-                Pick = 2;
-                UsingPad = true;
-            }
-            if (pad.buttonNorth.wasPressedThisFrame)
-            {
-                Howl = true;
-                Pick = 1;
-                UsingPad = true;
-            }
-            if (pad.buttonWest.wasPressedThisFrame)
-            {
-                Pick = 0;
-                UsingPad = true;
+                if (pad[PadButtons[i]].wasPressedThisFrame)
+                {
+                    Press(PadButtons[i]);
+                }
             }
             if (pad.dpad.left.wasPressedThisFrame)
             {
@@ -224,16 +272,6 @@ namespace TechDemo
             if (pad.leftShoulder.wasPressedThisFrame)
             {
                 Zoom -= 1f;
-                UsingPad = true;
-            }
-            if (pad.selectButton.wasPressedThisFrame)
-            {
-                ToggleNight = true;
-                UsingPad = true;
-            }
-            if (pad.startButton.wasPressedThisFrame)
-            {
-                Restart = true;
                 UsingPad = true;
             }
         }

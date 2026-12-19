@@ -15,6 +15,7 @@ namespace TechDemo
         private const float FireIntensity = 5.5f;
         private const float FireRange = 7.5f;
         private const float VillageFireShare = 0.3f;
+        private const float S = WorldLayout.Scale;
 
         private static readonly Vector3[] _fieldClusters =
         {
@@ -67,61 +68,60 @@ namespace TechDemo
             var mesh = kit.Mesh;
             mesh.Begin(HouseRuin.Submeshes);
             mesh.Tile(1.6f);
-            var farm = new Vector3(15f, 0f, -9f);
+            var farm = At(15f, 0f, -9f);
             kit.Points.AddSurvivor(region, HouseRuin.Build(kit, mesh, farm, -12f, 7f, 5f, -1.2f, kit.Seed + 11, true));
-            kit.Points.AddSurvivor(region, HouseRuin.Build(kit, mesh, new Vector3(-21f, 0f, -12f), 24f, 5f, 4f, 0.6f, kit.Seed + 12, false));
-            kit.Points.AddSurvivor(region, HouseRuin.Build(kit, mesh, new Vector3(22f, 0f, 2f), 30f, 5f, 4.2f, -0.4f, kit.Seed + 13, true));
-            kit.Points.AddSurvivor(region, HouseRuin.Build(kit, mesh, new Vector3(-24f, 0f, 2.5f), -110f, 4.2f, 3.6f, 0.3f, kit.Seed + 14, false));
+            kit.Points.AddSurvivor(region, HouseRuin.Build(kit, mesh, At(-21f, 0f, -12f), 24f, 5f, 4f, 0.6f, kit.Seed + 12, false));
+            kit.Points.AddSurvivor(region, HouseRuin.Build(kit, mesh, At(22f, 0f, 2f), 30f, 5f, 4.2f, -0.4f, kit.Seed + 13, true));
+            kit.Points.AddSurvivor(region, HouseRuin.Build(kit, mesh, At(-24f, 0f, 2.5f), -110f, 4.2f, 3.6f, 0.3f, kit.Seed + 14, false));
             kit.Piece("Field Ruins", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Field Ruins"), HouseRuin.Materials(kit), true, true);
-            DyingFire(kit, HouseRuin.Hearth(farm, -12f, 7f, 5f));
             mesh.Begin(4);
             mesh.Tile(1f);
-            Gibbet(kit, mesh, -3f, -9.5f, 15f);
-            Cart(kit, mesh, -6f, -12.5f, 30f, 2);
-            Cart(kit, mesh, 17.5f, -15.5f, -70f, 1);
-            Cart(kit, mesh, 9f, 2.5f, 100f, 0);
-            SetDressing.Fence(mesh, random, new Vector3(9f, 0f, -13.5f), new Vector3(20f, 0f, -16.5f), Wood);
-            SetDressing.Fence(mesh, random, new Vector3(-15f, 0f, -7f), new Vector3(-25f, 0f, -5f), Wood);
-            SetDressing.Fence(mesh, random, new Vector3(18f, 0f, -3f), new Vector3(27f, 0f, -5.5f), Wood);
-            SetDressing.Fence(mesh, random, new Vector3(-27f, 0f, -14f), new Vector3(-27.5f, 0f, -22f), Wood);
-            RagPole(kit, mesh, random, -14f, -8.5f);
-            RagPole(kit, mesh, random, 11f, -4.5f);
-            RagPole(kit, mesh, random, -18f, 4f);
-            RagPole(kit, mesh, random, 24f, -17f);
-            RagPole(kit, mesh, random, 5f, 5.5f);
-            SetDressing.Shovel(mesh, new Vector3(6.2f, 0.75f, -1.95f), new Vector3(0.25f, 1f, -0.2f), 1.35f, Wood, Iron);
+            Gibbet(kit, mesh, S * -3f, S * -9.5f, 15f);
+            Cart(kit, mesh, S * -6f, S * -12.5f, 30f, 2);
+            Cart(kit, mesh, S * 17.5f, S * -15.5f, -70f, 1);
+            Cart(kit, mesh, S * 9f, S * 2.5f, 100f, 0);
+            SetDressing.Fence(mesh, random, At(9f, 0f, -13.5f), At(20f, 0f, -16.5f), Wood);
+            SetDressing.Fence(mesh, random, At(-15f, 0f, -7f), At(-25f, 0f, -5f), Wood);
+            SetDressing.Fence(mesh, random, At(18f, 0f, -3f), At(27f, 0f, -5.5f), Wood);
+            SetDressing.Fence(mesh, random, At(-27f, 0f, -14f), At(-27.5f, 0f, -22f), Wood);
+            RagPole(kit, mesh, random, S * -14f, S * -8.5f);
+            RagPole(kit, mesh, random, S * 11f, S * -4.5f);
+            RagPole(kit, mesh, random, S * -18f, S * 4f);
+            RagPole(kit, mesh, random, S * 24f, S * -17f);
+            RagPole(kit, mesh, random, S * 5f, S * 5.5f);
+            SetDressing.Shovel(mesh, At(6.2f, 0.75f, -1.95f), new Vector3(0.25f, 1f, -0.2f), 1.35f, Wood, Iron);
             Props(kit, mesh, "Field Props");
             mesh.Begin(2);
             mesh.Tile(1.4f);
-            MassGrave(kit, mesh, random, new Vector3(4f, 0f, -4.5f), 9f, 2.6f);
+            MassGrave(kit, mesh, random, At(4f, 0f, -4.5f), 9f, 2.6f);
             kit.Piece("Mass Grave", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Mass Grave"), ArenaMaterials.Set(kit.Materials.Earth, kit.Materials.PitFloor), true, false);
             mesh.Begin(1);
             mesh.Tile(1.2f);
-            Tree(kit, mesh, -26f, -20f, 8.5f, 1);
-            Tree(kit, mesh, 12.5f, -19.5f, 6.5f, 2);
-            Tree(kit, mesh, -6.5f, 4.5f, 7.5f, 3);
-            Tree(kit, mesh, -16f, -16f, 7f, 4);
-            Tree(kit, mesh, 10.5f, -1f, 6f, 5);
+            Tree(kit, mesh, S * -26f, S * -20f, 8.5f, 1);
+            Tree(kit, mesh, S * 12.5f, S * -19.5f, 6.5f, 2);
+            Tree(kit, mesh, S * -6.5f, S * 4.5f, 7.5f, 3);
+            Tree(kit, mesh, S * -16f, S * -16f, 7f, 4);
+            Tree(kit, mesh, S * 10.5f, S * -1f, 6f, 5);
             kit.Piece("Field Trees", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Field Trees"), ArenaMaterials.Set(kit.Materials.WoodBlack), true, false);
             Clusters(kit, clusters, _fieldClusters, 100);
             Dormant(kit, random, region, _fieldDormant);
-            Decal(kit, random, -6f, -13.5f, Templar, 3f);
-            Decal(kit, random, 13f, -13f, Corpses, 2.6f);
-            Decal(kit, random, -17f, -8.5f, Corpses, 2.4f);
-            Decal(kit, random, 19f, -2f, Corpses, 2.5f);
-            Decal(kit, random, -3f, -8.8f, Bones, 2.2f);
-            Decal(kit, random, 8.5f, -6.5f, Bones, 2f);
-            Decal(kit, random, 0.5f, -6.5f, Templar, 2.8f);
-            Decal(kit, random, -21f, -16.5f, Bones, 2.3f);
-            Decal(kit, random, 24.5f, -8f, Corpses, 2.6f);
+            Decal(kit, random, S * -6f, S * -13.5f, Templar, 3f);
+            Decal(kit, random, S * 13f, S * -13f, Corpses, 2.6f);
+            Decal(kit, random, S * -17f, S * -8.5f, Corpses, 2.4f);
+            Decal(kit, random, S * 19f, S * -2f, Corpses, 2.5f);
+            Decal(kit, random, S * -3f, S * -8.8f, Bones, 2.2f);
+            Decal(kit, random, S * 8.5f, S * -6.5f, Bones, 2f);
+            Decal(kit, random, S * 0.5f, S * -6.5f, Templar, 2.8f);
+            Decal(kit, random, S * -21f, S * -16.5f, Bones, 2.3f);
+            Decal(kit, random, S * 24.5f, S * -8f, Corpses, 2.6f);
             Ring(kit, random, region, 6, 0.9f, 2.1f);
             Scatter(kit, random, region, 4);
-            yard.AddCrate(new Vector3(12.4f, 0f, -12.6f), 14f, 1);
-            yard.AddBarrel(new Vector3(13.6f, 0f, -13.4f), 0f, false);
-            yard.AddBarrel(new Vector3(16f, 0f, -13.7f), 80f, true);
-            yard.AddCrate(new Vector3(-19f, 0f, -15f), -22f, 0);
-            yard.AddCrate(new Vector3(8.4f, 0f, 4.6f), 35f, 2);
-            yard.AddBarrel(new Vector3(-22.5f, 0f, -0.8f), 0f, false);
+            yard.AddCrate(At(12.4f, 0f, -12.6f), 14f, 1);
+            yard.AddBarrel(At(13.6f, 0f, -13.4f), 0f, false);
+            yard.AddBarrel(At(16f, 0f, -13.7f), 80f, true);
+            yard.AddCrate(At(-19f, 0f, -15f), -22f, 0);
+            yard.AddCrate(At(8.4f, 0f, 4.6f), 35f, 2);
+            yard.AddBarrel(At(-22.5f, 0f, -0.8f), 0f, false);
         }
 
         private static void Village(ArenaKit kit, PropYard yard, Transform clusters)
@@ -131,63 +131,62 @@ namespace TechDemo
             var mesh = kit.Mesh;
             mesh.Begin(HouseRuin.Submeshes);
             mesh.Tile(1.6f);
-            var west = new Vector3(-9.5f, 0f, 22f);
-            kit.Points.AddSurvivor(region, HouseRuin.Build(kit, mesh, new Vector3(-8.5f, 0f, 13.5f), -86f, 7f, 5f, 0.8f, kit.Seed + 21, true));
+            var west = At(-9.5f, 0f, 22f);
+            kit.Points.AddSurvivor(region, HouseRuin.Build(kit, mesh, At(-8.5f, 0f, 13.5f), -86f, 7f, 5f, 0.8f, kit.Seed + 21, true));
             kit.Points.AddSurvivor(region, HouseRuin.Build(kit, mesh, west, -95f, 6f, 4.6f, -0.5f, kit.Seed + 22, false));
-            HouseRuin.Build(kit, mesh, new Vector3(-22f, 0f, 27f), -80f, 5f, 4f, 0f, kit.Seed + 23, true);
-            kit.Points.AddSurvivor(region, HouseRuin.Build(kit, mesh, new Vector3(8.5f, 0f, 12.5f), 92f, 6.5f, 5f, 0.4f, kit.Seed + 24, true));
-            HouseRuin.Build(kit, mesh, new Vector3(9.5f, 0f, 19.2f), 84f, 6f, 4.5f, 0f, kit.Seed + 25, false);
-            HouseRuin.Build(kit, mesh, new Vector3(22f, 0f, 15f), 100f, 5f, 4f, 0.5f, kit.Seed + 26, false);
-            HouseRuin.Build(kit, mesh, new Vector3(18.5f, 0f, 37f), 20f, 6f, 4.5f, -0.6f, kit.Seed + 27, true);
+            HouseRuin.Build(kit, mesh, At(-22f, 0f, 27f), -80f, 5f, 4f, 0f, kit.Seed + 23, true);
+            kit.Points.AddSurvivor(region, HouseRuin.Build(kit, mesh, At(8.5f, 0f, 12.5f), 92f, 6.5f, 5f, 0.4f, kit.Seed + 24, true));
+            HouseRuin.Build(kit, mesh, At(9.5f, 0f, 19.2f), 84f, 6f, 4.5f, 0f, kit.Seed + 25, false);
+            HouseRuin.Build(kit, mesh, At(22f, 0f, 15f), 100f, 5f, 4f, 0.5f, kit.Seed + 26, false);
+            HouseRuin.Build(kit, mesh, At(18.5f, 0f, 37f), 20f, 6f, 4.5f, -0.6f, kit.Seed + 27, true);
             kit.Piece("Village Ruins", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Village Ruins"), HouseRuin.ColdMaterials(kit), true, true);
-            DyingFire(kit, HouseRuin.Hearth(west, -95f, 6f, 4.6f), VillageFireShare);
-            kit.Points.AddSurvivor(region, Chapel(kit, mesh, random, new Vector3(-15f, 0f, 39f)));
+            kit.Points.AddSurvivor(region, Chapel(kit, mesh, random, At(-15f, 0f, 39f)));
             mesh.Begin(4);
             mesh.Tile(1f);
-            SetDressing.Well(mesh, new Vector3(-3.5f, 0f, 31f), 20f, Rock, Wood, Iron);
-            Block(kit, -3.5f, 31f, 1.25f);
-            kit.Climbs.Add(ClimbSpot.Post(kit.ClimbGroup(), new Vector3(-3.5f, 0f, 31f), 1.02f, 0.85f));
-            Gibbet(kit, mesh, 4.5f, 24f, -20f);
-            Gibbet(kit, mesh, -5.5f, 43f, 30f);
-            Cart(kit, mesh, 4.5f, 16.5f, 10f, 0);
-            Cart(kit, mesh, -16.5f, 18f, -40f, 2);
-            Cart(kit, mesh, 15f, 44f, 120f, 1);
-            SetDressing.Fence(mesh, random, new Vector3(-14f, 0f, 9.8f), new Vector3(-14.5f, 0f, 17.5f), Wood);
-            SetDressing.Fence(mesh, random, new Vector3(14f, 0f, 9.8f), new Vector3(14.5f, 0f, 16f), Wood);
-            SetDressing.Fence(mesh, random, new Vector3(-25f, 0f, 36f), new Vector3(-25.5f, 0f, 45f), Wood);
-            RagPole(kit, mesh, random, -3.5f, 21.5f);
-            RagPole(kit, mesh, random, 12.5f, 41f);
-            RagPole(kit, mesh, random, -26f, 31f);
-            RagPole(kit, mesh, random, 3.5f, 45f);
+            SetDressing.Well(mesh, At(-3.5f, 0f, 31f), 20f, Rock, Wood, Iron);
+            Block(kit, S * -3.5f, S * 31f, 1.25f);
+            kit.Climbs.Add(ClimbSpot.Post(kit.ClimbGroup(), At(-3.5f, 0f, 31f), 1.02f, 0.85f));
+            Gibbet(kit, mesh, S * 4.5f, S * 24f, -20f);
+            Gibbet(kit, mesh, S * -5.5f, S * 43f, 30f);
+            Cart(kit, mesh, S * 4.5f, S * 16.5f, 10f, 0);
+            Cart(kit, mesh, S * -16.5f, S * 18f, -40f, 2);
+            Cart(kit, mesh, S * 15f, S * 44f, 120f, 1);
+            SetDressing.Fence(mesh, random, At(-14f, 0f, 9.8f), At(-14.5f, 0f, 17.5f), Wood);
+            SetDressing.Fence(mesh, random, At(14f, 0f, 9.8f), At(14.5f, 0f, 16f), Wood);
+            SetDressing.Fence(mesh, random, At(-25f, 0f, 36f), At(-25.5f, 0f, 45f), Wood);
+            RagPole(kit, mesh, random, S * -3.5f, S * 21.5f);
+            RagPole(kit, mesh, random, S * 12.5f, S * 41f);
+            RagPole(kit, mesh, random, S * -26f, S * 31f);
+            RagPole(kit, mesh, random, S * 3.5f, S * 45f);
             Props(kit, mesh, "Village Props");
             mesh.Begin(1);
             mesh.Tile(1.2f);
-            Tree(kit, mesh, -25f, 20f, 8f, 11);
-            Tree(kit, mesh, 24.5f, 26f, 7.5f, 12);
-            Tree(kit, mesh, -1f, 45.5f, 6.5f, 13);
-            Tree(kit, mesh, 26f, 43f, 8.5f, 14);
+            Tree(kit, mesh, S * -25f, S * 20f, 8f, 11);
+            Tree(kit, mesh, S * 24.5f, S * 26f, 7.5f, 12);
+            Tree(kit, mesh, S * -1f, S * 45.5f, 6.5f, 13);
+            Tree(kit, mesh, S * 26f, S * 43f, 8.5f, 14);
             kit.Piece("Village Trees", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Village Trees"), ArenaMaterials.Set(kit.Materials.WoodBlack), true, false);
             Clusters(kit, clusters, _villageClusters, 200);
             Dormant(kit, random, region, _villageDormant);
-            Decal(kit, random, 1f, 19f, Templar, 3f);
-            Decal(kit, random, -2f, 37f, Templar, 2.9f);
-            Decal(kit, random, -1f, 28.5f, Corpses, 2.7f);
-            Decal(kit, random, -5f, 14f, Corpses, 2.4f);
-            Decal(kit, random, 5.5f, 22f, Bones, 2.2f);
-            Decal(kit, random, -15f, 39f, Bones, 2.6f);
-            Decal(kit, random, -12f, 40.5f, Corpses, 2.4f);
-            Decal(kit, random, -5f, 42f, Bones, 2.1f);
-            Decal(kit, random, 20f, 20f, Corpses, 2.5f);
-            Decal(kit, random, -21f, 22f, Bones, 2.2f);
+            Decal(kit, random, S * 1f, S * 19f, Templar, 3f);
+            Decal(kit, random, S * -2f, S * 37f, Templar, 2.9f);
+            Decal(kit, random, S * -1f, S * 28.5f, Corpses, 2.7f);
+            Decal(kit, random, S * -5f, S * 14f, Corpses, 2.4f);
+            Decal(kit, random, S * 5.5f, S * 22f, Bones, 2.2f);
+            Decal(kit, random, S * -15f, S * 39f, Bones, 2.6f);
+            Decal(kit, random, S * -12f, S * 40.5f, Corpses, 2.4f);
+            Decal(kit, random, S * -5f, S * 42f, Bones, 2.1f);
+            Decal(kit, random, S * 20f, S * 20f, Corpses, 2.5f);
+            Decal(kit, random, S * -21f, S * 22f, Bones, 2.2f);
             Ring(kit, random, region, 6, 1f, 2.3f);
             Scatter(kit, random, region, 3);
-            yard.AddBarrel(new Vector3(-6f, 0f, 28.5f), 0f, false);
-            yard.AddBarrel(new Vector3(-6.9f, 0f, 29.3f), 60f, true);
-            yard.AddCrate(new Vector3(-5.2f, 0f, 33.5f), 18f, 1);
-            yard.AddCrate(new Vector3(6f, 0f, 9.6f), -12f, 0);
-            yard.AddBarrel(new Vector3(-5.5f, 0f, 16.5f), 20f, true);
-            yard.AddBarrel(new Vector3(2f, 0f, 44.5f), 0f, false);
-            yard.AddCrate(new Vector3(16.5f, 0f, 41f), 33f, 2);
+            yard.AddBarrel(At(-6f, 0f, 28.5f), 0f, false);
+            yard.AddBarrel(At(-6.9f, 0f, 29.3f), 60f, true);
+            yard.AddCrate(At(-5.2f, 0f, 33.5f), 18f, 1);
+            yard.AddCrate(At(6f, 0f, 9.6f), -12f, 0);
+            yard.AddBarrel(At(-5.5f, 0f, 16.5f), 20f, true);
+            yard.AddBarrel(At(2f, 0f, 44.5f), 0f, false);
+            yard.AddCrate(At(16.5f, 0f, 41f), 33f, 2);
         }
 
         private static void Abbey(ArenaKit kit, PropYard yard, Transform clusters)
@@ -197,61 +196,60 @@ namespace TechDemo
             var mesh = kit.Mesh;
             mesh.Begin(4);
             mesh.Tile(1f);
-            Graveyard(kit, mesh, random, new Vector3(-20f, 0f, 60f), 4, 4, 2.6f, 2.8f, 0);
-            Graveyard(kit, mesh, random, new Vector3(19.5f, 0f, 60f), 3, 3, 2.7f, 2.9f, 1);
+            Graveyard(kit, mesh, random, At(-20f, 0f, 60f), 4, 4, 2.6f, 2.8f, 0);
+            Graveyard(kit, mesh, random, At(19.5f, 0f, 60f), 3, 3, 2.7f, 2.9f, 1);
             mesh.Place(Vector3.zero);
             mesh.Submesh(Rock);
-            SetDressing.Rubble(mesh, random, new Vector3(-8f, 0f, 57.5f), 1.4f, 5, 3, kit.Seed + 31);
-            SetDressing.Rubble(mesh, random, new Vector3(9.5f, 0f, 54.5f), 1.2f, 4, 3, kit.Seed + 32);
-            SetDressing.Rubble(mesh, random, new Vector3(-20f, 0f, 71.5f), 1.6f, 5, 4, kit.Seed + 33);
-            SetDressing.Rubble(mesh, random, new Vector3(18.5f, 0f, 72.5f), 1.3f, 4, 3, kit.Seed + 34);
-            SetDressing.Drum(mesh, new Vector3(-6.4f, 0.45f, 66f), new Vector3(1f, 0f, 0.35f), 0.48f, 1.2f, 0.2f);
-            SetDressing.Drum(mesh, new Vector3(6.8f, 0.42f, 66.5f), new Vector3(0.3f, 0f, 1f), 0.46f, 1f, 0.6f);
+            SetDressing.Rubble(mesh, random, At(-8f, 0f, 57.5f), 1.4f, 5, 3, kit.Seed + 31);
+            SetDressing.Rubble(mesh, random, At(9.5f, 0f, 54.5f), 1.2f, 4, 3, kit.Seed + 32);
+            SetDressing.Rubble(mesh, random, At(-20f, 0f, 71.5f), 1.6f, 5, 4, kit.Seed + 33);
+            SetDressing.Rubble(mesh, random, At(18.5f, 0f, 72.5f), 1.3f, 4, 3, kit.Seed + 34);
+            SetDressing.Drum(mesh, At(-6.4f, 0.45f, 66f), new Vector3(1f, 0f, 0.35f), 0.48f, 1.2f, 0.2f);
+            SetDressing.Drum(mesh, At(6.8f, 0.42f, 66.5f), new Vector3(0.3f, 0f, 1f), 0.46f, 1f, 0.6f);
             mesh.Place(Vector3.zero);
-            Block(kit, -8f, 57.5f, 1.3f);
-            Block(kit, 9.5f, 54.5f, 1.1f);
-            Block(kit, -20f, 71.5f, 1.5f);
-            Block(kit, 18.5f, 72.5f, 1.2f);
-            Block(kit, -6.4f, 66f, 0.75f);
-            Block(kit, 6.8f, 66.5f, 0.7f);
-            RagPole(kit, mesh, random, -11f, 53f);
-            RagPole(kit, mesh, random, 13.5f, 66f);
+            Block(kit, S * -8f, S * 57.5f, 1.3f);
+            Block(kit, S * 9.5f, S * 54.5f, 1.1f);
+            Block(kit, S * -20f, S * 71.5f, 1.5f);
+            Block(kit, S * 18.5f, S * 72.5f, 1.2f);
+            Block(kit, S * -6.4f, S * 66f, 0.75f);
+            Block(kit, S * 6.8f, S * 66.5f, 0.7f);
+            RagPole(kit, mesh, random, S * -11f, S * 53f);
+            RagPole(kit, mesh, random, S * 13.5f, S * 66f);
             Props(kit, mesh, "Abbey Grounds");
             mesh.Begin(2);
             mesh.Tile(1.2f);
-            OpenGraves(mesh, random, new Vector3(-20f, 0f, 60f), 4, 4, 2.6f, 2.8f);
-            OpenGraves(mesh, random, new Vector3(19.5f, 0f, 60f), 3, 3, 2.7f, 2.9f);
+            OpenGraves(mesh, random, At(-20f, 0f, 60f), 4, 4, 2.6f, 2.8f);
+            OpenGraves(mesh, random, At(19.5f, 0f, 60f), 3, 3, 2.7f, 2.9f);
             kit.Piece("Open Graves", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Open Graves"), ArenaMaterials.Set(kit.Materials.Earth, kit.Materials.PitFloor), true, false);
             mesh.Begin(1);
             mesh.Tile(1.2f);
-            Tree(kit, mesh, -27f, 52f, 8.5f, 21);
-            Tree(kit, mesh, 27.5f, 55f, 7.5f, 22);
-            Tree(kit, mesh, -23.5f, 74f, 9f, 23);
-            Tree(kit, mesh, 23f, 75f, 8f, 24);
-            Tree(kit, mesh, -2.5f, 50.5f, 6f, 25);
+            Tree(kit, mesh, S * -27f, S * 52f, 8.5f, 21);
+            Tree(kit, mesh, S * 27.5f, S * 55f, 7.5f, 22);
+            Tree(kit, mesh, S * -23.5f, S * 74f, 9f, 23);
+            Tree(kit, mesh, S * 23f, S * 75f, 8f, 24);
+            Tree(kit, mesh, S * -2.5f, S * 50.5f, 6f, 25);
             kit.Piece("Abbey Trees", kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh("Abbey Trees"), ArenaMaterials.Set(kit.Materials.WoodBlack), true, false);
-            DyingFire(kit, AbbeyBuilder.PortalPosition + new Vector3(0f, 0.3f, 1.2f));
             kit.Points.AddSurvivor(region, AbbeyBuilder.PortalPosition);
             kit.Points.AddSurvivor(region, AbbeyBuilder.CloisterPosition);
-            kit.Points.AddSurvivor(region, new Vector3(-22f, 0f, 77f));
-            kit.Points.AddSurvivor(region, new Vector3(18.5f, 0f, 77.5f));
+            kit.Points.AddSurvivor(region, At(-22f, 0f, 77f));
+            kit.Points.AddSurvivor(region, At(18.5f, 0f, 77.5f));
             Clusters(kit, clusters, _abbeyClusters, 300);
             Dormant(kit, random, region, _abbeyDormant);
-            Decal(kit, random, -3f, 63f, Templar, 3f);
-            Decal(kit, random, 4.5f, 76.5f, Templar, 2.9f);
-            Decal(kit, random, -8f, 80.5f, Corpses, 2.6f);
-            Decal(kit, random, 9f, 80f, Corpses, 2.5f);
-            Decal(kit, random, -18f, 66.5f, Bones, 2.3f);
-            Decal(kit, random, 17f, 64.5f, Bones, 2.2f);
-            Decal(kit, random, 0f, 58.5f, Corpses, 2.6f);
-            Decal(kit, random, 12f, 59.5f, Bones, 2.1f);
+            Decal(kit, random, S * -3f, S * 63f, Templar, 3f);
+            Decal(kit, random, S * 4.5f, S * 76.5f, Templar, 2.9f);
+            Decal(kit, random, S * -8f, S * 80.5f, Corpses, 2.6f);
+            Decal(kit, random, S * 9f, S * 80f, Corpses, 2.5f);
+            Decal(kit, random, S * -18f, S * 66.5f, Bones, 2.3f);
+            Decal(kit, random, S * 17f, S * 64.5f, Bones, 2.2f);
+            Decal(kit, random, S * 0f, S * 58.5f, Corpses, 2.6f);
+            Decal(kit, random, S * 12f, S * 59.5f, Bones, 2.1f);
             Ring(kit, random, region, 8, 1f, 2.6f);
             Scatter(kit, random, region, 3);
-            yard.AddCrate(new Vector3(-9f, 0f, 82f), 9f, 2);
-            yard.AddBarrel(new Vector3(-10.2f, 0f, 81.2f), 0f, false);
-            yard.AddCrate(new Vector3(6f, 0f, 81.5f), -14f, 1);
-            yard.AddBarrel(new Vector3(-20f, 0f, 79f), 30f, true);
-            yard.AddCrate(new Vector3(16f, 0f, 78f), 21f, 0);
+            yard.AddCrate(At(-9f, 0f, 82f), 9f, 2);
+            yard.AddBarrel(At(-10.2f, 0f, 81.2f), 0f, false);
+            yard.AddCrate(At(6f, 0f, 81.5f), -14f, 1);
+            yard.AddBarrel(At(-20f, 0f, 79f), 30f, true);
+            yard.AddCrate(At(16f, 0f, 78f), 21f, 0);
         }
 
         private static Vector3 Chapel(ArenaKit kit, MeshBuilder mesh, SeededRandom random, Vector3 center)
@@ -296,7 +294,6 @@ namespace TechDemo
             kit.Climbs.Add(ClimbSpot.Wall(kit.ClimbGroup(), center + new Vector3(-4.6f, 0f, -3.7f), Vector3.back, 2.8f, 3.2f));
             kit.Climbs.Add(ClimbSpot.Wall(kit.ClimbGroup(), center + new Vector3(2.4f, 0f, -3.7f), Vector3.back, 7.2f, 2.6f));
             kit.Climbs.Add(ClimbSpot.Wall(kit.ClimbGroup(), center + new Vector3(6.55f, 0f, 0f), Vector3.right, 6.4f, 1.5f));
-            DyingFire(kit, center + new Vector3(1.5f, 0.3f, 0.6f), VillageFireShare);
             return center + new Vector3(-2.2f, 0f, -4.6f);
         }
 
@@ -412,7 +409,7 @@ namespace TechDemo
             for (var i = 0; i < spots.Length; i++)
             {
                 var spot = spots[i];
-                ThornCluster.Create(kit, parent, new Vector3(spot.x, 0f, spot.z), spot.y, kit.Seed + seed + i * 13);
+                ThornCluster.Create(kit, parent, At(spot.x, 0f, spot.z), spot.y, kit.Seed + seed + i * 13);
             }
         }
 
@@ -420,7 +417,7 @@ namespace TechDemo
         {
             for (var i = 0; i < spots.Length; i++)
             {
-                var spot = spots[i];
+                var spot = spots[i] * S;
                 kit.Points.AddDormant(region, new Vector3(spot.x, 0f, spot.y));
                 var angle = random.Range(0f, Mathf.PI * 2f);
                 var kind = (i % 3) == 0 ? Corpses : Bones;
@@ -449,10 +446,11 @@ namespace TechDemo
             var keep = WorldLayout.MouthRadius(region) * 1.2f + 1.5f;
             var placed = 0;
             var tries = 0;
+            count *= Mathf.RoundToInt(S * S);
             while (placed < count && tries < count * 25)
             {
                 tries++;
-                var x = random.Range(-27f, 27f);
+                var x = random.Range(5f - WorldLayout.HalfWidth, WorldLayout.HalfWidth - 5f);
                 var z = random.Range(minZ, maxZ);
                 var dx = x - mouth.x;
                 var dz = z - mouth.z;
@@ -521,6 +519,11 @@ namespace TechDemo
         {
             var materials = kit.Materials;
             kit.Piece(name, kit.StaticRoot, Vector3.zero, Quaternion.identity, mesh.ToMesh(name), ArenaMaterials.Set(materials.WoodDark, materials.Iron, materials.Rag, materials.StoneDark), true, false);
+        }
+
+        private static Vector3 At(float x, float y, float z)
+        {
+            return new Vector3(x * S, y, z * S);
         }
 
         private static void Block(ArenaKit kit, float x, float z, float radius)

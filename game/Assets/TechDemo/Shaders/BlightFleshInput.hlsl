@@ -13,6 +13,12 @@ half4 _UmberColor;
 half4 _BoneColor;
 half4 _AshColor;
 half4 _VeinColor;
+half4 _CystColor;
+half4 _SacVeinColor;
+half4 _FireColor;
+half _CystSmoothness;
+half _CystShare;
+half _CystPulseGlow;
 half _Bone;
 half _Ash;
 half _CellScale;
@@ -216,32 +222,44 @@ void InitializeBlightSurface(float3 restWS, float3 positionWS, float3 normalWS, 
     float fold = BlightFold(positionWS, normalize(normalWS)) * rigid * saturate(color.r * 4.0 + 0.25);
 
     float swollen = saturate(color.r * 1.6 + (lumps - 0.45) * 1.4);
-    float cyst = smoothstep(0.91, 0.97, BlightNoise3(restWS * 3.2 + 57.0)) * (1.0 - bone) * rigid * saturate(swollen * 1.5);
+    float cystEdge = 1.0 - _CystShare;
+    float cyst = smoothstep(cystEdge, lerp(cystEdge, 1.0, 0.6), BlightNoise3(restWS * 3.2 + 57.0)) * (1.0 - bone) * rigid * saturate(swollen * 1.5);
     half3 flesh = lerp(_DarkColor.rgb, _FleshColor.rgb, (half)saturate(broad * 1.25 - 0.2 + swollen * 0.35));
     flesh = lerp(flesh, _UmberColor.rgb, (half)(smoothstep(0.45, 0.85, cellB) * 0.55));
-    flesh *= (half)lerp(0.55, 1.08, saturate(lumps * 1.3));
+    flesh *= (half)lerp(0.6, 1.06, saturate(lumps * 1.3));
     flesh *= (half)lerp(1.0, lerp(0.5, 1.12, rib), ribbed);
     flesh *= (half)(0.9 + 0.2 * fine);
     float near = saturate(life.w * 1.6);
-    flesh = lerp(flesh, _DarkColor.rgb, (half)(near * 0.75));
+    cyst *= saturate(near * 2.0 + _VeinGlow * 4.0);
+    flesh = lerp(flesh, _DarkColor.rgb, (half)(near * 0.5));
     flesh = lerp(flesh, _DarkColor.rgb * 0.7h, (half)(vein * 0.6 + crease * 0.35));
     flesh *= (half)(1.0 - fold * _CreaseDark);
-    flesh = lerp(flesh, _DarkColor.rgb * 0.45h, (half)(cyst * 0.7));
-    flesh = lerp(flesh, _VeinColor.rgb * 0.3h, (half)(cyst * near * near * 0.6));
-    half3 boneAlbedo = _BoneColor.rgb * (half)lerp(0.72, 1.08, fine) * (half)lerp(0.8, 1.05, lumps);
-    half3 albedo = lerp(flesh, boneAlbedo, (half)bone) * _BaseColor.rgb;
-
-    float wet = saturate(swollen * 0.8 + crease * 0.5 + flex * 0.45 + 0.15) * (1.0 - bone * 0.85);
-    half smoothness = (half)lerp(_DrySmoothness, _WetSmoothness, wet);
-
-    float height = lumps * 0.6 + knot * 0.5 + fine * 0.12 - vein * 0.25 + rib * ribbed * 0.4 + cyst * 0.35;
-    bumpedNormalWS = BlightBumpNormal(positionWS, normalize(normalWS), height * 0.035, _Bump);
 
     float heat = life.x;
     float flash = life.y;
-    half3 emission = _VeinColor.rgb * (half)(vein * rigid * (_VeinGlow * (0.03 + 0.4 * near) + flash * _FlashGlow));
-    emission += _VeinColor.rgb * (half)(cyst * (_VeinGlow * (0.04 + 0.6 * near * near + 3.2 * heat) + flash * _FlashGlow));
-    emission += _VeinColor.rgb * (half)(crease * rigid * (1.0 - bone) * flash * _FlashGlow * 0.12);
+    float pulse = saturate(heat);
+    float swellGlow = _VeinGlow * 0.04;
+    float cystPulse = saturate(pulse + swellGlow);
+    float cystVein = smoothstep(0.88, 0.97, 1.0 - abs(BlightNoise3(p * 4.1 + 23.0) * 2.0 - 1.0));
+    half3 cystAlbedo = _CystColor.rgb * (half)lerp(0.85, 1.1, fine);
+    cystAlbedo = lerp(cystAlbedo, _VeinColor.rgb, (half)(cystVein * (0.3 + 0.7 * cystPulse)));
+    flesh = lerp(flesh, cystAlbedo, (half)cyst);
+
+    float sacVein = smoothstep(0.9, 0.975, 1.0 - abs(BlightNoise3(p * 3.3 + 9.0) * 2.0 - 1.0));
+    half3 boneAlbedo = _BoneColor.rgb * (half)lerp(0.76, 1.06, fine) * (half)lerp(0.82, 1.04, lumps);
+    boneAlbedo = lerp(boneAlbedo, _SacVeinColor.rgb, (half)(sacVein * 0.8));
+    half3 albedo = lerp(flesh, boneAlbedo, (half)bone) * _BaseColor.rgb;
+
+    float wet = saturate(swollen * 0.8 + crease * 0.5 + flex * 0.45 + 0.15);
+    half smoothness = (half)lerp(_DrySmoothness, _WetSmoothness, wet);
+    smoothness = lerp(smoothness, (half)0.68, (half)bone);
+    smoothness = lerp(smoothness, (half)min(_CystSmoothness + 0.07 * cystPulse, 0.95), (half)cyst);
+
+    float height = lumps * 0.6 + knot * 0.5 + fine * 0.12 - vein * 0.25 + rib * ribbed * 0.4 + cyst * 0.35 - sacVein * bone * 0.2;
+    bumpedNormalWS = BlightBumpNormal(positionWS, normalize(normalWS), height * 0.035, _Bump);
+
+    half3 emission = _VeinColor.rgb * (half)(cyst * (swellGlow + _CystPulseGlow * pulse * pulse));
+    emission += _VeinColor.rgb * (half)(flash * _FlashGlow * (vein * rigid * 0.6 + cyst * 0.4));
 
     albedo = BlightGloomShade(albedo, restWS.z, (half)_BlightGloomFlesh.x);
     half ash = saturate(_Ash);

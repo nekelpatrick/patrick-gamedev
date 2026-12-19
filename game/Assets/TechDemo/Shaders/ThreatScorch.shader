@@ -2,17 +2,17 @@ Shader "TechDemo/ThreatScorch"
 {
     Properties
     {
-        _EmberColor ("Rim Ember", Color) = (0.8, 0.5, 0.3, 1)
-        _CrackColor ("Crack Ember", Color) = (0.74, 0.38, 0.18, 1)
+        _EmberColor ("Rim Bone", Color) = (0.62, 0.55, 0.45, 1)
+        _CrackColor ("Crack Vein", Color) = (0.29, 0.11, 0.1, 1)
         _SootColor ("Soot", Color) = (0.03, 0.025, 0.02, 1)
-        _AshColor ("Ash", Color) = (0.1, 0.095, 0.09, 1)
+        _AshColor ("Wet Fleck", Color) = (0.05, 0.038, 0.03, 1)
         _Scorch ("Scorch Base, Behind, Crack, Rim", Vector) = (0.1, 0.42, 0.25, 0.4)
         _Glow ("Rim, Front, Crack, Flash", Vector) = (0.5, 0.3, 0.5, 0.12)
         _HeatRange ("Day Heat, Night Heat, Day Peak, Night Peak", Vector) = (0.6, 0.75, 0.7, 0.4)
         _NightLook ("Night Soot, Day Ash, Night Ash, Night Rim Break", Vector) = (1.5, 0.3, 0.8, 0.9)
         _Widths ("Rim, Front, Soft, Crack", Vector) = (0.06, 0.05, 0.35, 0.045)
         _CrackScale ("Crack Cells Per Metre", Float) = 2
-        _Lane ("Lane Rim Floor, Lane Trail", Vector) = (0.75, 0.16, 0, 0)
+        _Lane ("Lane Rim Floor, Lane Trail", Vector) = (0.75, 0.05, 0, 0)
         _Height ("Full Rise, Gone Rise, Below", Vector) = (0.8, 1.3, 0.4, 0)
         [HideInInspector] _Threat ("Fill, Lane, Size, Half Width", Vector) = (0, 0, 1, 0)
         [HideInInspector] _Night ("Night", Float) = 0
@@ -204,7 +204,7 @@ Shader "TechDemo/ThreatScorch"
                 half3 sootColor = lerp(_SootColor.rgb, _AshColor.rgb, ashFleck * lerp(_NightLook.y, _NightLook.z, night));
 
                 float heat = lerp(_HeatRange.x, _HeatRange.y, night);
-                half3 rimColor = lerp(_EmberColor.rgb, _CrackColor.rgb, night);
+                half3 rimColor = _EmberColor.rgb;
                 half3 ember = rimColor * (rimHeat * _Glow.x + frontLine * _Glow.y)
                     + _CrackColor.rgb * (crackHeat * _Glow.z + flash * behind * mottle * _Glow.w * (1.0 - night))
                     + _CrackColor.rgb * (lane * behind * lerp(0.6, 1.0, mottle) * _Lane.y);

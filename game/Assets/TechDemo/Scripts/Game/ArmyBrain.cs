@@ -418,6 +418,10 @@ namespace TechDemo
                 return;
             }
             var target = unit.HasTarget && !unit.Arriving && !unit.Returning ? unit.Target : null;
+            if (target == null && HoldWall(unit, speed, deltaTime))
+            {
+                return;
+            }
             if (target == null)
             {
                 UnitMotion.Approach(_roster, unit, home, speed, 0.25f, deltaTime);
@@ -516,6 +520,31 @@ namespace TechDemo
             }
         }
 
+        private bool HoldWall(Unit unit, float speed, float deltaTime)
+        {
+            var walls = _game != null ? _game.Walls : null;
+            if (walls == null || (unit.Kind != UnitKind.Templar && unit.Kind != UnitKind.Aldeao) || unit.Arriving || !walls.HoldSpot(unit.Slot, out var spot, out var cyst))
+            {
+                return false;
+            }
+            if ((spot - unit.Position).sqrMagnitude > 0.36f)
+            {
+                UnitMotion.Approach(_roster, unit, spot, speed, 0.25f, deltaTime);
+                return true;
+            }
+            UnitMotion.Brake(unit, deltaTime);
+            UnitMotion.Turn(unit, cyst - unit.Position, deltaTime);
+            if (walls.Pulsing && unit.AttackCooldown <= 0f)
+            {
+                unit.Skill = 0;
+                unit.Action = UnitAction.Windup;
+                unit.ActionTime = 0f;
+                UnitMotion.FaceNow(unit, cyst);
+                unit.Card.PlayAttack(new Vector3(unit.Facing.x, 0f, unit.Facing.y), unit.Tuning.Windup);
+            }
+            return true;
+        }
+
         private void StartWindup(Unit unit, Unit target)
         {
             unit.Action = UnitAction.Windup;
@@ -574,6 +603,7 @@ namespace TechDemo
             }
             var peasant = unit.Kind == UnitKind.Aldeao;
             var hits = _combat.Sweep(unit, unit.Position, unit.Facing, unit.Tuning.Reach + 0.3f, _meleeArc, unit.Tuning.Damage, unit.Tuning.Knock, 0f, 0.15f, Team.Rust, false);
+            hits += _game != null && _game.Walls != null ? _game.Walls.Strike(unit.Position, unit.Facing, unit.Tuning.Reach + 0.6f, _meleeArc, null, hits > 0) : 0;
             _combat.Effect(VfxKind.Slash, unit.World + Vector3.up * (unit.Card.Height * 0.5f) + facing3 * 0.7f, facing3, peasant ? 0.45f : 0.6f);
             if (hits == 0)
             {

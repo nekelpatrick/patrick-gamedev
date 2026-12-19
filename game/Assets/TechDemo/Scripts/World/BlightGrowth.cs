@@ -12,7 +12,8 @@ namespace TechDemo
         private const float Tau = Mathf.PI * 2f;
         private const float GridStep = 0.9f;
         private const float VeinReach = 42f;
-        private const float EdgeX = 29.5f;
+        private const float EdgeX = WorldLayout.HalfWidth - 2.5f;
+        private const float S = WorldLayout.Scale;
         private const int VeinCap = 34;
         private const int SparseCount = 8;
         private const float ShadowSize = 0.55f;
@@ -267,7 +268,7 @@ namespace TechDemo
                 {
                     var angle = -Mathf.PI * 0.5f + random.Range(-1.1f, 1.1f) + (m == 1 ? Mathf.PI * random.Range(0.6f, 1.4f) : 0f);
                     var outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                    var foot = new Vector3(host.x, 0f, host.y) + outward * (host.z * random.Range(0.75f, 1.05f));
+                    var foot = new Vector3(host.x * S, 0f, host.y * S) + outward * (host.z * random.Range(0.75f, 1.05f));
                     var size = random.Range(0.42f, 0.68f);
                     if (!Usable(foot, size))
                     {
@@ -284,7 +285,7 @@ namespace TechDemo
                 var cart = _carts[i];
                 var along = Quaternion.Euler(0f, cart.z, 0f) * Vector3.right;
                 var side = new Vector3(-along.z, 0f, along.x);
-                var center = new Vector3(cart.x, 0f, cart.y) + along * 0.6f;
+                var center = new Vector3(cart.x * S, 0f, cart.y * S) + along * 0.6f;
                 var foot = center + side * random.Range(-0.5f, 0.5f) + along * random.Range(-0.4f, 0.4f);
                 var size = random.Range(0.48f, 0.62f);
                 if (!Usable(foot, 0.1f))
@@ -298,7 +299,7 @@ namespace TechDemo
             }
             for (var i = 0; i < _stems.Length; i++)
             {
-                var stem = _stems[i];
+                var stem = _stems[i] * S;
                 var foot = new Vector3(stem.x + random.Range(-0.2f, 0.2f), 0f, stem.y - random.Range(0.25f, 0.45f));
                 var size = random.Range(0.36f, 0.5f);
                 if (!Usable(foot, 0.1f) || random.Value() < 0.2f)

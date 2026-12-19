@@ -61,6 +61,40 @@ namespace TechDemo.Tests
         }
 
         [Test]
+        public void SplitHighlights_TakenGrade_NeutralNotCopper()
+        {
+            var tint = LightingPalette.SplitHighlights;
+            Assert.LessOrEqual(tint.r - tint.b, 0.03f);
+            Assert.GreaterOrEqual(tint.r, tint.g);
+            Assert.GreaterOrEqual(tint.g, tint.b);
+            Assert.AreEqual(tint.r, LightingPalette.Campos.Highlights.r, 1e-5f);
+        }
+
+        [Test]
+        public void TakenAmbient_GloomAndCold_NeutralAndLiftedForWetMud()
+        {
+            var looks = new[] { LightingPalette.Gloom, LightingPalette.Cold };
+            for (var i = 0; i < looks.Length; i++)
+            {
+                var look = looks[i];
+                Assert.Less(look.Sky.maxColorComponent - look.Sky.b, 0.03f, "look " + i + " sky warms the blight to copper");
+                Assert.Less(look.Equator.maxColorComponent - look.Equator.b, 0.03f, "look " + i + " equator warms the blight to copper");
+                Assert.Greater(Luma(look.Sky), 1f, "look " + i + " leaves the mud a void");
+                Assert.GreaterOrEqual(look.Exposure, 0.95f, "look " + i + " crushes the mud");
+            }
+        }
+
+        [Test]
+        public void Lantern_Light_StaysGoldButSoft()
+        {
+            var lantern = GamePalette.Lantern;
+            Color.RGBToHSV(lantern, out var hue, out var saturation, out _);
+            Assert.Greater(lantern.r, lantern.b, "the lantern lost its gold");
+            Assert.LessOrEqual(saturation, 0.4f, "the lantern paints the roots copper");
+            Assert.Greater(hue * 360f, 25f);
+        }
+
+        [Test]
         public void RegionTone_Blend_InsideTheAldeia_IsTheAldeiaMood()
         {
             var moods = LightingPalette.TakenMoods();
@@ -217,6 +251,21 @@ namespace TechDemo.Tests
             Assert.AreEqual(5.6f, DemoLighting.Aperture(300f, 0.6f, focus), 0.1f);
             Assert.AreEqual(1.7f, DemoLighting.Aperture(300f, 2f, focus), 0.1f);
             Assert.Greater(DemoLighting.Aperture(300f, 0.6f, focus), DemoLighting.Aperture(300f, 2f, focus) * 3f);
+        }
+
+        [Test]
+        public void DemoLighting_ChromaticAberration_OffSoWetEdgesDoNotFringeCopper()
+        {
+            var host = new GameObject("Lens");
+            try
+            {
+                var data = new UnityEditor.SerializedObject(host.AddComponent<DemoLighting>());
+                Assert.AreEqual(0f, data.FindProperty("_chromaticAberration").floatValue, "the lens splits glossy blight edges into copper and blue");
+            }
+            finally
+            {
+                Object.DestroyImmediate(host);
+            }
         }
 
         [Test]

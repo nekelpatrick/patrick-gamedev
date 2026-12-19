@@ -196,7 +196,7 @@ namespace TechDemo
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.9f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.9f, 1.8f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.2f, 0.19f, 0.185f, 0.75f), new Color(0.3f, 0.29f, 0.28f, 0.6f));
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.09f, 0.07f, 0.058f, 0.7f), new Color(0.14f, 0.11f, 0.09f, 0.55f));
             main.gravityModifier = -0.035f;
             main.maxParticles = 220;
             var emission = system.emission;
@@ -235,7 +235,7 @@ namespace TechDemo
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 2.2f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.09f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.16f, 0.155f, 0.15f, 1f), new Color(0.42f, 0.4f, 0.38f, 1f));
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.06f, 0.045f, 0.038f, 1f), new Color(0.13f, 0.095f, 0.075f, 1f));
             main.gravityModifier = 0.05f;
             main.maxParticles = 320;
             var emission = system.emission;

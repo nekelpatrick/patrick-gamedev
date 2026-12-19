@@ -109,7 +109,7 @@ namespace TechDemo
         [SerializeField] private FilmGrainLookup _grainType = FilmGrainLookup.Thin1;
         [SerializeField] private float _grainIntensity = 0.16f;
         [SerializeField] private float _grainResponse = 0.8f;
-        [SerializeField] private float _chromaticAberration = 0.05f;
+        [SerializeField] private float _chromaticAberration = 0f;
 
         [Header("Depth of field")]
         [SerializeField] private float _defaultFocusDistance = LightingPalette.DefaultFocusDistance;
@@ -129,6 +129,7 @@ namespace TechDemo
         [SerializeField] private float _flashTint = 0.35f;
         [SerializeField] private float _flashMinSeconds = 0.05f;
         [SerializeField] private float _maxExposureBoost = 0.5f;
+        [SerializeField] private float _reflectionIntensity = 0.3f;
 
         private readonly float[] _regionProgress = new float[WorldLayout.RegionCount];
         private readonly bool[] _regionLit = new bool[WorldLayout.RegionCount];
@@ -238,6 +239,7 @@ namespace TechDemo
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientIntensity = 1f;
+            RenderSettings.reflectionIntensity = _reflectionIntensity;
             RenderSettings.fog = true;
             RenderSettings.fogMode = LightingPalette.Fog;
             _built = true;

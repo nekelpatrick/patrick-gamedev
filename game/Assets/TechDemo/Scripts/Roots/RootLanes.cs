@@ -9,6 +9,7 @@ namespace TechDemo
         public const float SideHalfWidth = 1f;
         public const int MaxSideLanes = 2;
         private const float WallGap = 0.9f;
+        private const float S = WorldLayout.Scale;
 
         public static Vector2[] MainStops(int region)
         {
@@ -19,11 +20,11 @@ namespace TechDemo
             switch (region)
             {
                 case 0:
-                    return new[] { new Vector2(0f, WorldLayout.Camp.z + WorldLayout.CampRadius - 1f), east, new Vector2(-3f, maxZ - WallGap) };
+                    return new[] { new Vector2(0f, WorldLayout.Camp.z + WorldLayout.CampRadius - 1f), east, new Vector2(-3f * S, maxZ - WallGap) };
                 case 1:
-                    return new[] { new Vector2(-3f, minZ + WallGap), east, new Vector2(8f, maxZ - WallGap) };
+                    return new[] { new Vector2(-3f * S, minZ + WallGap), east, new Vector2(8f * S, maxZ - WallGap) };
                 default:
-                    return new[] { new Vector2(8f, minZ + WallGap), east, new Vector2(2f, maxZ - WallGap) };
+                    return new[] { new Vector2(8f * S, minZ + WallGap), east, new Vector2(2f * S, maxZ - WallGap) };
             }
         }
 

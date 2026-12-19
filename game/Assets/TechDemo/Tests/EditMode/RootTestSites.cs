@@ -22,8 +22,9 @@ namespace TechDemo.Tests
             }
             for (var i = 0; i < Survivors.Length; i++)
             {
-                site.KeepOuts.Add(new Vector3(Survivors[i].x, Survivors[i].y, 1.7f));
-                site.Survivors.Add(Survivors[i]);
+                var survivor = new Vector3(Survivors[i].x * WorldLayout.Scale, Survivors[i].y * WorldLayout.Scale, Survivors[i].z);
+                site.KeepOuts.Add(new Vector3(survivor.x, survivor.y, 1.7f));
+                site.Survivors.Add(survivor);
             }
             return site;
         }

@@ -5,7 +5,7 @@ namespace TechDemo
 {
     public sealed class RegionPoints
     {
-        private const float ValleyHalfWidth = 29f;
+        private const float ValleyHalfWidth = WorldLayout.HalfWidth - 3f;
         private const float RegionInset = 1.6f;
         private const float CampClearance = 12f;
 

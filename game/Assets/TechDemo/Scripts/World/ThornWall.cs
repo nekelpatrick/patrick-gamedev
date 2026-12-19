@@ -5,7 +5,7 @@ namespace TechDemo
 {
     public sealed class ThornWall
     {
-        private const float HalfSpan = 36f;
+        private const float HalfSpan = WorldLayout.HalfWidth + 4f;
         private const float SegmentWidth = 6f;
         private const float SweepSeconds = 0.9f;
         private const float FadeSeconds = 3f;
@@ -74,7 +74,7 @@ namespace TechDemo
                 if (side)
                 {
                     var inner = Mathf.Sign(x) * (Mathf.Abs(x) - SegmentWidth * 0.5f + 0.6f);
-                    var outer = Mathf.Sign(x) * Mathf.Min(31.4f, Mathf.Abs(x) + SegmentWidth * 0.5f);
+                    var outer = Mathf.Sign(x) * Mathf.Min(WorldLayout.HalfWidth - 0.6f, Mathf.Abs(x) + SegmentWidth * 0.5f);
                     kit.Obstacles.AddLine(new Vector3(inner, 0f, z), new Vector3(outer, 0f, z), 1.6f);
                 }
             }

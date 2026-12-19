@@ -85,6 +85,18 @@ namespace TechDemo
             }
         }
 
+        internal void Attach(Renderer extra)
+        {
+            if (extra == null || _renderers == null)
+            {
+                return;
+            }
+            var grown = new Renderer[_renderers.Length + 1];
+            System.Array.Copy(_renderers, grown, _renderers.Length);
+            grown[_renderers.Length] = extra;
+            _renderers = grown;
+        }
+
         internal void SetShown(bool shown)
         {
             for (int i = 0; i < _renderers.Length; i++)

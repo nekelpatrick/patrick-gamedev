@@ -81,7 +81,13 @@ namespace TechDemo
         [SerializeField] private float _swordLength = 0.92f;
         [SerializeField] private float _gripInset = 0.04f;
         [SerializeField] private float _lanternDrop = 0.34f;
+        [SerializeField] private Color _eyeColor = new Color(1f, 0.32f, 0.06f, 1f);
+        [SerializeField] private float _eyeGlow = 6f;
+        [SerializeField] private Vector3 _eyeFit = new Vector3(0.024f, 0.06f, 0.075f);
+        [SerializeField] private float _eyeRadius = 0.017f;
 
+        private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static int _bakeCount;
         private readonly List<Object> _owned = new List<Object>(8);
         private Scene _bake;
@@ -99,6 +105,8 @@ namespace TechDemo
         private Material _propMaterial;
         private Mesh _swordMesh;
         private Mesh _lanternMesh;
+        private Mesh _eyeMesh;
+        private Material _eyeMaterial;
         private uint _renderingLayers = 1u;
         private int _modelled;
 
@@ -261,7 +269,7 @@ namespace TechDemo
             }
             if (rig == null)
             {
-                rig = CreateRig(data, root);
+                rig = CreateRig(data, root, true);
                 if (rig == null)
                 {
                     return null;
@@ -321,7 +329,6 @@ namespace TechDemo
             {
                 return;
             }
-            vfx.Play(VfxKind.Embers, center, Vector3.up, 0.6f + 0.2f * height);
             vfx.Play(VfxKind.Dust, new Vector3(center.x, 0.05f, center.z), Vector3.up, 0.6f + 0.25f * height);
             vfx.Play(VfxKind.RustFlakes, center, Vector3.up, 0.6f);
         }
@@ -418,8 +425,9 @@ namespace TechDemo
             var style = CardKindStyle.For(kind);
             var data = new ModelKind(kind, prefab);
             data.Rust = style.Rust;
-            data.Tone = new ModelTone(_cards != null ? _cards.TeamTone(style.Rust) : Color.white, _owned, DrawOrder.Units);
+            data.Tone = new ModelTone((_cards != null ? _cards.TeamTone(style.Rust) : Color.white) * CardKindTraits.BodyLift(kind) * CardKindTraits.BodyTint(kind), _owned, DrawOrder.Units);
             data.DarkFlash = CardKindTraits.DarkFlash(kind);
+            data.Eyes = CardKindTraits.EmberEyes(kind);
             data.Prop = CardKindTraits.HeldProp(kind);
             data.ArmProp = CardKindTraits.ArmProp(kind);
             data.Shamble = CardKindTraits.For(kind).Gait == CardGait.Shamble;
@@ -437,7 +445,7 @@ namespace TechDemo
             {
                 data.Clips[ModelKind.IdleSlot] = data.Clips[ModelKind.WalkSlot];
             }
-            var probe = CreateRig(data, _pool);
+            var probe = CreateRig(data, _pool, true);
             if (probe == null)
             {
                 return null;
@@ -484,7 +492,7 @@ namespace TechDemo
             return data;
         }
 
-        private ModelRig CreateRig(ModelKind data, Transform parent)
+        private ModelRig CreateRig(ModelKind data, Transform parent, bool live = false)
         {
             var instance = Object.Instantiate(data.Prefab, parent, false);
             instance.name = data.Prefab.name;
@@ -497,6 +505,10 @@ namespace TechDemo
             rig.Prop = Hold(data.Prop, instance.transform, animator, data.HandFit);
             rig.ArmProp = Hold(data.ArmProp, instance.transform, animator, data.ArmFit);
             rig.Cache(_renderingLayers, data.Tone);
+            if (live && data.Eyes)
+            {
+                Eyes(rig, instance.transform, animator);
+            }
             if (rig.Animator == null)
             {
                 Object.Destroy(instance);
@@ -815,6 +827,63 @@ namespace TechDemo
                 _propMaterial = Resources.Load<Material>(DemoPaths.IronMaterial);
             }
             return _propMaterial;
+        }
+
+        private void Eyes(ModelRig rig, Transform root, Animator animator)
+        {
+            var head = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            var mesh = EyeMesh();
+            var material = EyeMaterial();
+            if (head == null || mesh == null || material == null)
+            {
+                return;
+            }
+            var local = root.InverseTransformPoint(head.position);
+            var height = Mathf.Max(0.1f, local.y);
+            var host = new GameObject("Ember Eyes");
+            var place = host.transform;
+            place.SetPositionAndRotation(root.TransformPoint(local + new Vector3(0f, _eyeFit.y * height, _eyeFit.z * height)), root.rotation);
+            place.localScale = Vector3.one * (height * root.lossyScale.x);
+            place.SetParent(head, true);
+            host.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = host.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.renderingLayerMask = _renderingLayers;
+            rig.Attach(renderer);
+        }
+
+        private Mesh EyeMesh()
+        {
+            if (_eyeMesh == null)
+            {
+                var builder = new MeshBuilder();
+                builder.Begin(1);
+                builder.Rock(new Vector3(-_eyeFit.x, 0f, 0f), Vector3.one * _eyeRadius, 1, 0f, 0f);
+                builder.Rock(new Vector3(_eyeFit.x, 0f, 0f), Vector3.one * _eyeRadius, 2, 0f, 0f);
+                _eyeMesh = builder.ToMesh("Ember Eyes");
+                _owned.Add(_eyeMesh);
+            }
+            return _eyeMesh;
+        }
+
+        private Material EyeMaterial()
+        {
+            if (_eyeMaterial == null)
+            {
+                var source = Resources.Load<Material>(DemoPaths.Materials + "FxGlow");
+                if (source == null)
+                {
+                    return null;
+                }
+                _eyeMaterial = new Material(source);
+                _eyeMaterial.name = "Ember Eyes";
+                _eyeMaterial.SetTexture(BaseMapId, null);
+                _eyeMaterial.SetColor(BaseColorId, new Color(_eyeColor.r * _eyeGlow, _eyeColor.g * _eyeGlow, _eyeColor.b * _eyeGlow, 1f));
+                _owned.Add(_eyeMaterial);
+            }
+            return _eyeMaterial;
         }
 
         public static Mesh BuildSword(MeshBuilder mesh, float length)

@@ -12,7 +12,7 @@ namespace TechDemo
 
         public static readonly Color Cold = new Color(0.7f, 0.69f, 0.67f, 1f);
         public static readonly Color MoonFill = new Color(0.46f, 0.46f, 0.47f, 1f);
-        public static readonly Color Fog = new Color(0.3f, 0.3f, 0.31f, 0.07f);
+        public static readonly Color Fog = new Color(0.16f, 0.135f, 0.115f, 0.07f);
 
         public static float MinZ => WorldLayout.RegionMinZ(Region);
 

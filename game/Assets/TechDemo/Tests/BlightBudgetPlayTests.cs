@@ -14,8 +14,8 @@ namespace TechDemo.Tests
         private const string RunnerAssembly = "UnityEngine.TestRunner";
         private const float LoadTimeout = 30f;
         private const int TriangleBudget = 5500000;
-        private const int SubmeshBudget = 1300;
-        private const int RootTriangleBudget = 1500000;
+        private const int SubmeshBudget = 1600;
+        private const int RootTriangleBudget = 2000000;
 
         private readonly List<GameObject> _parked = new List<GameObject>();
         private readonly HashSet<GameObject> _before = new HashSet<GameObject>();

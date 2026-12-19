@@ -6,8 +6,8 @@ namespace TechDemo
     internal sealed class RootLaneFinder
     {
         private const float Cell = 1f;
-        private const float EdgeX = 30f;
-        private const int Columns = 62;
+        private const float EdgeX = WorldLayout.HalfWidth - 2f;
+        private const int Columns = (int)((EdgeX + 1f) * 2f / Cell);
 
         private readonly RootSite _site;
         private readonly float[] _cost;

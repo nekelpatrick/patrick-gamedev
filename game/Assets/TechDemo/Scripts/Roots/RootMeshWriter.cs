@@ -11,6 +11,14 @@ namespace TechDemo
         public const byte InertRigid = 255;
         public const int RootSubmesh = 0;
         public const int TarSubmesh = 1;
+        public const float SmoothBand = 0f;
+        public const float RibbedBand = 2f;
+        public const float SacBand = 4f;
+        public const float MudBand = 6f;
+        public const int SmoothFlag = 0;
+        public const int RibbedFlag = 1;
+        public const int SacFlag = 2;
+        public const int MudFlag = 3;
         private const float Tau = Mathf.PI * 2f;
 
         private readonly List<Vector3> _vertices = new List<Vector3>(65536);
@@ -30,10 +38,30 @@ namespace TechDemo
 
         public void Strand(List<RootNode> nodes, RootStrand strand, float twist)
         {
-            Tube(nodes, strand, twist, false, default(Color32));
+            Tube(nodes, strand, twist, false, default(Color32), Ribbed(strand.Kind, twist) ? RibbedBand : SmoothBand);
         }
 
         public void Tube(List<RootNode> nodes, RootStrand strand, float twist, bool fixedColor, Color32 fixedPaint)
+        {
+            Tube(nodes, strand, twist, fixedColor, fixedPaint, SmoothBand);
+        }
+
+        public static bool Ribbed(byte kind, float twist)
+        {
+            if (kind == RootStrand.Twig || kind == RootStrand.Climb)
+            {
+                return false;
+            }
+            var share = kind == RootStrand.Branch ? 0.45f : 0.62f;
+            return WorldNoise.Hash(Mathf.RoundToInt(twist * 10f), 4211) < share;
+        }
+
+        public static int BandOf(float v)
+        {
+            return Mathf.FloorToInt(v * 0.5f + 0.25f);
+        }
+
+        public void Tube(List<RootNode> nodes, RootStrand strand, float twist, bool fixedColor, Color32 fixedPaint, float band)
         {
             var count = strand.Count;
             if (count < 2)
@@ -93,7 +121,7 @@ namespace TechDemo
                     _vertices.Add(node.Position + b * (cos * wide * lump) + n * (sin * deep * lump));
                     _normals.Add((b * (cos * deep) + n * (sin * wide)).normalized);
                     _colors.Add(color);
-                    _uvs.Add(new Vector2(_along[i], (float)j / sides));
+                    _uvs.Add(new Vector2(_along[i], band + (float)j / sides));
                 }
             }
             var ring = sides + 1;
@@ -205,7 +233,7 @@ namespace TechDemo
                     var tilt = k == 0 ? -0.5f : (k == 3 ? 0.35f : 0f);
                     _normals.Add((Vector3.up + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * tilt).normalized);
                     _colors.Add(rim);
-                    _uvs.Add(new Vector2(s * 0.3f, k * 0.25f));
+                    _uvs.Add(new Vector2(s * 0.3f, MudBand + k * 0.25f));
                 }
             }
             var ring = segments + 1;
@@ -251,6 +279,46 @@ namespace TechDemo
                     _normals.Add((rotation * new Vector3(unit.x / radii.x, unit.y / radii.y, unit.z / radii.z)).normalized);
                     _colors.Add(color);
                     _uvs.Add(new Vector2(s * 0.2f, v));
+                }
+            }
+            var ring = segments + 1;
+            for (var r = 0; r < rings; r++)
+            {
+                var a = start + r * ring;
+                var c = a + ring;
+                for (var s = 0; s < segments; s++)
+                {
+                    _roots.Add(a + s);
+                    _roots.Add(c + s);
+                    _roots.Add(a + s + 1);
+                    _roots.Add(a + s + 1);
+                    _roots.Add(c + s);
+                    _roots.Add(c + s + 1);
+                }
+            }
+        }
+
+        public void Sac(Vector3 center, Vector3 radii, Quaternion rotation, float swell, int seed)
+        {
+            const int segments = 10;
+            const int rings = 7;
+            var start = _vertices.Count;
+            var color = new Color32(ToByte(swell), 0, 255, WallRigid);
+            var phase = WorldNoise.Hash(seed, 77) * Tau;
+            for (var r = 0; r <= rings; r++)
+            {
+                var v = (float)r / rings;
+                var phi = Mathf.Lerp(-Mathf.PI * 0.5f, Mathf.PI * 0.5f, v);
+                for (var s = 0; s <= segments; s++)
+                {
+                    var theta = Tau * s / segments;
+                    var unit = new Vector3(Mathf.Cos(phi) * Mathf.Cos(theta), Mathf.Sin(phi), Mathf.Cos(phi) * Mathf.Sin(theta));
+                    var bulge = 1f + 0.1f * Mathf.Sin(theta * 3f + phase) * Mathf.Cos(phi * 2f) + 0.06f * Mathf.Sin(theta * 5f - phase * 1.7f + phi * 3f);
+                    var local = Vector3.Scale(unit, radii) * bulge;
+                    _vertices.Add(center + rotation * local);
+                    _normals.Add((rotation * new Vector3(unit.x / radii.x, unit.y / radii.y, unit.z / radii.z)).normalized);
+                    _colors.Add(color);
+                    _uvs.Add(new Vector2(s * 0.2f, SacBand + v * 0.95f));
                 }
             }
             var ring = segments + 1;

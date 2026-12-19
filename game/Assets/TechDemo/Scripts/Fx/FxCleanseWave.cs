@@ -116,11 +116,11 @@ namespace TechDemo
             _fireColor = FxParticles.Rgba(Color.white, 1f);
             _emberColor = FxParticles.Rgba(new Color(1f, 0.8f, 0.44f), 1f);
             _smokeColor = FxParticles.Rgba(FxPalette.Soot, 0.5f);
-            _ashColor = FxParticles.Rgba(FxPalette.Ash, 0.75f);
+            _ashColor = FxParticles.Rgba(FxPalette.Char, 0.75f);
             _flakeColors = new[]
             {
-                FxParticles.Rgba(FxPalette.Rust, 1f),
-                FxParticles.Rgba(FxPalette.Ash, 1f),
+                FxParticles.Rgba(FxPalette.Rot, 1f),
+                FxParticles.Rgba(FxPalette.Char, 1f),
                 FxParticles.Rgba(FxPalette.Soot, 1f),
                 FxParticles.Rgba(new Color(0.62f, 0.6f, 0.57f), 1f)
             };
