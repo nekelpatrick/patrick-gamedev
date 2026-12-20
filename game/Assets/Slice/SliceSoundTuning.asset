@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1bc153de840a7f4f90486952389bae9, type: 3}
+  m_Name: SliceSoundTuning
+  m_EditorClassIdentifier: Slice::Slice.SliceSoundTuning
+  _master: 1
+  _voices: 28
+  _panWidth: 0.55
+  _edgeFade: 0.6
+  _edgeFloor: 0.35
+  _behindGain: 0.35
+  _topFade: 0.25
+  _pitchJitter: {x: 0.94, y: 1.06}
+  _repeatWindow: 0.06
+  _repeatLimit: 3
+  _stackGain: 0.6
+  _heroSwing: 0.75
+  _heroHeavySwing: 0.8
+  _soldierSwing: 0.35
+  _undeadSwipe: 0.55
+  _rasp: 0.32
+  _raspRange: {x: 3, y: 13}
+  _raspGap: 0.18
+  _fleshLight: 0.75
+  _fleshHeavy: 0.85
+  _armorOnHero: 0.95
+  _armorOnSoldier: 0.6
+  _mouthHit: 0.6
+  _deathUndead: 0.55
+  _deathSoldier: 0.85
+  _deathHero: 0.95
+  _rise: 0.4
+  _groan: 0.3
+  _groanGap: {x: 2.2, y: 5.5}
+  _step: 0.22
+  _stepStride: 1.35
+  _dash: 0.8
+  _mouthClosed: 0.85
+  _bell: 0.5
+  _bellDelay: 2.6
+  _bellGap: 3.4
+  _bellTolls: 3
+  _birds: 0.16
+  _birdsDelay: 6
+  _birdsGap: {x: 1.6, y: 4.5}
+  _wind: 0.2
+  _windDawn: 0.1
+  _pulse: 0.5
+  _pulseRange: {x: 5, y: 26}
+  _pulseFloor: 0.18
+  _pulsePitch: {x: 1, y: 1.3}
+  _fire: 0.36
+  _fireRange: {x: 2, y: 9}
+  _loopFade: 1.6
+  _lostFade: 0.35

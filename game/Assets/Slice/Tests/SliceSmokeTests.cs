@@ -76,7 +76,7 @@ namespace Slice.Tests
         }
 
         [UnityTest]
-        public IEnumerator HeroThirdStrike_SwingsHeavyWithMoreDamage()
+        public IEnumerator HeroStrike_ThirdInCombo_SwingsHeavyWithMoreDamage()
         {
             yield return null;
             var game = SliceGame.Instance;
@@ -90,7 +90,7 @@ namespace Slice.Tests
         }
 
         [UnityTest]
-        public IEnumerator UndeadWindup_GlowsBeforeTheBlow()
+        public IEnumerator UndeadStrike_DuringWindup_GlowsBeforeTheBlow()
         {
             Unit striker = null;
             var deadline = Time.time + 5f;
@@ -111,6 +111,50 @@ namespace Slice.Tests
             var block = new MaterialPropertyBlock();
             striker.GetComponentInChildren<Renderer>().GetPropertyBlock(block);
             Assert.That(block.GetColor("_EmissionColor").r, Is.GreaterThan(0.05f));
+        }
+
+        [UnityTest]
+        public IEnumerator Sound_SceneLoaded_EveryBankHasClipsAndLoopsPlay()
+        {
+            yield return null;
+            var sound = Object.FindAnyObjectByType<SliceSound>();
+            Assert.That(sound, Is.Not.Null);
+            Assert.That(sound.EmptyBanks, Is.EqualTo(0));
+            Assert.That(sound.LoopsPlaying, Is.EqualTo(3));
+        }
+
+        [UnityTest]
+        public IEnumerator Sound_HeroStrikesUndead_PlaysSwingAndHit()
+        {
+            var game = SliceGame.Instance;
+            var sound = Object.FindAnyObjectByType<SliceSound>();
+            Unit target = null;
+            var deadline = Time.time + 8f;
+            while (target == null && Time.time < deadline)
+            {
+                yield return null;
+                foreach (var unit in Object.FindObjectsByType<Unit>())
+                {
+                    if (unit.Faction == Faction.Blight && !unit.IsDead && unit.CanAct)
+                    {
+                        target = unit;
+                        break;
+                    }
+                }
+            }
+            Assert.That(target, Is.Not.Null);
+            var aim = target.Position - game.Hero.Position;
+            aim.y = 0f;
+            var body = game.Hero.GetComponent<CharacterController>();
+            body.enabled = false;
+            game.Hero.transform.position = target.Position - aim.normalized * 1.2f;
+            body.enabled = true;
+            var before = sound.Played;
+            var step = game.Tuning.Combo(0);
+            Assert.That(game.Hero.TryAttack(aim, step, 0, 0f), Is.True);
+            Assert.That(sound.Played, Is.GreaterThan(before));
+            game.ResolveMelee(game.Hero, aim.normalized);
+            Assert.That(sound.Played, Is.GreaterThanOrEqualTo(before + 2));
         }
 
         [UnityTest]

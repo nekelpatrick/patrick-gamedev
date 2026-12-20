@@ -78,11 +78,11 @@ namespace Slice
             var tuning = game.Tuning;
             if (tuning.ComboLength == 0)
             {
-                return _unit.TryAttack(AutoAim(game, move, out _));
+                return _unit.TryAttack(AutoAim(game, move, _unit.Stats.Range, out _));
             }
             var index = Time.time <= _comboUntil ? _comboIndex : 0;
             var step = tuning.Combo(index);
-            var aim = AutoAim(game, move, out var distance);
+            var aim = AutoAim(game, move, step.Range, out var distance);
             var lunge = distance < 0f ? step.Lunge * tuning.WhiffLunge : Mathf.Clamp(distance - tuning.LungeStopShort, 0f, step.Lunge);
             if (!_unit.TryAttack(aim, step, index, lunge))
             {
@@ -139,7 +139,7 @@ namespace Slice
             }
         }
 
-        private Vector3 AutoAim(SliceGame game, Vector3 move, out float distance)
+        private Vector3 AutoAim(SliceGame game, Vector3 move, float range, out float distance)
         {
             var target = game.NearestEnemy(_unit, game.Tuning.AutoAimRange);
             if (target != null)
@@ -154,7 +154,7 @@ namespace Slice
             {
                 var toMouth = mouth.Position - _unit.Position;
                 toMouth.y = 0f;
-                var reach = _unit.Stats.Range + mouth.Radius + 0.5f;
+                var reach = range + mouth.Radius + 0.5f;
                 if (toMouth.sqrMagnitude < reach * reach)
                 {
                     distance = Mathf.Max(0f, toMouth.magnitude - mouth.Radius);

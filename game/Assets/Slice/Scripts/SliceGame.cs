@@ -18,6 +18,7 @@ namespace Slice
         [SerializeField] private Light _sun;
         [SerializeField] private Light _lantern;
         [SerializeField] private SliceFx _fx;
+        [SerializeField] private SliceSound _sound;
 
         private readonly List<Unit> _order = new List<Unit>(16);
         private readonly List<Unit> _blight = new List<Unit>(48);
@@ -153,6 +154,10 @@ namespace Slice
                     {
                         _fx.Rise(position);
                     }
+                    if (riseTime > 0f && _sound != null)
+                    {
+                        _sound.Rise(position);
+                    }
                     return true;
                 }
             }
@@ -166,6 +171,10 @@ namespace Slice
             var cosHalf = Mathf.Cos(attacker.SwingArc * 0.5f * Mathf.Deg2Rad);
             var heavy = attacker.SwingHeavy;
             var hits = 0;
+            if (_sound != null && attacker.Faction == Faction.Blight)
+            {
+                _sound.Strike(attacker);
+            }
             var enemies = Enemies(attacker.Faction);
             for (var i = enemies.Count - 1; i >= 0; i--)
             {
@@ -185,6 +194,10 @@ namespace Slice
                         var direction = away.sqrMagnitude > 0.0001f ? away.normalized : aim;
                         _fx.Hit(target + Vector3.up * _tuning.HitHeight - direction * _tuning.HitInset, direction, enemy.Faction == Faction.Blight ? HitKind.Flesh : HitKind.Armor, heavy);
                     }
+                    if (_sound != null)
+                    {
+                        _sound.Hit(target, enemy, heavy);
+                    }
                 }
             }
             if (attacker == _hero && _mouth.IsOpen && InReach(origin, aim, _mouth.Position, range + _mouth.Radius, Mathf.Min(cosHalf, 0.2f)))
@@ -197,6 +210,10 @@ namespace Slice
                     toHero.y = 0f;
                     var outward = toHero.sqrMagnitude > 0.0001f ? toHero.normalized : -aim;
                     _fx.MouthHit(_mouth.Position + outward * (_mouth.Radius * _tuning.MouthHitRadius) + Vector3.up * _tuning.MouthHitHeight, -outward);
+                }
+                if (_sound != null)
+                {
+                    _sound.MouthHit(_mouth.Position);
                 }
             }
             if (hits > 0 && attacker == _hero)
@@ -211,6 +228,18 @@ namespace Slice
             if (_fx != null)
             {
                 _fx.Dash(unit.Position, direction);
+            }
+            if (_sound != null)
+            {
+                _sound.Dash(unit);
+            }
+        }
+
+        public void OnSwing(Unit unit)
+        {
+            if (_sound != null)
+            {
+                _sound.Swing(unit);
             }
         }
 
@@ -246,6 +275,10 @@ namespace Slice
             {
                 _fx.Death(unit.Position);
             }
+            if (_sound != null)
+            {
+                _sound.Death(unit);
+            }
             if (unit.Faction == Faction.Blight)
             {
                 _kills++;
@@ -278,6 +311,10 @@ namespace Slice
             if (_fx != null)
             {
                 _fx.MouthClosed(_mouth.Position, _mouth.Radius);
+            }
+            if (_sound != null)
+            {
+                _sound.MouthClosed(_mouth.Position);
             }
             _hud.ShowWon();
         }

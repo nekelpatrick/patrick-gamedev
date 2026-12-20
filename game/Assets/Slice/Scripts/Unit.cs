@@ -126,6 +126,7 @@ namespace Slice
             StartSwing(aim, (_attackIndex & 1) == 0 ? 0 : 1, s.AttackTime, s.HitAt, s.Cooldown, lunge);
             SetSwing(s.Damage, s.Range, s.Arc, s.Knockback, 1f, _tuning.HitStop, _tuning.ShakeOnHit, false);
             _attackIndex++;
+            AnnounceSwing();
             return true;
         }
 
@@ -138,7 +139,17 @@ namespace Slice
             var state = index >= 2 && !_hasFinisher ? index & 1 : Mathf.Min(index, 2);
             StartSwing(aim, state, step.AttackTime, step.HitAt, step.Cooldown, lunge);
             SetSwing(step.Damage, step.Range, step.Arc, step.Knockback, step.Stagger, step.HitStop, step.Shake, index >= 2);
+            AnnounceSwing();
             return true;
+        }
+
+        private void AnnounceSwing()
+        {
+            var game = SliceGame.Instance;
+            if (game != null)
+            {
+                game.OnSwing(this);
+            }
         }
 
         private bool CanStartAttack()

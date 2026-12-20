@@ -125,23 +125,31 @@ namespace Slice.Editor
                 var offset = tuning.CameraOffset;
                 camera.transform.SetPositionAndRotation(at + offset, Quaternion.LookRotation(-offset));
             }
-            var target = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            camera.targetTexture = target;
-            camera.Render();
-            camera.Render();
-            RenderTexture.active = target;
-            var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
-            image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
-            image.Apply();
             var output = CommandLine.Value("-snapOut");
             if (string.IsNullOrEmpty(output))
             {
                 output = Path.GetFullPath(Path.Combine(Application.dataPath, "../../slice-snap.png"));
             }
-            File.WriteAllBytes(output, image.EncodeToPNG());
-            camera.targetTexture = null;
-            RenderTexture.active = null;
-            Object.DestroyImmediate(target);
+            var previous = RenderTexture.active;
+            var target = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+            try
+            {
+                camera.targetTexture = target;
+                camera.Render();
+                camera.Render();
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
+                image.Apply();
+                File.WriteAllBytes(output, image.EncodeToPNG());
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                RenderTexture.active = previous;
+                Object.DestroyImmediate(target);
+                Object.DestroyImmediate(image);
+            }
             Debug.Log("SLICE| snapshot " + output);
         }
 
@@ -170,31 +178,38 @@ namespace Slice.Editor
             camera.fieldOfView = 32f;
             camera.transform.position = new Vector3(3.2f, 2.4f, 4.2f);
             camera.transform.LookAt(new Vector3(0f, 1f, 0f));
+            var previous = RenderTexture.active;
             var target = new RenderTexture(cell, cell, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            camera.targetTexture = target;
             var sheet = new Texture2D(cell * frames, cell * names.Length, TextureFormat.RGB24, false);
             var shot = new Texture2D(cell, cell, TextureFormat.RGB24, false);
-            for (var row = 0; row < names.Length; row++)
+            try
             {
-                var clip = BodySetup.Clip(names[row].Trim());
-                Debug.Log("SLICE| strip " + clip.name + " length " + clip.length.ToString("0.000"));
-                for (var i = 0; i < frames; i++)
+                camera.targetTexture = target;
+                for (var row = 0; row < names.Length; row++)
                 {
-                    clip.SampleAnimation(body, clip.length * i / (frames - 1));
-                    camera.Render();
-                    RenderTexture.active = target;
-                    shot.ReadPixels(new Rect(0, 0, cell, cell), 0, 0);
-                    shot.Apply();
-                    sheet.SetPixels(i * cell, (names.Length - 1 - row) * cell, cell, cell, shot.GetPixels());
+                    var clip = BodySetup.Clip(names[row].Trim());
+                    Debug.Log("SLICE| strip " + clip.name + " length " + clip.length.ToString("0.000"));
+                    for (var i = 0; i < frames; i++)
+                    {
+                        clip.SampleAnimation(body, clip.length * i / (frames - 1));
+                        camera.Render();
+                        RenderTexture.active = target;
+                        shot.ReadPixels(new Rect(0, 0, cell, cell), 0, 0);
+                        shot.Apply();
+                        sheet.SetPixels(i * cell, (names.Length - 1 - row) * cell, cell, cell, shot.GetPixels());
+                    }
                 }
+                sheet.Apply();
+                File.WriteAllBytes(output, sheet.EncodeToPNG());
             }
-            sheet.Apply();
-            File.WriteAllBytes(output, sheet.EncodeToPNG());
-            camera.targetTexture = null;
-            RenderTexture.active = null;
-            Object.DestroyImmediate(target);
-            Object.DestroyImmediate(shot);
-            Object.DestroyImmediate(sheet);
+            finally
+            {
+                camera.targetTexture = null;
+                RenderTexture.active = previous;
+                Object.DestroyImmediate(target);
+                Object.DestroyImmediate(shot);
+                Object.DestroyImmediate(sheet);
+            }
             Debug.Log("SLICE| strip " + output);
         }
 
@@ -557,10 +572,12 @@ namespace Slice.Editor
             }
 
             var torches = new[] { new Vector3(-4f, 0f, -13f), new Vector3(4f, 0f, -13f), new Vector3(-11f, 0f, 0f), new Vector3(11f, 0f, 3f), new Vector3(-6f, 0f, 12f), new Vector3(7f, 0f, 13f) };
+            var flames = new List<Transform>(torches.Length);
             for (var i = 0; i < torches.Length; i++)
             {
                 var torch = Place("torch_lit", world, torches[i], 0f, Fit.OnGround, true);
                 var flame = new GameObject("Flame").AddComponent<Light>();
+                flames.Add(flame.transform);
                 flame.transform.SetParent(torch.transform, false);
                 flame.transform.localPosition = new Vector3(0f, 1.4f, 0f);
                 flame.type = LightType.Point;
@@ -647,8 +664,9 @@ namespace Slice.Editor
             pool.SetParent(gameGo.transform, false);
             pool.gameObject.SetActive(false);
             var fx = FxSetup.Build(gameGo.transform);
+            var sound = SoundSetup.Build(gameGo.transform, camera, flames.ToArray());
             var game = gameGo.AddComponent<SliceGame>();
-            Assign(game, ("_tuning", tuning), ("_hero", hero.GetComponent<Unit>()), ("_mouth", mouth), ("_poolRoot", pool), ("_unitRoot", units), ("_camera", follow), ("_hud", hud), ("_sun", moon), ("_lantern", lantern), ("_fx", fx));
+            Assign(game, ("_tuning", tuning), ("_hero", hero.GetComponent<Unit>()), ("_mouth", mouth), ("_poolRoot", pool), ("_unitRoot", units), ("_camera", follow), ("_hud", hud), ("_sun", moon), ("_lantern", lantern), ("_fx", fx), ("_sound", sound));
 
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
         }
