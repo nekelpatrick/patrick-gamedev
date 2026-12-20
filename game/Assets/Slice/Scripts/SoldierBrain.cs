@@ -59,7 +59,7 @@ namespace Slice
             var distance = slot.magnitude;
             if (distance > 0.8f)
             {
-                _unit.SetMove(slot / distance, distance > 3.5f ? 1f : 0.5f);
+                _unit.SetMove(slot / distance, 1f);
             }
         }
 

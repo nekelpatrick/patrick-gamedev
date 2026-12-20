@@ -7,31 +7,6 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Glow
-    second: {fileID: 2100000, guid: c12d187c470b537478550dbf104b9328, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: barbarian
-    second: {fileID: 2100000, guid: 6f2aa98d7d776304293b5a672b76844d, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: knight
-    second: {fileID: 2100000, guid: 6dbcb5986677a304cbf475adaef56bb0, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: rogue
-    second: {fileID: 2100000, guid: ebc01f2949449cb4983d300f6f59b6c6, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: skeleton
-    second: {fileID: 2100000, guid: 1691da1eb4a5cab48819260e998e2673, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: texture
     second: {fileID: 2100000, guid: e83e46255fef24c4588b513e58daf14e, type: 2}
   materials:

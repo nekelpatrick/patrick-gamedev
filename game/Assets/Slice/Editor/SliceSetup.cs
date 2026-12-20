@@ -17,8 +17,6 @@ namespace Slice.Editor
     public static class SliceSetup
     {
         private const string Root = "Assets/Slice";
-        private const string ArtChars = Root + "/Art/Characters";
-        private const string ArtAnims = Root + "/Art/Animations";
         private const string ArtProps = Root + "/Art/Props";
         private const string ArtTex = Root + "/Art/Textures";
         private const string MatDir = Root + "/Materials";
@@ -27,14 +25,10 @@ namespace Slice.Editor
         private const string SettingsDir = Root + "/Settings";
         private const string ScenePath = Root + "/Slice.unity";
         private const string TuningPath = Root + "/SliceTuning.asset";
-        private const string General = ArtAnims + "/Rig_Medium_General.fbx";
-        private const string Movement = ArtAnims + "/Rig_Medium_MovementBasic.fbx";
-        private const string Melee = ArtAnims + "/Rig_Medium_CombatMelee.fbx";
         private const string PipelinePath = "Assets/Settings/UniversalRP.asset";
         private const string RendererPath = "Assets/TechDemo/Settings/TechDemoRenderer.asset";
-        private const float AttackClipLength = 1.035f;
+        private const string OrderIdle = "CombatIdle1H01";
 
-        private static readonly string[] LoopClips = { "Idle_A", "Idle_B", "Walking_A", "Walking_B", "Walking_C", "Running_A", "Running_B" };
         private static readonly Color NightFog = new Color(0.05f, 0.055f, 0.07f);
 
         [MenuItem("Tools/Slice/Build Slice")]
@@ -48,14 +42,13 @@ namespace Slice.Editor
             AssetDatabase.StartAssetEditing();
             try
             {
-                ConfigureModels(ArtChars, mats, ModelImporterAnimationType.Generic);
-                ConfigureAnimations();
-                ConfigureModels(ArtProps, mats, ModelImporterAnimationType.None);
+                ConfigureModels(ArtProps, mats);
             }
             finally
             {
                 AssetDatabase.StopAssetEditing();
             }
+            BodySetup.Configure();
             AssetDatabase.SaveAssets();
 
             var tuning = AssetDatabase.LoadAssetAtPath<SliceTuning>(TuningPath);
@@ -64,18 +57,28 @@ namespace Slice.Editor
                 tuning = ScriptableObject.CreateInstance<SliceTuning>();
                 AssetDatabase.CreateAsset(tuning, TuningPath);
             }
-            var order = BuildController(AnimDir + "/Order.controller", "Idle_A", "Walking_A", "Running_A", "Hit_A", "Death_B");
-            var blight = BuildController(AnimDir + "/Skeleton.controller", "Idle_B", "Walking_A", null, "Hit_B", "Death_A");
-            var glow = mats["Glow"];
-            var hero = BuildUnit("Hero", "Knight", order, UnitRole.Hero, tuning, "sword_1handed", "shield_badge", typeof(HeroBrain), glow);
-            var barbarian = BuildUnit("SoldierBarbarian", "Barbarian", order, UnitRole.Soldier, tuning, "axe_1handed", "shield_round_barbarian", typeof(SoldierBrain), glow);
-            var rogue = BuildUnit("SoldierRogue", "Rogue_Hooded", order, UnitRole.Soldier, tuning, "sword_1handed", null, typeof(SoldierBrain), glow);
-            var skeleton = BuildUnit("Skeleton", "Skeleton_Minion", blight, UnitRole.Skeleton, tuning, "Skeleton_Blade", null, typeof(SkeletonBrain), glow);
+            var rise = tuning.SpawnRiseTime;
+            var order = BuildController(AnimDir + "/Order.controller", OrderIdle, "Run01_Forward", ("Attack1H01_R", null), ("Attack1H01_L", null), "CombatDamage01", rise);
+            var undead = BuildController(AnimDir + "/Undead.controller", "Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", ("Zombie_Scratch", null), ("Melee_Hook", "Melee_Hook_Rec"), "Hit_Knockback", rise);
+            var lord = BuildController(AnimDir + "/Lord.controller", "Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", ("Sword_Regular_A", "Sword_Regular_A_Rec"), ("Sword_Regular_B", "Sword_Regular_B_Rec"), "Hit_Knockback", rise);
+            var hero = BuildUnit("Hero", "StrongKnight", order, UnitRole.Hero, tuning, typeof(HeroBrain));
+            var paladin = BuildUnit("SoldierPaladin", "Paladin", order, UnitRole.Soldier, tuning, typeof(SoldierBrain));
+            var blood = BuildUnit("SoldierBlood", "BloodKnight", order, UnitRole.Soldier, tuning, typeof(SoldierBrain));
+            var zombie = BuildUnit("Zombie", "Zombie", undead, UnitRole.Skeleton, tuning, typeof(SkeletonBrain)).GetComponent<Unit>();
+            var ghoul = BuildUnit("Ghoul", "Ghoul", undead, UnitRole.Skeleton, tuning, typeof(SkeletonBrain)).GetComponent<Unit>();
+            var skeletonLord = BuildUnit("SkeletonLord", "SkeletonLord", lord, UnitRole.Skeleton, tuning, typeof(SkeletonBrain)).GetComponent<Unit>();
+            var mix = tuning.BlightMix;
+            if (mix == null || mix.Length == 0 || mix.Any(u => u == null))
+            {
+                Assign(tuning, ("_blightMix", new Object[] { zombie, ghoul, zombie, skeletonLord }));
+                EditorUtility.SetDirty(tuning);
+                AssetDatabase.SaveAssets();
+            }
             var profile = BuildProfile();
             var lighting = BuildLighting();
             var rendererIndex = RendererIndex();
             var scans = PolyHavenSetup.Configure();
-            BuildScene(tuning, hero, barbarian, rogue, skeleton, profile, lighting, rendererIndex, scans);
+            BuildScene(tuning, hero, paladin, blood, profile, lighting, rendererIndex, scans);
             var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
             scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
@@ -87,7 +90,7 @@ namespace Slice.Editor
         public static void Snapshot()
         {
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            var idle = Clip(General, "Idle_A");
+            var idle = BodySetup.Clip(OrderIdle);
             foreach (var unit in Object.FindObjectsByType<Unit>(FindObjectsSortMode.None))
             {
                 idle.SampleAnimation(unit.gameObject, 0.4f);
@@ -126,15 +129,9 @@ namespace Slice.Editor
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             var result = new Dictionary<string, Material>
             {
-                ["knight"] = Mat("M_Knight", lit, ArtTex + "/knight_texture.png", Color.white, 0.22f),
-                ["barbarian"] = Mat("M_Barbarian", lit, ArtTex + "/barbarian_texture.png", Color.white, 0.15f),
-                ["rogue"] = Mat("M_Rogue", lit, ArtTex + "/rogue_texture.png", Color.white, 0.12f),
-                ["skeleton"] = Mat("M_Skeleton", lit, ArtTex + "/skeleton_texture.png", new Color(0.86f, 0.84f, 0.8f), 0.18f),
                 ["texture"] = Mat("M_Dungeon", lit, ArtTex + "/dungeon_texture.png", new Color(0.7f, 0.68f, 0.66f), 0.08f)
             };
-            var glow = Mat("M_Glow", lit, null, new Color(0.08f, 0.02f, 0.01f), 0.3f);
-            glow.SetColor("_EmissionColor", new Color(1f, 0.32f, 0.08f) * 1.6f);
-            result["Glow"] = glow;
+            AssetDatabase.DeleteAsset(MatDir + "/M_Glow.mat");
             AssetDatabase.SaveAssets();
             return result;
         }
@@ -163,41 +160,22 @@ namespace Slice.Editor
             return mat;
         }
 
-        private static void ConfigureModels(string folder, Dictionary<string, Material> mats, ModelImporterAnimationType rig)
+        private static void ConfigureModels(string folder, Dictionary<string, Material> mats)
         {
             foreach (var path in Models(folder))
             {
                 var importer = (ModelImporter)AssetImporter.GetAtPath(path);
-                importer.animationType = rig;
-                if (rig == ModelImporterAnimationType.Generic)
-                {
-                    importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-                }
+                importer.animationType = ModelImporterAnimationType.None;
                 importer.importAnimation = false;
                 importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+                foreach (var stale in importer.GetExternalObjectMap().Keys.ToArray())
+                {
+                    importer.RemoveRemap(stale);
+                }
                 foreach (var pair in mats)
                 {
                     importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), pair.Key), pair.Value);
                 }
-                importer.SaveAndReimport();
-            }
-        }
-
-        private static void ConfigureAnimations()
-        {
-            foreach (var path in Models(ArtAnims))
-            {
-                var importer = (ModelImporter)AssetImporter.GetAtPath(path);
-                importer.animationType = ModelImporterAnimationType.Generic;
-                importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-                importer.importAnimation = true;
-                importer.materialImportMode = ModelImporterMaterialImportMode.None;
-                var clips = importer.defaultClipAnimations;
-                foreach (var clip in clips)
-                {
-                    clip.loopTime = Array.IndexOf(LoopClips, clip.name) >= 0;
-                }
-                importer.clipAnimations = clips;
                 importer.SaveAndReimport();
             }
         }
@@ -207,17 +185,7 @@ namespace Slice.Editor
             return AssetDatabase.FindAssets("t:Model", new[] { folder }).Select(AssetDatabase.GUIDToAssetPath);
         }
 
-        private static AnimationClip Clip(string model, string name)
-        {
-            var clip = AssetDatabase.LoadAllAssetsAtPath(model).OfType<AnimationClip>().FirstOrDefault(c => c.name == name);
-            if (clip == null)
-            {
-                throw new InvalidOperationException("SliceSetup: no clip " + name + " in " + model);
-            }
-            return clip;
-        }
-
-        private static AnimatorController BuildController(string path, string idle, string walk, string run, string hit, string death)
+        private static AnimatorController BuildController(string path, string idle, string move, (string strike, string recover) attack0, (string strike, string recover) attack1, string hit, float riseTime)
         {
             AssetDatabase.DeleteAsset(path);
             var controller = AnimatorController.CreateAnimatorControllerAtPath(path);
@@ -228,47 +196,70 @@ namespace Slice.Editor
             tree.blendType = BlendTreeType.Simple1D;
             tree.blendParameter = "Speed";
             tree.useAutomaticThresholds = false;
-            tree.AddChild(Clip(General, idle), 0f);
-            if (run != null)
-            {
-                tree.AddChild(Clip(Movement, walk), 0.4f);
-                tree.AddChild(Clip(Movement, run), 1f);
-            }
-            else
-            {
-                tree.AddChild(Clip(Movement, walk), 1f);
-            }
+            tree.AddChild(BodySetup.Clip(idle), 0f);
+            tree.AddChild(BodySetup.Clip(move), 1f);
             machine.defaultState = locomotion;
-            AddAction(machine, "Attack0", Clip(Melee, "Melee_1H_Attack_Chop"), locomotion, true);
-            AddAction(machine, "Attack1", Clip(Melee, "Melee_1H_Attack_Slice_Diagonal"), locomotion, true);
-            AddAction(machine, "Hit", Clip(General, hit), locomotion, false);
-            AddAction(machine, "Spawn", Clip(General, "Spawn_Ground"), locomotion, false);
+            AddAttack(machine, "Attack0", attack0, locomotion);
+            AddAttack(machine, "Attack1", attack1, locomotion);
+            var hurt = AddState(machine, "Hit", BodySetup.Clip(hit), locomotion);
+            var recovered = hurt.AddTransition(locomotion);
+            recovered.hasExitTime = false;
+            recovered.duration = 0.12f;
+            recovered.hasFixedDuration = true;
+            recovered.AddCondition(AnimatorConditionMode.Greater, 0.1f, "Speed");
+            var rise = BodySetup.Clip("LayToIdle");
+            AddState(machine, "Spawn", rise, locomotion).speed = rise.length / riseTime;
             var dead = machine.AddState("Death");
-            dead.motion = Clip(General, death);
+            dead.motion = BodySetup.Clip("Death01");
             EditorUtility.SetDirty(controller);
             return controller;
         }
 
-        private static void AddAction(AnimatorStateMachine machine, string name, AnimationClip clip, AnimatorState back, bool scaled)
+        private static void AddAttack(AnimatorStateMachine machine, string name, (string strike, string recover) clips, AnimatorState back)
+        {
+            var strike = BodySetup.Clip(clips.strike);
+            var recover = clips.recover == null ? null : BodySetup.Clip(clips.recover);
+            var total = strike.length + (recover == null ? 0f : recover.length);
+            var state = AddState(machine, name, strike, recover == null ? back : null);
+            ScaleToAttack(state, total);
+            if (recover == null)
+            {
+                return;
+            }
+            var tail = AddState(machine, name + "Recover", recover, back);
+            ScaleToAttack(tail, total);
+            var link = state.AddTransition(tail);
+            link.hasExitTime = true;
+            link.exitTime = 1f;
+            link.duration = 0f;
+            link.hasFixedDuration = true;
+        }
+
+        private static void ScaleToAttack(AnimatorState state, float total)
+        {
+            state.speed = total;
+            state.speedParameterActive = true;
+            state.speedParameter = "AttackSpeed";
+        }
+
+        private static AnimatorState AddState(AnimatorStateMachine machine, string name, AnimationClip clip, AnimatorState back)
         {
             var state = machine.AddState(name);
             state.motion = clip;
-            if (scaled)
+            if (back != null)
             {
-                state.speedParameterActive = true;
-                state.speedParameter = "AttackSpeed";
+                var exit = state.AddTransition(back);
+                exit.hasExitTime = true;
+                exit.exitTime = 0.9f;
+                exit.duration = 0.1f;
+                exit.hasFixedDuration = true;
             }
-            var exit = state.AddTransition(back);
-            exit.hasExitTime = true;
-            exit.exitTime = 0.9f;
-            exit.duration = 0.1f;
-            exit.hasFixedDuration = true;
+            return state;
         }
 
-        private static GameObject BuildUnit(string name, string model, RuntimeAnimatorController controller, UnitRole role, SliceTuning tuning, string right, string left, Type brain, Material glow)
+        private static GameObject BuildUnit(string name, string body, RuntimeAnimatorController controller, UnitRole role, SliceTuning tuning, Type brain)
         {
-            var source = AssetDatabase.LoadAssetAtPath<GameObject>(ArtChars + "/" + model + ".fbx");
-            var go = (GameObject)PrefabUtility.InstantiatePrefab(source);
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(BodySetup.Body(body));
             PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             go.name = name;
             var animator = go.GetComponent<Animator>();
@@ -279,36 +270,20 @@ namespace Slice.Editor
             animator.runtimeAnimatorController = controller;
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
-            var body = go.AddComponent<CharacterController>();
-            body.center = new Vector3(0f, 1f, 0f);
-            body.height = 2f;
-            body.radius = 0.42f;
-            body.skinWidth = 0.03f;
-            body.stepOffset = 0.3f;
-            body.minMoveDistance = 0f;
-            Attach(go, "handslot.r", right);
-            Attach(go, "handslot.l", left);
-            var renderers = go.GetComponentsInChildren<Renderer>(true).Where(r => r.sharedMaterial != glow).ToArray();
+            var capsule = go.AddComponent<CharacterController>();
+            capsule.center = new Vector3(0f, 1f, 0f);
+            capsule.height = 2f;
+            capsule.radius = 0.42f;
+            capsule.skinWidth = 0.03f;
+            capsule.stepOffset = 0.3f;
+            capsule.minMoveDistance = 0f;
+            var renderers = go.GetComponentsInChildren<Renderer>(true);
             var unit = go.AddComponent<Unit>();
-            Assign(unit, ("_role", (int)role), ("_tuning", tuning), ("_animator", animator), ("_renderers", renderers), ("_attackClipLength", AttackClipLength));
+            Assign(unit, ("_role", (int)role), ("_tuning", tuning), ("_animator", animator), ("_renderers", renderers));
             go.AddComponent(brain);
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, PrefabDir + "/" + name + ".prefab");
             Object.DestroyImmediate(go);
             return prefab;
-        }
-
-        private static void Attach(GameObject go, string slotName, string weapon)
-        {
-            if (weapon == null)
-            {
-                return;
-            }
-            var slot = go.GetComponentsInChildren<Transform>(true).First(t => t.name == slotName);
-            var item = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ArtProps + "/" + weapon + ".fbx"), slot);
-            PrefabUtility.UnpackPrefabInstance(item, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-            item.transform.localPosition = Vector3.zero;
-            item.transform.localRotation = Quaternion.identity;
-            item.transform.localScale = Vector3.one;
         }
 
         private static VolumeProfile BuildProfile()
@@ -369,14 +344,13 @@ namespace Slice.Editor
             throw new InvalidOperationException("SliceSetup: " + RendererPath + " is not listed in " + PipelinePath);
         }
 
-        private static void BuildScene(SliceTuning tuning, GameObject heroPrefab, GameObject barbarianPrefab, GameObject roguePrefab, GameObject skeletonPrefab, VolumeProfile profile, LightingSettings lighting, int rendererIndex, Dictionary<string, Material> scans)
+        private static void BuildScene(SliceTuning tuning, GameObject heroPrefab, GameObject paladinPrefab, GameObject bloodPrefab, VolumeProfile profile, LightingSettings lighting, int rendererIndex, Dictionary<string, Material> scans)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             tuning = AssetDatabase.LoadAssetAtPath<SliceTuning>(TuningPath);
             heroPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Hero.prefab");
-            barbarianPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/SoldierBarbarian.prefab");
-            roguePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/SoldierRogue.prefab");
-            skeletonPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Skeleton.prefab");
+            paladinPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/SoldierPaladin.prefab");
+            bloodPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/SoldierBlood.prefab");
             profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(SettingsDir + "/SlicePost.asset");
             lighting = AssetDatabase.LoadAssetAtPath<LightingSettings>(SettingsDir + "/SliceLighting.lighting");
             Lightmapping.lightingSettings = lighting;
@@ -540,9 +514,9 @@ namespace Slice.Editor
 
             var units = new GameObject("Units").transform;
             var hero = Spawn(heroPrefab, units, new Vector3(0f, 0f, -15f));
-            var soldierA = Spawn(barbarianPrefab, units, new Vector3(-2f, 0f, -17f));
-            var soldierB = Spawn(barbarianPrefab, units, new Vector3(2f, 0f, -17f));
-            var soldierC = Spawn(roguePrefab, units, new Vector3(0f, 0f, -18.5f));
+            var soldierA = Spawn(paladinPrefab, units, new Vector3(-2f, 0f, -17f));
+            var soldierB = Spawn(paladinPrefab, units, new Vector3(2f, 0f, -17f));
+            var soldierC = Spawn(bloodPrefab, units, new Vector3(0f, 0f, -18.5f));
             Assign(soldierA.GetComponent<SoldierBrain>(), ("_slot", new Vector3(-1.9f, 0f, -1.6f)));
             Assign(soldierB.GetComponent<SoldierBrain>(), ("_slot", new Vector3(1.9f, 0f, -1.6f)));
             Assign(soldierC.GetComponent<SoldierBrain>(), ("_slot", new Vector3(0f, 0f, -2.9f)));
@@ -576,7 +550,7 @@ namespace Slice.Editor
             pool.SetParent(gameGo.transform, false);
             pool.gameObject.SetActive(false);
             var game = gameGo.AddComponent<SliceGame>();
-            Assign(game, ("_tuning", tuning), ("_hero", hero.GetComponent<Unit>()), ("_mouth", mouth), ("_skeletonPrefab", skeletonPrefab.GetComponent<Unit>()), ("_poolRoot", pool), ("_unitRoot", units), ("_camera", follow), ("_hud", hud), ("_sun", moon));
+            Assign(game, ("_tuning", tuning), ("_hero", hero.GetComponent<Unit>()), ("_mouth", mouth), ("_poolRoot", pool), ("_unitRoot", units), ("_camera", follow), ("_hud", hud), ("_sun", moon));
 
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
         }

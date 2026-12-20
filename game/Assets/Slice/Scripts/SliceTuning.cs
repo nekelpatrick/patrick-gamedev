@@ -30,6 +30,7 @@ namespace Slice
         [SerializeField] private float _separation = 1.15f;
         [SerializeField] private float _dawnTime = 5f;
         [SerializeField] private int _poolSize = 24;
+        [SerializeField] private Unit[] _blightMix;
 
         public float DashSpeed => _dashSpeed;
         public float DashTime => _dashTime;
@@ -53,6 +54,7 @@ namespace Slice
         public float Separation => _separation;
         public float DawnTime => _dawnTime;
         public int PoolSize => _poolSize;
+        public Unit[] BlightMix => _blightMix;
 
         public UnitStats For(UnitRole role)
         {

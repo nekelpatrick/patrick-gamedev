@@ -11,7 +11,6 @@ namespace Slice
         [SerializeField] private SliceTuning _tuning;
         [SerializeField] private Unit _hero;
         [SerializeField] private Mouth _mouth;
-        [SerializeField] private Unit _skeletonPrefab;
         [SerializeField] private Transform _poolRoot;
         [SerializeField] private Transform _unitRoot;
         [SerializeField] private FollowCamera _camera;
@@ -58,9 +57,10 @@ namespace Slice
             Instance = this;
             Time.timeScale = 1f;
             _view = _camera.GetComponent<Camera>();
+            var mix = _tuning.BlightMix;
             for (var i = 0; i < _tuning.PoolSize; i++)
             {
-                _pool.Add(Instantiate(_skeletonPrefab, _poolRoot));
+                _pool.Add(Instantiate(mix[i % mix.Length], _poolRoot));
             }
             var found = FindObjectsByType<Unit>(FindObjectsSortMode.None);
             for (var i = 0; i < found.Length; i++)

@@ -19,7 +19,6 @@ namespace Slice
         [SerializeField] private SliceTuning _tuning;
         [SerializeField] private Animator _animator;
         [SerializeField] private Renderer[] _renderers;
-        [SerializeField] private float _attackClipLength = 1f;
         [SerializeField] private Color _flashColor = new Color(0.75f, 0.6f, 0.45f, 1f);
         [SerializeField] private float _flashTime = 0.08f;
         [SerializeField] private float _sinkDepth = 1.6f;
@@ -109,7 +108,7 @@ namespace Slice
             _busyUntil = now + duration;
             _readyAt = _busyUntil + _stats.Cooldown;
             _hitTime = now + _stats.HitAt;
-            _animator.SetFloat(AttackSpeedHash, _attackClipLength / duration);
+            _animator.SetFloat(AttackSpeedHash, 1f / duration);
             _animator.CrossFadeInFixedTime((_attackIndex & 1) == 0 ? AttackState0 : AttackState1, 0.05f);
             _attackIndex++;
             return true;

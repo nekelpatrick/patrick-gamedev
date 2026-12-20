@@ -165,6 +165,9 @@ namespace Slice.Editor
             Object.DestroyImmediate(map);
             AssetDatabase.ImportAsset(outPath);
             var importer = (TextureImporter)AssetImporter.GetAtPath(outPath);
+            importer.textureType = TextureImporterType.Default;
+            importer.mipmapEnabled = true;
+            importer.alphaIsTransparency = false;
             importer.sRGBTexture = false;
             importer.alphaSource = TextureImporterAlphaSource.FromInput;
             importer.textureCompression = TextureImporterCompression.CompressedHQ;

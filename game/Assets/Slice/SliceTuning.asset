@@ -70,3 +70,8 @@ MonoBehaviour:
   _separation: 1.15
   _dawnTime: 5
   _poolSize: 24
+  _blightMix:
+  - {fileID: 947069530487542010, guid: 67ae7fd3a951e3849bf9942de09289ec, type: 3}
+  - {fileID: 3749165967642831500, guid: e74ae9fe873eea04bb0ab1cfe8a8d106, type: 3}
+  - {fileID: 947069530487542010, guid: 67ae7fd3a951e3849bf9942de09289ec, type: 3}
+  - {fileID: 3151855831462592090, guid: 9dd8f4fbba6e50440bb9d9bc7c16f2cb, type: 3}
