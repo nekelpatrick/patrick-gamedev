@@ -1,19 +1,19 @@
 # com.patrickgamedev.core
 
-Patrick Gamedev Core, version 0.2.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Patrick Gamedev Core, version 0.3.0. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 Code meant for every later game in this workspace: time control, game feel, sound made in code,
 combat timing, sprite atlas animation, a clip player for 3D characters, humanoid ragdolls, an occluder fade, 2D spatial queries, procedural meshes and particles, debug
 capture and telemetry, plus editor code for headless Windows builds and setup scripts. Code that only one game needs never
-goes in here; it stays in that game's own assemblies. New code follows the Unity rules in the
-workspace's `CLAUDE.md` and comes with EditMode tests.
+goes in here; it stays in that game's own assemblies. New code comes with EditMode tests.
 
 ## Add it to a project
 
 The package lives at `game/Packages/com.patrickgamedev.core` in the patrick-gamedev repository.
-Its `package.json` names Unity 6000.0 as the lowest version and depends on four built-in modules:
-`com.unity.modules.audio`, `com.unity.modules.imageconversion`, `com.unity.modules.particlesystem`
-and `com.unity.modules.screencapture`. The tests also need `com.unity.test-framework` in the
+Its `package.json` names Unity 6000.0 as the lowest version and depends on six built-in modules:
+`com.unity.modules.animation`, `com.unity.modules.audio`, `com.unity.modules.imageconversion`,
+`com.unity.modules.particlesystem`, `com.unity.modules.physics` and
+`com.unity.modules.screencapture`. The tests also need `com.unity.test-framework` in the
 project, which the package does not declare. The Rendering module's shader also needs the Universal
 Render Pipeline 17.5 or later (see Rendering below); the rest of the package works without it.
 
@@ -391,6 +391,7 @@ public sealed class HeroFade : MonoBehaviour
 and returns a copy it made as it is, so `Swap` on a renderer twice swaps nothing the second time.
 Swap before static batching combines the renderers. `Release` destroys the copies; renderers that
 still use them render with a missing material.
+
 ## Spatial
 
 | Type | What it does | Main entry point |
