@@ -22,7 +22,8 @@ namespace Slice
 
         private readonly List<Unit> _order = new List<Unit>(16);
         private readonly List<Unit> _blight = new List<Unit>(48);
-        private readonly List<Unit> _pool = new List<Unit>(48);
+        private readonly Stack<Unit> _free = new Stack<Unit>(48);
+        private readonly Queue<Unit> _corpses = new Queue<Unit>(64);
         private SliceState _state;
         private float _hitStopUntil;
         private float _dawnStart = -1f;
@@ -47,7 +48,7 @@ namespace Slice
             var mix = _tuning.BlightMix;
             for (var i = 0; i < _tuning.PoolSize; i++)
             {
-                _pool.Add(Instantiate(mix[i % mix.Length], _poolRoot));
+                _free.Push(Instantiate(mix[i % mix.Length], _poolRoot));
             }
             var found = FindObjectsByType<Unit>(FindObjectsSortMode.None);
             for (var i = 0; i < found.Length; i++)
@@ -144,24 +145,52 @@ namespace Slice
             {
                 return false;
             }
-            for (var i = 0; i < _pool.Count; i++)
+            var unit = _free.Count > 0 ? _free.Pop() : OldestCorpse();
+            if (unit == null)
             {
-                var unit = _pool[i];
-                if (!unit.gameObject.activeInHierarchy)
+                return false;
+            }
+            unit.Spawn(_unitRoot, position, rotation, riseTime);
+            if (riseTime > 0f && _fx != null)
+            {
+                _fx.Rise(position);
+            }
+            if (riseTime > 0f && _sound != null)
+            {
+                _sound.Rise(position);
+            }
+            return true;
+        }
+
+        public void OnSunk(Unit unit)
+        {
+            if (unit.Faction != Faction.Blight)
+            {
+                return;
+            }
+            _free.Push(unit);
+            while (_corpses.Count > 0 && !IsCorpse(_corpses.Peek()))
+            {
+                _corpses.Dequeue();
+            }
+        }
+
+        private Unit OldestCorpse()
+        {
+            while (_corpses.Count > 0)
+            {
+                var unit = _corpses.Dequeue();
+                if (IsCorpse(unit))
                 {
-                    unit.Spawn(_unitRoot, position, rotation, riseTime);
-                    if (riseTime > 0f && _fx != null)
-                    {
-                        _fx.Rise(position);
-                    }
-                    if (riseTime > 0f && _sound != null)
-                    {
-                        _sound.Rise(position);
-                    }
-                    return true;
+                    return unit;
                 }
             }
-            return false;
+            return null;
+        }
+
+        private static bool IsCorpse(Unit unit)
+        {
+            return unit.IsDead && unit.gameObject.activeSelf;
         }
 
         public void ResolveMelee(Unit attacker, Vector3 aim)
@@ -281,6 +310,7 @@ namespace Slice
             }
             if (unit.Faction == Faction.Blight)
             {
+                _corpses.Enqueue(unit);
                 _kills++;
                 _hero.Heal(_tuning.HealPerKill);
             }

@@ -228,6 +228,7 @@ namespace Slice
             }
             if (_health <= 0f)
             {
+                SliceGame.Instance.OnHurt(this);
                 Die();
                 return true;
             }
@@ -391,6 +392,11 @@ namespace Slice
             {
                 _sunk = true;
                 gameObject.SetActive(false);
+                var game = SliceGame.Instance;
+                if (game != null)
+                {
+                    game.OnSunk(this);
+                }
             }
         }
 

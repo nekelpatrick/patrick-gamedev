@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -11,6 +12,8 @@ namespace Slice.Tests
         [UnitySetUp]
         public IEnumerator LoadSlice()
         {
+            Random.InitState(1789);
+            Time.captureDeltaTime = 1f / 60f;
             SceneManager.LoadScene("Slice");
             yield return null;
             yield return null;
@@ -27,6 +30,7 @@ namespace Slice.Tests
                 yield return SceneManager.UnloadSceneAsync(slice);
             }
             Time.timeScale = 1f;
+            Time.captureDeltaTime = 0f;
             yield return null;
         }
 
@@ -158,11 +162,130 @@ namespace Slice.Tests
         }
 
         [UnityTest]
+        public IEnumerator Spawn_EveryPooledUnitIsACorpse_RecyclesTheOldestCorpse()
+        {
+            yield return null;
+            var game = SliceGame.Instance;
+            var blight = game.Allies(Faction.Blight);
+            var spot = game.Mouth.Position + Vector3.back * (game.Mouth.Radius + 3f);
+            var killed = new List<Unit>();
+            var recycled = 0;
+            KillAll(blight, killed);
+            for (var round = 0; round < game.Tuning.PoolSize + 8; round++)
+            {
+                var oldest = killed.Find(unit => unit.IsDead && unit.gameObject.activeSelf);
+                Assert.That(game.TrySpawnUndead(spot, Quaternion.identity, 0f), Is.True, "spawn " + round);
+                var spawned = blight[blight.Count - 1];
+                if (killed.Contains(spawned))
+                {
+                    recycled++;
+                    Assert.That(spawned, Is.SameAs(oldest), "round " + round + " reused a newer corpse");
+                }
+                KillAll(blight, killed);
+            }
+            Assert.That(recycled, Is.GreaterThan(0));
+            Assert.That(game.TrySpawnUndead(spot, Quaternion.identity, 0f), Is.True);
+            Assert.That(game.BlightAlive, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator Corpse_FinishesSinking_ReturnsToThePoolFirst()
+        {
+            yield return null;
+            var game = SliceGame.Instance;
+            var blight = game.Allies(Faction.Blight);
+            var spot = game.Mouth.Position + Vector3.back * (game.Mouth.Radius + 3f);
+            Assert.That(game.TrySpawnUndead(spot, Quaternion.identity, 0f), Is.True);
+            var unit = blight[blight.Count - 1];
+            unit.Die();
+            var deadline = Time.time + game.Tuning.CorpseSinkDelay + game.Tuning.CorpseSinkTime + 1f;
+            while (unit.gameObject.activeSelf && Time.time < deadline)
+            {
+                yield return null;
+            }
+            Assert.That(unit.gameObject.activeSelf, Is.False);
+            KillAll(blight, null);
+            Assert.That(game.TrySpawnUndead(spot, Quaternion.identity, 0f), Is.True);
+            Assert.That(blight[blight.Count - 1], Is.SameAs(unit));
+        }
+
+        private static void KillAll(List<Unit> blight, List<Unit> killed)
+        {
+            for (var i = blight.Count - 1; i >= 0; i--)
+            {
+                if (i >= blight.Count)
+                {
+                    continue;
+                }
+                var unit = blight[i];
+                unit.Die();
+                if (killed != null)
+                {
+                    killed.Remove(unit);
+                    killed.Add(unit);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Soldier_UndeadWithinReach_StrikesIt()
+        {
+            var game = SliceGame.Instance;
+            Unit undead = null;
+            var deadline = Time.time + 6f;
+            while (undead == null && Time.time < deadline)
+            {
+                yield return null;
+                foreach (var unit in game.Allies(Faction.Blight))
+                {
+                    if (unit.CanAct)
+                    {
+                        undead = unit;
+                        break;
+                    }
+                }
+            }
+            Assert.That(undead, Is.Not.Null);
+            var soldier = Object.FindAnyObjectByType<SoldierBrain>().GetComponent<Unit>();
+            var body = undead.GetComponent<CharacterController>();
+            body.enabled = false;
+            undead.transform.position = soldier.Position + soldier.Forward * soldier.Stats.Range * 0.7f;
+            body.enabled = true;
+            deadline = Time.time + 3f;
+            while (!undead.IsDead && undead.HealthFraction >= 1f && Time.time < deadline)
+            {
+                yield return null;
+            }
+            Assert.That(undead.IsDead || undead.HealthFraction < 1f, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator Soldier_Killed_LeavesTheCount()
+        {
+            yield return null;
+            var game = SliceGame.Instance;
+            var before = game.SoldiersAlive;
+            Assert.That(before, Is.GreaterThan(0));
+            var soldier = Object.FindAnyObjectByType<SoldierBrain>().GetComponent<Unit>();
+            soldier.TakeHit(1000000f, soldier.Position + Vector3.forward, 0f, 1f);
+            yield return null;
+            Assert.That(soldier.IsDead, Is.True);
+            Assert.That(game.SoldiersAlive, Is.EqualTo(before - 1));
+            Assert.That(game.Allies(Faction.Order).Contains(soldier), Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator Pilot_ThirtySeconds_KillsUndeadAndHurtsMouth()
         {
             var game = SliceGame.Instance;
             game.Hero.GetComponent<HeroBrain>().SetPilot(true);
-            yield return new WaitForSeconds(30f);
+            var end = Time.time + 30f;
+            while (Time.time < end)
+            {
+                Assert.That(game.State, Is.EqualTo(SliceState.Playing), "run ended early at " + Time.time);
+                yield return null;
+            }
+            Assert.That(game.Hero.IsDead, Is.False);
             Assert.That(game.Kills, Is.GreaterThan(3));
             Assert.That(game.Mouth.HealthFraction, Is.LessThan(1f));
         }
