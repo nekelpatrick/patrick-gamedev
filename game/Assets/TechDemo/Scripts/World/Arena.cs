@@ -65,15 +65,11 @@ namespace TechDemo
 
         public Vector3 PlayerSpawn => WorldLayout.PlayerSpawn;
 
-        public Vector3 CampPosition => WorldLayout.Camp;
-
         public int MouthCount => _mouths.Length;
 
         public int ObstacleCount => _obstacles != null ? _obstacles.Count : 0;
 
         public float MouthRadius => WorldLayout.MouthRadius(0);
-
-        public int PropCount => _yard != null ? _yard.Count : 0;
 
 #if UNITY_INCLUDE_TESTS
         public PropYard Yard => _yard;
@@ -218,14 +214,6 @@ namespace TechDemo
             }
         }
 
-        public void OpenMouth(int index)
-        {
-            if (ValidMouth(index))
-            {
-                _mouths[index].Open();
-            }
-        }
-
         public bool IsWallOpen(int wall)
         {
             return wall >= 0 && wall < _walls.Length && _walls[wall].IsOpen;
@@ -238,14 +226,6 @@ namespace TechDemo
                 return;
             }
             _walls[wall].Open();
-        }
-
-        public void WakeWall(int wall)
-        {
-            if (ValidWall(wall))
-            {
-                _walls[wall].Wake();
-            }
         }
 
         public void PulseWall(int wall)
@@ -431,14 +411,6 @@ namespace TechDemo
             if (_built && _kit.Bell != null)
             {
                 _kit.Bell.Ring(strength);
-            }
-        }
-
-        public void RestoreProps()
-        {
-            if (_built)
-            {
-                _yard.RestoreAll();
             }
         }
 

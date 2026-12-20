@@ -125,12 +125,6 @@ namespace TechDemo
 
         public int Dodges => _dodge.Dodges;
 
-#if UNITY_INCLUDE_TESTS
-        public int ChainStep => _step;
-
-        public bool Countering => _state == CommanderState.Attack && _countering;
-#endif
-
         public Unit Setup(DemoGame game, DemoContext context, Roster roster, Combat combat, Transform anchor, Vector2 spawn)
         {
             _game = game;
@@ -567,7 +561,7 @@ namespace TechDemo
                 _queued = false;
                 _graceUntil = 0f;
             }
-            hits += _combat.HitProps(origin, facing, reach, arc, step.Damage, step.Knock * 1.5f + 3f, Team.Order);
+            hits += _combat.HitProps(origin, facing, reach, arc, step.Damage, step.Knock * 1.5f + 3f);
             var facing3 = new Vector3(facing.x, 0f, facing.y);
             var slashAt = unit.World + Vector3.up * (unit.Lift + unit.Card.Height * 0.5f) + facing3 * (reach * 0.45f);
             _combat.Effect(_wolf ? VfxKind.ClawSlash : VfxKind.Slash, slashAt, facing3, reach / 2.6f * (heavy ? 1.35f : 1f));

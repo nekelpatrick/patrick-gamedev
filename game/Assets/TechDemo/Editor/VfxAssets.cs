@@ -21,8 +21,8 @@ namespace TechDemo.Editor
                 throw new System.InvalidOperationException(Prefix + "shader " + FxMaterialSpecs.ParticleShader + " not found, nothing written");
             }
 
-            EnsureFolder(FxFolder);
-            EnsureFolder(MaterialsFolder);
+            BlightAssets.EnsureFolder(FxFolder);
+            BlightAssets.EnsureFolder(MaterialsFolder);
             var textures = new Texture2D[FxTextures.Count];
             for (var i = 0; i < textures.Length; i++)
             {
@@ -157,19 +157,6 @@ namespace TechDemo.Editor
                 EditorUtility.SetDirty(material);
                 Debug.Log(Prefix + "configured " + name + " (" + string.Join(" ", material.shaderKeywords) + ")");
             }
-        }
-
-        private static void EnsureFolder(string path)
-        {
-            if (AssetDatabase.IsValidFolder(path))
-            {
-                return;
-            }
-
-            var slash = path.LastIndexOf('/');
-            var parent = path.Substring(0, slash);
-            EnsureFolder(parent);
-            AssetDatabase.CreateFolder(parent, path.Substring(slash + 1));
         }
     }
 }

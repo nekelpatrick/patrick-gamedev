@@ -120,11 +120,6 @@ namespace TechDemo
             return ClimbGroups++;
         }
 
-        public Vector2 UvJitter()
-        {
-            return new Vector2(Random.Value(), Random.Value());
-        }
-
         public Transform Group(string name, Transform parent)
         {
             var host = new GameObject(name);

@@ -166,8 +166,6 @@ namespace TechDemo
 
         public int TintCount => _tintCount;
 
-        public int OutlineCount => _outlineCount;
-
         public void WarmFrames(Material source)
         {
             Framed(source, Idle);

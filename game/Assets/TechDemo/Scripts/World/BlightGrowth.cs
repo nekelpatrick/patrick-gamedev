@@ -561,7 +561,7 @@ namespace TechDemo
             var materials = kit.Materials;
             var skin = crust ? BlightMaterials.Crust(materials) : BlightMaterials.Flesh(materials);
             var set = ArenaMaterials.Set(skin, BlightMaterials.Bone(materials), BlightMaterials.Sinew(materials));
-            var mass = ThornMass.Create(kit, "Blight Mass", parent, foot, shape, set, extent, 0f, glow, _poreColor * level, false, volume, crumble);
+            var mass = ThornMass.Create(kit, "Blight Mass", parent, foot, shape, set, extent, glow, _poreColor * level, volume, crumble);
             mass.MakeGrowth(pulseDistance);
             kit.Clusters.Add(mass);
             MassCount++;

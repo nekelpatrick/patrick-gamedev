@@ -45,8 +45,6 @@ namespace TechDemo
 
         public bool Burned { get; private set; }
 
-        public float Split01 => Stage == SurvivorStage.Splitting ? Mathf.Clamp01(StageTime / _splitSeconds) : (Stage == SurvivorStage.Held ? 0f : 1f);
-
         public float ReleaseSeconds => _splitSeconds + _kneelSeconds + _riseSeconds;
 
         public bool Releasing => Stage == SurvivorStage.Splitting || Stage == SurvivorStage.Kneeling || Stage == SurvivorStage.Rising;

@@ -10,10 +10,6 @@ namespace TechDemo
         private const int StateOpen = 0;
         private const int StateClosing = 1;
         private const int StateClosed = 2;
-        private const int StateOpening = 3;
-        private const int RocksResting = 0;
-        private const int RocksErupting = 1;
-        private const int RocksSinking = 2;
         private const int Segments = 40;
         private const int RockCount = 6;
         private const int Bands = 4;
@@ -25,7 +21,6 @@ namespace TechDemo
         private const float ThornSinkSeconds = 1.3f;
         private const float RootSinkSeconds = 2.6f;
         private const float CloseSeconds = 3.4f;
-        private const float OpenSeconds = 1.6f;
         private const float RestEmberRate = 0f;
         private const float DangerEmberRate = 0f;
         private const float RestSmokeRate = 3.2f;
@@ -44,7 +39,6 @@ namespace TechDemo
 
         private static readonly Color _coreColor = new Color(0.1f, 0.022f, 0.018f, 1f);
         private static readonly Color _heartColor = new Color(0.26f, 0.05f, 0.04f, 1f);
-        private static readonly Color _hazeColor = new Color(0.2f, 0.04f, 0.03f, 1f);
         private static readonly Color _rootColor = new Color(0.12f, 0.022f, 0.018f, 1f);
         private static readonly Color _lightColor = new Color(1f, 0.16f, 0.11f);
         private static readonly List<Vector4> _blobs = new List<Vector4>(192);
@@ -60,7 +54,6 @@ namespace TechDemo
         private ParticleSystem _smoke;
         private Renderer _core;
         private Renderer _heart;
-        private Renderer _haze;
         private Renderer[] _bands;
         private float[] _bandDistance;
         private Transform _roots;
@@ -84,8 +77,6 @@ namespace TechDemo
         private float _stateTime;
         private float _health = 1f;
         private bool _rocksDropped;
-        private int _rockPhase;
-        private float _rockTimer;
         private float _emberRate = -1f;
         private float _flinch;
         private bool _smokeStopped;
@@ -101,7 +92,7 @@ namespace TechDemo
 
         public Vector3 Center { get; }
         public float Radius { get; }
-        public bool IsOpen => _state == StateOpen || _state == StateOpening;
+        public bool IsOpen => _state == StateOpen;
 
         public static RustMouth Create(ArenaKit kit, string name, Vector3 center, float radius, int seed)
         {
@@ -134,7 +125,6 @@ namespace TechDemo
             mouth._light = kit.PointLight("Mouth Light", host, center + Vector3.up * (1.8f * scale), _lightColor, mouth._intensity, Mathf.Min(kit.MouthRange, LightReach) * scale, false);
             mouth._core = kit.Glow(host, center + Vector3.up * 0.1f, Quaternion.Euler(90f, 0f, 0f), FloorRadius * 1.05f * scale, _coreColor);
             mouth._heart = kit.Glow(host, center + Vector3.up * 0.14f, Quaternion.Euler(90f, 0f, 0f), FloorRadius * 0.32f * scale, _heartColor);
-            mouth._haze = null;
             mouth._embers = ParticleKit.Embers(host, center + Vector3.up * 0.2f, 0.8f * scale, RestEmberRate * scale, FloorRadius * 0.85f * scale, 1.3f, materials.FxEmber);
             mouth._smoke = ParticleKit.Smoke(host, center + Vector3.up * 0.6f, 1.6f * scale, RestSmokeRate * scale, new Color(0.12f, 0.085f, 0.065f, 0.55f), materials.FxSmoke);
             kit.Obstacles.Add(center, (CrestRadius + 0.3f) * scale);
@@ -168,11 +158,6 @@ namespace TechDemo
             {
                 _obstacles.Disable(_outerFrom, _outerTo);
             }
-            if (_rockPhase != RocksResting)
-            {
-                _rockPhase = RocksResting;
-                _rocksDropped = false;
-            }
             if (_embers != null)
             {
                 _embers.Emit(90);
@@ -183,32 +168,6 @@ namespace TechDemo
             {
                 _smoke.Emit(16);
             }
-            return true;
-        }
-
-        public bool Open()
-        {
-            if (IsOpen)
-            {
-                return false;
-            }
-            _state = StateOpening;
-            _stateTime = 0f;
-            _health = 1f;
-            _light.enabled = true;
-            SetVisible(true);
-            for (var i = 0; i < _thorns.Length; i++)
-            {
-                _thornObjects[i].SetActive(true);
-                _thorns[i].position = _thornHome[i] - Vector3.up * _thornDepth[i];
-            }
-            if (_rocksDropped)
-            {
-                Erupt();
-            }
-            ParticleKit.SetRate(_embers, RestEmberRate * _scale);
-            _emberRate = RestEmberRate * _scale;
-            ParticleKit.SetRate(_smoke, RestSmokeRate * _scale);
             return true;
         }
 
@@ -224,16 +183,12 @@ namespace TechDemo
                 case StateClosing:
                     TickClosing(time);
                     break;
-                case StateOpening:
-                    TickOpening(time);
-                    break;
             }
-            TickRocks(deltaTime);
         }
 
         public void Shockwave(Vector3 center, float radius, float force)
         {
-            if (!_rocksDropped || _rockPhase == RocksSinking)
+            if (!_rocksDropped)
             {
                 return;
             }
@@ -316,77 +271,13 @@ namespace TechDemo
                 _state = StateClosed;
                 _light.enabled = false;
                 SinkRoots(1f);
-                SetVisible(false);
-            }
-        }
-
-        private void TickOpening(float time)
-        {
-            var t = _stateTime;
-            var ramp = WorldNoise.Smoothstep(0f, 1f, t);
-            Apply(ramp * (0.8f + 0.2f * Mathf.PerlinNoise(time * 4.3f, _seed)));
-            ApplyRoots(time, ramp);
-            SinkRoots(1f - Mathf.Clamp01(t / OpenSeconds));
-            for (var i = 0; i < _thorns.Length; i++)
-            {
-                var local = Mathf.Clamp01((t - _thornDelay[i] * 0.5f) / 0.8f);
-                var eased = 1f - (1f - local) * (1f - local);
-                _thorns[i].position = _thornHome[i] - Vector3.up * (_thornDepth[i] * (1f - eased));
-            }
-            if (t >= OpenSeconds)
-            {
-                _state = StateOpen;
-                SinkRoots(0f);
-                for (var i = 0; i < _thorns.Length; i++)
-                {
-                    _thorns[i].position = _thornHome[i];
-                }
-            }
-        }
-
-        private void TickRocks(float deltaTime)
-        {
-            if (_rockPhase == RocksErupting)
-            {
-                _rockTimer -= deltaTime;
-                if (_rockTimer <= 0f)
-                {
-                    _rockPhase = RocksSinking;
-                    _rockTimer = 1.4f;
-                    for (var i = 0; i < _rocks.Length; i++)
-                    {
-                        _rockColliders[i].enabled = false;
-                        _rocks[i].isKinematic = true;
-                        _rocks[i].interpolation = RigidbodyInterpolation.None;
-                    }
-                }
-            }
-            else if (_rockPhase == RocksSinking)
-            {
-                _rockTimer -= deltaTime;
-                for (var i = 0; i < _rocks.Length; i++)
-                {
-                    var transform = _rockObjects[i].transform;
-                    var position = transform.position;
-                    position.y -= 1.1f * deltaTime;
-                    transform.position = position;
-                }
-                if (_rockTimer <= 0f)
-                {
-                    _rockPhase = RocksResting;
-                    _rocksDropped = false;
-                    for (var i = 0; i < _rockObjects.Length; i++)
-                    {
-                        _rockObjects[i].SetActive(false);
-                    }
-                }
+                Hide();
             }
         }
 
         private void DropRocks()
         {
             _rocksDropped = true;
-            _rockPhase = RocksResting;
             for (var i = 0; i < _rocks.Length; i++)
             {
                 var drop = _rockDrop[i];
@@ -406,34 +297,11 @@ namespace TechDemo
             }
         }
 
-        private void Erupt()
-        {
-            _rockPhase = RocksErupting;
-            _rockTimer = 2.4f;
-            for (var i = 0; i < _rocks.Length; i++)
-            {
-                var body = _rocks[i];
-                if (body.isKinematic)
-                {
-                    continue;
-                }
-                var outward = body.position - Center;
-                outward.y = 0f;
-                if (outward.sqrMagnitude < 1e-4f)
-                {
-                    outward = Vector3.right;
-                }
-                body.AddForce(Vector3.up * _random.Range(5.5f, 8.5f) + outward.normalized * _random.Range(1.5f, 3.5f), ForceMode.VelocityChange);
-                body.AddTorque(new Vector3(_random.Range(-4f, 4f), _random.Range(-4f, 4f), _random.Range(-4f, 4f)), ForceMode.VelocityChange);
-            }
-        }
-
         private void Apply(float level)
         {
             _light.intensity = _intensity * level;
             Tint(_core, _coreColor * level);
             Tint(_heart, _heartColor * level);
-            Tint(_haze, _hazeColor * level);
         }
 
         private void ApplyRoots(float time, float strength)
@@ -471,25 +339,21 @@ namespace TechDemo
             renderer.SetPropertyBlock(_block);
         }
 
-        private void SetVisible(bool visible)
+        private void Hide()
         {
             if (_core != null)
             {
-                _core.enabled = visible;
+                _core.enabled = false;
             }
             if (_heart != null)
             {
-                _heart.enabled = visible;
-            }
-            if (_haze != null)
-            {
-                _haze.enabled = visible;
+                _heart.enabled = false;
             }
             for (var b = 0; b < Bands; b++)
             {
                 if (_bands[b] != null)
                 {
-                    _bands[b].enabled = visible;
+                    _bands[b].enabled = false;
                 }
             }
         }
@@ -515,11 +379,11 @@ namespace TechDemo
                 var rootRadius = random.Range(0.2f, 0.34f) * _scale;
                 var heading = Quaternion.Euler(0f, random.Range(-20f, 20f), 0f) * outward;
                 mesh.Paint(BlightShapes.Paint(0.35f, 1f, 0f, 1f));
-                ThornShapes.Root(mesh, random, outward * startDistance, heading, length, rootRadius, rise, random.Range(1, 3));
-                var points = ThornShapes.PathCount;
+                MouthRootShapes.Root(mesh, random, outward * startDistance, heading, length, rootRadius, rise, random.Range(1, 3));
+                var points = MouthRootShapes.PathCount;
                 for (var p = 1; p < points - 1; p++)
                 {
-                    var point = ThornShapes.PathPoint(p);
+                    var point = MouthRootShapes.PathPoint(p);
                     var distance = new Vector2(point.x, point.z).magnitude;
                     if (distance < firstBand || point.y > rootRadius * 0.9f)
                     {

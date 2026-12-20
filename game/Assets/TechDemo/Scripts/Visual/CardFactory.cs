@@ -50,11 +50,6 @@ namespace TechDemo
             Pools[Index(actor.Kind)].Push(actor);
         }
 
-        public static void Prepare(DemoContext context)
-        {
-            CardSystem.Ensure(context);
-        }
-
         internal static void ClearPools()
         {
             for (int i = 0; i < Pools.Length; i++)

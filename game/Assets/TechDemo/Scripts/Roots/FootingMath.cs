@@ -8,7 +8,6 @@ namespace TechDemo
         public const byte Mat = 1;
         public const byte Thicket = 2;
         public const byte Tar = 3;
-        public const int States = 4;
 
         public static float Factor(byte state, float mat, float thicket, float tar)
         {

@@ -48,14 +48,6 @@ namespace TechDemo
             return SfxSynth.Normalize(samples, peak);
         }
 
-        public static void Gain(float[] samples, float gain)
-        {
-            for (var i = 0; i < samples.Length; i++)
-            {
-                samples[i] *= gain;
-            }
-        }
-
         public static float[] Silence(float seconds)
         {
             return new float[Count(seconds)];

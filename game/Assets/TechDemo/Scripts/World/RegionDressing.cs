@@ -12,9 +12,6 @@ namespace TechDemo
         private const int Corpses = ArenaMaterials.DecalCorpses;
         private const int Templar = ArenaMaterials.DecalTemplar;
         private const int Bones = ArenaMaterials.DecalBones;
-        private const float FireIntensity = 5.5f;
-        private const float FireRange = 7.5f;
-        private const float VillageFireShare = 0.3f;
         private const float S = WorldLayout.Scale;
 
         private static readonly Vector3[] _fieldClusters =
@@ -502,17 +499,6 @@ namespace TechDemo
             mesh.Place(Vector3.zero);
             Block(kit, x, z, 0.5f);
             kit.Climbs.Add(ClimbSpot.Post(kit.ClimbGroup(), new Vector3(x, 0f, z), 0.055f * height, height * 0.45f));
-        }
-
-        private static void DyingFire(ArenaKit kit, Vector3 position)
-        {
-            DyingFire(kit, position, 1f);
-        }
-
-        private static void DyingFire(ArenaKit kit, Vector3 position, float share)
-        {
-            var size = Mathf.Lerp(0.6f, 1f, share);
-            kit.Fires.Add(FireSpot.Create(kit, kit.DynamicRoot, position, 0.6f * size, FireIntensity * share, FireRange * size, false, 0.45f));
         }
 
         private static void Props(ArenaKit kit, MeshBuilder mesh, string name)

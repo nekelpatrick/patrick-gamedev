@@ -37,7 +37,7 @@ namespace TechDemo
         public static readonly Color LightWolf = new Color(1f, 0.32f, 0.1f);
         public static readonly Color MurkBrown = new Color(0.155f, 0.13f, 0.112f);
         public static readonly Color MurkDeep = new Color(0.088f, 0.075f, 0.066f);
-       public static readonly Color Spore = new Color(0.1f, 0.088f, 0.08f);
+        public static readonly Color Spore = new Color(0.1f, 0.088f, 0.08f);
         public static readonly Color Cinder = new Color(1f, 0.42f, 0.12f);
         public static readonly Color Seed = new Color(1f, 0.9f, 0.68f);
         public static readonly Color MistDay = new Color(0.18f, 0.149f, 0.125f);

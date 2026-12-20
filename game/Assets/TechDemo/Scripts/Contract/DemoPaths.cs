@@ -5,7 +5,6 @@ namespace TechDemo
         public const int Renderer3DIndex = 1;
 
         public const string Characters = "TechDemo/Characters/";
-        public const string Textures = "TechDemo/Textures/";
         public const string Materials = "TechDemo/Materials/";
         public const string Fx = "TechDemo/Fx/";
         public const string Decals = "TechDemo/Decals/";
@@ -24,22 +23,6 @@ namespace TechDemo
         public const string FxAlphaMaterial = Materials + "FxAlpha";
         public const string ThreatScorchMaterial = Materials + "ThreatScorch";
 
-        public const string GrassAlbedo = Textures + "grass_albedo";
-        public const string GrassHeight = Textures + "grass_height";
-        public const string RustAlbedo = Textures + "rust_albedo";
-        public const string RustHeight = Textures + "rust_height";
-        public const string RustEmbers = Textures + "rust_embers";
-        public const string CobbleAlbedo = Textures + "cobble_albedo";
-        public const string CobbleHeight = Textures + "cobble_height";
-        public const string StoneAlbedo = Textures + "stone_albedo";
-        public const string StoneHeight = Textures + "stone_height";
-        public const string WoodAlbedo = Textures + "wood_albedo";
-        public const string WoodHeight = Textures + "wood_height";
-        public const string IronAlbedo = Textures + "iron_albedo";
-        public const string IronHeight = Textures + "iron_height";
-        public const string DirtAlbedo = Textures + "dirt_albedo";
-        public const string DirtHeight = Textures + "dirt_height";
-        public const string Banner = Textures + "banner";
         public const string DecalCorpses = Decals + "corpses";
         public const string DecalDeadTemplar = Decals + "deadtemplar";
         public const string DecalBones = Decals + "bones";

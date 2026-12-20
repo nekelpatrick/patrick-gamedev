@@ -467,22 +467,21 @@ namespace TechDemo.Editor
             Decal(DemoPaths.DecalBones, SetCenter + new Vector3(6f, 0.03f, 1.5f), 2.6f, -35f);
             Decal(DemoPaths.DecalDeadTemplar, SetCenter + new Vector3(-1f, 0.03f, 8.5f), 3f, 70f);
 
-            var upQuad = UpQuad();
             var block = new MaterialPropertyBlock();
             var silhouette = Silhouette();
             for (var i = 0; i < ShotKinds.Length; i++)
             {
-                Card(upQuad, block, silhouette, ShotKinds[i], SetCenter + new Vector3(-7f + i * 2f, 0f, -1.5f + (i % 2) * 6f), false, i == 6);
+                Card(block, silhouette, ShotKinds[i], SetCenter + new Vector3(-7f + i * 2f, 0f, -1.5f + (i % 2) * 6f), i == 6);
             }
 
             for (var i = 0; i < 3; i++)
             {
-                Card(upQuad, block, silhouette, UnitKind.Faminto, SetCenter + new Vector3(-3f + i * 3f, 0f, -6f), false, false);
-                Card(upQuad, block, silhouette, UnitKind.CaoDeFerro, SetCenter + new Vector3(-4f + i * 4f, 0f, 11f), false, false);
+                Card(block, silhouette, UnitKind.Faminto, SetCenter + new Vector3(-3f + i * 3f, 0f, -6f), false);
+                Card(block, silhouette, UnitKind.CaoDeFerro, SetCenter + new Vector3(-4f + i * 4f, 0f, 11f), false);
             }
 
-            Card(upQuad, block, silhouette, UnitKind.Templar, FillOnFeet, false, false);
-            Card(upQuad, block, silhouette, UnitKind.Templar, FillOffFeet, false, false, 1u);
+            Card(block, silhouette, UnitKind.Templar, FillOnFeet, false);
+            Card(block, silhouette, UnitKind.Templar, FillOffFeet, false, 1u);
 
             var fire = new GameObject("Fire").AddComponent<Light>();
             fire.type = LightType.Point;
@@ -514,7 +513,7 @@ namespace TechDemo.Editor
             renderer.shadowCastingMode = ShadowCastingMode.Off;
         }
 
-        private static void Card(Mesh upQuad, MaterialPropertyBlock block, Texture2D silhouette, UnitKind kind, Vector3 feet, bool upNormals, bool glow, uint layers = LightingPalette.CardRenderingLayerMask)
+        private static void Card(MaterialPropertyBlock block, Texture2D silhouette, UnitKind kind, Vector3 feet, bool glow, uint layers = LightingPalette.CardRenderingLayerMask)
         {
             var texture = Resources.Load<Texture2D>(DemoPaths.CharacterTexture(kind));
             if (texture == null)
@@ -525,12 +524,7 @@ namespace TechDemo.Editor
             var height = CardHeight;
             var width = height * texture.width / texture.height;
             var card = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            card.name = kind + (upNormals ? " up normals" : " facing normals");
-            if (upNormals)
-            {
-                card.GetComponent<MeshFilter>().sharedMesh = upQuad;
-            }
-
+            card.name = kind + " card";
             card.transform.SetPositionAndRotation(feet + new Vector3(0f, height * 0.5f, 0f), Quaternion.identity);
             card.transform.localScale = new Vector3(width, height, 1f);
             var renderer = card.GetComponent<Renderer>();
@@ -546,19 +540,6 @@ namespace TechDemo.Editor
             block.SetColor("_BaseColor", Color.white);
             block.SetColor("_EmissionColor", glow ? new Color(1.2f, 0.45f, 0.12f) : Color.black);
             renderer.SetPropertyBlock(block);
-        }
-
-        private static Mesh UpQuad()
-        {
-            var mesh = new Mesh();
-            mesh.name = "UpQuad";
-            mesh.vertices = new[] { new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f), new Vector3(0.5f, 0.5f, 0f) };
-            mesh.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f) };
-            mesh.normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
-            mesh.tangents = new[] { new Vector4(1f, 0f, 0f, 1f), new Vector4(1f, 0f, 0f, 1f), new Vector4(1f, 0f, 0f, 1f), new Vector4(1f, 0f, 0f, 1f) };
-            mesh.triangles = new[] { 0, 3, 1, 3, 0, 2 };
-            mesh.RecalculateBounds();
-            return mesh;
         }
 
         private static Material Tiled(string resourcePath, float tiling)

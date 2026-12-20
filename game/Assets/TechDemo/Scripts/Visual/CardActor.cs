@@ -294,7 +294,7 @@ namespace TechDemo
             _motionFrame = Time.frameCount;
             if (_model != null)
             {
-                _model.SetMotion(velocity, maxSpeed);
+                _model.SetMotion(velocity);
                 return;
             }
             ApplyMotion(velocity, maxSpeed);

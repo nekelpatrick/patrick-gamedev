@@ -654,7 +654,7 @@ namespace TechDemo.Editor
                     {
                         continue;
                     }
-                    var walkPath = WalkClipPath(kind);
+                    var walkPath = ClipPath(kind, "walk");
                     var walk = walkPath != null ? LoadClip(walkPath) : null;
                     Line(kind + ": walk clip " + (walk != null ? walkPath : "none, rest pose shown"));
                     var row = new List<GameObject>();
@@ -863,14 +863,7 @@ namespace TechDemo.Editor
             }
             finally
             {
-                for (var g = 0; g < graphs.Count; g++)
-                {
-                    graphs[g].Destroy();
-                }
-                for (var r = 0; r < row.Count; r++)
-                {
-                    UnityEngine.Object.DestroyImmediate(row[r]);
-                }
+                Release(row, graphs);
             }
         }
 
@@ -893,11 +886,6 @@ namespace TechDemo.Editor
             var root = instance.transform.forward;
             root.y = 0f;
             return Vector3.SignedAngle(root, facing, Vector3.up);
-        }
-
-        private static string WalkClipPath(string kind)
-        {
-            return ClipPath(kind, "walk");
         }
 
         public static string ClipPath(string kind, string clip)

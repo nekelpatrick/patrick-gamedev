@@ -231,10 +231,9 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void Decal_Material_IsWetAndUntinted()
+        public void Decal_Material_IsWet()
         {
             Assert.That(ArenaMaterials.DecalSmoothness, Is.InRange(0.35f, 0.45f), "a flat decal over 0.45 mirrors the sun as a pale sheet");
-            Assert.AreEqual(Color.white, ArenaMaterials.DecalTint(ArenaMaterials.DecalTemplar));
         }
 
         [Test]

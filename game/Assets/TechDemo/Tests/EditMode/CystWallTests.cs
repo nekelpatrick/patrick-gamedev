@@ -90,7 +90,7 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void RegionCleanse_TimerPath_IsGone()
+        public void RegionCleanse_WallOpening_HasNoTimer()
         {
             var type = typeof(CystWalls).Assembly.GetType("TechDemo.RegionCleanse");
             Assert.IsNotNull(type);
@@ -264,7 +264,7 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void Look_RestingCyst_IsTheNearBlackCrimsonOfRuleTwenty()
+        public void Look_RestingCyst_IsNearBlackCrimson()
         {
             Assert.AreEqual(0x1c / 255f, CystWall.RestColor.r, 1e-4f);
             Assert.AreEqual(0x10 / 255f, CystWall.RestColor.g, 1e-4f);

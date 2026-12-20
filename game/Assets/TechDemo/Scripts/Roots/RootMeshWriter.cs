@@ -30,8 +30,6 @@ namespace TechDemo
         private readonly List<float> _along = new List<float>(256);
         private readonly List<Vector3> _frameB = new List<Vector3>(256);
 
-        public int VertexCount => _vertices.Count;
-
         public int TriangleCount => (_roots.Count + _tar.Count) / 3;
 
         public bool Empty => _vertices.Count == 0;

@@ -25,8 +25,6 @@ namespace TechDemo
             _fog = fog;
         }
 
-        public float Level => _level;
-
         public static AldeiaDusk Build(ArenaKit kit)
         {
             var parent = kit.Group("Aldeia Dusk", kit.DynamicRoot);

@@ -69,7 +69,7 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void Landmark_EveryRegion_RisesInsideTheRuleBand()
+        public void LandmarkPeak_EveryRegionAndSeed_StaysBetweenMinAndMax()
         {
             for (var region = 0; region < WorldLayout.RegionCount; region++)
             {

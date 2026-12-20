@@ -20,11 +20,9 @@ namespace TechDemo
         private readonly Renderer _body;
         private readonly Vector3 _home;
         private readonly Quaternion _homeRotation;
-        private readonly Collider _collider;
         private readonly Renderer _glow;
         private readonly Color _glowColor;
         private readonly Vector3 _extent;
-        private readonly float _stump;
         private readonly float _seed;
         private readonly Vector3 _tilt;
         private readonly float _volume;
@@ -37,7 +35,7 @@ namespace TechDemo
         private bool _growth;
         private float _pulseDistance;
 
-        private ThornMass(ArenaKit kit, GameObject root, Collider collider, Renderer glow, Color glowColor, Vector3 extent, float stump, float volume, float crumbleScale)
+        private ThornMass(ArenaKit kit, GameObject root, Renderer glow, Color glowColor, Vector3 extent, float volume, float crumbleScale)
         {
             _crumbleScale = crumbleScale;
             _kit = kit;
@@ -50,11 +48,9 @@ namespace TechDemo
             }
             _home = _transform.position;
             _homeRotation = _transform.rotation;
-            _collider = collider;
             _glow = glow;
             _glowColor = glowColor;
             _extent = extent;
-            _stump = Mathf.Clamp01(stump);
             _volume = volume;
             _seed = kit.Range(0f, 100f);
             _tilt = new Vector3(kit.Range(-9f, 9f), kit.Range(-14f, 14f), kit.Range(-9f, 9f));
@@ -64,25 +60,15 @@ namespace TechDemo
 
         public bool Crumbled => _state != StateStanding;
 
-        public bool Settled => _state == StateDone;
-
-        public static ThornMass Create(ArenaKit kit, string name, Transform parent, Vector3 foot, Mesh mesh, Material[] materials, Vector3 extent, float stump, Mesh glowMesh, Color glowColor, bool collider, float volume, float crumbleScale)
+        public static ThornMass Create(ArenaKit kit, string name, Transform parent, Vector3 foot, Mesh mesh, Material[] materials, Vector3 extent, Mesh glowMesh, Color glowColor, float volume, float crumbleScale)
         {
             var host = kit.Piece(name, parent, foot, Quaternion.identity, mesh, materials, true, false);
-            Collider box = null;
-            if (collider)
-            {
-                var shape = host.AddComponent<BoxCollider>();
-                shape.center = new Vector3(0f, extent.y * 0.4f, 0f);
-                shape.size = new Vector3(extent.x * 1.8f, extent.y * 0.8f, extent.z * 1.6f);
-                box = shape;
-            }
             Renderer glow = null;
             if (glowMesh != null)
             {
                 glow = kit.GlowMesh(name + " Embers", host.transform, glowMesh, glowColor);
             }
-            var mass = new ThornMass(kit, host, box, glow, glowColor, extent, stump, volume, crumbleScale);
+            var mass = new ThornMass(kit, host, glow, glowColor, extent, volume, crumbleScale);
             kit.Masses.Add(mass);
             return mass;
         }
@@ -204,10 +190,6 @@ namespace TechDemo
             _state = StateSinking;
             _time = 0f;
             _secondBurst = false;
-            if (_collider != null)
-            {
-                _collider.enabled = false;
-            }
             if (_blockTo > _blockFrom)
             {
                 _kit.Obstacles.Disable(_blockFrom, _blockTo);
@@ -233,7 +215,7 @@ namespace TechDemo
         {
             var t = Mathf.Clamp01(_time / SinkSeconds);
             var eased = t * t * (3f - 2f * t);
-            var depth = _extent.y * (1f - _stump) * eased;
+            var depth = _extent.y * eased;
             var rotation = _homeRotation * Quaternion.Euler(_tilt * eased);
             _transform.SetPositionAndRotation(_home - Vector3.up * depth, rotation);
             Ash(0.55f + 0.45f * Mathf.Clamp01(t * 2f));
@@ -268,10 +250,7 @@ namespace TechDemo
             {
                 _glow.enabled = false;
             }
-            if (_stump <= 0.001f)
-            {
-                _root.SetActive(false);
-            }
+            _root.SetActive(false);
         }
     }
 }

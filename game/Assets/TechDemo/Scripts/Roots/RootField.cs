@@ -204,11 +204,6 @@ namespace TechDemo
             return FootingMath.Factor(Footing.StateAt(position.x, position.y), mat, thicket, tar);
         }
 
-        public bool IsCleansed(int region)
-        {
-            return region >= 0 && region < _cleansed.Length && _cleansed[region];
-        }
-
         public void Cleanse(int region, float time, float speed, bool instant)
         {
             if (region < 0 || region >= WorldLayout.RegionCount || _cleansed[region])

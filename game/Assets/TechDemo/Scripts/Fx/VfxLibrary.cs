@@ -84,8 +84,6 @@ namespace TechDemo
         private bool _flip;
         private bool _built;
 
-        public float CleanseRingRadius => FxRecipes.CleanseRadius;
-
         public float LevelUpColumnHeight => _columnHeight * 1.15f;
 
         public float LevelUpColumnSeconds => _columnSeconds;

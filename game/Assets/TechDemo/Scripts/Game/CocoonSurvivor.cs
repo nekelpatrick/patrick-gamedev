@@ -64,8 +64,6 @@ namespace TechDemo
 
         public bool Releasing => _rescue != null && _rescue.Releasing;
 
-        public float FreedAt { get; private set; } = -1f;
-
         public bool Burned => _rescue != null && _rescue.Burned;
 
         public Vector2 CocoonCenter => _rescue != null ? _rescue.Center : Vector2.zero;
@@ -242,8 +240,6 @@ namespace TechDemo
         {
             var center = _rescue.Center;
             var foot = World(center);
-            FreedAt = Time.realtimeSinceStartup;
-            Debug.Log("CocoonSurvivor: freed at " + FreedAt.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " s since start, " + (linger ? "by the commander" : "by the cleanse") + ".");
             Lingered = linger;
             if (linger && _context.CameraRig != null)
             {

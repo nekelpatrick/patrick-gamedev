@@ -32,7 +32,6 @@ namespace TechDemo
         public const string Dawn = "Amanhece";
         public const string Survivors = "Sobreviventes saem dos escombros";
         public const string SurvivorFreed = "Estava vivo lá dentro. Vai para a casa da ordem.";
-        public const string ThornsFall = "O espinheiro se desfaz";
         public const string WallLesson = "Bata quando o cisto incha. Quieto, ele não sente o ferro.";
         public const string ValleyClean = "O vale está limpo";
         public const string PluralCleansed = " estão limpos";

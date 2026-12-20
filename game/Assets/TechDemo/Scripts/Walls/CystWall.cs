@@ -104,8 +104,6 @@ namespace TechDemo
 
         public bool IsOpen { get; private set; }
 
-        public bool Awake { get; private set; }
-
         public static CystWall Create(ArenaKit kit, int wall, float spanHalf, float lightIntensity, float lightRange)
         {
             var z = WorldLayout.WallZ(wall);
@@ -169,11 +167,6 @@ namespace TechDemo
                 }
                 renderer.SetPropertyBlock(System.Array.IndexOf(crowns, renderer.transform) >= 0 ? crown : calm);
             }
-        }
-
-        public void Wake()
-        {
-            Awake = true;
         }
 
         public void Pulse()

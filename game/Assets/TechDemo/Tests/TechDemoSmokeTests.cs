@@ -680,6 +680,20 @@ namespace TechDemo.Tests
             Assert.IsTrue(first.Root.activeSelf, "RestoreAll did not bring the prop back");
         }
 
+        [UnityTest]
+        public IEnumerator Abbey_MainWall_BlocksEveryStepAlongItsLength()
+        {
+            yield return null;
+            var arena = _context.Arena;
+            Assert.IsNotNull(arena);
+            var wallZ = WorldLayout.NorthZ - 1.7f;
+            for (var x = -27f; x <= 21f; x += 0.5f)
+            {
+                Assert.IsTrue(arena.Blocked(new Vector3(x, 0f, wallZ), 0.3f), "a unit can walk into the abbey's main wall at x " + x);
+            }
+            Assert.IsFalse(arena.Blocked(AbbeyBuilder.PortalPosition, 0.3f), "the wall blocks the ground in front of its portal");
+        }
+
         private static int ActiveChildren(Transform root)
         {
             var active = 0;

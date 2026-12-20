@@ -317,7 +317,7 @@ namespace TechDemo.Editor
             material.SetFloat("_CreaseGlow", 0f);
         }
 
-        private static void ApplyShaderDefaults(Material material, Shader shader)
+        internal static void ApplyShaderDefaults(Material material, Shader shader)
         {
             int count = shader.GetPropertyCount();
             for (int i = 0; i < count; i++)

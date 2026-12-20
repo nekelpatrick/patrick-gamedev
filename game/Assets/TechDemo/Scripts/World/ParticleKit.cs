@@ -67,42 +67,6 @@ namespace TechDemo
             return system;
         }
 
-        public static ParticleSystem EmberField(Transform parent, Vector3 center, Vector3 size, float rate, Material material)
-        {
-            if (material == null)
-            {
-                return null;
-            }
-            var system = Begin(parent, "Ember Field", center, material, out var host, out var renderer);
-            var main = system.main;
-            main.duration = 3f;
-            main.loop = true;
-            main.prewarm = true;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(1.8f, 3.8f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.35f, 1.3f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.08f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.6f, 0.22f, 1f), new Color(1f, 0.3f, 0.07f, 1f));
-            main.gravityModifier = -0.04f;
-            main.maxParticles = Mathf.Clamp(Mathf.RoundToInt(rate * 4.5f), 20, 400);
-            var emission = system.emission;
-            emission.rateOverTime = rate;
-            var shape = system.shape;
-            shape.enabled = true;
-            shape.shapeType = ParticleSystemShapeType.Box;
-            shape.rotation = new Vector3(-90f, 0f, 0f);
-            shape.scale = new Vector3(size.x, size.z, size.y);
-            shape.randomDirectionAmount = 0.25f;
-            Fade(system, new Color(1f, 0.82f, 0.5f), new Color(1f, 0.42f, 0.1f), new Color(0.55f, 0.1f, 0.03f), 0.05f, 0.45f, 1f);
-            Turbulence(system, 0.8f, 0.6f);
-            Drift(system, new Vector3(0.3f, 0.12f, 0.2f));
-            renderer.renderMode = ParticleSystemRenderMode.Stretch;
-            renderer.velocityScale = 0.06f;
-            renderer.lengthScale = 1.6f;
-            renderer.sortMode = ParticleSystemSortMode.None;
-            host.SetActive(true);
-            return system;
-        }
-
         public static ParticleSystem Smoke(Transform parent, Vector3 position, float scale, float rate, Color color, Material material)
         {
             if (material == null)

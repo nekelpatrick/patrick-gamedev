@@ -68,7 +68,6 @@ namespace TechDemo
         [SerializeField] private float _sinkShare = 0.3f;
         [SerializeField] private Color _charColor = new Color(0.16f, 0.12f, 0.1f, 1f);
         [SerializeField] private float _charSeconds = 0.6f;
-        [SerializeField] private float _riseSeconds = 1.9f;
         [SerializeField] private float _riseFromLieShare = 0.8f;
         [SerializeField] private int _liePoseCount = 3;
         [SerializeField] private float _liePush = 2.2f;
@@ -108,7 +107,6 @@ namespace TechDemo
         private Mesh _eyeMesh;
         private Material _eyeMaterial;
         private uint _renderingLayers = 1u;
-        private int _modelled;
 
         public float TurnDegrees => _turnDegrees;
 
@@ -119,8 +117,6 @@ namespace TechDemo
         public float AttackFade => _attackFade;
 
         public Vector2 WalkThresholds => _walkThresholds;
-
-        public float RunShare => _runShare;
 
         public Vector2 WalkRateRange => _walkRateRange;
 
@@ -146,8 +142,6 @@ namespace TechDemo
 
         public float AirborneLift => _airborneLift;
 
-        public AvatarMask FlinchMask => _flinchMask;
-
         public Color FlashTint => _flashTint;
 
         public float GlowShare => _glowShare;
@@ -172,8 +166,6 @@ namespace TechDemo
 
         public float RiseDepth => _riseDepth;
 
-        public float RiseSeconds => _riseSeconds;
-
         public float RiseFromLieShare => _riseFromLieShare;
 
         public float SettleSpeed => _settleSpeed;
@@ -196,13 +188,7 @@ namespace TechDemo
 
         public float CharSeconds => _charSeconds;
 
-        public int ModelledKinds => _modelled;
-
         public int ActiveCorpses => _activeCount;
-
-        public int SimulatingCorpses => _budget != null ? _budget.Count : 0;
-
-        public int SimulatingCap => _simulatingCap;
 
         internal ModelCorpse ActiveCorpse(int index)
         {
@@ -397,10 +383,6 @@ namespace TechDemo
                 {
                     Debug.LogWarning("ModelSystem: the " + (UnitKind)i + " model could not load, it stays a card. " + exception.Message);
                     _kinds[i] = null;
-                }
-                if (_kinds[i] != null)
-                {
-                    _modelled++;
                 }
             }
             CloseBake();

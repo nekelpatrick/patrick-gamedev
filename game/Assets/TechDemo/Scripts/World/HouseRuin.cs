@@ -129,11 +129,6 @@ namespace TechDemo
             return center + rotation * new Vector3(doorOffset, 0f, -hz - 1.3f);
         }
 
-        public static Vector3 Hearth(Vector3 center, float yaw, float width, float depth)
-        {
-            return center + Quaternion.Euler(0f, yaw, 0f) * new Vector3(-width * 0.15f, 0.25f, depth * 0.1f);
-        }
-
         private static void WallRun(ArenaKit kit, int group, MeshBuilder mesh, SeededRandom random, bool alongX, float fixedCoordinate, float from, float to, float maxHeight)
         {
             var side = Mathf.Sign(fixedCoordinate);

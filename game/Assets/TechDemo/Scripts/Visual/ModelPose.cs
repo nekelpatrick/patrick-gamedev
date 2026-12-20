@@ -13,18 +13,6 @@ namespace TechDemo
             _rotations = rotations;
         }
 
-        public int Count => _positions.Length;
-
-        public Vector3 Position(int index)
-        {
-            return _positions[index];
-        }
-
-        public Quaternion Rotation(int index)
-        {
-            return _rotations[index];
-        }
-
         public static ModelPose Capture(Transform[] bones)
         {
             var positions = new Vector3[bones.Length];

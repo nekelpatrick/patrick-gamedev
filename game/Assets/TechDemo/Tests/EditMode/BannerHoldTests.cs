@@ -29,7 +29,7 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void Holds_OnlyTheBannerAsked()
+        public void Holds_ShownBanner_MatchesOnlyTheOneAsked()
         {
             Assert.IsTrue(BannerHold.Holds("Estava vivo", "Estava vivo"));
             Assert.IsFalse(BannerHold.Holds("Um templário chega", "Estava vivo"));

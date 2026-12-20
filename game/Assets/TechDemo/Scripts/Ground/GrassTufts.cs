@@ -173,8 +173,6 @@ namespace TechDemo
 
         public int Count => _count;
 
-        public int GroupCount => _groups;
-
         public void UpdateTargets(RustGrid grid)
         {
             for (int i = 0; i < _count; i++)

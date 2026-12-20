@@ -25,10 +25,6 @@ namespace TechDemo
 
         public int Rows { get; }
 
-        public float MinX => _minX;
-
-        public float MinZ => _minZ;
-
         public byte StateAt(float x, float z)
         {
             var column = Mathf.FloorToInt((x - _minX) / CellSize);
@@ -38,16 +34,6 @@ namespace TechDemo
                 return FootingMath.Open;
             }
             return _cells[row * Columns + column];
-        }
-
-        public byte StateOf(int column, int row)
-        {
-            return _cells[row * Columns + column];
-        }
-
-        public Vector2 CellCenter(int column, int row)
-        {
-            return new Vector2(_minX + (column + 0.5f) * CellSize, _minZ + (row + 0.5f) * CellSize);
         }
 
         public void Fill(float minZ, float maxZ, byte state)
@@ -113,27 +99,6 @@ namespace TechDemo
             var column = Mathf.FloorToInt((x - _minX) / CellSize);
             var row = Mathf.FloorToInt((z - _minZ) / CellSize);
             return column >= 0 && row >= 0 && column < Columns && row < Rows && _locked[row * Columns + column];
-        }
-
-        public int Count(byte state, float minZ, float maxZ)
-        {
-            var count = 0;
-            for (var row = 0; row < Rows; row++)
-            {
-                var z = _minZ + (row + 0.5f) * CellSize;
-                if (z < minZ || z >= maxZ)
-                {
-                    continue;
-                }
-                for (var column = 0; column < Columns; column++)
-                {
-                    if (_cells[row * Columns + column] == state)
-                    {
-                        count++;
-                    }
-                }
-            }
-            return count;
         }
 
         private void Put(int index, byte state, bool force)

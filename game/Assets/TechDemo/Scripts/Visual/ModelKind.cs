@@ -84,10 +84,5 @@ namespace TechDemo
             int count = LiePoses.Length;
             return count > 0 ? LiePoses[(seed % count + count) % count] : null;
         }
-
-        public AnimationClip Clip(int slot)
-        {
-            return slot >= 0 && slot < SlotCount ? Clips[slot] : null;
-        }
     }
 }

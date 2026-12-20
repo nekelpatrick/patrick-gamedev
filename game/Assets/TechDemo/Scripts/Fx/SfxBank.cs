@@ -89,8 +89,6 @@ namespace TechDemo
             }
         }
 
-        public bool Ready => _created >= _total;
-
         public bool Pending => _created < Volatile.Read(ref _synthesized);
 
         public AudioClip Wind => _jobClips[_loopStart + WindLoopIndex];

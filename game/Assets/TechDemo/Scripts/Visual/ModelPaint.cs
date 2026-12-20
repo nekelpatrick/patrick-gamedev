@@ -42,10 +42,6 @@ namespace TechDemo
             }
         }
 
-        public bool Active => _active;
-
-        public Color Shown => _shown;
-
         public void Show(Color multiply)
         {
             if (Plain(multiply))

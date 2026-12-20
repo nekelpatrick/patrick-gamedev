@@ -8,6 +8,5 @@ namespace TechDemo
         public Vector3 Direction;
         public float Damage;
         public float Force;
-        public Team From;
     }
 }

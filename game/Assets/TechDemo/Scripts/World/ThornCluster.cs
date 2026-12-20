@@ -46,7 +46,7 @@ namespace TechDemo
             var sinew = BlightMaterials.Sinew(materials);
             var crumble = Mathf.Clamp(1.6f * size, 1f, 2f);
             var set = ArenaMaterials.Set(sinew != null ? sinew : materials.IronBlack, BlightMaterials.Flesh(materials), BlightMaterials.Bone(materials));
-            var mass = ThornMass.Create(kit, "Thorn Cluster", parent, foot, shape, set, extent, 0f, null, Color.black, false, 0.5f, crumble);
+            var mass = ThornMass.Create(kit, "Thorn Cluster", parent, foot, shape, set, extent, null, Color.black, 0.5f, crumble);
             var block = kit.Obstacles.Count;
             kit.Obstacles.Add(foot, 1.05f * size);
             mass.SetBlocks(block, kit.Obstacles.Count);

@@ -44,13 +44,6 @@ namespace TechDemo
             }
         }
 
-        public int LivingCount => _livingCount;
-
-        public Vector4 Fire(int index)
-        {
-            return _fire[index];
-        }
-
         public void Track(List<Unit> units)
         {
             _livingCount = 0;

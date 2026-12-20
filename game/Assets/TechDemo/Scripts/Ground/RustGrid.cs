@@ -128,22 +128,6 @@ namespace TechDemo
 
         public int HealingCount => _healCount;
 
-        public int ActiveMouthCount
-        {
-            get
-            {
-                int count = 0;
-                for (int i = 0; i < MaxMouths; i++)
-                {
-                    if (_mouths[i].Active)
-                    {
-                        count++;
-                    }
-                }
-                return count;
-            }
-        }
-
         public static float RegionReach(int region, float x, float z)
         {
             float half = WorldLayout.Width * 0.5f;
@@ -342,35 +326,6 @@ namespace TechDemo
             mouth.Region = WorldLayout.RegionAt(new Vector3(x, 0f, z));
             _regionMouths[mouth.Region]++;
             return slot;
-        }
-
-        public bool RemoveMouth(float x, float z)
-        {
-            int best = -1;
-            float bestDistance = 64f;
-            for (int i = 0; i < MaxMouths; i++)
-            {
-                var mouth = _mouths[i];
-                if (!mouth.Active)
-                {
-                    continue;
-                }
-                float dx = mouth.X - x;
-                float dz = mouth.Z - z;
-                float distance = dx * dx + dz * dz;
-                if (distance < bestDistance)
-                {
-                    bestDistance = distance;
-                    best = i;
-                }
-            }
-            if (best < 0)
-            {
-                return false;
-            }
-            _mouths[best].Active = false;
-            _regionMouths[_mouths[best].Region]--;
-            return true;
         }
 
         public void Cleanse(float x, float z, float radius, float seconds)

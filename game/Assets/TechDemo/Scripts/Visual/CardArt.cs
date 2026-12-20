@@ -65,11 +65,6 @@ namespace TechDemo
             return true;
         }
 
-        public static Texture2D MaskTexture(string textureName, float[] values, int width, int height, float floor)
-        {
-            return MaskTexture(textureName, values, width, height, floor, 0f);
-        }
-
         public static Texture2D MaskTexture(string textureName, float[] values, int width, int height, float floor, float cut)
         {
             return MaskTexture(textureName, values, width, height, floor, cut, true);

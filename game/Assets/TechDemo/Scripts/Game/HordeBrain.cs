@@ -59,8 +59,6 @@ namespace TechDemo
         private SeededRandom _random;
         private int _frame;
 
-        public UnitTuning Faminto => _faminto;
-
         public int HeraldLobs { get; private set; }
 
         public void Setup(DemoContext context, Roster roster, Combat combat, Projectiles projectiles, ThreatMarks threats, SeededRandom random)

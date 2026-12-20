@@ -95,7 +95,7 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void RegionTone_Blend_InsideTheAldeia_IsTheAldeiaMood()
+        public void Blend_InsideTheAldeia_IsTheAldeiaMood()
         {
             var moods = LightingPalette.TakenMoods();
             var mood = RegionTone.Blend(moods, WorldLayout.RegionCenter(AldeiaGloom.Region).z, Width);
@@ -107,7 +107,7 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void RegionTone_Blend_AcrossTheWall_CoolsSteadily()
+        public void Blend_AcrossTheWall_CoolsSteadily()
         {
             var moods = LightingPalette.TakenMoods();
             var wall = WorldLayout.WallZ(0);
@@ -123,14 +123,14 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void RegionTone_DayAmount_TakenAldeia_IgnoresTheValleysLight()
+        public void DayAmount_TakenAldeia_IgnoresTheValleysLight()
         {
             Assert.AreEqual(0f, RegionTone.DayAmount(2f / 3f, GlobalShare, LightingPalette.Aldeia.Reach, LocalFloor, 0f), 1e-5f);
             Assert.AreEqual(0f, RegionTone.SunReach(2f / 3f, LightingPalette.Aldeia.Reach, 0f), 1e-5f);
         }
 
         [Test]
-        public void RegionTone_DayAmount_TakenCampos_GetsTheValleyShare()
+        public void DayAmount_TakenCampos_GetsTheValleyShare()
         {
             Assert.AreEqual(GlobalShare / 3f, RegionTone.DayAmount(1f / 3f, GlobalShare, LightingPalette.Campos.Reach, LocalFloor, 0f), 1e-5f);
             var taken = 2f / 3f;
@@ -138,7 +138,7 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void RegionTone_DayAmount_Cleansed_ReachesTheCleanLookWhateverTheReach()
+        public void DayAmount_Cleansed_ReachesTheCleanLookWhateverTheReach()
         {
             var daylight = 2f / 3f;
             var clean = LocalFloor + (1f - LocalFloor) * daylight;
@@ -148,7 +148,7 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void RegionTone_Look_CleansingTheAldeia_FadesFromColdToTheCleanLook()
+        public void Look_CleansingTheAldeia_FadesFromColdToTheCleanLook()
         {
             var cold = LightingPalette.Aldeia;
             var day = LightingPalette.Day;
@@ -168,7 +168,7 @@ namespace TechDemo.Tests
         }
 
         [Test]
-        public void RegionTone_Look_AtNight_IsTheNightLookInEveryRegion()
+        public void Look_AtNight_IsTheNightLookInEveryRegion()
         {
             var campos = RegionTone.Look(LightingPalette.Campos, LightingPalette.Day, LightingPalette.NightTaken, LightingPalette.Night, 0f, 1f);
             var aldeia = RegionTone.Look(LightingPalette.Aldeia, LightingPalette.Day, LightingPalette.NightTaken, LightingPalette.Night, 0f, 1f);

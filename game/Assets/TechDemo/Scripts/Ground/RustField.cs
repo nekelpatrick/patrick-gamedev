@@ -214,14 +214,6 @@ namespace TechDemo
             }
         }
 
-        public void RemoveMouth(Vector3 center)
-        {
-            if (_grid != null)
-            {
-                _grid.RemoveMouth(center.x, center.z);
-            }
-        }
-
         public void Cleanse(Vector3 center, float radius, float seconds)
         {
             if (_grid != null)

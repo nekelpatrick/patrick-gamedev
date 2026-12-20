@@ -288,7 +288,7 @@ namespace TechDemo
             }
         }
 
-        public int HitProps(Vector2 origin, Vector2 facing, float reach, float arc, float damage, float force, Team from)
+        public int HitProps(Vector2 origin, Vector2 facing, float reach, float arc, float damage, float force)
         {
             var center = new Vector3(origin.x + facing.x * reach * 0.5f, PropHeight, origin.y + facing.y * reach * 0.5f);
             var found = Physics.OverlapSphereNonAlloc(center, reach * 0.8f, _colliders, Physics.AllLayers, QueryTriggerInteraction.Collide);
@@ -321,8 +321,7 @@ namespace TechDemo
                     Point = bounds.ClosestPoint(new Vector3(origin.x, PropHeight, origin.y)),
                     Direction = new Vector3(direction.x, 0.35f, direction.y).normalized,
                     Damage = damage,
-                    Force = force,
-                    From = from
+                    Force = force
                 };
                 hittable.TakeHit(in info);
                 _struck[struck++] = hittable;

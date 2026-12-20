@@ -83,11 +83,7 @@ namespace TechDemo
 
         public bool Shown => _shown;
 
-        public float FlashShare => _flashShare;
-
         public bool Bound => _bound > 0.001f;
-
-        public Vector3 Offset => _model.position - _root.position;
 
         public Vector3 Center
         {
@@ -143,7 +139,7 @@ namespace TechDemo
             Pose(0f);
         }
 
-        public void SetMotion(Vector3 velocity, float maxSpeed)
+        public void SetMotion(Vector3 velocity)
         {
             _motionFrame = Time.frameCount;
             ApplyMotion(velocity);

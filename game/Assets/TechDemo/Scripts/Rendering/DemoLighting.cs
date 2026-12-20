@@ -185,8 +185,6 @@ namespace TechDemo
         private float _flashElapsed;
         private bool _flashActive;
 
-        public float Daylight => _daylight;
-
         public float Night => _night;
 
         public LightLook Look => _look;

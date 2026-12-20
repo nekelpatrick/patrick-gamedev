@@ -106,8 +106,6 @@ namespace TechDemo
 
         public Material PatchMaterial => _patchMaterial;
 
-        public float Night => _night;
-
         internal VfxLibrary Vfx => _context != null ? _context.Vfx : null;
 
         internal ModelSystem Models => _models;

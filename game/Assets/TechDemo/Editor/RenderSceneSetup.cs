@@ -167,25 +167,25 @@ namespace TechDemo.Editor
                 RenderSetupLog.Change("scene lighting settings set to " + LightingPath);
             }
 
-            changed |= Same(RenderSettings.skybox == null, true, "skybox none", () => RenderSettings.skybox = null);
-            changed |= Same(RenderSettings.sun == null, true, "sun none", () => RenderSettings.sun = null);
-            changed |= Same(RenderSettings.ambientMode == AmbientMode.Trilight, true, "ambient trilight", () => RenderSettings.ambientMode = AmbientMode.Trilight);
-            changed |= Same(RenderSettings.ambientSkyColor == LightingPalette.GloomSky, true, "ambient sky", () => RenderSettings.ambientSkyColor = LightingPalette.GloomSky);
-            changed |= Same(RenderSettings.ambientEquatorColor == LightingPalette.GloomEquator, true, "ambient equator", () => RenderSettings.ambientEquatorColor = LightingPalette.GloomEquator);
-            changed |= Same(RenderSettings.ambientGroundColor == LightingPalette.GloomGround, true, "ambient ground", () => RenderSettings.ambientGroundColor = LightingPalette.GloomGround);
-            changed |= Same(RenderSettings.fog, true, "fog on", () => RenderSettings.fog = true);
-            changed |= Same(RenderSettings.fogMode == LightingPalette.Fog, true, "fog mode " + LightingPalette.Fog, () => RenderSettings.fogMode = LightingPalette.Fog);
-            changed |= Same(RenderSettings.fogColor == LightingPalette.GloomFog, true, "fog color", () => RenderSettings.fogColor = LightingPalette.GloomFog);
+            changed |= FixUnless(RenderSettings.skybox == null, "skybox none", () => RenderSettings.skybox = null);
+            changed |= FixUnless(RenderSettings.sun == null, "sun none", () => RenderSettings.sun = null);
+            changed |= FixUnless(RenderSettings.ambientMode == AmbientMode.Trilight, "ambient trilight", () => RenderSettings.ambientMode = AmbientMode.Trilight);
+            changed |= FixUnless(RenderSettings.ambientSkyColor == LightingPalette.GloomSky, "ambient sky", () => RenderSettings.ambientSkyColor = LightingPalette.GloomSky);
+            changed |= FixUnless(RenderSettings.ambientEquatorColor == LightingPalette.GloomEquator, "ambient equator", () => RenderSettings.ambientEquatorColor = LightingPalette.GloomEquator);
+            changed |= FixUnless(RenderSettings.ambientGroundColor == LightingPalette.GloomGround, "ambient ground", () => RenderSettings.ambientGroundColor = LightingPalette.GloomGround);
+            changed |= FixUnless(RenderSettings.fog, "fog on", () => RenderSettings.fog = true);
+            changed |= FixUnless(RenderSettings.fogMode == LightingPalette.Fog, "fog mode " + LightingPalette.Fog, () => RenderSettings.fogMode = LightingPalette.Fog);
+            changed |= FixUnless(RenderSettings.fogColor == LightingPalette.GloomFog, "fog color", () => RenderSettings.fogColor = LightingPalette.GloomFog);
             var start = LightingPalette.DefaultFocusDistance * LightingPalette.GloomFogStart;
             var end = LightingPalette.DefaultFocusDistance * LightingPalette.GloomFogEnd;
-            changed |= Same(Mathf.Approximately(RenderSettings.fogStartDistance, start), true, "fog start", () => RenderSettings.fogStartDistance = start);
-            changed |= Same(Mathf.Approximately(RenderSettings.fogEndDistance, end), true, "fog end", () => RenderSettings.fogEndDistance = end);
+            changed |= FixUnless(Mathf.Approximately(RenderSettings.fogStartDistance, start), "fog start", () => RenderSettings.fogStartDistance = start);
+            changed |= FixUnless(Mathf.Approximately(RenderSettings.fogEndDistance, end), "fog end", () => RenderSettings.fogEndDistance = end);
             return changed;
         }
 
-        private static bool Same(bool actual, bool expected, string label, System.Action fix)
+        private static bool FixUnless(bool holds, string label, System.Action fix)
         {
-            if (actual == expected)
+            if (holds)
             {
                 return false;
             }

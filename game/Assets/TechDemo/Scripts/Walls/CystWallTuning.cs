@@ -28,25 +28,15 @@ namespace TechDemo
         [SerializeField] private float _holdSpacing = 1.15f;
         [SerializeField] private float _rowGap = 1.3f;
 
-        public float QuietSeconds => _quietSeconds;
-
-        public float PulseSeconds => _pulseSeconds;
-
         public int DefenderCap => _defenderCap;
 
         public int PulseDefenders => _pulseDefenders;
-
-        public float GlanceShove => _glanceShove;
 
         public float GlanceStagger => _glanceStagger;
 
         public float LandHitstop => _landHitstop;
 
         public float GlanceKnockSpeed => StageRing.ShoveSpeed(_glanceShove, Roster.GroundFriction);
-
-        public float FirstDefender => _firstDefender;
-
-        public float DefenderEvery => _defenderEvery;
 
         public float DefenderRange => _defenderRange;
 

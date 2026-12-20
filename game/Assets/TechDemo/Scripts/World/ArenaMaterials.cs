@@ -48,7 +48,6 @@ namespace TechDemo
 
         public Material Stone { get; private set; }
         public Material StoneDark { get; private set; }
-        public Material StoneRust { get; private set; }
         public Material StoneBlack { get; private set; }
         public Material Cobble { get; private set; }
         public Material Wood { get; private set; }
@@ -58,7 +57,6 @@ namespace TechDemo
         public Material IronRust { get; private set; }
         public Material Bronze { get; private set; }
         public Material Dirt { get; private set; }
-        public Material DirtDark { get; private set; }
         public Material Banner { get; private set; }
         public Material IronBlack { get; private set; }
         public Material ThornRust { get; private set; }
@@ -192,13 +190,11 @@ namespace TechDemo
                 Banner.SetFloat(CullId, 0f);
             }
             StoneDark = Keep(Tinted(Stone, new Color(0.36f, 0.28f, 0.22f), "Stone Dark"));
-            StoneRust = Keep(Tinted(Stone, new Color(0.62f, 0.42f, 0.32f), "Stone Rust"));
             StoneBlack = Keep(Tinted(Stone, new Color(0.11f, 0.085f, 0.07f), "Stone Black"));
             WoodDark = Keep(Tinted(Wood, new Color(0.55f, 0.5f, 0.47f), "Wood Dark"));
             WoodBlack = Keep(Tinted(Wood, new Color(0.24f, 0.21f, 0.2f), "Wood Black"));
             IronRust = Keep(Tinted(Iron, new Color(0.95f, 0.5f, 0.32f), "Iron Rust"));
             Bronze = Keep(Tinted(Iron, new Color(1f, 0.74f, 0.4f), "Bronze"));
-            DirtDark = Keep(Tinted(Dirt, new Color(0.62f, 0.58f, 0.55f), "Dirt Dark"));
             IronBlack = Keep(Tinted(Iron, new Color(0.2f, 0.17f, 0.155f), "Iron Black"));
             var thorn = Resources.Load<Material>(ThornMaterialPath);
             ThornRust = thorn != null ? thorn : IronRust;
@@ -328,10 +324,6 @@ namespace TechDemo
                         material.SetTexture(BumpMapId, null);
                     }
                 }
-                if (material.HasProperty(BaseColorId))
-                {
-                    material.SetColor(BaseColorId, material.GetColor(BaseColorId) * DecalTint(i));
-                }
                 if (material.HasProperty(SmoothnessId))
                 {
                     material.SetFloat(SmoothnessId, DecalSmoothness);
@@ -339,11 +331,6 @@ namespace TechDemo
                 Dull(material);
                 Decals[i] = material;
             }
-        }
-
-        internal static Color DecalTint(int kind)
-        {
-            return Color.white;
         }
 
         internal static void Dull(Material material)

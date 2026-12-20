@@ -17,7 +17,6 @@ namespace TechDemo
         private ModelCorpseState _state = ModelCorpseState.Free;
         private float _age;
         private float _still;
-        private float _restAge;
         private float _sinkAge;
         private float _sinkLength = -1f;
         private float _layAge;
@@ -58,13 +57,9 @@ namespace TechDemo
 
         public ModelCorpseState State => _state;
 
-        public bool Charred => _char;
-
         public float Age => _age;
 
         public float SinkAge => _sinkAge;
-
-        public bool InUse => _state != ModelCorpseState.Free;
 
         public bool Simulating => _state == ModelCorpseState.Falling;
 
@@ -93,7 +88,6 @@ namespace TechDemo
             _rustBurst = false;
             _age = 0f;
             _still = 0f;
-            _restAge = 0f;
             _sinkAge = 0f;
             _sinkLength = -1f;
             _layAge = 0f;
@@ -222,7 +216,6 @@ namespace TechDemo
                     _liePose.Blend(_rig.Bones, 1f - ease);
                     return true;
                 case ModelCorpseState.Resting:
-                    _restAge += dt;
                     _hold = _rust ? system.RustHoldSeconds : system.HoldSeconds;
                     if (_age >= _hold)
                     {
@@ -292,7 +285,6 @@ namespace TechDemo
         private void Rest()
         {
             _state = ModelCorpseState.Resting;
-            _restAge = 0f;
             if (_ragdoll != null)
             {
                 _ragdoll.Freeze(true);

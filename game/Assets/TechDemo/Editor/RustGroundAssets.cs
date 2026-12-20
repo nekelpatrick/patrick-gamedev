@@ -70,8 +70,8 @@ namespace TechDemo.Editor
 
         public static void Ensure()
         {
-            EnsureFolder(MaterialsFolder);
-            EnsureFolder(GroundFolder);
+            BlightAssets.EnsureFolder(MaterialsFolder);
+            BlightAssets.EnsureFolder(GroundFolder);
             var shader = LoadShader();
             if (shader == null)
             {
@@ -533,17 +533,6 @@ namespace TechDemo.Editor
             return material;
         }
 
-        private static void EnsureFolder(string path)
-        {
-            if (AssetDatabase.IsValidFolder(path))
-            {
-                return;
-            }
-            string parent = Path.GetDirectoryName(path).Replace('\\', '/');
-            EnsureFolder(parent);
-            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
-        }
-
         private static void EnsureGroundMaterial(Shader shader)
         {
             var material = LoadOrCreateMaterial(shader, "RustGround", ResourcesRoot + DemoPaths.RustGroundMaterial + ".mat");
@@ -553,7 +542,7 @@ namespace TechDemo.Editor
                 material.shader = shader;
             }
             BlightAssets.ResetMaterialState(material);
-            ApplyShaderDefaults(material, shader);
+            BlightAssets.ApplyShaderDefaults(material, shader);
             var grassAlbedo = FindTexture("grass_albedo");
             var grassHeight = FindTexture("grass_height");
             var rustAlbedo = FindTexture("rust_albedo");
@@ -582,28 +571,6 @@ namespace TechDemo.Editor
             else
             {
                 Debug.Log(Tag + "RustGround material unchanged");
-            }
-        }
-
-        private static void ApplyShaderDefaults(Material material, Shader shader)
-        {
-            int count = shader.GetPropertyCount();
-            for (int i = 0; i < count; i++)
-            {
-                string name = shader.GetPropertyName(i);
-                switch (shader.GetPropertyType(i))
-                {
-                    case ShaderPropertyType.Float:
-                    case ShaderPropertyType.Range:
-                        material.SetFloat(name, shader.GetPropertyDefaultFloatValue(i));
-                        break;
-                    case ShaderPropertyType.Color:
-                        material.SetColor(name, shader.GetPropertyDefaultVectorValue(i));
-                        break;
-                    case ShaderPropertyType.Vector:
-                        material.SetVector(name, shader.GetPropertyDefaultVectorValue(i));
-                        break;
-                }
             }
         }
 

@@ -6,7 +6,7 @@ namespace TechDemo.Tests
     public sealed class AldeiaGloomTests
     {
         [Test]
-        public void Gloom_IsTheVillageRegion()
+        public void Region_Gloom_IsTheVillage()
         {
             Assert.AreEqual("A Aldeia", WorldLayout.RegionName(AldeiaGloom.Region));
         }

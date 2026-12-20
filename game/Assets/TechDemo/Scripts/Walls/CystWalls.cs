@@ -66,10 +66,6 @@ namespace TechDemo
                 return;
             }
             _states[wall].Wake();
-            if (_context.Arena != null)
-            {
-                _context.Arena.WakeWall(wall);
-            }
             Say("wall " + wall + " woke at " + Seconds(Now) + " s");
         }
 

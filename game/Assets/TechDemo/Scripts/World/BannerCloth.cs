@@ -25,8 +25,6 @@ namespace TechDemo
 
         private bool _still;
 
-        public bool Simulated => _cloth != null;
-
         public Vector3 Position => _transform != null ? _transform.position : Vector3.zero;
 
         public static BannerCloth Create(ArenaKit kit, Transform parent, Vector3 topCenter, Quaternion rotation, float width, float height, CapsuleCollider mast, Vector3 wind)
