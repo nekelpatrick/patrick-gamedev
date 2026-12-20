@@ -6,10 +6,6 @@ namespace Slice
     {
         [SerializeField] private SliceTuning _tuning;
         [SerializeField] private Light _glow;
-        [SerializeField] private float _glowIntensity = 5f;
-        [SerializeField] private float _hurtGlow = 9f;
-        [SerializeField] private float _spawnRing = 2.7f;
-        [SerializeField] private float _spawnSpread = 75f;
 
         private float _health;
         private float _nextSpawn;
@@ -26,7 +22,7 @@ namespace Slice
         private void Awake()
         {
             _health = _tuning.MouthHealth;
-            _nextSpawn = Time.time + 2.5f;
+            _nextSpawn = Time.time + _tuning.FirstSpawnDelay;
         }
 
         private void Update()
@@ -34,7 +30,7 @@ namespace Slice
             var now = Time.time;
             if (_closed)
             {
-                _glow.intensity = Mathf.MoveTowards(_glow.intensity, 0f, _glowIntensity * Time.deltaTime);
+                _glow.intensity = Mathf.MoveTowards(_glow.intensity, 0f, _tuning.MouthGlow * Time.deltaTime);
                 return;
             }
             var game = SliceGame.Instance;
@@ -44,7 +40,7 @@ namespace Slice
                 for (var i = 0; i < _tuning.OpeningBurst; i++)
                 {
                     var angle = (i + 0.5f) / _tuning.OpeningBurst * Mathf.PI - Mathf.PI;
-                    var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (Radius + 3.5f + i % 2);
+                    var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (Radius + _tuning.OpeningBurstRing + i % 2);
                     game.TrySpawnSkeleton(Position + offset, Quaternion.LookRotation(-Vector3.forward), 0f);
                 }
             }
@@ -58,14 +54,15 @@ namespace Slice
                 {
                     away = Vector3.forward;
                 }
-                var turn = Quaternion.Euler(0f, Random.Range(-_spawnSpread, _spawnSpread), 0f);
-                var spot = Position + turn * away.normalized * _spawnRing;
+                var spread = _tuning.SpawnSpread;
+                var turn = Quaternion.Euler(0f, Random.Range(-spread, spread), 0f);
+                var spot = Position + turn * away.normalized * _tuning.SpawnRing;
                 var face = game.Hero.Position - spot;
                 face.y = 0f;
                 game.TrySpawnSkeleton(spot, face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity, _tuning.SpawnRiseTime);
             }
-            var pulse = 0.72f + 0.28f * Mathf.Sin(now * 2.6f);
-            _glow.intensity = now < _hurtUntil ? _hurtGlow : _glowIntensity * pulse * (0.6f + 0.4f * HealthFraction);
+            var pulse = 1f - _tuning.MouthPulseDepth + _tuning.MouthPulseDepth * Mathf.Sin(now * _tuning.MouthPulseRate);
+            _glow.intensity = now < _hurtUntil ? _tuning.MouthHurtGlow : _tuning.MouthGlow * pulse * (0.6f + 0.4f * HealthFraction);
         }
 
         public void TakeHit(float damage)
@@ -75,7 +72,7 @@ namespace Slice
                 return;
             }
             _health -= damage;
-            _hurtUntil = Time.time + 0.08f;
+            _hurtUntil = Time.time + _tuning.MouthHurtTime;
             if (_health <= 0f)
             {
                 _health = 0f;

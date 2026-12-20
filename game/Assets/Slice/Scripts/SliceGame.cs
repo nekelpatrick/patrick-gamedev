@@ -16,22 +16,7 @@ namespace Slice
         [SerializeField] private FollowCamera _camera;
         [SerializeField] private SliceHud _hud;
         [SerializeField] private Light _sun;
-        [SerializeField] private Color _nightSunColor = new Color(0.62f, 0.7f, 0.95f);
-        [SerializeField] private float _nightSunIntensity = 0.95f;
-        [SerializeField] private Vector3 _nightSunEuler = new Vector3(52f, -35f, 0f);
-        [SerializeField] private Color _dawnSunColor = new Color(1f, 0.78f, 0.55f);
-        [SerializeField] private float _dawnSunIntensity = 1.35f;
-        [SerializeField] private Vector3 _dawnSunEuler = new Vector3(24f, -60f, 0f);
-        [SerializeField] private Color _nightSky = new Color(0.2f, 0.23f, 0.31f);
-        [SerializeField] private Color _nightEquator = new Color(0.13f, 0.13f, 0.16f);
-        [SerializeField] private Color _nightGround = new Color(0.05f, 0.05f, 0.05f);
-        [SerializeField] private Color _dawnSky = new Color(0.42f, 0.46f, 0.55f);
-        [SerializeField] private Color _dawnEquator = new Color(0.36f, 0.31f, 0.27f);
-        [SerializeField] private Color _dawnGround = new Color(0.12f, 0.1f, 0.08f);
-        [SerializeField] private Color _nightFog = new Color(0.05f, 0.055f, 0.07f);
-        [SerializeField] private Color _dawnFog = new Color(0.45f, 0.42f, 0.4f);
-        [SerializeField] private float _nightFogDensity = 0.02f;
-        [SerializeField] private float _dawnFogDensity = 0.008f;
+        [SerializeField] private Light _lantern;
 
         private readonly List<Unit> _order = new List<Unit>(16);
         private readonly List<Unit> _blight = new List<Unit>(48);
@@ -67,6 +52,13 @@ namespace Slice
             {
                 Register(found[i]);
             }
+            if (_lantern != null)
+            {
+                _lantern.color = _tuning.LanternColor;
+                _lantern.intensity = _tuning.LanternIntensity;
+                _lantern.range = _tuning.LanternRange;
+                _lantern.transform.localPosition = Vector3.up * _tuning.LanternHeight;
+            }
             ApplyLight(0f);
         }
 
@@ -81,7 +73,7 @@ namespace Slice
 
         private void Update()
         {
-            Time.timeScale = Time.unscaledTime < _hitStopUntil ? 0.06f : 1f;
+            Time.timeScale = _hud.CreditsOpen ? 0f : Time.unscaledTime < _hitStopUntil ? _tuning.HitStopScale : 1f;
             if (_dawnStart >= 0f)
             {
                 ApplyLight(Mathf.SmoothStep(0f, 1f, (Time.time - _dawnStart) / _tuning.DawnTime));
@@ -229,7 +221,7 @@ namespace Slice
             if (unit == _hero && _state == SliceState.Playing)
             {
                 _state = SliceState.Lost;
-                _camera.Shake(0.6f);
+                _camera.Shake(_tuning.ShakeOnDeath);
                 _hud.ShowLost();
             }
         }
@@ -249,24 +241,25 @@ namespace Slice
                 }
             }
             _dawnStart = Time.time;
-            _camera.Shake(0.8f);
+            _camera.Shake(_tuning.ShakeOnWin);
             _hud.ShowWon();
         }
 
         private void ApplyLight(float t)
         {
+            var k = _tuning;
             if (_sun != null)
             {
-                _sun.color = Color.Lerp(_nightSunColor, _dawnSunColor, t);
-                _sun.intensity = Mathf.Lerp(_nightSunIntensity, _dawnSunIntensity, t);
-                _sun.transform.rotation = Quaternion.Slerp(Quaternion.Euler(_nightSunEuler), Quaternion.Euler(_dawnSunEuler), t);
+                _sun.color = Color.Lerp(k.NightSunColor, k.DawnSunColor, t);
+                _sun.intensity = Mathf.Lerp(k.NightSunIntensity, k.DawnSunIntensity, t);
+                _sun.transform.rotation = Quaternion.Slerp(Quaternion.Euler(k.NightSunEuler), Quaternion.Euler(k.DawnSunEuler), t);
             }
-            RenderSettings.ambientSkyColor = Color.Lerp(_nightSky, _dawnSky, t);
-            RenderSettings.ambientEquatorColor = Color.Lerp(_nightEquator, _dawnEquator, t);
-            RenderSettings.ambientGroundColor = Color.Lerp(_nightGround, _dawnGround, t);
-            var fog = Color.Lerp(_nightFog, _dawnFog, t);
+            RenderSettings.ambientSkyColor = Color.Lerp(k.NightSky, k.DawnSky, t);
+            RenderSettings.ambientEquatorColor = Color.Lerp(k.NightEquator, k.DawnEquator, t);
+            RenderSettings.ambientGroundColor = Color.Lerp(k.NightGround, k.DawnGround, t);
+            var fog = Color.Lerp(k.NightFog, k.DawnFog, t);
             RenderSettings.fogColor = fog;
-            RenderSettings.fogDensity = Mathf.Lerp(_nightFogDensity, _dawnFogDensity, t);
+            RenderSettings.fogDensity = Mathf.Lerp(k.NightFogDensity, k.DawnFogDensity, t);
             if (_view != null)
             {
                 _view.backgroundColor = fog;

@@ -6,8 +6,6 @@ namespace Slice
     [RequireComponent(typeof(Unit))]
     public sealed class SkeletonBrain : MonoBehaviour
     {
-        [SerializeField] private float _thinkInterval = 0.35f;
-
         private Unit _unit;
         private Unit _target;
         private float _thinkAt;
@@ -27,7 +25,7 @@ namespace Slice
             var now = Time.time;
             if (now >= _thinkAt || _target == null || _target.IsDead)
             {
-                _thinkAt = now + _thinkInterval + Random.value * 0.15f;
+                _thinkAt = now + game.Tuning.SkeletonThink + Random.value * game.Tuning.SkeletonThinkJitter;
                 _target = game.NearestEnemy(_unit, game.Tuning.SkeletonAggro);
             }
             if (_target == null)

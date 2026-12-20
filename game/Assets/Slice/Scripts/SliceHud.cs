@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace Slice
@@ -10,12 +11,14 @@ namespace Slice
         [SerializeField] private Text _soldiers;
         [SerializeField] private Text _message;
         [SerializeField] private CanvasGroup _hint;
-        [SerializeField] private float _hintTime = 12f;
+        [SerializeField] private GameObject _credits;
         [SerializeField] private string _wonText = "A boca foi fechada.\nR para jogar de novo";
         [SerializeField] private string _lostText = "Você caiu.\nR para tentar de novo";
 
         private readonly string[] _soldierTexts = new string[10];
         private int _shownSoldiers = -1;
+
+        public bool CreditsOpen => _credits.activeSelf;
 
         private void Awake()
         {
@@ -24,10 +27,18 @@ namespace Slice
                 _soldierTexts[i] = "Soldados  " + i;
             }
             _message.enabled = false;
+            _credits.SetActive(false);
         }
 
         private void Update()
         {
+            var keyboard = Keyboard.current;
+            var pad = Gamepad.current;
+            var toggle = (keyboard != null && keyboard.cKey.wasPressedThisFrame) || (pad != null && pad.selectButton.wasPressedThisFrame);
+            if (toggle)
+            {
+                _credits.SetActive(!_credits.activeSelf);
+            }
             var game = SliceGame.Instance;
             if (game == null)
             {
@@ -41,7 +52,7 @@ namespace Slice
                 _shownSoldiers = soldiers;
                 _soldiers.text = _soldierTexts[soldiers];
             }
-            _hint.alpha = Mathf.Clamp01((_hintTime - Time.timeSinceLevelLoad) * 0.5f);
+            _hint.alpha = Mathf.Clamp01((game.Tuning.HintTime - Time.timeSinceLevelLoad) * 0.5f);
         }
 
         public void ShowWon()

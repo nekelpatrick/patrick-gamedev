@@ -32,6 +32,80 @@ namespace Slice
         [SerializeField] private int _poolSize = 24;
         [SerializeField] private Unit[] _blightMix;
 
+        [Header("Hero input")]
+        [SerializeField] private float _inputBuffer = 0.22f;
+        [SerializeField] private float _autoAimRange = 3.4f;
+        [SerializeField] private float _pilotEngage = 9f;
+        [SerializeField] private float _pilotDashDistance = 6f;
+        [SerializeField] private float _pilotDashCooldown = 2.5f;
+
+        [Header("Brains")]
+        [SerializeField] private float _soldierThink = 0.25f;
+        [SerializeField] private float _soldierThinkJitter = 0.1f;
+        [SerializeField] private float _soldierSlotTolerance = 0.8f;
+        [SerializeField] private float _skeletonThink = 0.35f;
+        [SerializeField] private float _skeletonThinkJitter = 0.15f;
+
+        [Header("Mouth")]
+        [SerializeField] private float _firstSpawnDelay = 2.5f;
+        [SerializeField] private float _openingBurstRing = 3.5f;
+        [SerializeField] private float _spawnRing = 2.7f;
+        [SerializeField] private float _spawnSpread = 75f;
+        [SerializeField] private float _mouthGlow = 5f;
+        [SerializeField] private float _mouthHurtGlow = 9f;
+        [SerializeField] private float _mouthHurtTime = 0.08f;
+        [SerializeField] private float _mouthPulseDepth = 0.28f;
+        [SerializeField] private float _mouthPulseRate = 2.6f;
+
+        [Header("Hit and death")]
+        [SerializeField] private Color _flashColor = new Color(0.6f, 0.5f, 0.4f, 1f);
+        [SerializeField] private float _flashTime = 0.12f;
+        [SerializeField] private float _corpseSinkDepth = 1.6f;
+        [SerializeField] private float _hitStopScale = 0.06f;
+        [SerializeField] private float _shakeOnDeath = 0.6f;
+        [SerializeField] private float _shakeOnWin = 0.8f;
+
+        [Header("Camera")]
+        [SerializeField] private Vector3 _cameraOffset = new Vector3(0f, 10f, -10.5f);
+        [SerializeField] private float _cameraFov = 38f;
+        [SerializeField] private float _cameraLookHeight = 1f;
+        [SerializeField] private float _cameraSmooth = 0.16f;
+        [SerializeField] private float _maxShake = 0.35f;
+        [SerializeField] private float _traumaDecay = 1.8f;
+        [SerializeField] private float _shakeFrequency = 31f;
+
+        [Header("Torches")]
+        [SerializeField] private float _torchIntensity = 6f;
+        [SerializeField] private float _torchFlickerDepth = 0.22f;
+        [SerializeField] private float _torchFlickerRate = 7f;
+
+        [Header("Commander's lantern")]
+        [SerializeField] private Color _lanternColor = new Color(1f, 0.8f, 0.58f);
+        [SerializeField] private float _lanternIntensity = 28f;
+        [SerializeField] private float _lanternRange = 10f;
+        [SerializeField] private float _lanternHeight = 6f;
+
+        [Header("Night and dawn")]
+        [SerializeField] private Color _nightSunColor = new Color(0.62f, 0.7f, 0.95f);
+        [SerializeField] private float _nightSunIntensity = 0.95f;
+        [SerializeField] private Vector3 _nightSunEuler = new Vector3(52f, -35f, 0f);
+        [SerializeField] private Color _dawnSunColor = new Color(1f, 0.78f, 0.55f);
+        [SerializeField] private float _dawnSunIntensity = 1.35f;
+        [SerializeField] private Vector3 _dawnSunEuler = new Vector3(24f, -60f, 0f);
+        [SerializeField] private Color _nightSky = new Color(0.2f, 0.23f, 0.31f);
+        [SerializeField] private Color _nightEquator = new Color(0.13f, 0.13f, 0.16f);
+        [SerializeField] private Color _nightGround = new Color(0.05f, 0.05f, 0.05f);
+        [SerializeField] private Color _dawnSky = new Color(0.42f, 0.46f, 0.55f);
+        [SerializeField] private Color _dawnEquator = new Color(0.36f, 0.31f, 0.27f);
+        [SerializeField] private Color _dawnGround = new Color(0.12f, 0.1f, 0.08f);
+        [SerializeField] private Color _nightFog = new Color(0.05f, 0.055f, 0.07f);
+        [SerializeField] private Color _dawnFog = new Color(0.45f, 0.42f, 0.4f);
+        [SerializeField] private float _nightFogDensity = 0.02f;
+        [SerializeField] private float _dawnFogDensity = 0.008f;
+
+        [Header("HUD")]
+        [SerializeField] private float _hintTime = 12f;
+
         public float DashSpeed => _dashSpeed;
         public float DashTime => _dashTime;
         public float DashCooldown => _dashCooldown;
@@ -55,6 +129,63 @@ namespace Slice
         public float DawnTime => _dawnTime;
         public int PoolSize => _poolSize;
         public Unit[] BlightMix => _blightMix;
+
+        public float InputBuffer => _inputBuffer;
+        public float AutoAimRange => _autoAimRange;
+        public float PilotEngage => _pilotEngage;
+        public float PilotDashDistance => _pilotDashDistance;
+        public float PilotDashCooldown => _pilotDashCooldown;
+        public float SoldierThink => _soldierThink;
+        public float SoldierThinkJitter => _soldierThinkJitter;
+        public float SoldierSlotTolerance => _soldierSlotTolerance;
+        public float SkeletonThink => _skeletonThink;
+        public float SkeletonThinkJitter => _skeletonThinkJitter;
+        public float FirstSpawnDelay => _firstSpawnDelay;
+        public float OpeningBurstRing => _openingBurstRing;
+        public float SpawnRing => _spawnRing;
+        public float SpawnSpread => _spawnSpread;
+        public float MouthGlow => _mouthGlow;
+        public float MouthHurtGlow => _mouthHurtGlow;
+        public float MouthHurtTime => _mouthHurtTime;
+        public float MouthPulseDepth => _mouthPulseDepth;
+        public float MouthPulseRate => _mouthPulseRate;
+        public Color FlashColor => _flashColor;
+        public float FlashTime => _flashTime;
+        public float CorpseSinkDepth => _corpseSinkDepth;
+        public float HitStopScale => _hitStopScale;
+        public float ShakeOnDeath => _shakeOnDeath;
+        public float ShakeOnWin => _shakeOnWin;
+        public Vector3 CameraOffset => _cameraOffset;
+        public float CameraFov => _cameraFov;
+        public float CameraLookHeight => _cameraLookHeight;
+        public float CameraSmooth => _cameraSmooth;
+        public float MaxShake => _maxShake;
+        public float TraumaDecay => _traumaDecay;
+        public float ShakeFrequency => _shakeFrequency;
+        public float TorchIntensity => _torchIntensity;
+        public float TorchFlickerDepth => _torchFlickerDepth;
+        public float TorchFlickerRate => _torchFlickerRate;
+        public Color LanternColor => _lanternColor;
+        public float LanternIntensity => _lanternIntensity;
+        public float LanternRange => _lanternRange;
+        public float LanternHeight => _lanternHeight;
+        public Color NightSunColor => _nightSunColor;
+        public float NightSunIntensity => _nightSunIntensity;
+        public Vector3 NightSunEuler => _nightSunEuler;
+        public Color DawnSunColor => _dawnSunColor;
+        public float DawnSunIntensity => _dawnSunIntensity;
+        public Vector3 DawnSunEuler => _dawnSunEuler;
+        public Color NightSky => _nightSky;
+        public Color NightEquator => _nightEquator;
+        public Color NightGround => _nightGround;
+        public Color DawnSky => _dawnSky;
+        public Color DawnEquator => _dawnEquator;
+        public Color DawnGround => _dawnGround;
+        public Color NightFog => _nightFog;
+        public Color DawnFog => _dawnFog;
+        public float NightFogDensity => _nightFogDensity;
+        public float DawnFogDensity => _dawnFogDensity;
+        public float HintTime => _hintTime;
 
         public UnitStats For(UnitRole role)
         {

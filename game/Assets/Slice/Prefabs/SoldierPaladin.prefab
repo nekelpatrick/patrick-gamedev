@@ -2261,9 +2261,6 @@ MonoBehaviour:
   - {fileID: 5019880124048040300}
   - {fileID: 6292418611452235605}
   - {fileID: 4917955892272408864}
-  _flashColor: {r: 0.75, g: 0.6, b: 0.45, a: 1}
-  _flashTime: 0.08
-  _sinkDepth: 1.6
 --- !u!114 &9197482813347247140
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2277,7 +2274,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Slice::Slice.SoldierBrain
   _slot: {x: 0, y: 0, z: -2}
-  _thinkInterval: 0.25
 --- !u!1 &6663386482830208770
 GameObject:
   m_ObjectHideFlags: 0

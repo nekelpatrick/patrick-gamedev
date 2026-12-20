@@ -75,3 +75,59 @@ MonoBehaviour:
   - {fileID: 3749165967642831500, guid: e74ae9fe873eea04bb0ab1cfe8a8d106, type: 3}
   - {fileID: 947069530487542010, guid: 67ae7fd3a951e3849bf9942de09289ec, type: 3}
   - {fileID: 3151855831462592090, guid: 9dd8f4fbba6e50440bb9d9bc7c16f2cb, type: 3}
+  _inputBuffer: 0.22
+  _autoAimRange: 3.4
+  _pilotEngage: 9
+  _pilotDashDistance: 6
+  _pilotDashCooldown: 2.5
+  _soldierThink: 0.25
+  _soldierThinkJitter: 0.1
+  _soldierSlotTolerance: 0.8
+  _skeletonThink: 0.35
+  _skeletonThinkJitter: 0.15
+  _firstSpawnDelay: 2.5
+  _openingBurstRing: 3.5
+  _spawnRing: 2.7
+  _spawnSpread: 75
+  _mouthGlow: 5
+  _mouthHurtGlow: 9
+  _mouthHurtTime: 0.08
+  _mouthPulseDepth: 0.28
+  _mouthPulseRate: 2.6
+  _flashColor: {r: 0.6, g: 0.5, b: 0.4, a: 1}
+  _flashTime: 0.12
+  _corpseSinkDepth: 1.6
+  _hitStopScale: 0.06
+  _shakeOnDeath: 0.6
+  _shakeOnWin: 0.8
+  _cameraOffset: {x: 0, y: 10, z: -10.5}
+  _cameraFov: 38
+  _cameraLookHeight: 1
+  _cameraSmooth: 0.16
+  _maxShake: 0.35
+  _traumaDecay: 1.8
+  _shakeFrequency: 31
+  _torchIntensity: 6
+  _torchFlickerDepth: 0.22
+  _torchFlickerRate: 7
+  _lanternColor: {r: 1, g: 0.8, b: 0.58, a: 1}
+  _lanternIntensity: 28
+  _lanternRange: 10
+  _lanternHeight: 6
+  _nightSunColor: {r: 0.62, g: 0.7, b: 0.95, a: 1}
+  _nightSunIntensity: 0.95
+  _nightSunEuler: {x: 52, y: -35, z: 0}
+  _dawnSunColor: {r: 1, g: 0.78, b: 0.55, a: 1}
+  _dawnSunIntensity: 1.35
+  _dawnSunEuler: {x: 24, y: -60, z: 0}
+  _nightSky: {r: 0.2, g: 0.23, b: 0.31, a: 1}
+  _nightEquator: {r: 0.13, g: 0.13, b: 0.16, a: 1}
+  _nightGround: {r: 0.05, g: 0.05, b: 0.05, a: 1}
+  _dawnSky: {r: 0.42, g: 0.46, b: 0.55, a: 1}
+  _dawnEquator: {r: 0.36, g: 0.31, b: 0.27, a: 1}
+  _dawnGround: {r: 0.12, g: 0.1, b: 0.08, a: 1}
+  _nightFog: {r: 0.05, g: 0.055, b: 0.07, a: 1}
+  _dawnFog: {r: 0.45, g: 0.42, b: 0.4, a: 1}
+  _nightFogDensity: 0.02
+  _dawnFogDensity: 0.008
+  _hintTime: 12

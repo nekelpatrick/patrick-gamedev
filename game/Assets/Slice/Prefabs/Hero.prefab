@@ -2039,9 +2039,6 @@ MonoBehaviour:
   - {fileID: 765987018896321954}
   - {fileID: 1442808811743241425}
   - {fileID: 9094444476271337066}
-  _flashColor: {r: 0.75, g: 0.6, b: 0.45, a: 1}
-  _flashTime: 0.08
-  _sinkDepth: 1.6
 --- !u!114 &4060595335989663991
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2054,9 +2051,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ed94a9912f07f5340a17815864667402, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Slice::Slice.HeroBrain
-  _bufferTime: 0.22
-  _autoAimRange: 3.4
-  _pilotEngage: 9
 --- !u!1 &5433647537529563656
 GameObject:
   m_ObjectHideFlags: 0

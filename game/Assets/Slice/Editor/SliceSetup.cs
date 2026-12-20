@@ -29,7 +29,19 @@ namespace Slice.Editor
         private const string RendererPath = "Assets/TechDemo/Settings/TechDemoRenderer.asset";
         private const string OrderIdle = "CombatIdle1H01";
 
-        private static readonly Color NightFog = new Color(0.05f, 0.055f, 0.07f);
+        private const string CreditsText =
+            "Créditos\n\n" +
+            "Personagens de DJMaesen (sketchfab.com/bumstrum), sob a licença Creative Commons Attribution 4.0\n" +
+            "(creativecommons.org/licenses/by/4.0). Modificados para o jogo: materiais refeitos e animações aplicadas.\n\n" +
+            "Strong Knight   sketchfab.com/3d-models/strong-knight-9d912e0fedb44b619fbd2a083bbf174f\n" +
+            "Paladin   sketchfab.com/3d-models/paladin-4f1c320f2cec49dc9bf38c6aad2d8ea9\n" +
+            "knight of the blood order   sketchfab.com/3d-models/knight-of-the-blood-order-98a655cb943d41d68974848ac2409559\n" +
+            "Skeleton Lord   sketchfab.com/3d-models/skeleton-lord-a3f7b44275cf4c489ad62c535268ac16\n" +
+            "Zombie   sketchfab.com/3d-models/zombie-25c230a1e2f2462fa3de298fc8bca30a\n" +
+            "Ghoul   sketchfab.com/3d-models/ghoul-f37f43b23fd541df8a2926571acfce70\n\n" +
+            "Animações: Human Melee Animations FREE, de Kevin Iglesias. Universal Animation Library 2, de Quaternius (CC0).\n" +
+            "Cenário: escaneamentos da Poly Haven (CC0). Tocha do KayKit, de Kay Lousberg (CC0).\n\n" +
+            "C ou Select para fechar";
 
         [MenuItem("Tools/Slice/Build Slice")]
         public static void Build()
@@ -57,6 +69,8 @@ namespace Slice.Editor
                 tuning = ScriptableObject.CreateInstance<SliceTuning>();
                 AssetDatabase.CreateAsset(tuning, TuningPath);
             }
+            EditorUtility.SetDirty(tuning);
+            AssetDatabase.SaveAssets();
             var rise = tuning.SpawnRiseTime;
             var order = BuildController(AnimDir + "/Order.controller", OrderIdle, "Run01_Forward", ("Attack1H01_R", null), ("Attack1H01_L", null), "CombatDamage01", rise);
             var undead = BuildController(AnimDir + "/Undead.controller", "Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", ("Zombie_Scratch", null), ("Melee_Hook", "Melee_Hook_Rec"), "Hit_Knockback", rise);
@@ -96,12 +110,14 @@ namespace Slice.Editor
                 idle.SampleAnimation(unit.gameObject, 0.4f);
             }
             var camera = Camera.main;
+            var tuning = AssetDatabase.LoadAssetAtPath<SliceTuning>(TuningPath);
+            camera.fieldOfView = tuning.CameraFov;
             var focus = CommandLine.Value("-snapFocus");
             if (!string.IsNullOrEmpty(focus))
             {
                 var parts = focus.Split(',');
-                var at = new Vector3(float.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture), 1f, float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture));
-                var offset = new Vector3(0f, 14f, -13.5f);
+                var at = new Vector3(float.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture), tuning.CameraLookHeight, float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture));
+                var offset = tuning.CameraOffset;
                 camera.transform.SetPositionAndRotation(at + offset, Quaternion.LookRotation(-offset));
             }
             var target = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -356,21 +372,21 @@ namespace Slice.Editor
             Lightmapping.lightingSettings = lighting;
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.2f, 0.23f, 0.31f);
-            RenderSettings.ambientEquatorColor = new Color(0.13f, 0.13f, 0.16f);
-            RenderSettings.ambientGroundColor = new Color(0.05f, 0.05f, 0.05f);
+            RenderSettings.ambientSkyColor = tuning.NightSky;
+            RenderSettings.ambientEquatorColor = tuning.NightEquator;
+            RenderSettings.ambientGroundColor = tuning.NightGround;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = NightFog;
-            RenderSettings.fogDensity = 0.02f;
+            RenderSettings.fogColor = tuning.NightFog;
+            RenderSettings.fogDensity = tuning.NightFogDensity;
 
             var moon = new GameObject("Moon").AddComponent<Light>();
             moon.type = LightType.Directional;
-            moon.color = new Color(0.62f, 0.7f, 0.95f);
-            moon.intensity = 0.95f;
+            moon.color = tuning.NightSunColor;
+            moon.intensity = tuning.NightSunIntensity;
             moon.shadows = LightShadows.Soft;
             moon.shadowStrength = 0.85f;
-            moon.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
+            moon.transform.rotation = Quaternion.Euler(tuning.NightSunEuler);
             RenderSettings.sun = moon;
 
             var ground = new GameObject("GroundCollider").AddComponent<BoxCollider>();
@@ -478,9 +494,9 @@ namespace Slice.Editor
                 flame.type = LightType.Point;
                 flame.color = new Color(1f, 0.58f, 0.28f);
                 flame.range = 9f;
-                flame.intensity = 6f;
+                flame.intensity = tuning.TorchIntensity;
                 flame.shadows = LightShadows.None;
-                Assign(flame.gameObject.AddComponent<TorchFlicker>(), ("_seed", i * 3.7f), ("_base", 6f));
+                Assign(flame.gameObject.AddComponent<TorchFlicker>(), ("_seed", i * 3.7f), ("_tuning", tuning));
             }
 
             var mouthGo = new GameObject("Mouth");
@@ -521,23 +537,32 @@ namespace Slice.Editor
             Assign(soldierB.GetComponent<SoldierBrain>(), ("_slot", new Vector3(1.9f, 0f, -1.6f)));
             Assign(soldierC.GetComponent<SoldierBrain>(), ("_slot", new Vector3(0f, 0f, -2.9f)));
 
+            var lantern = new GameObject("Lantern").AddComponent<Light>();
+            lantern.transform.SetParent(hero.transform, false);
+            lantern.transform.localPosition = Vector3.up * tuning.LanternHeight;
+            lantern.type = LightType.Point;
+            lantern.color = tuning.LanternColor;
+            lantern.intensity = tuning.LanternIntensity;
+            lantern.range = tuning.LanternRange;
+            lantern.shadows = LightShadows.None;
+
             var cameraGo = new GameObject("Main Camera");
             cameraGo.tag = "MainCamera";
             var camera = cameraGo.AddComponent<Camera>();
-            camera.fieldOfView = 40f;
+            camera.fieldOfView = tuning.CameraFov;
             camera.nearClipPlane = 0.3f;
             camera.farClipPlane = 140f;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = NightFog;
+            camera.backgroundColor = tuning.NightFog;
             var cameraData = cameraGo.AddComponent<UniversalAdditionalCameraData>();
             cameraData.renderPostProcessing = true;
             cameraData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             cameraData.SetRenderer(rendererIndex);
             cameraGo.AddComponent<AudioListener>();
-            var offset = new Vector3(0f, 14f, -13.5f);
-            cameraGo.transform.SetPositionAndRotation(hero.transform.position + Vector3.up + offset, Quaternion.LookRotation(-offset));
+            var offset = tuning.CameraOffset;
+            cameraGo.transform.SetPositionAndRotation(hero.transform.position + Vector3.up * tuning.CameraLookHeight + offset, Quaternion.LookRotation(-offset));
             var follow = cameraGo.AddComponent<FollowCamera>();
-            Assign(follow, ("_target", hero.transform), ("_offset", offset));
+            Assign(follow, ("_target", hero.transform), ("_tuning", tuning));
 
             var volume = new GameObject("PostFx").AddComponent<Volume>();
             volume.isGlobal = true;
@@ -550,7 +575,7 @@ namespace Slice.Editor
             pool.SetParent(gameGo.transform, false);
             pool.gameObject.SetActive(false);
             var game = gameGo.AddComponent<SliceGame>();
-            Assign(game, ("_tuning", tuning), ("_hero", hero.GetComponent<Unit>()), ("_mouth", mouth), ("_poolRoot", pool), ("_unitRoot", units), ("_camera", follow), ("_hud", hud), ("_sun", moon));
+            Assign(game, ("_tuning", tuning), ("_hero", hero.GetComponent<Unit>()), ("_mouth", mouth), ("_poolRoot", pool), ("_unitRoot", units), ("_camera", follow), ("_hud", hud), ("_sun", moon), ("_lantern", lantern));
 
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
         }
@@ -576,9 +601,22 @@ namespace Slice.Editor
             message.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(3f, -3f);
             var hint = Label(parent, font, "Hint", "WASD mover     Espaço ou clique atacar     Shift avançar     R recomeçar", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -40f), new Vector2(1200f, 40f), 20, TextAnchor.UpperLeft);
             var hintGroup = hint.gameObject.AddComponent<CanvasGroup>();
+            var creditsHint = Label(parent, font, "CreditsHint", "C ou Select  créditos", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-48f, 48f), new Vector2(300f, 30f), 18, TextAnchor.LowerRight);
+            creditsHint.color = new Color(0.9f, 0.86f, 0.78f, 0.55f);
+
+            var credits = new GameObject("Credits", typeof(RectTransform), typeof(Image));
+            credits.transform.SetParent(parent, false);
+            var cover = (RectTransform)credits.transform;
+            cover.anchorMin = Vector2.zero;
+            cover.anchorMax = Vector2.one;
+            cover.offsetMin = Vector2.zero;
+            cover.offsetMax = Vector2.zero;
+            credits.GetComponent<Image>().color = new Color(0.02f, 0.02f, 0.025f, 0.94f);
+            Label(credits.transform, font, "CreditsText", CreditsText, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1700f, 900f), 22, TextAnchor.MiddleCenter);
+            credits.SetActive(false);
 
             var hud = canvasGo.AddComponent<SliceHud>();
-            Assign(hud, ("_heroFill", heroFill), ("_mouthFill", mouthFill), ("_soldiers", soldiers), ("_message", message), ("_hint", hintGroup));
+            Assign(hud, ("_heroFill", heroFill), ("_mouthFill", mouthFill), ("_soldiers", soldiers), ("_message", message), ("_hint", hintGroup), ("_credits", credits));
             return hud;
         }
 

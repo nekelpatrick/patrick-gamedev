@@ -19,9 +19,6 @@ namespace Slice
         [SerializeField] private SliceTuning _tuning;
         [SerializeField] private Animator _animator;
         [SerializeField] private Renderer[] _renderers;
-        [SerializeField] private Color _flashColor = new Color(0.75f, 0.6f, 0.45f, 1f);
-        [SerializeField] private float _flashTime = 0.08f;
-        [SerializeField] private float _sinkDepth = 1.6f;
 
         private CharacterController _controller;
         private MaterialPropertyBlock _block;
@@ -228,10 +225,17 @@ namespace Slice
         {
             var now = Time.time;
             var dt = Time.deltaTime;
-            if (_flashing && now >= _flashUntil)
+            if (_flashing)
             {
-                _flashing = false;
-                SetFlash(Color.black);
+                if (now >= _flashUntil)
+                {
+                    _flashing = false;
+                    SetFlash(Color.black);
+                }
+                else
+                {
+                    SetFlash(_tuning.FlashColor * ((_flashUntil - now) / _tuning.FlashTime));
+                }
             }
             if (_dead)
             {
@@ -280,7 +284,7 @@ namespace Slice
                 return;
             }
             var p = transform.position;
-            p.y = _deadY - Mathf.Clamp01(t) * _sinkDepth;
+            p.y = _deadY - Mathf.Clamp01(t) * _tuning.CorpseSinkDepth;
             transform.position = p;
             if (t >= 1f)
             {
@@ -328,9 +332,9 @@ namespace Slice
 
         private void Flash()
         {
-            _flashUntil = Time.time + _flashTime;
+            _flashUntil = Time.time + _tuning.FlashTime;
             _flashing = true;
-            SetFlash(_flashColor);
+            SetFlash(_tuning.FlashColor);
         }
 
         private void SetFlash(Color color)

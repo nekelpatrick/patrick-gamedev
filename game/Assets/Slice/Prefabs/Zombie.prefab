@@ -1420,9 +1420,6 @@ MonoBehaviour:
   _animator: {fileID: 4580345290219381284}
   _renderers:
   - {fileID: 8926115841388294487}
-  _flashColor: {r: 0.75, g: 0.6, b: 0.45, a: 1}
-  _flashTime: 0.08
-  _sinkDepth: 1.6
 --- !u!114 &867396497201850615
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1435,7 +1432,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b68f440d390820a43b3bea232a1054ed, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Slice::Slice.SkeletonBrain
-  _thinkInterval: 0.35
 --- !u!1 &4755104529095739622
 GameObject:
   m_ObjectHideFlags: 0

@@ -8,10 +8,6 @@ namespace Slice
     [RequireComponent(typeof(Unit))]
     public sealed class HeroBrain : MonoBehaviour
     {
-        [SerializeField] private float _bufferTime = 0.22f;
-        [SerializeField] private float _autoAimRange = 3.4f;
-        [SerializeField] private float _pilotEngage = 9f;
-
         private Unit _unit;
         private float _attackUntil = -1f;
         private float _dashUntil = -1f;
@@ -34,7 +30,7 @@ namespace Slice
         private void Update()
         {
             var game = SliceGame.Instance;
-            if (game == null || _unit.IsDead)
+            if (game == null || _unit.IsDead || Time.timeScale <= 0f)
             {
                 return;
             }
@@ -55,13 +51,14 @@ namespace Slice
                 move.Normalize();
             }
             var now = Time.unscaledTime;
+            var buffer = game.Tuning.InputBuffer;
             if (attack)
             {
-                _attackUntil = now + _bufferTime;
+                _attackUntil = now + buffer;
             }
             if (dash)
             {
-                _dashUntil = now + _bufferTime;
+                _dashUntil = now + buffer;
             }
             if (now < _dashUntil && _unit.TryDash(move.sqrMagnitude > 0.01f ? move : _unit.Forward))
             {
@@ -122,7 +119,7 @@ namespace Slice
 
         private Vector3 AutoAim(SliceGame game, Vector3 move)
         {
-            var target = game.NearestEnemy(_unit, _autoAimRange);
+            var target = game.NearestEnemy(_unit, game.Tuning.AutoAimRange);
             if (target != null)
             {
                 return target.Position - _unit.Position;
@@ -147,7 +144,7 @@ namespace Slice
             attack = false;
             dash = false;
             var me = _unit.Position;
-            var target = game.NearestEnemy(_unit, _pilotEngage);
+            var target = game.NearestEnemy(_unit, game.Tuning.PilotEngage);
             Vector3 goal;
             float reach;
             if (target != null)
@@ -171,9 +168,9 @@ namespace Slice
             {
                 var dir = d / dist;
                 stick = new Vector2(dir.x, dir.z);
-                if (dist > 6f && Time.time > _pilotDashAt)
+                if (dist > game.Tuning.PilotDashDistance && Time.time > _pilotDashAt)
                 {
-                    _pilotDashAt = Time.time + 2.5f;
+                    _pilotDashAt = Time.time + game.Tuning.PilotDashCooldown;
                     dash = true;
                 }
             }

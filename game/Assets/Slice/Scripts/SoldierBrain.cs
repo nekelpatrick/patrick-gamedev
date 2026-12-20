@@ -7,7 +7,6 @@ namespace Slice
     public sealed class SoldierBrain : MonoBehaviour
     {
         [SerializeField] private Vector3 _slot = new Vector3(0f, 0f, -2f);
-        [SerializeField] private float _thinkInterval = 0.25f;
 
         private Unit _unit;
         private Unit _target;
@@ -31,7 +30,7 @@ namespace Slice
             var now = Time.time;
             if (now >= _thinkAt)
             {
-                _thinkAt = now + _thinkInterval + Random.value * 0.1f;
+                _thinkAt = now + tuning.SoldierThink + Random.value * tuning.SoldierThinkJitter;
                 _target = game.NearestEnemy(_unit, tuning.SoldierAggro);
             }
             if (_target != null && _target.IsDead)
@@ -57,7 +56,7 @@ namespace Slice
             var slot = anchor + _slot - me;
             slot.y = 0f;
             var distance = slot.magnitude;
-            if (distance > 0.8f)
+            if (distance > tuning.SoldierSlotTolerance)
             {
                 _unit.SetMove(slot / distance, 1f);
             }
