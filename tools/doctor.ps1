@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$ProjectPath
 )
@@ -148,7 +148,7 @@ function Test-PathListHasFolder {
 function Add-UnityCliRow {
     param($Cli, $Version, [string]$ProcessPath, [string]$UserPath, [string]$UpdateCheckFile)
     if (-not $Cli) {
-        Add-DoctorRow 'Unity CLI' 'MISSING' 'not on PATH and not at %LOCALAPPDATA%\Unity\bin\unity.exe (docs/TOOLING.md)' -Required
+        Add-DoctorRow 'Unity CLI' 'MISSING' 'not on PATH and not at %LOCALAPPDATA%\Unity\bin\unity.exe (install: irm https://unity.com/install.ps1 | iex)' -Required
         return
     }
     $current = Get-UnityCliVersion $Version
@@ -169,7 +169,7 @@ function Add-UnityCliRow {
             $detail += ', not on this shell PATH yet (resolved by fallback)'
         } elseif (-not (Test-PathListHasFolder $ProcessPath $folder)) {
             $status = 'WARN'
-            $detail += ', resolved by fallback, its folder is not on the user PATH (docs/TOOLING.md)'
+            $detail += ', resolved by fallback, its folder is not on the user PATH'
         }
     }
     if ($UpdateCheckFile -and (Test-Path -LiteralPath $UpdateCheckFile -PathType Leaf)) {
@@ -231,7 +231,7 @@ function Add-UnityLicenseRow {
     param([string[]]$LicenseFiles, [string]$ClientLog, [datetime]$NowUtc = [datetime]::UtcNow)
     $license = @($LicenseFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }) | Select-Object -First 1
     if (-not $license) {
-        Add-DoctorRow 'Unity license' 'WARN' 'no license file, Patrick signs in: unity auth login (batchmode needs it)'
+        Add-DoctorRow 'Unity license' 'WARN' 'no license file, sign in with: unity auth login (batchmode needs it)'
         return
     }
     $name = Split-Path -Leaf $license
@@ -275,13 +275,13 @@ function Add-UnityLicenseRow {
     }
     # a valid verdict logged before the license UpdateDate says nothing once that date has passed
     if ($updateUtc -and $updateUtc -gt $verdictUtc -and $updateUtc -lt $NowUtc) {
-        Add-DoctorRow 'Unity license' 'WARN' ("last verdict valid ($verdictTime UTC), but license UpdateDate {0:yyyy-MM-dd HH:mm} UTC has passed since, Patrick signs in: unity auth login" -f $updateUtc)
+        Add-DoctorRow 'Unity license' 'WARN' ("last verdict valid ($verdictTime UTC), but license UpdateDate {0:yyyy-MM-dd HH:mm} UTC has passed since, sign in with: unity auth login" -f $updateUtc)
     } elseif ($verdict -eq 'valid') {
         Add-DoctorRow 'Unity license' 'OK' "$name valid per licensing client log ($verdictTime UTC)"
     } elseif ($verdict) {
-        Add-DoctorRow 'Unity license' 'WARN' "not valid: $verdict ($verdictTime UTC), Patrick signs in: unity auth login"
+        Add-DoctorRow 'Unity license' 'WARN' "not valid: $verdict ($verdictTime UTC), sign in with: unity auth login"
     } else {
-        Add-DoctorRow 'Unity license' 'WARN' "$name present, validity unknown (no verdict in licensing client log), Patrick signs in: unity auth login"
+        Add-DoctorRow 'Unity license' 'WARN' "$name present, validity unknown (no verdict in licensing client log), sign in with: unity auth login"
     }
 }
 
@@ -293,14 +293,14 @@ function Add-UnityLicenseStatusRow {
     if ($code -eq 0 -and $Result.Json) { $data = $Result.Json.data }
     $inactive = $code -eq 3 -or $code -eq 4 -or ($data -and $data.active -is [bool] -and -not $data.active)
     if ($inactive) {
-        Add-DoctorRow 'Unity license' 'WARN' 'no active license (Patrick: unity auth login)'
+        Add-DoctorRow 'Unity license' 'WARN' 'no active license (sign in with: unity auth login)'
     } elseif ($data -and $data.active -is [bool] -and $data.signedIn -is [bool]) {
         $products = @($data.licenses | ForEach-Object { [string]$_.product } | Where-Object { $_ }) -join ', '
         if (-not $products) { $products = 'license active' }
         if ($data.signedIn) {
             Add-DoctorRow 'Unity license' 'OK' "$products (signed in)"
         } else {
-            Add-DoctorRow 'Unity license' 'WARN' "$products, not signed in (Patrick: unity auth login)"
+            Add-DoctorRow 'Unity license' 'WARN' "$products, not signed in (sign in with: unity auth login)"
         }
     } elseif ($null -eq $code) {
         Add-UnityLicenseRow -LicenseFiles $LicenseFiles -ClientLog $ClientLog
@@ -346,7 +346,7 @@ function Add-UnityTermsRow {
     if ($pending.Count -gt 0) {
         $target = '<version>'
         if ($pending.Count -eq 1) { $target = $pending[0] }
-        Add-DoctorRow 'Unity terms' 'WARN' ('not accepted for {0} (Patrick: unity terms accept {1})' -f ($pending -join ', '), $target)
+        Add-DoctorRow 'Unity terms' 'WARN' ('not accepted for {0} (accept with: unity terms accept {1})' -f ($pending -join ', '), $target)
     } else {
         $accepted = @($items | ForEach-Object { [string]$_.version } | Sort-Object { Get-UnityVersionKey $_ } -Unique)
         Add-DoctorRow 'Unity terms' 'OK' ('accepted for ' + ($accepted -join ', '))
@@ -365,7 +365,7 @@ function Add-EditorBridgeRow {
     if ($major -lt 6000) {
         Add-DoctorRow 'Editor bridge' 'WARN' "$Version is older than Unity 6; com.unity.pipeline needs 6000.0 or later"
     } elseif ($major -eq 6000 -and $minor -eq 5 -and $patch -le 2) {
-        Add-DoctorRow 'Editor bridge' 'WARN' "$Version cannot run com.unity.pipeline (Unity excludes 6000.5.0 to 6000.5.2); unity status, command, recompile and MCP editor tools stay offline until Patrick installs 6000.5.3f1 or later"
+        Add-DoctorRow 'Editor bridge' 'WARN' "$Version cannot run com.unity.pipeline (Unity excludes 6000.5.0 to 6000.5.2); unity status, command, recompile and MCP editor tools stay offline until 6000.5.3f1 or later is installed"
     } elseif (-not $ProjectExists) {
         Add-DoctorRow 'Editor bridge' 'INFO' "$Version supports com.unity.pipeline; added when game/ is created"
     } else {
@@ -377,7 +377,7 @@ function Add-EditorBridgeRow {
         if ($text -match '"com\.unity\.pipeline"\s*:') {
             Add-DoctorRow 'Editor bridge' 'OK' "$Version, com.unity.pipeline in manifest"
         } else {
-            Add-DoctorRow 'Editor bridge' 'WARN' 'com.unity.pipeline not in Packages/manifest.json (docs/DEV.md, Live editor)'
+            Add-DoctorRow 'Editor bridge' 'WARN' 'com.unity.pipeline not in Packages/manifest.json (add it with: unity pipeline install)'
         }
     }
 }
@@ -414,7 +414,7 @@ function Add-UnityModulesRow {
         }
     }
     if ($problems.Count -gt 0) {
-        Add-DoctorRow 'Unity modules' 'WARN' ("$Version " + ($problems -join ', ') + ", Patrick adds it: unity install-modules --editor-version $Version -m " + ($problemIds -join ' '))
+        Add-DoctorRow 'Unity modules' 'WARN' ("$Version " + ($problems -join ', ') + ", add it with: unity install-modules --editor-version $Version -m " + ($problemIds -join ' '))
     } else {
         Add-DoctorRow 'Unity modules' 'OK' ("$Version " + ($found -join ', '))
     }
@@ -434,7 +434,7 @@ function Add-CsharpLsRow {
     } elseif ($ToolExe -and (Test-Path -LiteralPath $ToolExe -PathType Leaf)) {
         Add-DoctorRow 'csharp-ls' 'WARN' "$ToolExe not on PATH, the csharp-lsp plugin starts it by name"
     } else {
-        Add-DoctorRow 'csharp-ls' 'WARN' 'not installed (dotnet global tool, see docs/TOOLING.md)'
+        Add-DoctorRow 'csharp-ls' 'WARN' 'not installed (dotnet tool install --global csharp-ls)'
     }
 }
 
@@ -531,9 +531,9 @@ function Add-UnitySkillsRow {
     } elseif ($inProject) {
         Add-DoctorRow 'Unity skills' 'WARN' 'unity-cli also installed at user scope (project scope only is the rule)'
     } elseif ($inUser) {
-        Add-DoctorRow 'Unity skills' 'WARN' 'unity-cli installed at user scope only (project scope only is the rule, docs/TOOLING.md)'
+        Add-DoctorRow 'Unity skills' 'WARN' 'unity-cli installed at user scope only (project scope: unity skill install claude --local)'
     } else {
-        Add-DoctorRow 'Unity skills' 'WARN' 'unity-cli not installed in .claude\skills (docs/TOOLING.md)'
+        Add-DoctorRow 'Unity skills' 'WARN' 'unity-cli not installed in .claude\skills (unity skill install claude --local)'
     }
 }
 
@@ -570,7 +570,7 @@ function Add-ThirdPartyBridgeRow {
     $npmVersion = Get-NpmGlobalVersion -Name $NpmName -Prefixes $NpmPrefixes
     if ($npmVersion) { $found.Add("$NpmName $npmVersion") }
     if ($found.Count -gt 0) {
-        Add-DoctorRow 'Third-party bridge' 'INFO' (($found -join ', ') + ' installed, not used (removal: docs/TOOLING.md)')
+        Add-DoctorRow 'Third-party bridge' 'INFO' (($found -join ', ') + ' installed, not used')
     }
 }
 
@@ -653,7 +653,7 @@ $editors = @($editorDirs.Keys | Sort-Object { Get-UnityVersionKey $_ })
 if ($editors.Count -gt 0) {
     Add-DoctorRow 'Unity editors' 'OK' ($editors -join ', ') -Required
 } else {
-    Add-DoctorRow 'Unity editors' 'MISSING' 'none installed, Patrick installs it: unity install <version>' -Required
+    Add-DoctorRow 'Unity editors' 'MISSING' 'none installed, install one with: unity install <version>' -Required
 }
 
 if ($env:UNITY_EDITOR_PATH) {
@@ -679,7 +679,7 @@ if (-not $projectExists) {
     } elseif ($editors -contains $projectVersion) {
         Add-DoctorRow 'Project editor' 'OK' "$projectVersion installed"
     } else {
-        Add-DoctorRow 'Project editor' 'WARN' "$projectVersion not installed, Patrick installs it: unity install $projectVersion"
+        Add-DoctorRow 'Project editor' 'WARN' "$projectVersion not installed, install it with: unity install $projectVersion"
     }
 }
 

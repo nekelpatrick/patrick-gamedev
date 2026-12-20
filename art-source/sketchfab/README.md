@@ -1,6 +1,6 @@
 # Sketchfab character models
 
-Downloaded 2026-12-19 by Patrick's Sketchfab account, original format (FBX plus PNG textures).
+Downloaded 2026-12-19 from Sketchfab, original format (FBX plus PNG textures).
 All six are by DJMaesen (@bumstrum) under CC Attribution 4.0
 (http://creativecommons.org/licenses/by/4.0/). The game credits must name the model, the author
 and the license.

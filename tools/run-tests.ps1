@@ -17,7 +17,7 @@ $ProjectPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFrom
 
 $versionFile = Join-Path $ProjectPath 'ProjectSettings\ProjectVersion.txt'
 if (-not (Test-Path -LiteralPath $versionFile)) {
-    Write-Host "No Unity project at $ProjectPath. Create it first (see docs/DEV.md)."
+    Write-Host "No Unity project at $ProjectPath. Clone with Git LFS and check the path."
     exit 3
 }
 
