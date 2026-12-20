@@ -894,6 +894,7 @@ try {
             Write-Output ('{0}  {1}' -f $s.FullName, $size)
             if ($size -ne 'empty' -and $size -ne ('{0}x{1}' -f $Width, $Height)) {
                 Write-Output ('Warning: {0} is {1}, not the requested {2}x{3}.' -f $s.Name, $size, $Width, $Height)
+                $shotsOk = $false
             }
         }
         Write-Output ('Screenshots: {0} of {1}' -f $shotFiles.Count, $Shots)
