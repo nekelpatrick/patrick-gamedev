@@ -161,7 +161,7 @@ player.Tick(Time.deltaTime);
 | `SfxSynth` | Makes mono sample arrays in code (tone sweeps, smoothed noise, additive partials), overlays and mixes them, and turns them into an `AudioClip`. | `Tone`, `Partials`, `ToClip` |
 | `SfxDsp` | Filters and shapes sample arrays (low and high pass, envelopes, saturation, mixing, crossfaded loops) and generates whooshes, bells, voices and crackle. | `Whoosh`, `Bell`, `LowPass`, `Loop` |
 | `PitchLadder` | Returns a pitch one semitone higher for each call inside a time window, up to a cap, and starts over after a longer gap. | `Next(now)` |
-| `SfxPlayer` | A component with a fixed set of 2D `AudioSource` voices, used in turn. | `Create(parent, voices)`, `Play(clip, volume, pitch)` |
+| `SfxPlayer` | A component with a fixed set of 2D `AudioSource` voices, used in turn. | `Create(parent, voices)`, `Play(clip, volume, pitch, pan)` |
 | `VoiceAllocator` | Picks the voice for a sound key: that key's oldest voice once the key is at its limit, otherwise a free voice, otherwise the one that ends soonest. | `Claim(key, now, seconds)` |
 | `ScreenPan` | Stereo pan and gain from a position on screen: pan follows x, gain drops outside the frame and toward its top, and a fixed gain applies behind the camera. | `Evaluate(camera, world, out pan, out gain)` |
 | `DuckEnvelope` | A gain that falls to a set depth while a hold lasts and then comes back, at set attack and release times. | `Duck(now, holdSeconds)`, `Step(now, deltaTime)` |

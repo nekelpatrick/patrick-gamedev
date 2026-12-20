@@ -45,6 +45,7 @@ namespace Slice
         [Header("Hero")]
         [SerializeField] private float _step = 0.22f;
         [SerializeField] private float _stepStride = 1.35f;
+        [SerializeField] private float _stepResetDistance = 2.5f;
         [SerializeField] private float _dash = 0.8f;
 
         [Header("Mouth and dawn")]
@@ -67,6 +68,7 @@ namespace Slice
         [SerializeField] private float _fire = 0.36f;
         [SerializeField] private Vector2 _fireRange = new Vector2(2f, 9f);
         [SerializeField] private float _loopFade = 1.6f;
+        [SerializeField] private float _panFadeRatio = 2f;
         [SerializeField] private float _lostFade = 0.35f;
 
         public float Master => _master;
@@ -100,6 +102,7 @@ namespace Slice
         public Vector2 GroanGap => _groanGap;
         public float Step => _step;
         public float StepStride => _stepStride;
+        public float StepResetDistance => _stepResetDistance;
         public float Dash => _dash;
         public float MouthClosed => _mouthClosed;
         public float Bell => _bell;
@@ -118,6 +121,7 @@ namespace Slice
         public float Fire => _fire;
         public Vector2 FireRange => _fireRange;
         public float LoopFade => _loopFade;
+        public float PanFadeRatio => _panFadeRatio;
         public float LostFade => _lostFade;
     }
 }

@@ -45,9 +45,17 @@ namespace Slice.Editor
         {
             var tuning = Tuning();
             EditorUtility.SetDirty(tuning);
+            var found = Files();
+            foreach (var (_, prefix) in BankFiles)
+            {
+                foreach (var clip in Clips(found, prefix))
+                {
+                    Import(clip, AudioClipLoadType.DecompressOnLoad);
+                }
+            }
             foreach (var (_, prefix) in LoopFiles)
             {
-                Loop(Clips(Files(), prefix)[0]);
+                Import(Clips(found, prefix)[0], AudioClipLoadType.CompressedInMemory);
             }
             var files = Files();
             var root = new GameObject(RootName);
@@ -118,7 +126,7 @@ namespace Slice.Editor
             return clips;
         }
 
-        private static void Loop(AudioClip clip)
+        private static void Import(AudioClip clip, AudioClipLoadType loadType)
         {
             var importer = AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(clip)) as AudioImporter;
             if (importer == null)
@@ -126,11 +134,12 @@ namespace Slice.Editor
                 return;
             }
             var settings = importer.defaultSampleSettings;
-            if (settings.loadType == AudioClipLoadType.CompressedInMemory)
+            if (settings.loadType == loadType && settings.preloadAudioData)
             {
                 return;
             }
-            settings.loadType = AudioClipLoadType.CompressedInMemory;
+            settings.loadType = loadType;
+            settings.preloadAudioData = true;
             importer.defaultSampleSettings = settings;
             importer.SaveAndReimport();
         }

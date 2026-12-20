@@ -9,12 +9,12 @@ namespace PatrickGamedev.Core.Tests
         public void Play_MoreClipsThanVoices_ReusesOldestVoice()
         {
             var root = new GameObject("SfxPlayerTestRoot");
+            var first = SfxSynth.ToClip("First", new float[64], 8000);
+            var second = SfxSynth.ToClip("Second", new float[64], 8000);
+            var third = SfxSynth.ToClip("Third", new float[64], 8000);
             try
             {
                 var player = SfxPlayer.Create(root.transform, 2);
-                var first = SfxSynth.ToClip("First", new float[64], 8000);
-                var second = SfxSynth.ToClip("Second", new float[64], 8000);
-                var third = SfxSynth.ToClip("Third", new float[64], 8000);
                 player.Play(first);
                 player.Play(second);
                 player.Play(third, 0.5f, 1.5f);
@@ -27,6 +27,9 @@ namespace PatrickGamedev.Core.Tests
             finally
             {
                 Object.DestroyImmediate(root);
+                Object.DestroyImmediate(first);
+                Object.DestroyImmediate(second);
+                Object.DestroyImmediate(third);
             }
         }
 
@@ -34,10 +37,10 @@ namespace PatrickGamedev.Core.Tests
         public void Play_WithPan_SetsVoicePanWithinRange()
         {
             var root = new GameObject("SfxPlayerPanRoot");
+            var clip = SfxSynth.ToClip("Panned", new float[64], 8000);
             try
             {
                 var player = SfxPlayer.Create(root.transform, 2);
-                var clip = SfxSynth.ToClip("Panned", new float[64], 8000);
                 player.Play(clip, 1f, 1f, -0.4f);
                 player.Play(clip, 1f, 1f, 3f);
                 var voices = player.GetComponents<AudioSource>();
@@ -47,6 +50,7 @@ namespace PatrickGamedev.Core.Tests
             finally
             {
                 Object.DestroyImmediate(root);
+                Object.DestroyImmediate(clip);
             }
         }
     }

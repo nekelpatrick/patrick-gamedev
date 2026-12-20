@@ -43,6 +43,7 @@ MonoBehaviour:
   _groanGap: {x: 2.2, y: 5.5}
   _step: 0.22
   _stepStride: 1.35
+  _stepResetDistance: 2.5
   _dash: 0.8
   _mouthClosed: 0.85
   _bell: 0.5
@@ -61,4 +62,5 @@ MonoBehaviour:
   _fire: 0.36
   _fireRange: {x: 2, y: 9}
   _loopFade: 1.6
+  _panFadeRatio: 2
   _lostFade: 0.35

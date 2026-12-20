@@ -23,8 +23,11 @@ namespace Slice
         private const int MouthClosedKind = 15;
         private const int BellKind = 16;
         private const int BirdsKind = 17;
-        private const int KindCount = 18;
-        private const float TeleportDistance = 1f;
+        private const int HeroSwingKind = 18;
+        private const int HeroFleshLightKind = 19;
+        private const int HeroFleshHeavyKind = 20;
+        private const int HeroArmorKind = 21;
+        private const int KindCount = 22;
 
         [SerializeField] private SliceSoundTuning _tuning;
         [SerializeField] private Camera _view;
@@ -64,6 +67,7 @@ namespace Slice
         private float _stride;
         private float _nextGroan;
         private float _lastRasp = float.NegativeInfinity;
+        private float _lastRaspNear;
         private float _bellAt = -1f;
         private int _bellsLeft;
         private float _birdsAt = -1f;
@@ -81,7 +85,7 @@ namespace Slice
                 var banks = Banks();
                 for (var i = 0; i < banks.Length; i++)
                 {
-                    if (banks[i] == null || banks[i].Length == 0 || System.Array.IndexOf(banks[i], null) >= 0)
+                    if (!Filled(banks[i]))
                     {
                         empty++;
                     }
@@ -117,7 +121,23 @@ namespace Slice
 
         private AudioClip[][] Banks()
         {
-            return new[] { _swingLight, _swingHeavy, _swipe, _rasp, _groan, _fleshLight, _fleshHeavy, _armor, _deathUndead, _deathSoldier, _deathHero, _step, _dash, _rise, _mouthHit, _mouthClosed, _bell, _birds };
+            return new[] { _swingLight, _swingHeavy, _swipe, _rasp, _groan, _fleshLight, _fleshHeavy, _armor, _deathUndead, _deathSoldier, _deathHero, _step, _dash, _rise, _mouthHit, _mouthClosed, _bell, _birds, _swingLight, _fleshLight, _fleshHeavy, _armor };
+        }
+
+        private static bool Filled(AudioClip[] bank)
+        {
+            if (bank == null || bank.Length == 0)
+            {
+                return false;
+            }
+            for (var i = 0; i < bank.Length; i++)
+            {
+                if (bank[i] == null)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private AudioSource Loop(AudioClip clip)
@@ -152,7 +172,7 @@ namespace Slice
                 }
                 else
                 {
-                    PlayAt(SwingLightKind, t.HeroSwing, unit.Position);
+                    PlayAt(HeroSwingKind, t.HeroSwing, unit.Position);
                 }
                 return;
             }
@@ -162,17 +182,18 @@ namespace Slice
                 return;
             }
             var game = SliceGame.Instance;
-            var now = Time.time;
-            if (game == null || now - _lastRasp < t.RaspGap)
+            if (game == null)
             {
                 return;
             }
+            var now = Time.time;
             var near = 1f - Mathf.InverseLerp(t.RaspRange.x, t.RaspRange.y, Planar(game.Hero.Position, unit.Position));
-            if (near <= 0f)
+            if (near <= 0f || (now - _lastRasp < t.RaspGap && near <= _lastRaspNear))
             {
                 return;
             }
             _lastRasp = now;
+            _lastRaspNear = near;
             PlayAt(RaspKind, t.Rasp * near, unit.Position);
         }
 
@@ -181,15 +202,22 @@ namespace Slice
             PlayAt(SwipeKind, _tuning.UndeadSwipe, unit.Position);
         }
 
-        public void Hit(Vector3 point, Unit victim, bool heavy)
+        public void Hit(Vector3 point, Unit attacker, Unit victim, bool heavy)
         {
             var t = _tuning;
             if (victim.Faction == Faction.Blight)
             {
-                PlayAt(heavy ? FleshHeavyKind : FleshLightKind, heavy ? t.FleshHeavy : t.FleshLight, point);
+                var hero = attacker.Role == UnitRole.Hero;
+                var kind = heavy ? (hero ? HeroFleshHeavyKind : FleshHeavyKind) : (hero ? HeroFleshLightKind : FleshLightKind);
+                PlayAt(kind, heavy ? t.FleshHeavy : t.FleshLight, point);
                 return;
             }
-            PlayAt(ArmorKind, victim.Role == UnitRole.Hero ? t.ArmorOnHero : t.ArmorOnSoldier, point);
+            if (victim.Role == UnitRole.Hero)
+            {
+                PlayAt(HeroArmorKind, t.ArmorOnHero, point);
+                return;
+            }
+            PlayAt(ArmorKind, t.ArmorOnSoldier, point);
         }
 
         public void MouthHit(Vector3 point)
@@ -254,7 +282,7 @@ namespace Slice
             var p = hero.Position;
             var moved = Planar(p, _lastHeroPosition);
             _lastHeroPosition = p;
-            if (hero.IsDead || hero.IsDashing || moved > TeleportDistance)
+            if (hero.IsDead || hero.IsDashing || moved > t.StepResetDistance)
             {
                 _stride = 0f;
                 return;
@@ -347,7 +375,7 @@ namespace Slice
             }
             var rate = dt / Mathf.Max(0.01f, _tuning.LoopFade);
             source.volume = Mathf.MoveTowards(source.volume, target, rate);
-            source.panStereo = Mathf.MoveTowards(source.panStereo, pan, rate * 2f);
+            source.panStereo = Mathf.MoveTowards(source.panStereo, pan, rate * _tuning.PanFadeRatio);
         }
 
         private void PlayAt(int kind, float volume, Vector3 position)

@@ -196,7 +196,7 @@ namespace Slice
                     }
                     if (_sound != null)
                     {
-                        _sound.Hit(target, enemy, heavy);
+                        _sound.Hit(target, attacker, enemy, heavy);
                     }
                 }
             }

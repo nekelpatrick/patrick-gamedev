@@ -6,6 +6,10 @@ Notable changes to `com.patrickgamedev.core`, newest first, in the
 
 ## [Unreleased]
 
+### Added
+
+- Audio: `SfxPlayer.Play` takes an optional stereo pan, clamped to -1..1.
+
 ### Changed
 
 - Physics: `HumanoidBoneMap.Required` is private. It was a public mutable array that only the

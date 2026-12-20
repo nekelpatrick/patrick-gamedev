@@ -641,6 +641,12 @@ def birds(v):
     return finish(out, wet=0.35, rt60=1.6, damp=4500, seed=seed, hp=1200)
 
 
+def circular(fn, x, *args):
+    """Filter a loop as if it repeats, so its end meets its start."""
+    n = len(x)
+    return fn(np.tile(x, 3), *args)[n : 2 * n]
+
+
 def loop_crossfade(x, seconds):
     f = n_of(seconds)
     body = x[: len(x) - f].copy()
@@ -692,13 +698,14 @@ def loop_pulse():
     for b in range(beats):
         place_wrap(out, heartbeat(seed + b), b * beat, 1.0 if b % 4 != 3 else 0.85)
     t = times(count)
-    drone = np.sin(2 * np.pi * 49 * t) + 0.8 * np.sin(2 * np.pi * 51.9 * t) + 0.35 * np.sin(2 * np.pi * 73.4 * t)
+    cycles = [round(f * dur) / dur for f in (49.0, 51.9, 73.4)]
+    drone = np.sin(2 * np.pi * cycles[0] * t) + 0.8 * np.sin(2 * np.pi * cycles[1] * t) + 0.35 * np.sin(2 * np.pi * cycles[2] * t)
     phase = (t % beat) / beat
     breathe = 0.7 + 0.3 * np.cos(2 * np.pi * phase)
-    out += lowpass(drone, 220) * breathe * 0.22
+    out += circular(lowpass, drone, 220) * breathe * 0.22
     gurgle(out, dur, 26, seed + 50, lo=160, hi=420, gain=0.12, wrap=True)
     out = reverb(out, 0.25, rt60=1.4, damp=1600, seed=seed, wrap=True)
-    return normalize(highpass(out, 25), 0.85)
+    return normalize(circular(highpass, out, 25), 0.85)
 
 
 def loop_fire():
@@ -719,7 +726,7 @@ def loop_fire():
     for g in range(26):
         place_wrap(pops, resonant_knock(rng.uniform(500, 1400), 3.0, rng.uniform(0.006, 0.015), seed * 29 + g, 0.04), rng.uniform(0, dur), rng.uniform(0.4, 1.0))
     out = bed * 0.6 + roar * 0.25 + crackle * 0.5 + pops * 0.35
-    return normalize(highpass(out, 35), 0.8)
+    return normalize(circular(highpass, out, 35), 0.8)
 
 
 SOUNDS = [
