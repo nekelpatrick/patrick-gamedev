@@ -44,8 +44,8 @@ def bandpass(x, lo, hi, order=2):
     return signal.sosfilt(_sos("bandpass", [lo, min(hi, SR * 0.45)], order), x)
 
 
-def svf(x, cutoff, q, mode="bp"):
-    """Zavalishin state variable filter; cutoff may be a per-sample array."""
+def svf(x, cutoff, q):
+    """Zavalishin state variable filter, band-pass output; cutoff may be a per-sample array."""
     cutoff = np.broadcast_to(np.asarray(cutoff, dtype=float), x.shape)
     g = np.tan(np.pi * np.clip(cutoff, 10.0, SR * 0.45) / SR)
     k = 1.0 / q
@@ -55,20 +55,13 @@ def svf(x, cutoff, q, mode="bp"):
     out = np.empty_like(x)
     ic1 = 0.0
     ic2 = 0.0
-    want_bp = mode == "bp"
-    want_lp = mode == "lp"
     for i in range(len(x)):
         v3 = x[i] - ic2
         v1 = a1[i] * ic1 + a2[i] * v3
         v2 = ic2 + a2[i] * ic1 + a3[i] * v3
         ic1 = 2.0 * v1 - ic1
         ic2 = 2.0 * v2 - ic2
-        if want_bp:
-            out[i] = v1
-        elif want_lp:
-            out[i] = v2
-        else:
-            out[i] = x[i] - k * v1 - v2
+        out[i] = v1
     return out
 
 
@@ -152,8 +145,8 @@ def wet_am(count, seed, rate=120.0, depth=0.8):
     return 1.0 - depth + depth * np.abs(m)
 
 
-def impulse_response(rt60, seed, damp_hz, seconds=None, predelay=0.012):
-    seconds = seconds or min(4.5, rt60 * 1.1)
+def impulse_response(rt60, seed, damp_hz, predelay=0.012):
+    seconds = min(4.5, rt60 * 1.1)
     count = n_of(seconds)
     t = times(count)
     rng = np.random.default_rng(seed)

@@ -452,7 +452,7 @@ function Expand-McpVariables {
 function Add-McpConfigRow {
     param([string]$Path, [string]$Bridge, [string[]]$Others, [string]$ProjectPath)
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-        Add-DoctorRow '.mcp.json' 'WARN' "missing at $Path"
+        Add-DoctorRow '.mcp.json' 'INFO' "not present at $Path (optional editor bridge setup)"
         return
     }
     $config = $null
@@ -529,11 +529,11 @@ function Add-UnitySkillsRow {
     if ($inProject -and -not $inUser) {
         Add-DoctorRow 'Unity skills' 'OK' 'unity-cli (project scope)'
     } elseif ($inProject) {
-        Add-DoctorRow 'Unity skills' 'WARN' 'unity-cli also installed at user scope (project scope only is the rule)'
+        Add-DoctorRow 'Unity skills' 'WARN' 'unity-cli installed at both project and user scope; one copy is enough'
     } elseif ($inUser) {
-        Add-DoctorRow 'Unity skills' 'WARN' 'unity-cli installed at user scope only (project scope: unity skill install claude --local)'
+        Add-DoctorRow 'Unity skills' 'INFO' 'unity-cli installed at user scope'
     } else {
-        Add-DoctorRow 'Unity skills' 'WARN' 'unity-cli not installed in .claude\skills (unity skill install claude --local)'
+        Add-DoctorRow 'Unity skills' 'INFO' 'unity-cli skill not installed (optional: unity skill install claude --local)'
     }
 }
 
@@ -810,7 +810,7 @@ foreach ($app in @(
     if ($exe) {
         Add-DoctorRow $app.Name 'OK' (Get-FileVersionText $exe -Numeric)
     } else {
-        Add-DoctorRow $app.Name 'INFO' 'not installed (optional, pick after GDD art style)'
+        Add-DoctorRow $app.Name 'INFO' 'not installed (optional until the art style is chosen)'
     }
 }
 

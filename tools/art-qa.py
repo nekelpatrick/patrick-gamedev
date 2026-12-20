@@ -72,7 +72,7 @@ def valid(a):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Fail images whose share of a banned hue range (default purple, 250 to 335 degrees) passes --max percent, or whose share of pale tints of it (--pale-hue, saturation over 4 percent, value over 30 percent, as in a lilac sky) passes --pale-max percent. --fix writes corrected copies into a new folder and never overwrites: saturated hues on the warm side of the band turn toward --to degrees, those on the cool side turn blue, and pale tints go grey. Exit 0 when all pass, 1 when one fails, 2 when a path holds no image or nothing was checked. Needs Pillow and numpy.")
+    ap = argparse.ArgumentParser(description="Fail images whose share of a banned hue range (default purple, 250 to 335 degrees) passes --max percent, or whose share of pale tints of it (--pale-hue, saturation over 4 percent, value over 30 percent, as in a lilac sky) passes --pale-max percent. --fix writes corrected copies into the --fix folder and never overwrites: saturated hues on the warm side of the band turn toward --to degrees, those on the cool side turn blue, and pale tints go grey. Exit 0 when all pass, 1 when one fails, 2 on an out-of-range option, when a path holds no image or when nothing was checked. Needs Pillow and numpy.")
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--hue", nargs=2, type=float, default=[250.0, 335.0])
     ap.add_argument("--max", type=float, default=0.5)

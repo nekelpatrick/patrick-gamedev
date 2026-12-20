@@ -20,7 +20,8 @@ headless, and its tunables sit in ScriptableObjects (`SliceTuning`, `SliceFxTuni
 | Restart | R | Start |
 | Credits | C | Select |
 
-Two earlier builds stay in the project because later work reuses their code:
+Two earlier builds stay in the project. The slice still renders through the tech demo's URP
+renderer, `Assets/TechDemo/Settings/TechDemoRenderer.asset`.
 
 | Scene | What it is |
 |---|---|

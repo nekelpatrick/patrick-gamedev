@@ -95,5 +95,11 @@ try {
     Write-Host "Installed gamedev-mcp-server $Version at $exe"
     exit 0
 } finally {
-    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $work) {
+        try {
+            Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop
+        } catch {
+            Write-Host "Could not remove the temporary folder ${work}: $($_.Exception.Message)"
+        }
+    }
 }

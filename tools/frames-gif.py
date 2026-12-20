@@ -137,12 +137,11 @@ def main():
     if not changes:
         print("Only one frame, so no pair shows whether anything moved.")
         return 3
-    if changes:
-        moving = sum(1 for c in changes if c >= STILL)
-        print("Change from the frame before, mean of 0-255 levels: mean %.2f  min %.2f  max %.2f  moving pairs %d of %d" % (sum(changes) / len(changes), min(changes), max(changes), moving, len(changes)))
-        if moving == 0:
-            print("No frame differs from the one before by %.1f levels or more: nothing moved." % STILL)
-            return 3
+    moving = sum(1 for c in changes if c >= STILL)
+    print("Change from the frame before, mean of 0-255 levels: mean %.2f  min %.2f  max %.2f  moving pairs %d of %d" % (sum(changes) / len(changes), min(changes), max(changes), moving, len(changes)))
+    if moving == 0:
+        print("No frame differs from the one before by %.1f levels or more: nothing moved." % STILL)
+        return 3
     return code
 
 

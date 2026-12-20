@@ -18,5 +18,6 @@ Each file's SHA-256 is the `oid` in its Git LFS pointer.
 | tree_stump_01 | model: FBX, diff JPG, nor_gl and rough EXR | https://polyhaven.com/a/tree_stump_01 |
 | boulder_01 | model: FBX, diff JPG, nor_gl and rough EXR | https://polyhaven.com/a/boulder_01 |
 
-The slice imports them from `game/Assets/Slice/Art/PolyHaven` through `PolyHavenSetup.cs`, which
-inverts each roughness map into the smoothness alpha URP Lit reads.
+The slice uses brown_mud_leaves_01 and every model except root_cluster_02. It imports them from
+`game/Assets/Slice/Art/PolyHaven` through `PolyHavenSetup.cs`, which inverts each roughness map
+into the smoothness alpha URP Lit reads.
