@@ -3,7 +3,6 @@
     "rootNamespace": "Slice.Tests",
     "references": [
         "Slice",
-        "PatrickGamedev.Core",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

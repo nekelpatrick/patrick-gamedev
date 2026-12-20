@@ -4,8 +4,6 @@
     "references": [
         "Unity.InputSystem",
         "PatrickGamedev.Core",
-        "Unity.RenderPipelines.Core.Runtime",
-        "Unity.RenderPipelines.Universal.Runtime",
         "UnityEngine.UI"
     ],
     "includePlatforms": [],

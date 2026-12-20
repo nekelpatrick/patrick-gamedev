@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using PatrickGamedev.Core.Editor;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -12,32 +13,12 @@ namespace Slice.Editor
         public const string Root = "Assets/Slice/Art/PolyHaven";
         private const string MatDir = "Assets/Slice/Materials/PolyHaven";
 
-        public static readonly string[] Grounds = { "brown_mud_leaves_01", "brown_mud_rocks_01", "cobblestone_floor_08", "castle_brick_broken_06" };
-        public static readonly string[] Props = { "root_cluster_01", "root_cluster_02", "single_root", "dead_tree_trunk", "dead_tree_trunk_02", "tree_stump_01", "boulder_01" };
-
-        public static void Probe()
-        {
-            var mats = Configure();
-            foreach (var name in Props)
-            {
-                var source = Model(name);
-                var go = (GameObject)PrefabUtility.InstantiatePrefab(source);
-                var renderers = go.GetComponentsInChildren<Renderer>();
-                var bounds = renderers[0].bounds;
-                foreach (var r in renderers)
-                {
-                    bounds.Encapsulate(r.bounds);
-                }
-                var subs = string.Join(",", go.GetComponentsInChildren<MeshFilter>().Select(f => f.sharedMesh.name + ":" + f.sharedMesh.subMeshCount + ":" + f.sharedMesh.vertexCount));
-                Debug.Log("PH| " + name + " size " + bounds.size.ToString("F2") + " center " + bounds.center.ToString("F2") + " renderers " + renderers.Length + " meshes " + subs + " scale " + go.transform.localScale.ToString("F3"));
-                Object.DestroyImmediate(go);
-            }
-            Debug.Log("PH| materials " + string.Join(",", mats.Keys));
-        }
+        public static readonly string[] Grounds = { "brown_mud_leaves_01" };
+        public static readonly string[] Props = { "root_cluster_01", "single_root", "dead_tree_trunk", "dead_tree_trunk_02", "tree_stump_01", "boulder_01" };
 
         public static Dictionary<string, Material> Configure()
         {
-            EnsureFolder(MatDir);
+            AssetWriter.EnsureFolder(MatDir);
             AssetDatabase.StartAssetEditing();
             try
             {
@@ -176,17 +157,6 @@ namespace Slice.Editor
             importer.anisoLevel = 8;
             importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture2D>(outPath);
-        }
-
-        private static void EnsureFolder(string path)
-        {
-            if (AssetDatabase.IsValidFolder(path))
-            {
-                return;
-            }
-            var parent = Path.GetDirectoryName(path).Replace('\\', '/');
-            EnsureFolder(parent);
-            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
         }
     }
 }

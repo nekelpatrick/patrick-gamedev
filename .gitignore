@@ -75,7 +75,6 @@ tmpinst-dir.stamp
 *.obb
 *.app
 *.unitypackage
-!art-source/**/*.unitypackage
 *.unitypackage.meta
 *.blend1
 *.blend1.meta

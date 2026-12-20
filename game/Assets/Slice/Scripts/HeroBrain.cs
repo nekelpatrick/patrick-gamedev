@@ -16,8 +16,6 @@ namespace Slice
         private int _comboIndex;
         private float _comboUntil = -1f;
 
-        public bool Pilot => _pilot;
-
         private void Awake()
         {
             _unit = GetComponent<Unit>();

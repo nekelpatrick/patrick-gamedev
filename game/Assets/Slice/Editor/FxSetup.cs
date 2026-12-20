@@ -1,4 +1,5 @@
 using PatrickGamedev.Core;
+using PatrickGamedev.Core.Editor;
 using UnityEditor;
 using UnityEngine;
 using RenderBlend = UnityEngine.Rendering.BlendMode;
@@ -28,7 +29,7 @@ namespace Slice.Editor
                 throw new System.InvalidOperationException("FxSetup: shader " + ShaderName + " not found");
             }
             var baseMap = BaseMap();
-            EnsureFolder(MaterialDir);
+            AssetWriter.EnsureFolder(MaterialDir);
             var dropMat = Mat("M_FxDrop", shader, baseMap, false, 0f);
             var dustMat = Mat("M_FxDust", shader, baseMap, false, tuning.DustSoftFade);
             var sparkMat = Mat("M_FxSpark", shader, baseMap, true, 0f);
@@ -117,7 +118,7 @@ namespace Slice.Editor
         // Slice.Editor has no URP editor reference, so this mirrors BaseShaderGUI and ParticleGUI by hand.
         internal static Material Mat(string name, Shader shader, Texture baseMap, bool additive, float softFade)
         {
-            EnsureFolder(MaterialDir);
+            AssetWriter.EnsureFolder(MaterialDir);
             var path = MaterialDir + "/" + name + ".mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null)
@@ -194,18 +195,6 @@ namespace Slice.Editor
                 throw new System.InvalidOperationException("FxSetup: SliceFx has no field " + name);
             }
             property.objectReferenceValue = value;
-        }
-
-        private static void EnsureFolder(string path)
-        {
-            if (AssetDatabase.IsValidFolder(path))
-            {
-                return;
-            }
-            var slash = path.LastIndexOf('/');
-            var parent = path.Substring(0, slash);
-            EnsureFolder(parent);
-            AssetDatabase.CreateFolder(parent, path.Substring(slash + 1));
         }
     }
 }

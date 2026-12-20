@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using PatrickGamedev.Core;
+using PatrickGamedev.Core.Editor;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
@@ -27,8 +27,8 @@ namespace Slice.Editor
         private const string TuningPath = Root + "/SliceTuning.asset";
         private const string PipelinePath = "Assets/Settings/UniversalRP.asset";
         private const string RendererPath = "Assets/TechDemo/Settings/TechDemoRenderer.asset";
-        private const string OrderIdle = "CombatIdle1H01";
-        private const string OrderFinisher = "Attack2H01";
+        private const string OrderIdle = "Idle_A";
+        private const string OrderFinisher = "Melee_2H_Attack_Chop";
         private const string OrderDash = "Sword_Dash";
         private const float DashTail = 0.12f;
 
@@ -42,7 +42,7 @@ namespace Slice.Editor
             "Skeleton Lord   sketchfab.com/3d-models/skeleton-lord-a3f7b44275cf4c489ad62c535268ac16\n" +
             "Zombie   sketchfab.com/3d-models/zombie-25c230a1e2f2462fa3de298fc8bca30a\n" +
             "Ghoul   sketchfab.com/3d-models/ghoul-f37f43b23fd541df8a2926571acfce70\n\n" +
-            "Animações: Human Melee Animations FREE, de Kevin Iglesias. Universal Animation Library 2, de Quaternius (CC0).\n" +
+            "Animações: KayKit Character Animations, de Kay Lousberg (CC0). Universal Animation Library 2, de Quaternius (CC0).\n" +
             "Cenário: escaneamentos da Poly Haven (CC0). Tocha do KayKit, de Kay Lousberg (CC0).\n\n" +
             "C ou Select para fechar";
 
@@ -51,7 +51,7 @@ namespace Slice.Editor
         {
             foreach (var dir in new[] { MatDir, AnimDir, PrefabDir, SettingsDir })
             {
-                EnsureFolder(dir);
+                AssetWriter.EnsureFolder(dir);
             }
             var mats = BuildMaterials();
             AssetDatabase.StartAssetEditing();
@@ -75,14 +75,14 @@ namespace Slice.Editor
             EditorUtility.SetDirty(tuning);
             AssetDatabase.SaveAssets();
             var rise = tuning.SpawnRiseTime;
-            var order = BuildController(AnimDir + "/Order.controller", OrderIdle, "Run01_Forward", ("Attack1H01_R", null), ("Attack1H01_L", null), "CombatDamage01", rise);
+            var order = BuildController(AnimDir + "/Order.controller", OrderIdle, "Running_A", ("Melee_1H_Attack_Slice_Diagonal", null), ("Melee_1H_Attack_Slice_Horizontal", null), "Hit_A", rise);
             AddAttack(order.layers[0].stateMachine, "Attack2", (OrderFinisher, null), order.layers[0].stateMachine.defaultState);
             AddDash(order, OrderDash, tuning.DashTime);
             var undead = BuildController(AnimDir + "/Undead.controller", "Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", ("Zombie_Scratch", null), ("Melee_Hook", "Melee_Hook_Rec"), "Hit_Knockback", rise);
             var lord = BuildController(AnimDir + "/Lord.controller", "Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", ("Sword_Regular_A", "Sword_Regular_A_Rec"), ("Sword_Regular_B", "Sword_Regular_B_Rec"), "Hit_Knockback", rise);
-            var hero = BuildUnit("Hero", "StrongKnight", order, UnitRole.Hero, tuning, typeof(HeroBrain));
-            var paladin = BuildUnit("SoldierPaladin", "Paladin", order, UnitRole.Soldier, tuning, typeof(SoldierBrain));
-            var blood = BuildUnit("SoldierBlood", "BloodKnight", order, UnitRole.Soldier, tuning, typeof(SoldierBrain));
+            BuildUnit("Hero", "StrongKnight", order, UnitRole.Hero, tuning, typeof(HeroBrain));
+            BuildUnit("SoldierPaladin", "Paladin", order, UnitRole.Soldier, tuning, typeof(SoldierBrain));
+            BuildUnit("SoldierBlood", "BloodKnight", order, UnitRole.Soldier, tuning, typeof(SoldierBrain));
             var zombie = BuildUnit("Zombie", "Zombie", undead, UnitRole.Skeleton, tuning, typeof(SkeletonBrain)).GetComponent<Unit>();
             var ghoul = BuildUnit("Ghoul", "Ghoul", undead, UnitRole.Skeleton, tuning, typeof(SkeletonBrain)).GetComponent<Unit>();
             var skeletonLord = BuildUnit("SkeletonLord", "SkeletonLord", lord, UnitRole.Skeleton, tuning, typeof(SkeletonBrain)).GetComponent<Unit>();
@@ -93,124 +93,16 @@ namespace Slice.Editor
                 EditorUtility.SetDirty(tuning);
                 AssetDatabase.SaveAssets();
             }
-            var profile = BuildProfile();
-            var lighting = BuildLighting();
+            BuildProfile();
+            BuildLighting();
             var rendererIndex = RendererIndex();
             var scans = PolyHavenSetup.Configure();
-            BuildScene(tuning, hero, paladin, blood, profile, lighting, rendererIndex, scans);
+            BuildScene(rendererIndex, scans);
             var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
             scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
             AssetDatabase.SaveAssets();
             Debug.Log("SLICE| built scene " + ScenePath + " renderer index " + rendererIndex);
-        }
-
-        [MenuItem("Tools/Slice/Snapshot")]
-        public static void Snapshot()
-        {
-            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            var idle = BodySetup.Clip(OrderIdle);
-            foreach (var unit in Object.FindObjectsByType<Unit>(FindObjectsSortMode.None))
-            {
-                idle.SampleAnimation(unit.gameObject, 0.4f);
-            }
-            var camera = Camera.main;
-            var tuning = AssetDatabase.LoadAssetAtPath<SliceTuning>(TuningPath);
-            camera.fieldOfView = tuning.CameraFov;
-            var focus = CommandLine.Value("-snapFocus");
-            if (!string.IsNullOrEmpty(focus))
-            {
-                var parts = focus.Split(',');
-                var at = new Vector3(float.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture), tuning.CameraLookHeight, float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture));
-                var offset = tuning.CameraOffset;
-                camera.transform.SetPositionAndRotation(at + offset, Quaternion.LookRotation(-offset));
-            }
-            var output = CommandLine.Value("-snapOut");
-            if (string.IsNullOrEmpty(output))
-            {
-                output = Path.GetFullPath(Path.Combine(Application.dataPath, "../../slice-snap.png"));
-            }
-            var previous = RenderTexture.active;
-            var target = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            var image = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
-            try
-            {
-                camera.targetTexture = target;
-                camera.Render();
-                camera.Render();
-                RenderTexture.active = target;
-                image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0);
-                image.Apply();
-                File.WriteAllBytes(output, image.EncodeToPNG());
-            }
-            finally
-            {
-                camera.targetTexture = null;
-                RenderTexture.active = previous;
-                Object.DestroyImmediate(target);
-                Object.DestroyImmediate(image);
-            }
-            Debug.Log("SLICE| snapshot " + output);
-        }
-
-        [MenuItem("Tools/Slice/Clip Strip")]
-        public static void ClipStrip()
-        {
-            const int cell = 360;
-            const int frames = 8;
-            var names = (CommandLine.Value("-clips") ?? OrderFinisher + "," + OrderDash).Split(',');
-            var output = CommandLine.Value("-snapOut");
-            if (string.IsNullOrEmpty(output))
-            {
-                output = Path.GetFullPath(Path.Combine(Application.dataPath, "../../clip-strip.png"));
-            }
-            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var body = (GameObject)PrefabUtility.InstantiatePrefab(BodySetup.Body(CommandLine.Value("-body") ?? "StrongKnight"));
-            var key = new GameObject("Key").AddComponent<Light>();
-            key.type = LightType.Directional;
-            key.intensity = 1.6f;
-            key.transform.rotation = Quaternion.Euler(40f, -30f, 0f);
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.48f);
-            var camera = new GameObject("Cam").AddComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.22f, 0.22f, 0.24f);
-            camera.fieldOfView = 32f;
-            camera.transform.position = new Vector3(3.2f, 2.4f, 4.2f);
-            camera.transform.LookAt(new Vector3(0f, 1f, 0f));
-            var previous = RenderTexture.active;
-            var target = new RenderTexture(cell, cell, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            var sheet = new Texture2D(cell * frames, cell * names.Length, TextureFormat.RGB24, false);
-            var shot = new Texture2D(cell, cell, TextureFormat.RGB24, false);
-            try
-            {
-                camera.targetTexture = target;
-                for (var row = 0; row < names.Length; row++)
-                {
-                    var clip = BodySetup.Clip(names[row].Trim());
-                    Debug.Log("SLICE| strip " + clip.name + " length " + clip.length.ToString("0.000"));
-                    for (var i = 0; i < frames; i++)
-                    {
-                        clip.SampleAnimation(body, clip.length * i / (frames - 1));
-                        camera.Render();
-                        RenderTexture.active = target;
-                        shot.ReadPixels(new Rect(0, 0, cell, cell), 0, 0);
-                        shot.Apply();
-                        sheet.SetPixels(i * cell, (names.Length - 1 - row) * cell, cell, cell, shot.GetPixels());
-                    }
-                }
-                sheet.Apply();
-                File.WriteAllBytes(output, sheet.EncodeToPNG());
-            }
-            finally
-            {
-                camera.targetTexture = null;
-                RenderTexture.active = previous;
-                Object.DestroyImmediate(target);
-                Object.DestroyImmediate(shot);
-                Object.DestroyImmediate(sheet);
-            }
-            Debug.Log("SLICE| strip " + output);
         }
 
         private static Dictionary<string, Material> BuildMaterials()
@@ -220,8 +112,6 @@ namespace Slice.Editor
             {
                 ["texture"] = Mat("M_Dungeon", lit, ArtTex + "/dungeon_texture.png", new Color(0.7f, 0.68f, 0.66f), 0.08f)
             };
-            AssetDatabase.DeleteAsset(MatDir + "/M_Glow.mat");
-            AssetDatabase.SaveAssets();
             return result;
         }
 
@@ -299,7 +189,7 @@ namespace Slice.Editor
             var rise = BodySetup.Clip("LayToIdle");
             AddState(machine, "Spawn", rise, locomotion).speed = rise.length / riseTime;
             var dead = machine.AddState("Death");
-            dead.motion = BodySetup.Clip("Death01");
+            dead.motion = BodySetup.Clip("Death_A");
             EditorUtility.SetDirty(controller);
             return controller;
         }
@@ -330,7 +220,6 @@ namespace Slice.Editor
             var clip = BodySetup.Clip(clipName);
             var state = AddState(machine, "Dash", clip, machine.defaultState);
             state.speed = clip.length / (dashTime + DashTail);
-            Debug.Log("SLICE| dash clip " + clipName + " length " + clip.length.ToString("0.00") + " speed " + state.speed.ToString("0.00"));
             EditorUtility.SetDirty(controller);
         }
 
@@ -447,15 +336,15 @@ namespace Slice.Editor
             throw new InvalidOperationException("SliceSetup: " + RendererPath + " is not listed in " + PipelinePath);
         }
 
-        private static void BuildScene(SliceTuning tuning, GameObject heroPrefab, GameObject paladinPrefab, GameObject bloodPrefab, VolumeProfile profile, LightingSettings lighting, int rendererIndex, Dictionary<string, Material> scans)
+        private static void BuildScene(int rendererIndex, Dictionary<string, Material> scans)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            tuning = AssetDatabase.LoadAssetAtPath<SliceTuning>(TuningPath);
-            heroPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Hero.prefab");
-            paladinPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/SoldierPaladin.prefab");
-            bloodPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/SoldierBlood.prefab");
-            profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(SettingsDir + "/SlicePost.asset");
-            lighting = AssetDatabase.LoadAssetAtPath<LightingSettings>(SettingsDir + "/SliceLighting.lighting");
+            var tuning = AssetDatabase.LoadAssetAtPath<SliceTuning>(TuningPath);
+            var heroPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Hero.prefab");
+            var paladinPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/SoldierPaladin.prefab");
+            var bloodPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/SoldierBlood.prefab");
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(SettingsDir + "/SlicePost.asset");
+            var lighting = AssetDatabase.LoadAssetAtPath<LightingSettings>(SettingsDir + "/SliceLighting.lighting");
             Lightmapping.lightingSettings = lighting;
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Trilight;
@@ -575,7 +464,7 @@ namespace Slice.Editor
             var flames = new List<Transform>(torches.Length);
             for (var i = 0; i < torches.Length; i++)
             {
-                var torch = Place("torch_lit", world, torches[i], 0f, Fit.OnGround, true);
+                var torch = Place("torch_lit", world, torches[i]);
                 var flame = new GameObject("Flame").AddComponent<Light>();
                 flames.Add(flame.transform);
                 flame.transform.SetParent(torch.transform, false);
@@ -754,13 +643,7 @@ namespace Slice.Editor
             return label;
         }
 
-        private enum Fit
-        {
-            OnGround,
-            TopAtZero
-        }
-
-        private static GameObject Place(string prop, Transform parent, Vector3 position, float yaw, Fit fit, bool solid)
+        private static GameObject Place(string prop, Transform parent, Vector3 position)
         {
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(ArtProps + "/" + prop + ".fbx");
             if (source == null)
@@ -768,17 +651,12 @@ namespace Slice.Editor
                 throw new InvalidOperationException("SliceSetup: missing prop " + prop);
             }
             var go = (GameObject)PrefabUtility.InstantiatePrefab(source, parent);
-            go.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-            var bounds = go.GetComponentInChildren<Renderer>().bounds;
-            var lift = fit == Fit.TopAtZero ? position.y - bounds.max.y : position.y - bounds.min.y;
-            go.transform.position += Vector3.up * lift;
-            if (solid)
-            {
-                var filter = go.GetComponentInChildren<MeshFilter>();
-                var box = go.AddComponent<BoxCollider>();
-                box.center = filter.sharedMesh.bounds.center;
-                box.size = filter.sharedMesh.bounds.size;
-            }
+            go.transform.SetPositionAndRotation(position, Quaternion.identity);
+            go.transform.position += Vector3.up * (position.y - go.GetComponentInChildren<Renderer>().bounds.min.y);
+            var filter = go.GetComponentInChildren<MeshFilter>();
+            var box = go.AddComponent<BoxCollider>();
+            box.center = filter.sharedMesh.bounds.center;
+            box.size = filter.sharedMesh.bounds.size;
             GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
             return go;
         }
@@ -1025,17 +903,6 @@ namespace Slice.Editor
                 }
             }
             serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static void EnsureFolder(string path)
-        {
-            if (AssetDatabase.IsValidFolder(path))
-            {
-                return;
-            }
-            var parent = Path.GetDirectoryName(path).Replace('\\', '/');
-            EnsureFolder(parent);
-            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
         }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using PatrickGamedev.Core.Editor;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -11,14 +12,15 @@ namespace Slice.Editor
     public static class BodySetup
     {
         public const string BodyRoot = "Assets/Slice/Art/Bodies";
-        public const string KevinRoot = "Assets/Slice/Art/Animations/Kevin";
+        public const string KayKitRoot = "Assets/Slice/Art/Animations/KayKit";
         public const string QuaterniusClips = "Assets/Slice/Art/Animations/Quaternius/UAL2_Standard.fbx";
         private const string MatDir = "Assets/Slice/Materials/Bodies";
         private const int MaxTexture = 2048;
 
         public static readonly string[] Bodies = { "StrongKnight", "Paladin", "BloodKnight", "SkeletonLord", "Zombie", "Ghoul" };
 
-        private static readonly string[] LoopClips = { "CombatIdle1H01", "CombatIdle2H01", "CombatIdle01", "Idle01", "Run01_Forward", "Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop" };
+        private static readonly string[] LoopClips = { "Idle_A", "Running_A", "Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop" };
+        private static readonly string[] KayKitKeep = { "Idle_A", "Running_A", "Melee_1H_Attack_Slice_Diagonal", "Melee_1H_Attack_Slice_Horizontal", "Melee_2H_Attack_Chop", "Hit_A", "Death_A" };
         private static readonly string[] QuaterniusKeep = { "LayToIdle", "Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", "Zombie_Scratch", "Melee_Hook", "Melee_Hook_Rec", "Hit_Knockback", "Sword_Regular_A", "Sword_Regular_A_Rec", "Sword_Regular_B", "Sword_Regular_B_Rec", "Sword_Dash" };
 
         private sealed class Slot
@@ -69,7 +71,7 @@ namespace Slice.Editor
 
         public static AnimationClip Clip(string name)
         {
-            var paths = AssetDatabase.FindAssets("t:Model", new[] { KevinRoot }).Select(AssetDatabase.GUIDToAssetPath).Append(QuaterniusClips);
+            var paths = AssetDatabase.FindAssets("t:Model", new[] { KayKitRoot }).Select(AssetDatabase.GUIDToAssetPath).Append(QuaterniusClips);
             foreach (var path in paths)
             {
                 var clip = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().FirstOrDefault(c => c.name == name);
@@ -83,7 +85,7 @@ namespace Slice.Editor
 
         public static void Configure()
         {
-            EnsureFolder(MatDir);
+            AssetWriter.EnsureFolder(MatDir);
             AssetDatabase.StartAssetEditing();
             try
             {
@@ -97,9 +99,9 @@ namespace Slice.Editor
                     Texture(slot.Body, slot.Smoothness, TextureImporterType.Default, false, true);
                     Texture(slot.Body, slot.Occlusion, TextureImporterType.Default, false, false);
                 }
-                foreach (var path in AssetDatabase.FindAssets("t:Model", new[] { KevinRoot }).Select(AssetDatabase.GUIDToAssetPath))
+                foreach (var path in AssetDatabase.FindAssets("t:Model", new[] { KayKitRoot }).Select(AssetDatabase.GUIDToAssetPath))
                 {
-                    Clips(path, null);
+                    Clips(path, KayKitKeep);
                 }
                 Clips(QuaterniusClips, QuaterniusKeep);
             }
@@ -283,17 +285,6 @@ namespace Slice.Editor
                 }
             }
             return result;
-        }
-
-        private static void EnsureFolder(string path)
-        {
-            if (AssetDatabase.IsValidFolder(path))
-            {
-                return;
-            }
-            var parent = Path.GetDirectoryName(path).Replace('\\', '/');
-            EnsureFolder(parent);
-            AssetDatabase.CreateFolder(parent, Path.GetFileName(path));
         }
     }
 }

@@ -62,11 +62,8 @@ namespace Slice
         public Faction Faction => _role == UnitRole.Skeleton ? Faction.Blight : Faction.Order;
         public UnitStats Stats => _stats;
         public bool IsDead => _dead;
-        public bool IsSunk => _sunk;
         public bool IsDashing => Time.time < _dashUntil;
-        public bool IsAttacking => _hitTime >= 0f || (Time.time < _busyUntil && !IsDashing);
         public bool CanAct => !_dead && Time.time >= _busyUntil;
-        public float Health => _health;
         public float HealthFraction => _stats == null ? 0f : Mathf.Clamp01(_health / _stats.MaxHealth);
         public Vector3 Position => transform.position;
         public Vector3 Forward => transform.forward;

@@ -4,6 +4,7 @@
     "references": [
         "Slice",
         "PatrickGamedev.Core",
+        "PatrickGamedev.Core.Editor",
         "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime",
         "UnityEngine.UI"
