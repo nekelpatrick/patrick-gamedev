@@ -533,9 +533,9 @@ namespace Slice.Editor
             var soldierA = Spawn(paladinPrefab, units, new Vector3(-2f, 0f, -17f));
             var soldierB = Spawn(paladinPrefab, units, new Vector3(2f, 0f, -17f));
             var soldierC = Spawn(bloodPrefab, units, new Vector3(0f, 0f, -18.5f));
-            Assign(soldierA.GetComponent<SoldierBrain>(), ("_slot", new Vector3(-1.9f, 0f, -1.6f)));
-            Assign(soldierB.GetComponent<SoldierBrain>(), ("_slot", new Vector3(1.9f, 0f, -1.6f)));
-            Assign(soldierC.GetComponent<SoldierBrain>(), ("_slot", new Vector3(0f, 0f, -2.9f)));
+            Assign(soldierA.GetComponent<SoldierBrain>(), ("_formationIndex", 0));
+            Assign(soldierB.GetComponent<SoldierBrain>(), ("_formationIndex", 1));
+            Assign(soldierC.GetComponent<SoldierBrain>(), ("_formationIndex", 2));
 
             var lantern = new GameObject("Lantern").AddComponent<Light>();
             lantern.transform.SetParent(hero.transform, false);

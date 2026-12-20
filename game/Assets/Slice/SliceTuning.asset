@@ -83,6 +83,10 @@ MonoBehaviour:
   _soldierThink: 0.25
   _soldierThinkJitter: 0.1
   _soldierSlotTolerance: 0.8
+  _formation:
+  - {x: -1.9, y: 0, z: -1.6}
+  - {x: 1.9, y: 0, z: -1.6}
+  - {x: 0, y: 0, z: -2.9}
   _skeletonThink: 0.35
   _skeletonThinkJitter: 0.15
   _firstSpawnDelay: 2.5

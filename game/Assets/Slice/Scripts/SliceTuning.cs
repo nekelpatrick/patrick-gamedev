@@ -43,6 +43,7 @@ namespace Slice
         [SerializeField] private float _soldierThink = 0.25f;
         [SerializeField] private float _soldierThinkJitter = 0.1f;
         [SerializeField] private float _soldierSlotTolerance = 0.8f;
+        [SerializeField] private Vector3[] _formation = { new Vector3(-1.9f, 0f, -1.6f), new Vector3(1.9f, 0f, -1.6f), new Vector3(0f, 0f, -2.9f) };
         [SerializeField] private float _skeletonThink = 0.35f;
         [SerializeField] private float _skeletonThinkJitter = 0.15f;
 
@@ -138,6 +139,7 @@ namespace Slice
         public float SoldierThink => _soldierThink;
         public float SoldierThinkJitter => _soldierThinkJitter;
         public float SoldierSlotTolerance => _soldierSlotTolerance;
+        public Vector3 FormationSlot(int index) => _formation[index % _formation.Length];
         public float SkeletonThink => _skeletonThink;
         public float SkeletonThinkJitter => _skeletonThinkJitter;
         public float FirstSpawnDelay => _firstSpawnDelay;

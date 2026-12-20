@@ -6,7 +6,7 @@ namespace Slice
     [RequireComponent(typeof(Unit))]
     public sealed class SoldierBrain : MonoBehaviour
     {
-        [SerializeField] private Vector3 _slot = new Vector3(0f, 0f, -2f);
+        [SerializeField] private int _formationIndex;
 
         private Unit _unit;
         private Unit _target;
@@ -53,7 +53,7 @@ namespace Slice
             {
                 return;
             }
-            var slot = anchor + _slot - me;
+            var slot = anchor + tuning.FormationSlot(_formationIndex) - me;
             slot.y = 0f;
             var distance = slot.magnitude;
             if (distance > tuning.SoldierSlotTolerance)

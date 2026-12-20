@@ -4,6 +4,7 @@ using UnityEngine.UI;
 
 namespace Slice
 {
+    [DefaultExecutionOrder(-200)]
     public sealed class SliceHud : MonoBehaviour
     {
         [SerializeField] private RectTransform _heroFill;
