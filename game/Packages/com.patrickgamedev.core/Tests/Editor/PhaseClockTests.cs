@@ -35,6 +35,19 @@ namespace PatrickGamedev.Core.Tests
             Assert.AreEqual(0, clock.Index);
         }
 
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        public void Tick_NonFiniteDelta_LeavesTheClockWhereItWas(float deltaTime)
+        {
+            var clock = new PhaseClock(new[] { 1f, 2f });
+            clock.Tick(0.5f);
+            Assert.AreEqual(0, clock.Tick(deltaTime));
+            Assert.AreEqual(0, clock.Index);
+            Assert.AreEqual(0.5f, clock.TimeInPhase);
+            Assert.AreEqual(1, clock.Tick(0.75f));
+            Assert.AreEqual(0.25f, clock.TimeInPhase, 0.0001f);
+        }
+
         [Test]
         public void Constructor_NoPhases_Throws()
         {

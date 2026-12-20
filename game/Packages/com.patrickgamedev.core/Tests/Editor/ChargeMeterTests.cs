@@ -85,5 +85,23 @@ namespace PatrickGamedev.Core.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => new ChargeMeter(0, 1f));
             Assert.Throws<ArgumentOutOfRangeException>(() => new ChargeMeter(1, 0f));
         }
+
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        public void Constructor_NonFiniteRefillTime_Throws(float refillSeconds)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new ChargeMeter(1, refillSeconds));
+        }
+
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        public void TryUse_NonFiniteTime_ThrowsAndKeepsEveryCharge(float now)
+        {
+            var meter = new ChargeMeter(2, 1f);
+            Assert.Throws<ArgumentOutOfRangeException>(() => meter.TryUse(now));
+            Assert.AreEqual(2, meter.Available(0f));
+            Assert.IsTrue(meter.TryUse(0f));
+            Assert.AreEqual(2, meter.Available(1f));
+        }
     }
 }

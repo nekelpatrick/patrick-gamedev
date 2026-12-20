@@ -47,7 +47,7 @@ namespace PatrickGamedev.Core
 
         public int Tick(float deltaTime)
         {
-            if (IsFinished || deltaTime <= 0f)
+            if (IsFinished || !(deltaTime > 0f) || float.IsInfinity(deltaTime))
             {
                 return 0;
             }
