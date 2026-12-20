@@ -25,7 +25,7 @@ namespace PatrickGamedev.Core
             return player;
         }
 
-        public void Play(AudioClip clip, float volume = 1f, float pitch = 1f)
+        public void Play(AudioClip clip, float volume = 1f, float pitch = 1f, float pan = 0f)
         {
             if (clip == null)
             {
@@ -46,6 +46,7 @@ namespace PatrickGamedev.Core
             voice.clip = clip;
             voice.volume = volume * Volume;
             voice.pitch = pitch;
+            voice.panStereo = Mathf.Clamp(pan, -1f, 1f);
             voice.Play();
         }
     }

@@ -29,5 +29,25 @@ namespace PatrickGamedev.Core.Tests
                 Object.DestroyImmediate(root);
             }
         }
+
+        [Test]
+        public void Play_WithPan_SetsVoicePanWithinRange()
+        {
+            var root = new GameObject("SfxPlayerPanRoot");
+            try
+            {
+                var player = SfxPlayer.Create(root.transform, 2);
+                var clip = SfxSynth.ToClip("Panned", new float[64], 8000);
+                player.Play(clip, 1f, 1f, -0.4f);
+                player.Play(clip, 1f, 1f, 3f);
+                var voices = player.GetComponents<AudioSource>();
+                Assert.AreEqual(-0.4f, voices[0].panStereo, 0.0001f);
+                Assert.AreEqual(1f, voices[1].panStereo, 0.0001f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
     }
 }
