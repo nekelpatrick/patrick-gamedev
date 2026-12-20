@@ -100,6 +100,10 @@ namespace Slice.Editor
             var path = MatDir + "/PH_" + name + ".mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             var lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit == null)
+            {
+                throw new System.InvalidOperationException("Shader 'Universal Render Pipeline/Lit' not found.");
+            }
             if (mat == null)
             {
                 mat = new Material(lit);
@@ -120,6 +124,11 @@ namespace Slice.Editor
                 mat.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(occlusion));
                 mat.SetFloat("_OcclusionStrength", 1f);
                 mat.EnableKeyword("_OCCLUSIONMAP");
+            }
+            else
+            {
+                mat.SetTexture("_OcclusionMap", null);
+                mat.DisableKeyword("_OCCLUSIONMAP");
             }
             mat.SetColor("_EmissionColor", Color.black);
             mat.EnableKeyword("_EMISSION");

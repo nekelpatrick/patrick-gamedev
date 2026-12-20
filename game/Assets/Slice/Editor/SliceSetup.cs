@@ -108,6 +108,10 @@ namespace Slice.Editor
         private static Dictionary<string, Material> BuildMaterials()
         {
             var lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit == null)
+            {
+                throw new InvalidOperationException("Shader 'Universal Render Pipeline/Lit' not found.");
+            }
             var result = new Dictionary<string, Material>
             {
                 ["texture"] = Mat("M_Dungeon", lit, ArtTex + "/dungeon_texture.png", new Color(0.7f, 0.68f, 0.66f), 0.08f)

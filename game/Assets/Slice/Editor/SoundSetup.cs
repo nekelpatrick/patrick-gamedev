@@ -131,7 +131,7 @@ namespace Slice.Editor
             var importer = AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(clip)) as AudioImporter;
             if (importer == null)
             {
-                return;
+                throw new System.InvalidOperationException("No AudioImporter for " + AssetDatabase.GetAssetPath(clip));
             }
             var settings = importer.defaultSampleSettings;
             if (settings.loadType == loadType && settings.preloadAudioData)
