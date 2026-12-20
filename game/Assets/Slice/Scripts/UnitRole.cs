@@ -4,6 +4,6 @@ namespace Slice
     {
         Hero,
         Soldier,
-        Skeleton
+        Undead
     }
 }

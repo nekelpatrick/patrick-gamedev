@@ -1432,7 +1432,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b68f440d390820a43b3bea232a1054ed, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Slice::Slice.SkeletonBrain
+  m_EditorClassIdentifier: Slice::Slice.UndeadBrain
 --- !u!1 &4755104529095739622
 GameObject:
   m_ObjectHideFlags: 0

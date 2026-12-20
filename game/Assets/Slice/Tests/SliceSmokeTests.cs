@@ -31,7 +31,7 @@ namespace Slice.Tests
         }
 
         [UnityTest]
-        public IEnumerator Mouth_Open_SpawnsSkeletons()
+        public IEnumerator Mouth_Open_SpawnsUndead()
         {
             yield return new WaitForSeconds(4f);
             var game = SliceGame.Instance;
@@ -41,7 +41,7 @@ namespace Slice.Tests
         }
 
         [UnityTest]
-        public IEnumerator Mouth_Destroyed_WinsAndClearsSkeletons()
+        public IEnumerator Mouth_Destroyed_WinsAndClearsUndead()
         {
             yield return new WaitForSeconds(1f);
             var game = SliceGame.Instance;
@@ -158,7 +158,7 @@ namespace Slice.Tests
         }
 
         [UnityTest]
-        public IEnumerator Pilot_ThirtySeconds_KillsSkeletonsAndHurtsMouth()
+        public IEnumerator Pilot_ThirtySeconds_KillsUndeadAndHurtsMouth()
         {
             var game = SliceGame.Instance;
             game.Hero.GetComponent<HeroBrain>().SetPilot(true);

@@ -36,7 +36,7 @@ MonoBehaviour:
     _cooldown: 0.4
     _knockback: 3
     _stun: 0.3
-  _skeleton:
+  _undead:
     _maxHealth: 44
     _moveSpeed: 2.8
     _turnSpeed: 540
@@ -66,7 +66,7 @@ MonoBehaviour:
   _corpseSinkTime: 1.4
   _soldierLeash: 7
   _soldierAggro: 7
-  _skeletonAggro: 40
+  _undeadAggro: 40
   _separation: 1.15
   _dawnTime: 5
   _poolSize: 24
@@ -136,8 +136,8 @@ MonoBehaviour:
   - {x: -2.1, y: 0, z: -0.4}
   - {x: 2.1, y: 0, z: -0.4}
   - {x: 0, y: 0, z: 2.3}
-  _skeletonThink: 0.35
-  _skeletonThinkJitter: 0.15
+  _undeadThink: 0.35
+  _undeadThinkJitter: 0.15
   _firstSpawnDelay: 2.5
   _openingBurstRing: 3.5
   _spawnRing: 2.7

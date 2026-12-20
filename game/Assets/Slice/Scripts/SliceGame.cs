@@ -138,7 +138,7 @@ namespace Slice
             return found;
         }
 
-        public bool TrySpawnSkeleton(Vector3 position, Quaternion rotation, float riseTime)
+        public bool TrySpawnUndead(Vector3 position, Quaternion rotation, float riseTime)
         {
             if (_state != SliceState.Playing || _blight.Count >= _tuning.MaxAlive)
             {

@@ -83,9 +83,9 @@ namespace Slice.Editor
             BuildUnit("Hero", "StrongKnight", order, UnitRole.Hero, tuning, typeof(HeroBrain));
             BuildUnit("SoldierPaladin", "Paladin", order, UnitRole.Soldier, tuning, typeof(SoldierBrain));
             BuildUnit("SoldierBlood", "BloodKnight", order, UnitRole.Soldier, tuning, typeof(SoldierBrain));
-            var zombie = BuildUnit("Zombie", "Zombie", undead, UnitRole.Skeleton, tuning, typeof(SkeletonBrain)).GetComponent<Unit>();
-            var ghoul = BuildUnit("Ghoul", "Ghoul", undead, UnitRole.Skeleton, tuning, typeof(SkeletonBrain)).GetComponent<Unit>();
-            var skeletonLord = BuildUnit("SkeletonLord", "SkeletonLord", lord, UnitRole.Skeleton, tuning, typeof(SkeletonBrain)).GetComponent<Unit>();
+            var zombie = BuildUnit("Zombie", "Zombie", undead, UnitRole.Undead, tuning, typeof(UndeadBrain)).GetComponent<Unit>();
+            var ghoul = BuildUnit("Ghoul", "Ghoul", undead, UnitRole.Undead, tuning, typeof(UndeadBrain)).GetComponent<Unit>();
+            var skeletonLord = BuildUnit("SkeletonLord", "SkeletonLord", lord, UnitRole.Undead, tuning, typeof(UndeadBrain)).GetComponent<Unit>();
             var mix = tuning.BlightMix;
             if (mix == null || mix.Length == 0 || mix.Any(u => u == null))
             {
@@ -268,7 +268,7 @@ namespace Slice.Editor
             var renderers = go.GetComponentsInChildren<Renderer>(true);
             var unit = go.AddComponent<Unit>();
             Assign(unit, ("_role", (int)role), ("_tuning", tuning), ("_animator", animator), ("_renderers", renderers));
-            if (role != UnitRole.Skeleton)
+            if (role != UnitRole.Undead)
             {
                 Assign(unit, ("_ring", Ring(go.transform, role == UnitRole.Hero ? "Hero" : "Soldier", role == UnitRole.Hero ? tuning.HeroRing : tuning.SoldierRing, tuning)));
             }
@@ -549,7 +549,7 @@ namespace Slice.Editor
             var hud = BuildHud();
 
             var gameGo = new GameObject("SliceGame");
-            var pool = new GameObject("SkeletonPool").transform;
+            var pool = new GameObject("UndeadPool").transform;
             pool.SetParent(gameGo.transform, false);
             pool.gameObject.SetActive(false);
             var fx = FxSetup.Build(gameGo.transform);

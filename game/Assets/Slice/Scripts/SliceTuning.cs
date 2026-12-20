@@ -7,7 +7,7 @@ namespace Slice
     {
         [SerializeField] private UnitStats _hero = new UnitStats(170f, 5.6f, 900f, 34f, 2.4f, 130f, 0.44f, 0.16f, 0.03f, 6f, 0f);
         [SerializeField] private UnitStats _soldier = new UnitStats(90f, 5.2f, 720f, 16f, 2.1f, 100f, 0.8f, 0.36f, 0.4f, 3f, 0.3f);
-        [SerializeField] private UnitStats _skeleton = new UnitStats(44f, 2.8f, 540f, 12f, 1.9f, 80f, 1.05f, 0.58f, 0.8f, 2.5f, 0.42f);
+        [SerializeField] private UnitStats _undead = new UnitStats(44f, 2.8f, 540f, 12f, 1.9f, 80f, 1.05f, 0.58f, 0.8f, 2.5f, 0.42f);
         [SerializeField] private float _dashSpeed = 17f;
         [SerializeField] private float _dashTime = 0.17f;
         [SerializeField] private float _dashCooldown = 0.55f;
@@ -26,7 +26,7 @@ namespace Slice
         [SerializeField] private float _corpseSinkTime = 1.4f;
         [SerializeField] private float _soldierLeash = 7f;
         [SerializeField] private float _soldierAggro = 7f;
-        [SerializeField] private float _skeletonAggro = 40f;
+        [SerializeField] private float _undeadAggro = 40f;
         [SerializeField] private float _separation = 1.15f;
         [SerializeField] private float _dawnTime = 5f;
         [SerializeField] private int _poolSize = 24;
@@ -71,8 +71,8 @@ namespace Slice
         [SerializeField] private float _soldierThinkJitter = 0.1f;
         [SerializeField] private float _soldierSlotTolerance = 0.8f;
         [SerializeField] private Vector3[] _formation = { new Vector3(-2.1f, 0f, -0.4f), new Vector3(2.1f, 0f, -0.4f), new Vector3(0f, 0f, 2.3f) };
-        [SerializeField] private float _skeletonThink = 0.35f;
-        [SerializeField] private float _skeletonThinkJitter = 0.15f;
+        [SerializeField] private float _undeadThink = 0.35f;
+        [SerializeField] private float _undeadThinkJitter = 0.15f;
 
         [Header("Mouth")]
         [SerializeField] private float _firstSpawnDelay = 2.5f;
@@ -152,7 +152,7 @@ namespace Slice
         public float CorpseSinkTime => _corpseSinkTime;
         public float SoldierLeash => _soldierLeash;
         public float SoldierAggro => _soldierAggro;
-        public float SkeletonAggro => _skeletonAggro;
+        public float UndeadAggro => _undeadAggro;
         public float Separation => _separation;
         public float DawnTime => _dawnTime;
         public int PoolSize => _poolSize;
@@ -185,8 +185,8 @@ namespace Slice
         public float RingLift => _ringLift;
         public Color TellColor => _tellColor;
         public float EnemyLunge => _enemyLunge;
-        public float SkeletonThink => _skeletonThink;
-        public float SkeletonThinkJitter => _skeletonThinkJitter;
+        public float UndeadThink => _undeadThink;
+        public float UndeadThinkJitter => _undeadThinkJitter;
         public float FirstSpawnDelay => _firstSpawnDelay;
         public float OpeningBurstRing => _openingBurstRing;
         public float SpawnRing => _spawnRing;
@@ -243,7 +243,7 @@ namespace Slice
                 case UnitRole.Soldier:
                     return _soldier;
                 default:
-                    return _skeleton;
+                    return _undead;
             }
         }
     }

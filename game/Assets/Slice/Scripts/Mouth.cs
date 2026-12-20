@@ -11,7 +11,6 @@ namespace Slice
         private float _nextSpawn;
         private float _hurtUntil;
         private bool _closed;
-        private float _closedAt;
         private bool _openingDone;
 
         public bool IsOpen => !_closed;
@@ -41,7 +40,7 @@ namespace Slice
                 {
                     var angle = (i + 0.5f) / _tuning.OpeningBurst * Mathf.PI - Mathf.PI;
                     var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * (Radius + _tuning.OpeningBurstRing + i % 2);
-                    game.TrySpawnSkeleton(Position + offset, Quaternion.LookRotation(-Vector3.forward), 0f);
+                    game.TrySpawnUndead(Position + offset, Quaternion.LookRotation(-Vector3.forward), 0f);
                 }
             }
             if (now >= _nextSpawn && game.State == SliceState.Playing)
@@ -59,7 +58,7 @@ namespace Slice
                 var spot = Position + turn * away.normalized * _tuning.SpawnRing;
                 var face = game.Hero.Position - spot;
                 face.y = 0f;
-                game.TrySpawnSkeleton(spot, face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity, _tuning.SpawnRiseTime);
+                game.TrySpawnUndead(spot, face.sqrMagnitude > 0.01f ? Quaternion.LookRotation(face) : Quaternion.identity, _tuning.SpawnRiseTime);
             }
             var pulse = 1f - _tuning.MouthPulseDepth + _tuning.MouthPulseDepth * Mathf.Sin(now * _tuning.MouthPulseRate);
             _glow.intensity = now < _hurtUntil ? _tuning.MouthHurtGlow : _tuning.MouthGlow * pulse * (0.6f + 0.4f * HealthFraction);
@@ -77,7 +76,6 @@ namespace Slice
             {
                 _health = 0f;
                 _closed = true;
-                _closedAt = Time.time;
                 SliceGame.Instance.OnMouthClosed();
             }
         }

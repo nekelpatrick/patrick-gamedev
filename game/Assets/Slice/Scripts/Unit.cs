@@ -59,7 +59,7 @@ namespace Slice
         private float _lungeSpeed;
 
         public UnitRole Role => _role;
-        public Faction Faction => _role == UnitRole.Skeleton ? Faction.Blight : Faction.Order;
+        public Faction Faction => _role == UnitRole.Undead ? Faction.Blight : Faction.Order;
         public UnitStats Stats => _stats;
         public bool IsDead => _dead;
         public bool IsDashing => Time.time < _dashUntil;

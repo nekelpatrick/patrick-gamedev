@@ -4,7 +4,7 @@ namespace Slice
 {
     [DefaultExecutionOrder(-10)]
     [RequireComponent(typeof(Unit))]
-    public sealed class SkeletonBrain : MonoBehaviour
+    public sealed class UndeadBrain : MonoBehaviour
     {
         private Unit _unit;
         private Unit _target;
@@ -25,8 +25,8 @@ namespace Slice
             var now = Time.time;
             if (now >= _thinkAt || _target == null || _target.IsDead)
             {
-                _thinkAt = now + game.Tuning.SkeletonThink + Random.value * game.Tuning.SkeletonThinkJitter;
-                _target = game.NearestEnemy(_unit, game.Tuning.SkeletonAggro);
+                _thinkAt = now + game.Tuning.UndeadThink + Random.value * game.Tuning.UndeadThinkJitter;
+                _target = game.NearestEnemy(_unit, game.Tuning.UndeadAggro);
             }
             if (_target == null)
             {
