@@ -2,8 +2,7 @@
 
 A Unity game in pre-production, working title Vigiai. By day you command what is left of a holy
 order against a blight that came up out of the order's own mines. By night you are a wolf, and you
-go down into the mouths it opens in the ground. The design lives in `docs/GDD.md`; the project's
-state lives in `docs/PROGRESS.md`.
+go down into the mouths it opens in the ground. The design documents stay outside this repository.
 
 ## What runs today
 
@@ -39,9 +38,9 @@ powershell -ExecutionPolicy Bypass -File tools\build.ps1
 ```
 
 `setup-git.ps1` installs Git LFS hooks, enables long paths and registers the UnityYAMLMerge driver.
-`doctor.ps1` only reads and reports. Test results land in `Artifacts/` as `results.xml`. Every
-command, parameter and exit code is in `docs/DEV.md`; the rest of the tooling (frame-time runs,
-screenshots, audio checks, offline Unity docs) is in `docs/TOOLING.md`.
+`doctor.ps1` only reads and reports. Test results land in `Artifacts/` as `results.xml`.
+`play-build.ps1` runs a build off screen and muted, and records frame times, screenshots and log
+errors. Each PowerShell script in `tools/` declares its parameters in a `param` block at the top.
 
 ## Art and sound
 
@@ -54,17 +53,7 @@ screenshots, audio checks, offline Unity docs) is in `docs/TOOLING.md`.
 | Torch | KayKit Dungeon Pack, Kay Lousberg | CC0 |
 | Sound effects | made in code by `tools/slice-sfx.py` | this repo |
 
-Original downloads sit in `art-source/` under Git LFS. The concept
-art in `docs/gdd/` was generated with Higgsfield to explore directions; none of it ships.
+Original downloads sit in `art-source/` under Git LFS. The tech demo's character art and models in
+`art-source/techdemo/` were generated with Higgsfield as placeholders.
 
-## Docs
-
-| File | What |
-|---|---|
-| `docs/GDD.md` | game design, with every decision dated and every open question listed |
-| `docs/TECH.md` | architecture, frame order, pools and the performance budget |
-| `docs/PRODUCTION.md` | stage gates, definition of done, playtest form, risk register |
-| `docs/PROGRESS.md` | milestones and a dated log of every increment |
-| `docs/DEV.md`, `docs/TOOLING.md` | environment, versions and commands |
-| `docs/deck/` | the design deck source |
-| `CLAUDE.md` | rules for coding agents working in this repo, and the folder layout |
+`CLAUDE.md` holds the rules for coding agents working in this repo and the folder layout.

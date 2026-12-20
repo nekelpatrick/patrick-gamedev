@@ -248,7 +248,7 @@ world does not use up the warmup.
 of the first 24 frames over the hitch budget, stamped with the second that frame began,
 `hitch_gc_ms` when a garbage collection ran in that frame or the one before and `hitch_ms`
 otherwise. In this workspace `tools\play-build.ps1` passes the `-perf` and `-autoshot`
-flags for you (see `docs/DEV.md`).
+flags for you.
 
 ## Feel
 
