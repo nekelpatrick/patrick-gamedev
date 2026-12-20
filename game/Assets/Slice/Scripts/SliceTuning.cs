@@ -139,7 +139,7 @@ namespace Slice
         public float SoldierThink => _soldierThink;
         public float SoldierThinkJitter => _soldierThinkJitter;
         public float SoldierSlotTolerance => _soldierSlotTolerance;
-        public Vector3 FormationSlot(int index) => _formation[index % _formation.Length];
+        public Vector3 FormationSlot(int index) => _formation.Length == 0 ? Vector3.zero : _formation[index % _formation.Length];
         public float SkeletonThink => _skeletonThink;
         public float SkeletonThinkJitter => _skeletonThinkJitter;
         public float FirstSpawnDelay => _firstSpawnDelay;
