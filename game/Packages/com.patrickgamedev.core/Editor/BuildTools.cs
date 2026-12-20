@@ -14,9 +14,9 @@ namespace PatrickGamedev.Core.Editor
         public static void BuildWindows()
         {
             var args = Environment.GetCommandLineArgs();
-            var output = ArgValue(args, "-buildOutput");
-            var productName = ArgValue(args, "-productName");
-            if ((HasFlag(args, "-buildOutput") && string.IsNullOrEmpty(output)) || (HasFlag(args, "-productName") && string.IsNullOrEmpty(productName)))
+            var output = CommandLine.Value(args, "-buildOutput");
+            var productName = CommandLine.Value(args, "-productName");
+            if ((CommandLine.Has(args, "-buildOutput") && string.IsNullOrEmpty(output)) || (CommandLine.Has(args, "-productName") && string.IsNullOrEmpty(productName)))
             {
                 Debug.LogError("BuildTools: -buildOutput and -productName each need a value that is not another flag.");
                 EditorApplication.Exit(2);
@@ -53,7 +53,7 @@ namespace PatrickGamedev.Core.Editor
                 {
                     PlayerSettings.productName = productName;
                 }
-                code = Build(output, scenes, HasFlag(args, "-developmentBuild"));
+                code = Build(output, scenes, CommandLine.Has(args, "-developmentBuild"));
             }
             finally
             {
@@ -124,31 +124,6 @@ namespace PatrickGamedev.Core.Editor
                 }
             }
             return scenes.ToArray();
-        }
-
-        public static string ArgValue(string[] args, string name)
-        {
-            for (var i = 0; i < args.Length - 1; i++)
-            {
-                if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
-                {
-                    var value = args[i + 1].Trim('"');
-                    return value.StartsWith("-", StringComparison.Ordinal) ? null : value;
-                }
-            }
-            return null;
-        }
-
-        private static bool HasFlag(string[] args, string name)
-        {
-            foreach (var arg in args)
-            {
-                if (string.Equals(arg, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
-            return false;
         }
     }
 }

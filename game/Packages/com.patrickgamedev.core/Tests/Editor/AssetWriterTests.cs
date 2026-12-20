@@ -12,14 +12,14 @@ namespace PatrickGamedev.Core.Tests
 {
     public class AssetWriterTests
     {
-        private const string DemoPrefix = "DemoSetup: ";
+        private const string Prefix = "TestSetup: ";
         private const string Root = TempAssetFolder.Root;
 
         [SetUp]
         public void SetUp()
         {
             TempAssetFolder.Recreate();
-            SetupLog.Reset(DemoPrefix);
+            SetupLog.Reset(Prefix);
         }
 
         [TearDown]
@@ -31,9 +31,9 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void EnsureFolder_NestedMissingPath_CreatesEachLevelOnce()
         {
-            LogAssert.Expect(LogType.Log, DemoPrefix + "created folder " + Root + "/A");
-            LogAssert.Expect(LogType.Log, DemoPrefix + "created folder " + Root + "/A/B");
-            LogAssert.Expect(LogType.Log, DemoPrefix + "created folder " + Root + "/A/B/C");
+            LogAssert.Expect(LogType.Log, Prefix + "created folder " + Root + "/A");
+            LogAssert.Expect(LogType.Log, Prefix + "created folder " + Root + "/A/B");
+            LogAssert.Expect(LogType.Log, Prefix + "created folder " + Root + "/A/B/C");
             Assert.IsTrue(AssetWriter.EnsureFolder(Root + "/A/B/C"));
             Assert.IsFalse(AssetWriter.EnsureFolder(Root + "/A/B/C"));
             Assert.AreEqual(3, SetupLog.Changes);
@@ -75,8 +75,8 @@ namespace PatrickGamedev.Core.Tests
         {
             var path = Root + "/Gen/swatch.png";
             var bytes = Png(2);
-            LogAssert.Expect(LogType.Log, DemoPrefix + "created folder " + Root + "/Gen");
-            LogAssert.Expect(LogType.Log, DemoPrefix + "created " + path);
+            LogAssert.Expect(LogType.Log, Prefix + "created folder " + Root + "/Gen");
+            LogAssert.Expect(LogType.Log, Prefix + "created " + path);
             Assert.IsTrue(AssetWriter.WriteBytesIfChanged(path, bytes));
             CollectionAssert.AreEqual(bytes, File.ReadAllBytes(AssetWriter.DiskPath(path)));
             Assert.IsInstanceOf<TextureImporter>(AssetImporter.GetAtPath(path));
@@ -92,7 +92,7 @@ namespace PatrickGamedev.Core.Tests
             var disk = AssetWriter.DiskPath(path);
             var stamp = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
             File.SetLastWriteTimeUtc(disk, stamp);
-            SetupLog.Reset(DemoPrefix);
+            SetupLog.Reset(Prefix);
             Assert.IsFalse(AssetWriter.WriteBytesIfChanged(path, (byte[])bytes.Clone()));
             Assert.AreEqual(stamp, File.GetLastWriteTimeUtc(disk));
             Assert.AreEqual(0, SetupLog.Changes);
@@ -103,7 +103,7 @@ namespace PatrickGamedev.Core.Tests
         {
             var path = Root + "/swatch.png";
             AssetWriter.WriteBytesIfChanged(path, Png(2));
-            LogAssert.Expect(LogType.Log, DemoPrefix + "updated " + path);
+            LogAssert.Expect(LogType.Log, Prefix + "updated " + path);
             Assert.IsTrue(AssetWriter.WriteBytesIfChanged(path, Png(4)));
             Assert.AreEqual(4, AssetDatabase.LoadAssetAtPath<Texture2D>(path).width);
         }
@@ -114,8 +114,8 @@ namespace PatrickGamedev.Core.Tests
             var path = Root + "/Swatch.mat";
             var shader = FindShader("Sprites/Default");
             AssetWriter.EnsureMaterial(path, shader, PaintRed);
-            SetupLog.Reset(DemoPrefix);
-            LogAssert.Expect(LogType.Log, DemoPrefix + "material " + path + " unchanged");
+            SetupLog.Reset(Prefix);
+            LogAssert.Expect(LogType.Log, Prefix + "material " + path + " unchanged");
             var material = AssetWriter.EnsureMaterial(path, shader, PaintRed);
             Assert.AreEqual(0, SetupLog.Changes);
             Assert.AreEqual(Color.red, material.GetColor("_Color"));
@@ -128,7 +128,7 @@ namespace PatrickGamedev.Core.Tests
             var first = FindShader("Sprites/Default");
             var second = FindShader("UI/Default");
             AssetWriter.EnsureMaterial(path, first, null);
-            SetupLog.Reset(DemoPrefix);
+            SetupLog.Reset(Prefix);
             var material = AssetWriter.EnsureMaterial(path, second, null);
             Assert.AreSame(second, material.shader);
             Assert.AreEqual(1, SetupLog.Changes);

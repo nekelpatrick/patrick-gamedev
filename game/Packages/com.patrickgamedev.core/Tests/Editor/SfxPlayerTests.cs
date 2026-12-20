@@ -9,9 +9,9 @@ namespace PatrickGamedev.Core.Tests
         public void Play_MoreClipsThanVoices_ReusesOldestVoice()
         {
             var root = new GameObject("SfxPlayerTestRoot");
-            var first = SfxSynth.ToClip("First", new float[64], 8000);
-            var second = SfxSynth.ToClip("Second", new float[64], 8000);
-            var third = SfxSynth.ToClip("Third", new float[64], 8000);
+            var first = AudioClip.Create("First", 64, 1, 8000, false);
+            var second = AudioClip.Create("Second", 64, 1, 8000, false);
+            var third = AudioClip.Create("Third", 64, 1, 8000, false);
             try
             {
                 var player = SfxPlayer.Create(root.transform, 2);
@@ -37,7 +37,7 @@ namespace PatrickGamedev.Core.Tests
         public void Play_WithPan_SetsVoicePanWithinRange()
         {
             var root = new GameObject("SfxPlayerPanRoot");
-            var clip = SfxSynth.ToClip("Panned", new float[64], 8000);
+            var clip = AudioClip.Create("Panned", 64, 1, 8000, false);
             try
             {
                 var player = SfxPlayer.Create(root.transform, 2);

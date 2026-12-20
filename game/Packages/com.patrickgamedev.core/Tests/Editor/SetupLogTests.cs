@@ -7,18 +7,18 @@ namespace PatrickGamedev.Core.Tests
 {
     public class SetupLogTests
     {
-        private const string DemoPrefix = "DemoSetup: ";
+        private const string Prefix = "TestSetup: ";
 
         [SetUp]
         public void SetUp()
         {
-            SetupLog.Reset(DemoPrefix);
+            SetupLog.Reset(Prefix);
         }
 
         [Test]
-        public void Change_DemoPrefix_LogsPrefixedLineAndCountsOne()
+        public void Change_AnyPrefix_LogsPrefixedLineAndCountsOne()
         {
-            LogAssert.Expect(LogType.Log, "DemoSetup: created folder Assets/Generated");
+            LogAssert.Expect(LogType.Log, "TestSetup: created folder Assets/Generated");
             SetupLog.Change("created folder Assets/Generated");
             Assert.AreEqual(1, SetupLog.Changes);
             Assert.AreEqual(0, SetupLog.Warnings);
@@ -27,7 +27,7 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void Warn_AnyMessage_LogsWarningAndCountsOne()
         {
-            LogAssert.Expect(LogType.Warning, "DemoSetup: shader not found, materials skipped");
+            LogAssert.Expect(LogType.Warning, "TestSetup: shader not found, materials skipped");
             SetupLog.Warn("shader not found, materials skipped");
             Assert.AreEqual(1, SetupLog.Warnings);
             Assert.AreEqual(0, SetupLog.Changes);
@@ -36,7 +36,7 @@ namespace PatrickGamedev.Core.Tests
         [Test]
         public void Info_AnyMessage_LeavesCountersAtZero()
         {
-            LogAssert.Expect(LogType.Log, "DemoSetup: build list unchanged");
+            LogAssert.Expect(LogType.Log, "TestSetup: build list unchanged");
             SetupLog.Info("build list unchanged");
             Assert.AreEqual(0, SetupLog.Changes);
             Assert.AreEqual(0, SetupLog.Warnings);
@@ -66,7 +66,7 @@ namespace PatrickGamedev.Core.Tests
         public void Ensure_NotRight_RunsFixAndLogsLabelAsChange()
         {
             var fixes = 0;
-            LogAssert.Expect(LogType.Log, "DemoSetup: scene render settings: fog on");
+            LogAssert.Expect(LogType.Log, "TestSetup: scene render settings: fog on");
             Assert.IsTrue(SetupLog.Ensure(false, "scene render settings: fog on", () => fixes++));
             Assert.AreEqual(1, fixes);
             Assert.AreEqual(1, SetupLog.Changes);
