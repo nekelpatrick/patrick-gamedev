@@ -13,6 +13,8 @@ namespace Slice
         private float _dashUntil = -1f;
         private bool _pilot;
         private float _pilotDashAt;
+        private int _comboIndex;
+        private float _comboUntil = -1f;
 
         public bool Pilot => _pilot;
 
@@ -64,11 +66,31 @@ namespace Slice
             {
                 _dashUntil = -1f;
             }
-            if (now < _attackUntil && _unit.TryAttack(AutoAim(game, move)))
+            if (now < _attackUntil && TryCombo(game, move))
             {
                 _attackUntil = -1f;
             }
             _unit.SetMove(move, 1f);
+        }
+
+        private bool TryCombo(SliceGame game, Vector3 move)
+        {
+            var tuning = game.Tuning;
+            if (tuning.ComboLength == 0)
+            {
+                return _unit.TryAttack(AutoAim(game, move, out _));
+            }
+            var index = Time.time <= _comboUntil ? _comboIndex : 0;
+            var step = tuning.Combo(index);
+            var aim = AutoAim(game, move, out var distance);
+            var lunge = distance < 0f ? step.Lunge * tuning.WhiffLunge : Mathf.Clamp(distance - tuning.LungeStopShort, 0f, step.Lunge);
+            if (!_unit.TryAttack(aim, step, index, lunge))
+            {
+                return false;
+            }
+            _comboIndex = (index + 1) % tuning.ComboLength;
+            _comboUntil = Time.time + step.AttackTime + step.Cooldown + tuning.ComboWindow;
+            return true;
         }
 
         private static void ReadInput(out Vector2 stick, out bool attack, out bool dash)
@@ -117,12 +139,15 @@ namespace Slice
             }
         }
 
-        private Vector3 AutoAim(SliceGame game, Vector3 move)
+        private Vector3 AutoAim(SliceGame game, Vector3 move, out float distance)
         {
             var target = game.NearestEnemy(_unit, game.Tuning.AutoAimRange);
             if (target != null)
             {
-                return target.Position - _unit.Position;
+                var toTarget = target.Position - _unit.Position;
+                toTarget.y = 0f;
+                distance = toTarget.magnitude;
+                return toTarget;
             }
             var mouth = game.Mouth;
             if (mouth.IsOpen)
@@ -132,9 +157,11 @@ namespace Slice
                 var reach = _unit.Stats.Range + mouth.Radius + 0.5f;
                 if (toMouth.sqrMagnitude < reach * reach)
                 {
+                    distance = Mathf.Max(0f, toMouth.magnitude - mouth.Radius);
                     return toMouth;
                 }
             }
+            distance = -1f;
             return move.sqrMagnitude > 0.01f ? move : _unit.Forward;
         }
 

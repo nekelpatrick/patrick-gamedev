@@ -19,7 +19,7 @@ namespace Slice.Editor
         public static readonly string[] Bodies = { "StrongKnight", "Paladin", "BloodKnight", "SkeletonLord", "Zombie", "Ghoul" };
 
         private static readonly string[] LoopClips = { "CombatIdle1H01", "CombatIdle2H01", "CombatIdle01", "Idle01", "Run01_Forward", "Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop" };
-        private static readonly string[] QuaterniusKeep = { "LayToIdle", "Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", "Zombie_Scratch", "Melee_Hook", "Melee_Hook_Rec", "Hit_Knockback", "Sword_Regular_A", "Sword_Regular_A_Rec", "Sword_Regular_B", "Sword_Regular_B_Rec" };
+        private static readonly string[] QuaterniusKeep = { "LayToIdle", "Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", "Zombie_Scratch", "Melee_Hook", "Melee_Hook_Rec", "Hit_Knockback", "Sword_Regular_A", "Sword_Regular_A_Rec", "Sword_Regular_B", "Sword_Regular_B_Rec", "Sword_Dash" };
 
         private sealed class Slot
         {

@@ -49,7 +49,7 @@ namespace Slice
                 Engage(_target.Position, _unit.Stats.Range * 0.8f);
                 return;
             }
-            if (hero.IsDead)
+            if (hero.IsDead || !tuning.HasFormation)
             {
                 return;
             }

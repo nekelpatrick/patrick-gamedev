@@ -28,6 +28,9 @@ namespace Slice.Editor
         private const string PipelinePath = "Assets/Settings/UniversalRP.asset";
         private const string RendererPath = "Assets/TechDemo/Settings/TechDemoRenderer.asset";
         private const string OrderIdle = "CombatIdle1H01";
+        private const string OrderFinisher = "Attack2H01";
+        private const string OrderDash = "Sword_Dash";
+        private const float DashTail = 0.12f;
 
         private const string CreditsText =
             "Créditos\n\n" +
@@ -73,6 +76,8 @@ namespace Slice.Editor
             AssetDatabase.SaveAssets();
             var rise = tuning.SpawnRiseTime;
             var order = BuildController(AnimDir + "/Order.controller", OrderIdle, "Run01_Forward", ("Attack1H01_R", null), ("Attack1H01_L", null), "CombatDamage01", rise);
+            AddAttack(order.layers[0].stateMachine, "Attack2", (OrderFinisher, null), order.layers[0].stateMachine.defaultState);
+            AddDash(order, OrderDash, tuning.DashTime);
             var undead = BuildController(AnimDir + "/Undead.controller", "Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", ("Zombie_Scratch", null), ("Melee_Hook", "Melee_Hook_Rec"), "Hit_Knockback", rise);
             var lord = BuildController(AnimDir + "/Lord.controller", "Zombie_Idle_Loop", "Zombie_Walk_Fwd_Loop", ("Sword_Regular_A", "Sword_Regular_A_Rec"), ("Sword_Regular_B", "Sword_Regular_B_Rec"), "Hit_Knockback", rise);
             var hero = BuildUnit("Hero", "StrongKnight", order, UnitRole.Hero, tuning, typeof(HeroBrain));
@@ -138,6 +143,57 @@ namespace Slice.Editor
             RenderTexture.active = null;
             Object.DestroyImmediate(target);
             Debug.Log("SLICE| snapshot " + output);
+        }
+
+        [MenuItem("Tools/Slice/Clip Strip")]
+        public static void ClipStrip()
+        {
+            const int cell = 360;
+            const int frames = 8;
+            var names = (CommandLine.Value("-clips") ?? OrderFinisher + "," + OrderDash).Split(',');
+            var output = CommandLine.Value("-snapOut");
+            if (string.IsNullOrEmpty(output))
+            {
+                output = Path.GetFullPath(Path.Combine(Application.dataPath, "../../clip-strip.png"));
+            }
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var body = (GameObject)PrefabUtility.InstantiatePrefab(BodySetup.Body(CommandLine.Value("-body") ?? "StrongKnight"));
+            var key = new GameObject("Key").AddComponent<Light>();
+            key.type = LightType.Directional;
+            key.intensity = 1.6f;
+            key.transform.rotation = Quaternion.Euler(40f, -30f, 0f);
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.45f, 0.45f, 0.48f);
+            var camera = new GameObject("Cam").AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.22f, 0.22f, 0.24f);
+            camera.fieldOfView = 32f;
+            camera.transform.position = new Vector3(3.2f, 2.4f, 4.2f);
+            camera.transform.LookAt(new Vector3(0f, 1f, 0f));
+            var target = new RenderTexture(cell, cell, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            camera.targetTexture = target;
+            var sheet = new Texture2D(cell * frames, cell * names.Length, TextureFormat.RGB24, false);
+            var shot = new Texture2D(cell, cell, TextureFormat.RGB24, false);
+            for (var row = 0; row < names.Length; row++)
+            {
+                var clip = BodySetup.Clip(names[row].Trim());
+                Debug.Log("SLICE| strip " + clip.name + " length " + clip.length.ToString("0.000"));
+                for (var i = 0; i < frames; i++)
+                {
+                    clip.SampleAnimation(body, clip.length * i / (frames - 1));
+                    camera.Render();
+                    RenderTexture.active = target;
+                    shot.ReadPixels(new Rect(0, 0, cell, cell), 0, 0);
+                    shot.Apply();
+                    sheet.SetPixels(i * cell, (names.Length - 1 - row) * cell, cell, cell, shot.GetPixels());
+                }
+            }
+            sheet.Apply();
+            File.WriteAllBytes(output, sheet.EncodeToPNG());
+            camera.targetTexture = null;
+            RenderTexture.active = null;
+            Object.DestroyImmediate(target);
+            Debug.Log("SLICE| strip " + output);
         }
 
         private static Dictionary<string, Material> BuildMaterials()
@@ -251,6 +307,16 @@ namespace Slice.Editor
             link.hasFixedDuration = true;
         }
 
+        private static void AddDash(AnimatorController controller, string clipName, float dashTime)
+        {
+            var machine = controller.layers[0].stateMachine;
+            var clip = BodySetup.Clip(clipName);
+            var state = AddState(machine, "Dash", clip, machine.defaultState);
+            state.speed = clip.length / (dashTime + DashTail);
+            Debug.Log("SLICE| dash clip " + clipName + " length " + clip.length.ToString("0.00") + " speed " + state.speed.ToString("0.00"));
+            EditorUtility.SetDirty(controller);
+        }
+
         private static void ScaleToAttack(AnimatorState state, float total)
         {
             state.speed = total;
@@ -296,6 +362,10 @@ namespace Slice.Editor
             var renderers = go.GetComponentsInChildren<Renderer>(true);
             var unit = go.AddComponent<Unit>();
             Assign(unit, ("_role", (int)role), ("_tuning", tuning), ("_animator", animator), ("_renderers", renderers));
+            if (role != UnitRole.Skeleton)
+            {
+                Assign(unit, ("_ring", Ring(go.transform, role == UnitRole.Hero ? "Hero" : "Soldier", role == UnitRole.Hero ? tuning.HeroRing : tuning.SoldierRing, tuning)));
+            }
             go.AddComponent(brain);
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, PrefabDir + "/" + name + ".prefab");
             Object.DestroyImmediate(go);
@@ -574,8 +644,9 @@ namespace Slice.Editor
             var pool = new GameObject("SkeletonPool").transform;
             pool.SetParent(gameGo.transform, false);
             pool.gameObject.SetActive(false);
+            var fx = FxSetup.Build(gameGo.transform);
             var game = gameGo.AddComponent<SliceGame>();
-            Assign(game, ("_tuning", tuning), ("_hero", hero.GetComponent<Unit>()), ("_mouth", mouth), ("_poolRoot", pool), ("_unitRoot", units), ("_camera", follow), ("_hud", hud), ("_sun", moon), ("_lantern", lantern));
+            Assign(game, ("_tuning", tuning), ("_hero", hero.GetComponent<Unit>()), ("_mouth", mouth), ("_poolRoot", pool), ("_unitRoot", units), ("_camera", follow), ("_hud", hud), ("_sun", moon), ("_lantern", lantern), ("_fx", fx));
 
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
         }
@@ -599,7 +670,7 @@ namespace Slice.Editor
             Label(parent, font, "MouthLabel", "A boca", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(400f, 32f), 24, TextAnchor.UpperCenter);
             var message = Label(parent, font, "Message", "", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 40f), new Vector2(1400f, 220f), 56, TextAnchor.MiddleCenter);
             message.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(3f, -3f);
-            var hint = Label(parent, font, "Hint", "WASD mover     Espaço ou clique atacar     Shift avançar     R recomeçar", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -40f), new Vector2(1200f, 40f), 20, TextAnchor.UpperLeft);
+            var hint = Label(parent, font, "Hint", "WASD mover     Espaço ou clique golpear, o terceiro golpe é pesado     Shift avançar     R recomeçar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 48f), new Vector2(1100f, 32f), 20, TextAnchor.LowerCenter);
             var hintGroup = hint.gameObject.AddComponent<CanvasGroup>();
             var creditsHint = Label(parent, font, "CreditsHint", "C ou Select  créditos", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-48f, 48f), new Vector2(300f, 30f), 18, TextAnchor.LowerRight);
             creditsHint.color = new Color(0.9f, 0.86f, 0.78f, 0.55f);
@@ -813,6 +884,72 @@ namespace Slice.Editor
             go.transform.SetParent(parent, false);
             go.transform.position = center;
             go.AddComponent<BoxCollider>().size = size;
+        }
+
+        private static GameObject Ring(Transform parent, string kind, Color color, SliceTuning tuning)
+        {
+            var go = new GameObject("Ring");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, tuning.RingLift, 0f);
+            go.AddComponent<MeshFilter>().sharedMesh = RingMesh(tuning);
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            var material = FxSetup.Mat("M_Ring" + kind, Shader.Find("Universal Render Pipeline/Particles/Unlit"), FxSetup.BaseMap(), false, 0f);
+            material.SetColor("_BaseColor", color);
+            renderer.sharedMaterial = material;
+            return go;
+        }
+
+        private static Mesh RingMesh(SliceTuning tuning)
+        {
+            const int segments = 64;
+            var path = PrefabDir + "/RingMesh.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh == null)
+            {
+                mesh = new Mesh { name = "Ring" };
+                AssetDatabase.CreateAsset(mesh, path);
+            }
+            var radii = new[] { tuning.RingRadius - tuning.RingWidth, tuning.RingRadius, tuning.RingRadius + tuning.RingWidth };
+            var alphas = new[] { 0f, 1f, 0f };
+            var vertices = new Vector3[segments * 3];
+            var colors = new Color[segments * 3];
+            var uvs = new Vector2[segments * 3];
+            var triangles = new int[segments * 12];
+            for (var i = 0; i < segments; i++)
+            {
+                var angle = i * Mathf.PI * 2f / segments;
+                var side = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                for (var r = 0; r < 3; r++)
+                {
+                    vertices[i * 3 + r] = side * radii[r];
+                    colors[i * 3 + r] = new Color(1f, 1f, 1f, alphas[r]);
+                    uvs[i * 3 + r] = new Vector2(0.5f, 0.5f);
+                }
+                var next = (i + 1) % segments;
+                for (var r = 0; r < 2; r++)
+                {
+                    var t = i * 12 + r * 6;
+                    var a = i * 3 + r;
+                    var b = next * 3 + r;
+                    triangles[t] = a;
+                    triangles[t + 1] = b;
+                    triangles[t + 2] = a + 1;
+                    triangles[t + 3] = a + 1;
+                    triangles[t + 4] = b;
+                    triangles[t + 5] = b + 1;
+                }
+            }
+            mesh.Clear();
+            mesh.vertices = vertices;
+            mesh.colors = colors;
+            mesh.uv = uvs;
+            mesh.triangles = triangles;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            return mesh;
         }
 
         private static GameObject Spawn(GameObject prefab, Transform parent, Vector3 position)

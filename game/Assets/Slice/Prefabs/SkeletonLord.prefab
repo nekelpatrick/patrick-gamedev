@@ -3492,6 +3492,7 @@ MonoBehaviour:
   - {fileID: 8651998000569271493}
   - {fileID: 6523747195931600569}
   - {fileID: 6040314665328660078}
+  _ring: {fileID: 0}
 --- !u!114 &8677872319698950375
 MonoBehaviour:
   m_ObjectHideFlags: 0

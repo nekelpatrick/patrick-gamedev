@@ -1,0 +1,141 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 24a480414a1ae66409c37aa1d408d599, type: 3}
+  m_Name: SliceFxTuning
+  m_EditorClassIdentifier: Slice::Slice.SliceFxTuning
+  _bloodDark: {r: 0.24, g: 0.015, b: 0.01, a: 1}
+  _bloodLight: {r: 0.5, g: 0.04, b: 0.025, a: 1}
+  _poolDark: {r: 0.09, g: 0.006, b: 0.004, a: 1}
+  _poolLight: {r: 0.2, g: 0.012, b: 0.008, a: 1}
+  _gunkDark: {r: 0.055, g: 0.042, b: 0.032, a: 1}
+  _gunkLight: {r: 0.12, g: 0.088, b: 0.06, a: 1}
+  _dust: {r: 0.3, g: 0.27, b: 0.23, a: 0.5}
+  _pitDust: {r: 0.11, g: 0.09, b: 0.075, a: 0.5}
+  _earthDark: {r: 0.13, g: 0.1, b: 0.075, a: 1}
+  _earthLight: {r: 0.23, g: 0.18, b: 0.13, a: 1}
+  _sparkHot: {r: 1, g: 0.9, b: 0.74, a: 1}
+  _sparkWarm: {r: 1, g: 0.64, b: 0.3, a: 1}
+  _sparkCool: {r: 0.95, g: 0.45, b: 0.18, a: 1}
+  _smoke: {r: 0.31, g: 0.3, b: 0.29, a: 0.24}
+  _heavyCount: 2
+  _heavySpeed: 1.9
+  _heavyDust: 8
+  _backSplash: 0.25
+  _jitter: 0.06
+  _fleshSpray: 10
+  _fleshDrops: 6
+  _fleshDust: 2
+  _armorSparks: 6
+  _armorDrops: 2
+  _spraySpeed: {x: 2.2, y: 4.2}
+  _spraySize: {x: 0.1, y: 0.18}
+  _sprayLife: {x: 0.22, y: 0.36}
+  _spraySpread: 0.45
+  _sprayLift: 1.2
+  _dropSpeed: {x: 1.2, y: 2.8}
+  _dropSize: {x: 0.18, y: 0.34}
+  _dropLife: {x: 4, y: 5.5}
+  _dropSpread: 0.6
+  _dropLift: 1.4
+  _hitDustSpeed: {x: 0.3, y: 0.7}
+  _hitDustSize: {x: 0.22, y: 0.36}
+  _hitDustLife: {x: 0.3, y: 0.55}
+  _hitDustSpread: 1
+  _sparkSpeed: {x: 3, y: 5.5}
+  _sparkSize: {x: 0.04, y: 0.07}
+  _sparkLife: {x: 0.15, y: 0.3}
+  _sparkSpread: 0.9
+  _sparkLift: 1
+  _groundHeight: 0
+  _ringHeight: {x: 0.2, y: 0.45}
+  _deathDust: 10
+  _deathRadius: {x: 0.15, y: 0.5}
+  _deathOut: {x: 0.8, y: 1.8}
+  _deathUp: {x: 0.05, y: 0.25}
+  _deathSize: {x: 0.5, y: 0.8}
+  _deathLife: {x: 0.9, y: 1.4}
+  _dashDust: 5
+  _dashDirt: 6
+  _dashBehind: 0.25
+  _dashHeight: 0.1
+  _dashSpread: 0.5
+  _dashDustSpeed: {x: 1, y: 2.2}
+  _dashDustLift: 0.5
+  _dashDustSize: {x: 0.3, y: 0.5}
+  _dashDustLife: {x: 0.4, y: 0.7}
+  _dashDirtSpeed: {x: 1.6, y: 3}
+  _dashDirtLift: 1.8
+  _dashDirtSize: {x: 0.03, y: 0.055}
+  _dashDirtLife: {x: 0.9, y: 1.5}
+  _riseClods: 8
+  _riseDust: 6
+  _riseRadius: {x: 0.25, y: 0.5}
+  _riseClodOut: {x: 0.6, y: 1.6}
+  _riseClodUp: {x: 2.8, y: 4.2}
+  _riseClodSize: {x: 0.05, y: 0.1}
+  _riseClodLife: {x: 1.6, y: 2.4}
+  _riseDustOut: {x: 0.4, y: 1}
+  _riseDustUp: {x: 0.3, y: 0.8}
+  _riseDustSize: {x: 0.45, y: 0.7}
+  _riseDustLife: {x: 0.8, y: 1.3}
+  _mouthSpray: 8
+  _mouthDrops: 5
+  _mouthSpread: 0.6
+  _mouthLift: 2
+  _mouthDropLife: {x: 2.5, y: 3.5}
+  _closedSpray: 36
+  _closedDrops: 28
+  _closedDust: 16
+  _closedSmoke: 5
+  _closedInner: {x: 0, y: 0.8}
+  _closedRim: {x: 0.5, y: 1}
+  _closedSmokeArea: {x: 0, y: 0.6}
+  _closedSprayOut: {x: 1, y: 3}
+  _closedSprayUp: {x: 3, y: 6}
+  _closedSpraySize: {x: 0.045, y: 0.08}
+  _closedSprayLife: {x: 0.35, y: 0.6}
+  _closedDropOut: {x: 1.5, y: 3.5}
+  _closedDropUp: {x: 2.5, y: 4.5}
+  _closedDropSize: {x: 0.06, y: 0.11}
+  _closedDustOut: {x: 1, y: 2.4}
+  _closedDustUp: {x: 0.2, y: 0.6}
+  _closedDustSize: {x: 0.9, y: 1.4}
+  _closedDustLife: {x: 1.2, y: 1.8}
+  _smokeHeight: {x: 0.2, y: 0.5}
+  _closedSmokeOut: {x: 0.05, y: 0.25}
+  _closedSmokeUp: {x: 0.25, y: 0.55}
+  _closedSmokeSize: {x: 0.8, y: 1.3}
+  _closedSmokeLife: {x: 2.6, y: 3.6}
+  _sprayMax: 96
+  _dropsMax: 256
+  _dustMax: 256
+  _smokeMax: 16
+  _sparksMax: 48
+  _sprayGravity: 1.6
+  _dropGravity: 1.6
+  _sparkGravity: 0.8
+  _smokeGravity: -0.03
+  _sprayDrag: 1.5
+  _dustDrag: 3
+  _sparkDrag: 3
+  _smokeDrag: 0.4
+  _sprayStretch: {x: 0.035, y: 1.2}
+  _sparkStretch: {x: 0.025, y: 1}
+  _sprayFadeFrom: 0.6
+  _dropFadeFrom: 0.8
+  _sparkFadeFrom: 0.35
+  _dustGrow: {x: 0.6, y: 1.6}
+  _smokeGrow: {x: 0.6, y: 1.8}
+  _smokeNoise: {x: 0.15, y: 0.4}
+  _dropBounce: 0
+  _dropDampen: 0.9
+  _dustSoftFade: 0.12

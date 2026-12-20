@@ -39,11 +39,38 @@ namespace Slice
         [SerializeField] private float _pilotDashDistance = 6f;
         [SerializeField] private float _pilotDashCooldown = 2.5f;
 
+        [Header("Commander's combo")]
+        [SerializeField] private ComboStep[] _combo =
+        {
+            new ComboStep(30f, 2.4f, 120f, 0.42f, 0.16f, 0.03f, 4.5f, 1f, 0.55f, 0.05f, 0.18f),
+            new ComboStep(30f, 2.4f, 120f, 0.42f, 0.16f, 0.03f, 4.5f, 1f, 0.55f, 0.05f, 0.18f),
+            new ComboStep(62f, 2.8f, 170f, 0.62f, 0.28f, 0.12f, 10f, 2.2f, 0.9f, 0.11f, 0.4f)
+        };
+        [SerializeField] private float _comboWindow = 0.35f;
+        [SerializeField] private float _lungeStopShort = 1.3f;
+        [SerializeField] private float _hurtHitStop = 0.04f;
+        [SerializeField] private float _hitHeight = 1.1f;
+        [SerializeField] private float _hitInset = 0.25f;
+        [SerializeField] private float _whiffLunge = 0.5f;
+        [SerializeField] private float _mouthHitRadius = 0.6f;
+        [SerializeField] private float _mouthHitHeight = 0.3f;
+
+        [Header("Order rings under the living")]
+        [SerializeField] private Color _heroRing = new Color(0.8f, 0.78f, 0.7f, 0.38f);
+        [SerializeField] private Color _soldierRing = new Color(0.45f, 0.55f, 0.65f, 0.28f);
+        [SerializeField] private float _ringRadius = 0.75f;
+        [SerializeField] private float _ringWidth = 0.12f;
+        [SerializeField] private float _ringLift = 0.03f;
+
+        [Header("Undead attack tell")]
+        [SerializeField] private Color _tellColor = new Color(0.22f, 0.035f, 0.012f, 1f);
+        [SerializeField] private float _enemyLunge = 0.3f;
+
         [Header("Brains")]
         [SerializeField] private float _soldierThink = 0.25f;
         [SerializeField] private float _soldierThinkJitter = 0.1f;
         [SerializeField] private float _soldierSlotTolerance = 0.8f;
-        [SerializeField] private Vector3[] _formation = { new Vector3(-1.9f, 0f, -1.6f), new Vector3(1.9f, 0f, -1.6f), new Vector3(0f, 0f, -2.9f) };
+        [SerializeField] private Vector3[] _formation = { new Vector3(-2.1f, 0f, -0.4f), new Vector3(2.1f, 0f, -0.4f), new Vector3(0f, 0f, 2.3f) };
         [SerializeField] private float _skeletonThink = 0.35f;
         [SerializeField] private float _skeletonThinkJitter = 0.15f;
 
@@ -52,22 +79,22 @@ namespace Slice
         [SerializeField] private float _openingBurstRing = 3.5f;
         [SerializeField] private float _spawnRing = 2.7f;
         [SerializeField] private float _spawnSpread = 75f;
-        [SerializeField] private float _mouthGlow = 5f;
-        [SerializeField] private float _mouthHurtGlow = 9f;
+        [SerializeField] private float _mouthGlow = 3f;
+        [SerializeField] private float _mouthHurtGlow = 5f;
         [SerializeField] private float _mouthHurtTime = 0.08f;
         [SerializeField] private float _mouthPulseDepth = 0.28f;
         [SerializeField] private float _mouthPulseRate = 2.6f;
 
         [Header("Hit and death")]
-        [SerializeField] private Color _flashColor = new Color(0.6f, 0.5f, 0.4f, 1f);
-        [SerializeField] private float _flashTime = 0.12f;
+        [SerializeField] private Color _flashColor = new Color(0.22f, 0.1f, 0.06f, 1f);
+        [SerializeField] private float _flashTime = 0.1f;
         [SerializeField] private float _corpseSinkDepth = 1.6f;
         [SerializeField] private float _hitStopScale = 0.06f;
         [SerializeField] private float _shakeOnDeath = 0.6f;
         [SerializeField] private float _shakeOnWin = 0.8f;
 
         [Header("Camera")]
-        [SerializeField] private Vector3 _cameraOffset = new Vector3(0f, 10f, -10.5f);
+        [SerializeField] private Vector3 _cameraOffset = new Vector3(0f, 11.5f, -8f);
         [SerializeField] private float _cameraFov = 38f;
         [SerializeField] private float _cameraLookHeight = 1f;
         [SerializeField] private float _cameraSmooth = 0.16f;
@@ -139,7 +166,25 @@ namespace Slice
         public float SoldierThink => _soldierThink;
         public float SoldierThinkJitter => _soldierThinkJitter;
         public float SoldierSlotTolerance => _soldierSlotTolerance;
-        public Vector3 FormationSlot(int index) => _formation.Length == 0 ? Vector3.zero : _formation[index % _formation.Length];
+        public bool HasFormation => _formation != null && _formation.Length > 0;
+        public Vector3 FormationSlot(int index) => HasFormation ? _formation[index % _formation.Length] : Vector3.zero;
+        public int ComboLength => _combo == null ? 0 : _combo.Length;
+        public ComboStep Combo(int index) => _combo[index % _combo.Length];
+        public float ComboWindow => _comboWindow;
+        public float LungeStopShort => _lungeStopShort;
+        public float HurtHitStop => _hurtHitStop;
+        public float HitHeight => _hitHeight;
+        public float HitInset => _hitInset;
+        public float WhiffLunge => _whiffLunge;
+        public float MouthHitRadius => _mouthHitRadius;
+        public float MouthHitHeight => _mouthHitHeight;
+        public Color HeroRing => _heroRing;
+        public Color SoldierRing => _soldierRing;
+        public float RingRadius => _ringRadius;
+        public float RingWidth => _ringWidth;
+        public float RingLift => _ringLift;
+        public Color TellColor => _tellColor;
+        public float EnemyLunge => _enemyLunge;
         public float SkeletonThink => _skeletonThink;
         public float SkeletonThinkJitter => _skeletonThinkJitter;
         public float FirstSpawnDelay => _firstSpawnDelay;

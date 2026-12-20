@@ -11,14 +11,15 @@ namespace Slice
         private static readonly int HitState = Animator.StringToHash("Hit");
         private static readonly int DeathState = Animator.StringToHash("Death");
         private static readonly int SpawnState = Animator.StringToHash("Spawn");
-        private static readonly int AttackState0 = Animator.StringToHash("Attack0");
-        private static readonly int AttackState1 = Animator.StringToHash("Attack1");
+        private static readonly int DashState = Animator.StringToHash("Dash");
+        private static readonly int[] AttackStates = { Animator.StringToHash("Attack0"), Animator.StringToHash("Attack1"), Animator.StringToHash("Attack2") };
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
 
         [SerializeField] private UnitRole _role;
         [SerializeField] private SliceTuning _tuning;
         [SerializeField] private Animator _animator;
         [SerializeField] private Renderer[] _renderers;
+        [SerializeField] private GameObject _ring;
 
         private CharacterController _controller;
         private MaterialPropertyBlock _block;
@@ -32,7 +33,7 @@ namespace Slice
         private float _hitTime = -1f;
         private float _readyAt;
         private float _flashUntil;
-        private bool _flashing;
+        private bool _emissive;
         private bool _dead;
         private float _deadAt;
         private float _deadY;
@@ -43,6 +44,19 @@ namespace Slice
         private Vector3 _dashDir;
         private Vector3 _aim;
         private float _invulnerableUntil;
+        private bool _hasDash;
+        private bool _hasFinisher;
+        private float _swingStart;
+        private float _swingDamage;
+        private float _swingRange;
+        private float _swingArc;
+        private float _swingKnockback;
+        private float _swingStagger;
+        private float _swingHitStop;
+        private float _swingShake;
+        private bool _swingHeavy;
+        private float _lungeUntil;
+        private float _lungeSpeed;
 
         public UnitRole Role => _role;
         public Faction Faction => _role == UnitRole.Skeleton ? Faction.Blight : Faction.Order;
@@ -56,6 +70,14 @@ namespace Slice
         public float HealthFraction => _stats == null ? 0f : Mathf.Clamp01(_health / _stats.MaxHealth);
         public Vector3 Position => transform.position;
         public Vector3 Forward => transform.forward;
+        public float SwingDamage => _swingDamage;
+        public float SwingRange => _swingRange;
+        public float SwingArc => _swingArc;
+        public float SwingKnockback => _swingKnockback;
+        public float SwingStagger => _swingStagger;
+        public float SwingHitStop => _swingHitStop;
+        public float SwingShake => _swingShake;
+        public bool SwingHeavy => _swingHeavy;
 
         private void Awake()
         {
@@ -64,6 +86,8 @@ namespace Slice
             _stats = _tuning.For(_role);
             _health = _stats.MaxHealth;
             _animator.SetFloat(AttackSpeedHash, 1f);
+            _hasDash = _animator.HasState(0, DashState);
+            _hasFinisher = _animator.HasState(0, AttackStates[2]);
         }
 
         private void OnEnable()
@@ -93,22 +117,62 @@ namespace Slice
 
         public bool TryAttack(Vector3 aim)
         {
-            var now = Time.time;
-            if (_dead || now < _busyUntil || now < _readyAt)
+            if (!CanStartAttack())
             {
                 return false;
             }
+            var s = _stats;
+            var lunge = Faction == Faction.Blight ? _tuning.EnemyLunge : 0f;
+            StartSwing(aim, (_attackIndex & 1) == 0 ? 0 : 1, s.AttackTime, s.HitAt, s.Cooldown, lunge);
+            SetSwing(s.Damage, s.Range, s.Arc, s.Knockback, 1f, _tuning.HitStop, _tuning.ShakeOnHit, false);
+            _attackIndex++;
+            return true;
+        }
+
+        public bool TryAttack(Vector3 aim, ComboStep step, int index, float lunge)
+        {
+            if (!CanStartAttack())
+            {
+                return false;
+            }
+            var state = index >= 2 && !_hasFinisher ? index & 1 : Mathf.Min(index, 2);
+            StartSwing(aim, state, step.AttackTime, step.HitAt, step.Cooldown, lunge);
+            SetSwing(step.Damage, step.Range, step.Arc, step.Knockback, step.Stagger, step.HitStop, step.Shake, index >= 2);
+            return true;
+        }
+
+        private bool CanStartAttack()
+        {
+            var now = Time.time;
+            return !_dead && now >= _busyUntil && now >= _readyAt;
+        }
+
+        private void StartSwing(Vector3 aim, int state, float duration, float hitAt, float cooldown, float lunge)
+        {
+            var now = Time.time;
             aim.y = 0f;
             _aim = aim.sqrMagnitude > 0.0001f ? aim.normalized : transform.forward;
             transform.rotation = Quaternion.LookRotation(_aim);
-            var duration = _stats.AttackTime;
+            _swingStart = now;
             _busyUntil = now + duration;
-            _readyAt = _busyUntil + _stats.Cooldown;
-            _hitTime = now + _stats.HitAt;
+            _readyAt = _busyUntil + cooldown;
+            _hitTime = now + hitAt;
+            _lungeUntil = lunge > 0f && hitAt > 0f ? _hitTime : now;
+            _lungeSpeed = lunge > 0f && hitAt > 0f ? lunge / hitAt : 0f;
             _animator.SetFloat(AttackSpeedHash, 1f / duration);
-            _animator.CrossFadeInFixedTime((_attackIndex & 1) == 0 ? AttackState0 : AttackState1, 0.05f);
-            _attackIndex++;
-            return true;
+            _animator.CrossFadeInFixedTime(AttackStates[state], 0.05f);
+        }
+
+        private void SetSwing(float damage, float range, float arc, float knockback, float stagger, float hitStop, float shake, bool heavy)
+        {
+            _swingDamage = damage;
+            _swingRange = range;
+            _swingArc = arc;
+            _swingKnockback = knockback;
+            _swingStagger = stagger;
+            _swingHitStop = hitStop;
+            _swingShake = shake;
+            _swingHeavy = heavy;
         }
 
         public bool TryDash(Vector3 direction)
@@ -129,16 +193,22 @@ namespace Slice
             _busyUntil = _dashUntil;
             _readyAt = _dashUntil;
             _hitTime = -1f;
+            _lungeUntil = now;
             transform.rotation = Quaternion.LookRotation(_dashDir);
-            _animator.CrossFadeInFixedTime(LocomotionState, 0.04f);
+            _animator.CrossFadeInFixedTime(_hasDash ? DashState : LocomotionState, 0.04f);
+            var game = SliceGame.Instance;
+            if (game != null)
+            {
+                game.OnDash(this, _dashDir);
+            }
             return true;
         }
 
-        public void TakeHit(float damage, Vector3 from, float knockback)
+        public bool TakeHit(float damage, Vector3 from, float knockback, float stagger)
         {
             if (_dead || Time.time < _dashUntil || Time.time < _invulnerableUntil)
             {
-                return;
+                return false;
             }
             _health -= damage;
             Flash();
@@ -151,15 +221,17 @@ namespace Slice
             if (_health <= 0f)
             {
                 Die();
-                return;
+                return true;
             }
             if (_stats.Stun > 0f)
             {
-                _busyUntil = Mathf.Max(_busyUntil, Time.time + _stats.Stun);
+                _busyUntil = Mathf.Max(_busyUntil, Time.time + _stats.Stun * stagger);
                 _hitTime = -1f;
+                _lungeUntil = Time.time;
                 _animator.CrossFadeInFixedTime(HitState, 0.04f);
             }
             SliceGame.Instance.OnHurt(this);
+            return true;
         }
 
         public void Heal(float amount)
@@ -183,6 +255,10 @@ namespace Slice
             _hitTime = -1f;
             _move = Vector3.zero;
             _controller.enabled = false;
+            if (_ring != null)
+            {
+                _ring.SetActive(false);
+            }
             _animator.CrossFadeInFixedTime(DeathState, 0.05f);
             var game = SliceGame.Instance;
             if (game != null)
@@ -206,10 +282,12 @@ namespace Slice
             _hitTime = -1f;
             _dashUntil = 0f;
             _readyAt = 0f;
+            _lungeUntil = 0f;
             _busyUntil = Time.time + riseTime;
             _invulnerableUntil = Time.time + riseTime * 0.8f;
-            SetFlash(Color.black);
-            _flashing = false;
+            _flashUntil = 0f;
+            _emissive = false;
+            SetEmission(Color.black);
             if (riseTime > 0f)
             {
                 _animator.Play(SpawnState, 0, 0f);
@@ -225,18 +303,7 @@ namespace Slice
         {
             var now = Time.time;
             var dt = Time.deltaTime;
-            if (_flashing)
-            {
-                if (now >= _flashUntil)
-                {
-                    _flashing = false;
-                    SetFlash(Color.black);
-                }
-                else
-                {
-                    SetFlash(_tuning.FlashColor * ((_flashUntil - now) / _tuning.FlashTime));
-                }
-            }
+            UpdateEmission(now);
             if (_dead)
             {
                 UpdateCorpse(now);
@@ -253,6 +320,10 @@ namespace Slice
             {
                 velocity = _dashDir * _tuning.DashSpeed;
             }
+            else if (now < _lungeUntil)
+            {
+                velocity = _aim * _lungeSpeed;
+            }
             else if (now >= _busyUntil)
             {
                 velocity = _move * (_stats.MoveSpeed * _moveScale);
@@ -262,7 +333,7 @@ namespace Slice
                 }
             }
 
-            var planar = velocity.magnitude;
+            var planar = now < _dashUntil || now < _lungeUntil ? 0f : velocity.magnitude;
             velocity += Separation() + _knock;
             _knock = Vector3.MoveTowards(_knock, Vector3.zero, 28f * dt);
             _fall = _controller.isGrounded ? -2f : _fall - 25f * dt;
@@ -270,6 +341,28 @@ namespace Slice
             _controller.Move(velocity * dt);
             _animator.SetFloat(SpeedHash, Mathf.Clamp01(planar / _stats.MoveSpeed), 0.06f, dt);
             _move = Vector3.zero;
+        }
+
+        private void UpdateEmission(float now)
+        {
+            var color = Color.black;
+            var active = false;
+            if (now < _flashUntil)
+            {
+                color = _tuning.FlashColor * ((_flashUntil - now) / _tuning.FlashTime);
+                active = true;
+            }
+            else if (!_dead && Faction == Faction.Blight && _hitTime >= 0f && now < _hitTime)
+            {
+                var span = Mathf.Max(0.01f, _hitTime - _swingStart);
+                color = _tuning.TellColor * Mathf.Clamp01((now - _swingStart) / span);
+                active = true;
+            }
+            if (active || _emissive)
+            {
+                SetEmission(color);
+                _emissive = active;
+            }
         }
 
         private void UpdateCorpse(float now)
@@ -333,11 +426,9 @@ namespace Slice
         private void Flash()
         {
             _flashUntil = Time.time + _tuning.FlashTime;
-            _flashing = true;
-            SetFlash(_tuning.FlashColor);
         }
 
-        private void SetFlash(Color color)
+        private void SetEmission(Color color)
         {
             for (var i = 0; i < _renderers.Length; i++)
             {

@@ -17,6 +17,7 @@ namespace Slice
         [SerializeField] private SliceHud _hud;
         [SerializeField] private Light _sun;
         [SerializeField] private Light _lantern;
+        [SerializeField] private SliceFx _fx;
 
         private readonly List<Unit> _order = new List<Unit>(16);
         private readonly List<Unit> _blight = new List<Unit>(48);
@@ -148,6 +149,10 @@ namespace Slice
                 if (!unit.gameObject.activeInHierarchy)
                 {
                     unit.Spawn(_unitRoot, position, rotation, riseTime);
+                    if (riseTime > 0f && _fx != null)
+                    {
+                        _fx.Rise(position);
+                    }
                     return true;
                 }
             }
@@ -156,9 +161,10 @@ namespace Slice
 
         public void ResolveMelee(Unit attacker, Vector3 aim)
         {
-            var stats = attacker.Stats;
             var origin = attacker.Position;
-            var cosHalf = Mathf.Cos(stats.Arc * 0.5f * Mathf.Deg2Rad);
+            var range = attacker.SwingRange;
+            var cosHalf = Mathf.Cos(attacker.SwingArc * 0.5f * Mathf.Deg2Rad);
+            var heavy = attacker.SwingHeavy;
             var hits = 0;
             var enemies = Enemies(attacker.Faction);
             for (var i = enemies.Count - 1; i >= 0; i--)
@@ -168,21 +174,43 @@ namespace Slice
                     continue;
                 }
                 var enemy = enemies[i];
-                if (InReach(origin, aim, enemy.Position, stats.Range + 0.4f, cosHalf))
+                var target = enemy.Position;
+                if (InReach(origin, aim, target, range + 0.4f, cosHalf) && enemy.TakeHit(attacker.SwingDamage, origin, attacker.SwingKnockback, attacker.SwingStagger))
                 {
-                    enemy.TakeHit(stats.Damage, origin, stats.Knockback);
                     hits++;
+                    if (_fx != null)
+                    {
+                        var away = target - origin;
+                        away.y = 0f;
+                        var direction = away.sqrMagnitude > 0.0001f ? away.normalized : aim;
+                        _fx.Hit(target + Vector3.up * _tuning.HitHeight - direction * _tuning.HitInset, direction, enemy.Faction == Faction.Blight ? HitKind.Flesh : HitKind.Armor, heavy);
+                    }
                 }
             }
-            if (attacker == _hero && _mouth.IsOpen && InReach(origin, aim, _mouth.Position, stats.Range + _mouth.Radius, Mathf.Min(cosHalf, 0.2f)))
+            if (attacker == _hero && _mouth.IsOpen && InReach(origin, aim, _mouth.Position, range + _mouth.Radius, Mathf.Min(cosHalf, 0.2f)))
             {
-                _mouth.TakeHit(stats.Damage);
+                _mouth.TakeHit(attacker.SwingDamage);
                 hits++;
+                if (_fx != null)
+                {
+                    var toHero = origin - _mouth.Position;
+                    toHero.y = 0f;
+                    var outward = toHero.sqrMagnitude > 0.0001f ? toHero.normalized : -aim;
+                    _fx.MouthHit(_mouth.Position + outward * (_mouth.Radius * _tuning.MouthHitRadius) + Vector3.up * _tuning.MouthHitHeight, -outward);
+                }
             }
             if (hits > 0 && attacker == _hero)
             {
-                _hitStopUntil = Time.unscaledTime + _tuning.HitStop;
-                _camera.Shake(_tuning.ShakeOnHit);
+                _hitStopUntil = Time.unscaledTime + attacker.SwingHitStop;
+                _camera.Shake(attacker.SwingShake);
+            }
+        }
+
+        public void OnDash(Unit unit, Vector3 direction)
+        {
+            if (_fx != null)
+            {
+                _fx.Dash(unit.Position, direction);
             }
         }
 
@@ -207,12 +235,17 @@ namespace Slice
             if (unit == _hero)
             {
                 _camera.Shake(_tuning.ShakeOnHurt);
+                _hitStopUntil = Mathf.Max(_hitStopUntil, Time.unscaledTime + _tuning.HurtHitStop);
             }
         }
 
         public void OnDeath(Unit unit)
         {
             Unregister(unit);
+            if (_fx != null)
+            {
+                _fx.Death(unit.Position);
+            }
             if (unit.Faction == Faction.Blight)
             {
                 _kills++;
@@ -242,6 +275,10 @@ namespace Slice
             }
             _dawnStart = Time.time;
             _camera.Shake(_tuning.ShakeOnWin);
+            if (_fx != null)
+            {
+                _fx.MouthClosed(_mouth.Position, _mouth.Radius);
+            }
             _hud.ShowWon();
         }
 

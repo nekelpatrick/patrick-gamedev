@@ -1420,6 +1420,7 @@ MonoBehaviour:
   _animator: {fileID: 4580345290219381284}
   _renderers:
   - {fileID: 8926115841388294487}
+  _ring: {fileID: 0}
 --- !u!114 &867396497201850615
 MonoBehaviour:
   m_ObjectHideFlags: 0

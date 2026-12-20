@@ -56,9 +56,61 @@ namespace Slice.Tests
         public IEnumerator Hero_Killed_LosesRun()
         {
             var game = SliceGame.Instance;
-            game.Hero.TakeHit(1000000f, game.Hero.Position + Vector3.forward, 0f);
+            game.Hero.TakeHit(1000000f, game.Hero.Position + Vector3.forward, 0f, 1f);
             yield return null;
             Assert.That(game.State, Is.EqualTo(SliceState.Lost));
+        }
+
+        [UnityTest]
+        public IEnumerator HeroStrike_WithLunge_StepsTowardAim()
+        {
+            var game = SliceGame.Instance;
+            var hero = game.Hero;
+            var step = game.Tuning.Combo(0);
+            var start = hero.Position;
+            Assert.That(hero.TryAttack(Vector3.forward, step, 0, step.Lunge), Is.True);
+            yield return new WaitForSeconds(step.AttackTime);
+            var moved = hero.Position - start;
+            moved.y = 0f;
+            Assert.That(Vector3.Dot(moved, Vector3.forward), Is.GreaterThan(step.Lunge * 0.6f));
+        }
+
+        [UnityTest]
+        public IEnumerator HeroThirdStrike_IsHeavyAndHitsHarder()
+        {
+            yield return null;
+            var game = SliceGame.Instance;
+            var hero = game.Hero;
+            var light = game.Tuning.Combo(0);
+            var heavy = game.Tuning.Combo(2);
+            Assert.That(hero.TryAttack(Vector3.forward, heavy, 2, 0f), Is.True);
+            Assert.That(hero.SwingHeavy, Is.True);
+            Assert.That(hero.SwingDamage, Is.EqualTo(heavy.Damage));
+            Assert.That(heavy.Damage, Is.GreaterThan(light.Damage));
+        }
+
+        [UnityTest]
+        public IEnumerator UndeadWindup_GlowsBeforeTheBlow()
+        {
+            Unit striker = null;
+            var deadline = Time.time + 5f;
+            while (striker == null && Time.time < deadline)
+            {
+                yield return null;
+                foreach (var unit in Object.FindObjectsByType<Unit>())
+                {
+                    if (unit.Faction == Faction.Blight && !unit.IsDead && unit.CanAct && unit.TryAttack(Vector3.forward))
+                    {
+                        striker = unit;
+                        break;
+                    }
+                }
+            }
+            Assert.That(striker, Is.Not.Null);
+            yield return new WaitForSeconds(striker.Stats.HitAt * 0.6f);
+            var block = new MaterialPropertyBlock();
+            striker.GetComponentInChildren<Renderer>().GetPropertyBlock(block);
+            Assert.That(block.GetColor("_EmissionColor").r, Is.GreaterThan(0.05f));
         }
 
         [UnityTest]
