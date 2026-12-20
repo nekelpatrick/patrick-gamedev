@@ -10,11 +10,9 @@ namespace Prototype
         public const string ArmyLabel = "Ordem";
         public const string EnemyName = "Enferrujado";
         public const string EnemiesLabel = "Enferrujados";
-        public const string BruteName = "Bigorna";
         public const string NodeName = "Boca";
         public const string NodesLabel = "Bocas";
         public const string NodesClosedLabel = "fechadas";
-        public const string PowerName = "Fogo grego";
         public const string PowerCooldownFormat = "Fogo grego em {0}s";
         public const string PowerReady = "Fogo grego pronto (Espaço ou A)";
         public const string AtalaiaName = "Atalaia";

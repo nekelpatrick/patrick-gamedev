@@ -55,7 +55,6 @@ namespace Prototype
         public bool IsInvulnerable => _state == WolfState.Dash;
         public int DashCharges => _dashes.Available(Time.time);
         public int MaxDashCharges => _dashes.MaxCharges;
-        public float DashRefill => _dashes.NextChargeProgress(Time.time);
         public int HowlCharges => _howls.Available(Time.time);
         public float HowlSecondsLeft => _howls.SecondsToNext(Time.time);
 

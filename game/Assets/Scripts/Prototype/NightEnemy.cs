@@ -28,7 +28,6 @@ namespace Prototype
 
         public bool IsDead => _health <= 0f;
         public bool IsStaggered => _staggered && _stun > 0f;
-        public bool IsStunned => _stun > 0f;
         public bool IsWindingUp => _windup > 0f;
         public float Health => _health;
         public Vector2 Position => transform.position;

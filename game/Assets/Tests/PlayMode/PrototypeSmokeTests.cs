@@ -32,7 +32,7 @@ namespace Prototype.Tests
 
             Vector2 spot = recruits[1].transform.position;
             game.SpawnNode(spot, null);
-            Assert.IsTrue(game.IsCorrupted(spot), "ground around a dark heart is corrupted");
+            Assert.IsTrue(game.IsCorrupted(spot), "ground around a mouth is corrupted");
             recruits[1].TakeDamage(999f);
             Assert.AreEqual(enemiesBefore + 1, CountInWorld<Enemy>(), "a recruit that dies on corrupted ground turns");
             Assert.AreEqual(1, game.TakenCount, "the turned recruit is counted as taken");

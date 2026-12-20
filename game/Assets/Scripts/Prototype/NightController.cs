@@ -181,7 +181,6 @@ namespace Prototype
         public int MouthCount => _mouths.Length;
         public int PackSize => _packSize;
         public int MaxAlive => _maxAlive;
-        public float BurstRadius => _burstRadius;
         public float BurstDamage => _burstDamage;
         public float BurstThrow => _burstThrow;
         public float ThrowSeconds => _throwSeconds;
@@ -206,7 +205,6 @@ namespace Prototype
         public float JuggleLift => LaunchGravity * _juggleHoldSeconds * 0.5f;
         public float AirPushScale => _airPushScale;
         public float LandingStunSeconds => _landingStunSeconds;
-        public int LastAirHits => _lastAirHits;
         public float HowlRadius => _howlRadius;
         public float HowlAirSeconds => _howlAirSeconds;
         public float HowlRefillSeconds => _howlRefillSeconds;
