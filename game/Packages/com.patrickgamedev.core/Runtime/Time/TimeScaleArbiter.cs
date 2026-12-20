@@ -28,7 +28,7 @@ namespace PatrickGamedev.Core
             }
         }
 
-        public void ClearPauses()
+        public void ClearPausesAndHitstop()
         {
             _pauseOwners.Clear();
             _hitstopUntil = float.NegativeInfinity;
@@ -36,7 +36,7 @@ namespace PatrickGamedev.Core
 
         public void Reset()
         {
-            ClearPauses();
+            ClearPausesAndHitstop();
             BaseScale = 1f;
             HitstopScale = 0f;
         }

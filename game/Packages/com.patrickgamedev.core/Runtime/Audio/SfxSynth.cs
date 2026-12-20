@@ -11,7 +11,7 @@ namespace PatrickGamedev.Core
 
         public static float[] Tone(float startHz, float endHz, float seconds, float decayPerSecond, int sampleRate = DefaultSampleRate)
         {
-            var samples = new float[SampleCount(seconds, sampleRate)];
+            var samples = new float[SfxDsp.SampleCount(seconds, sampleRate)];
             var phase = 0.0;
             var step = 2.0 * Math.PI / sampleRate;
             for (var i = 0; i < samples.Length; i++)
@@ -24,7 +24,7 @@ namespace PatrickGamedev.Core
 
         public static float[] Noise(float seconds, float decayPerSecond, float smoothing, int seed, int sampleRate = DefaultSampleRate)
         {
-            var samples = new float[SampleCount(seconds, sampleRate)];
+            var samples = new float[SfxDsp.SampleCount(seconds, sampleRate)];
             var random = new SeededRandom(seed);
             var keep = Mathf.Clamp01(smoothing);
             var value = 0f;
@@ -42,7 +42,7 @@ namespace PatrickGamedev.Core
             {
                 throw new ArgumentException("Partials need one gain per ratio.", nameof(gains));
             }
-            var samples = new float[SampleCount(seconds, sampleRate)];
+            var samples = new float[SfxDsp.SampleCount(seconds, sampleRate)];
             for (var p = 0; p < ratios.Length; p++)
             {
                 if (baseHz * ratios[p] >= sampleRate * 0.5f)
@@ -117,11 +117,6 @@ namespace PatrickGamedev.Core
             var clip = AudioClip.Create(clipName, samples.Length, 1, sampleRate, false);
             clip.SetData(samples, 0);
             return clip;
-        }
-
-        private static int SampleCount(float seconds, int sampleRate)
-        {
-            return SfxDsp.SampleCount(seconds, sampleRate);
         }
 
         private static float Envelope(int index, int count, float decayPerSecond, int sampleRate)

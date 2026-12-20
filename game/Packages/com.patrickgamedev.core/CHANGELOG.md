@@ -14,6 +14,8 @@ Notable changes to `com.patrickgamedev.core`, newest first, in the
 
 - Physics: `HumanoidBoneMap.Required` is private. It was a public mutable array that only the
   map reads, so any caller could change which bones every map needs.
+- Time: `TimeScaleArbiter.ClearPauses` is now `ClearPausesAndHitstop`, because it also ends a
+  running hitstop.
 
 ### Fixed
 

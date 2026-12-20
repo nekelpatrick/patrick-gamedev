@@ -50,12 +50,12 @@ namespace PatrickGamedev.Core.Tests
         }
 
         [Test]
-        public void ClearPauses_AfterPauseAndHitstop_RestoresBaseScale()
+        public void ClearPausesAndHitstop_AfterPauseAndHitstop_RestoresBaseScale()
         {
             var arbiter = new TimeScaleArbiter { BaseScale = 3f };
             arbiter.SetPaused(this, true);
             arbiter.RequestHitstop(0f, 5f);
-            arbiter.ClearPauses();
+            arbiter.ClearPausesAndHitstop();
             Assert.AreEqual(3f, arbiter.Evaluate(1f));
         }
     }
