@@ -148,7 +148,7 @@ if (-not (Test-Path -LiteralPath $Exe)) {
 $Exe = (Resolve-Path -LiteralPath $Exe).Path
 if (-not $Out) { $Out = Join-Path $repo ('Artifacts\runs\' + $Label) }
 $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
-New-Item -ItemType Directory -Force -Path $Out | Out-Null
+New-Item -ItemType Directory -Force -Path $Out -ErrorAction Stop | Out-Null
 $perf = Join-Path $Out 'perf.jsonl'
 $log = Join-Path $Out 'player.log'
 
@@ -709,7 +709,7 @@ if (-not $outLock) {
     exit 7
 }
 try {
-    Get-ChildItem -LiteralPath $Out -File | Where-Object { $_.Name -eq 'perf.jsonl' -or $_.Name -eq 'player.log' -or $_.Name -like 'shot-*.png' } | Remove-Item -Force
+    Get-ChildItem -LiteralPath $Out -File | Where-Object { $_.Name -eq 'perf.jsonl' -or $_.Name -eq 'player.log' -or $_.Name -like 'shot-*.png' } | Remove-Item -Force -ErrorAction Stop
 
     $inv = [Globalization.CultureInfo]::InvariantCulture
     $argList = New-Object System.Collections.Generic.List[string]
