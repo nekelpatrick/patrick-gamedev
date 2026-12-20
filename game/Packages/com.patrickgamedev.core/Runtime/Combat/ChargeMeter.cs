@@ -54,10 +54,6 @@ namespace PatrickGamedev.Core
 
         public bool TryUse(float now)
         {
-            if (float.IsNaN(now) || float.IsInfinity(now))
-            {
-                throw new ArgumentOutOfRangeException(nameof(now), now, "Time must be finite.");
-            }
             Refill(now);
             if (_charges <= 0)
             {
@@ -78,6 +74,10 @@ namespace PatrickGamedev.Core
 
         private void Refill(float now)
         {
+            if (float.IsNaN(now) || float.IsInfinity(now))
+            {
+                throw new ArgumentOutOfRangeException(nameof(now), now, "Time must be finite.");
+            }
             while (_charges < _maxCharges && now >= _nextChargeAt)
             {
                 _charges++;

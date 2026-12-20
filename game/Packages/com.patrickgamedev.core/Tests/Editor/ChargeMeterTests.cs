@@ -95,10 +95,13 @@ namespace PatrickGamedev.Core.Tests
 
         [TestCase(float.NaN)]
         [TestCase(float.PositiveInfinity)]
-        public void TryUse_NonFiniteTime_ThrowsAndKeepsEveryCharge(float now)
+        public void AnyQuery_NonFiniteTime_ThrowsAndKeepsEveryCharge(float now)
         {
             var meter = new ChargeMeter(2, 1f);
             Assert.Throws<ArgumentOutOfRangeException>(() => meter.TryUse(now));
+            Assert.Throws<ArgumentOutOfRangeException>(() => meter.Available(now));
+            Assert.Throws<ArgumentOutOfRangeException>(() => meter.NextChargeProgress(now));
+            Assert.Throws<ArgumentOutOfRangeException>(() => meter.SecondsToNext(now));
             Assert.AreEqual(2, meter.Available(0f));
             Assert.IsTrue(meter.TryUse(0f));
             Assert.AreEqual(2, meter.Available(1f));

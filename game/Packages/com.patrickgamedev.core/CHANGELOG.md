@@ -22,8 +22,8 @@ Notable changes to `com.patrickgamedev.core`, newest first, in the
 - Time: `TimeScaleArbiter.SetPaused` throws `ArgumentNullException` on a null owner. Every null
   pause shared one entry, so one release from anyone freed them all.
 - Combat: `ChargeMeter` throws `ArgumentOutOfRangeException` on a NaN or infinite refill time,
-  and `TryUse` throws on a NaN or infinite time. With a NaN refill time a spent charge never came
-  back.
+  and every method that takes the current time throws on a NaN or infinite one. With a NaN refill
+  time a spent charge never came back.
 - Time: `PhaseClock.Tick` ignores a NaN or infinite delta, the way it ignores zero. A NaN delta
   froze the clock for good and an infinite one finished every phase at once.
 
