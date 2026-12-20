@@ -97,8 +97,14 @@ ehthumbs.db
 Desktop.ini
 .DS_Store
 
-# Agent-local settings
-.claude/settings.local.json
+# Agent setup stays local
+/CLAUDE.md
+/.claude/
+/.mcp.json
+/tools/codex-ask.ps1
+/tools/codex-daemon.ps1
+/tools/codex-rotation.txt
+/tools/deck-check.py
 
 # Python
 __pycache__/
