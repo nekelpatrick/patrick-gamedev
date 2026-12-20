@@ -76,7 +76,7 @@ namespace Slice.Tests
         }
 
         [UnityTest]
-        public IEnumerator HeroThirdStrike_IsHeavyAndHitsHarder()
+        public IEnumerator HeroThirdStrike_SwingsHeavyWithMoreDamage()
         {
             yield return null;
             var game = SliceGame.Instance;

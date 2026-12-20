@@ -193,6 +193,8 @@ namespace Slice.Editor
             camera.targetTexture = null;
             RenderTexture.active = null;
             Object.DestroyImmediate(target);
+            Object.DestroyImmediate(shot);
+            Object.DestroyImmediate(sheet);
             Debug.Log("SLICE| strip " + output);
         }
 
