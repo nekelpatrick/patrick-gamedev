@@ -10,6 +10,7 @@ param(
     [int]$Shots = 3,
     [double]$ShotInterval = 0,
     [int]$TimeoutSeconds = 180,
+    [switch]$Jpeg,
     [switch]$Visible,
     [switch]$Sound,
     [switch]$ClearMute
@@ -899,6 +900,27 @@ try {
         }
         Write-Output ('Screenshots: {0} of {1}' -f $shotFiles.Count, $Shots)
         if ($shotFiles.Count -ne $Shots) { $shotsOk = $false }
+    }
+
+    if ($Jpeg -and $Shots -gt 0 -and $shotFiles.Count -gt 0) {
+        $code = @'
+import glob, os, sys
+from PIL import Image
+before = after = 0
+for png in glob.glob(os.path.join(sys.argv[1], 'shot-*.png')):
+    jpg = png[:-4] + '.jpg'
+    with Image.open(png) as shot:
+        size = shot.size
+        shot.convert('RGB').save(jpg, quality=92, subsampling=0)
+    with Image.open(jpg) as copy:
+        copy.load()
+        assert copy.size == size, jpg
+    before += os.path.getsize(png)
+    after += os.path.getsize(jpg)
+    os.remove(png)
+print('Shots kept as JPEG: %.0f MB in place of %.0f MB' % (after / 1e6, before / 1e6))
+'@
+        & python -I -c $code $Out
     }
 
     if ($timedOut) { exit 3 }
